@@ -225,8 +225,9 @@
       const got = await ask(tabId, spec), good = right(first) && !nothingIn(spec.read, first) && !doubled(first, got.value);
       if (good) {
         if (got.partial && n < (got.current ? 1 : 2) * SAME) continue; // still being drawn (grey bars; roles folded away look so too): today's reader reads it again
-        // A person's page whose own links name another person than its address, and a name the address has nothing of.
-        if (got.disagree && spec.read === 'profile' && !named(first)) { if (n >= SAME - 1) return NEITHER; continue; }
+        // A person's page whose own links name another person than its address, and a name the address has nothing of (one by
+        // LinkedIn's number for a member, "/in/ACoAAB…", never has, and its page's links have the readable one: today's stays).
+        if (got.disagree && spec.read === 'profile' && !named(first) && !/\/in\/AC[ow]A/.test(spec.args.url)) { if (n >= SAME - 1) return NEITHER; continue; }
         const how = differ(spec.read, first, got.value, spec.args);
         if (how !== 'whose') return {...TODAY(first), ...(how ? {differs: true} : {})};
         if (settled(got)) return NEITHER;

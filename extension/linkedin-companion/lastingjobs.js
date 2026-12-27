@@ -117,10 +117,6 @@
     const sure = all.length > 0 && (hits(0) > hits(1) || !!q.get('f_C') && all.length > 2 && new Set(all.map(r => lower(r[1].text))).size === 1);
     return c => (sure && rows.has(c) ? {name: bare(rows.get(c)[0].text), line: rows.get(c)[0], rest: []} : null);
   }
-  /** Whether this page was loaded at this ad's address: what it shows was drawn for it. */
-  function loadedAt(want) {
-    try { return L.address(performance.getEntriesByType('navigation')[0].name)?.key === want.key; } catch { return false; }
-  }
   /** The title and the company in the page's title, both drawn in these lines: {role, company, title: line}, or null. A title can hold bars too. */
   function inTitle(lines) {
     const all = L.titled(), found = [];
@@ -136,7 +132,7 @@
     if (want?.kind !== 'job' || !(alone ? here.id === want.id : /^\/jobs(?:\/|$)/.test(location.pathname) && ids.length === 1 && ids[0] === want.id)) return refuse('the address is another job', true);
     const abouts = page.lines.filter(l => ABOUT.test(l.text) && !l.control && !l.said);
     if (abouts.length !== 1) return refuse('no one "About the job" on the page');
-    const about = abouts[0], plain = page.lines.filter(l => l.i < about.i && !l.said && !l.control), loaded = alone && loadedAt(want);
+    const about = abouts[0], plain = page.lines.filter(l => l.i < about.i && !l.said && !l.control), loaded = alone && L.loadedAt(want);
     // The ad's head: its title, and its company near it, a link to its page or its name alone.
     const say = alone ? inTitle(plain) : null, jobs = page.links.filter(k => k.to?.kind === 'job' && page.lines.slice(k.block.from, k.block.to).some(l => l.links.includes(k)));
     const told = jobs.filter(k => k.to.key === want.key && k.block.from < about.i && k.block.to - k.block.from === 1).at(-1);

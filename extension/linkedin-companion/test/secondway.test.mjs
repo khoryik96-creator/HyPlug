@@ -109,6 +109,11 @@ test('a person\'s name: another than today\'s reader gives, of one the address h
   const contact = {action: 'profile', args: {operation_id: op, url: `${P}dana-lim`}};
   const r = await asked(contact, () => ({name: 'Farah Aziz'}), {value: {name: 'Dana Lim', text: 'x'}, lines: 30});
   assert.match(r.error, /gave different answers, so neither was taken/);
+  // The page's own links are another person's: neither, but for an address by LinkedIn's number for a member, which they never use.
+  const two = {refused: 'the address and the page\'s own links name two people', disagree: true};
+  assert.match((await asked(contact, () => ({name: 'Farah Aziz'}), two)).error, /gave different answers, so neither was taken/);
+  const code = await asked({action: 'profile', args: {operation_id: op, url: `${P}ACoAABc1d2EfGh`}}, n => (n ? {roles: []} : {name: 'Dana Lim'}), (tab, asked_, n) => (n ? {refused: 'x'} : two));
+  assert.equal(code.result?.name, 'Dana Lim', code.error);
 });
 
 test('a role held now that neither way reads for sure: never told as none', async () => {

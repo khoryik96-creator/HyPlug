@@ -9,7 +9,8 @@
  *   "Profile viewers"); a card with a line more than a headline and a place,
  *   where nothing says which is which, is told as not read (unread).
  * - Whose profile: the page's address, and the name in the page's title drawn
- *   on the page too. A title that says nothing: the one name on the page, in
+ *   on the page too (an address by LinkedIn's number for a member says no name:
+ *   then the page has to be loaded at it). A title that says nothing: the one name on the page, in
  *   no link to someone else, that has the address's words. Links of the page
  *   to another person's contact info or details: it is still the last one's.
  * - The profile's top part: the largest block around that name with no head of
@@ -71,10 +72,15 @@
 
   /** The person this profile is of: {name, lines: [where it stands], id} or refused. */
   function whose(page, asked) {
-    const here = L.address(location.href), want = L.address(asked);
+    const here = L.address(location.href);
+    let want = L.address(asked);
     if (!want || want.kind !== 'person' || here?.key !== want.key) return refuse('the address is another page', true);
     const people = page.links.filter(k => k.to?.kind === 'person'), pages = people.filter(k => /^(?:overlay\/contact-info|details\/|recent-activity)/.test(k.to.page));
-    if (pages.length && !pages.some(k => k.to.key === want.key)) return refuse('the address and the page\'s own links name two people', true);
+    const known = L.numbered(want); // by LinkedIn's number for them: the page's own links have their readable address
+    if (pages.length && !pages.some(k => k.to.key === want.key)) {
+      if (!known || new Set(pages.map(k => k.to.key)).size > 1) return refuse('the address and the page\'s own links name two people', true);
+      want = pages[0].to;
+    }
     const apart = [...L.site(page), ...L.over(page)], plain = page.lines.filter(l => !l.said && !l.control && !L.MUTUAL.test(l.text) && !NAMELESS.test(l.text) && !L.within(l.up, apart) && !l.links.some(k => k.to && k.to.key !== want.key));
     const title = L.titled();
     if (title) {
@@ -89,7 +95,7 @@
       // Nothing of this address in the name, nor on the page: it is still the last one's.
       // (or it is linked there under another name: someone they also viewed).
       const mine = people.filter(k => k.to.key === want.key), called = mine.flatMap(k => page.lines.slice(k.block.from, Math.max(k.block.to, k.block.from + 1)).filter(l => l.links.includes(k)).map(l => bare(L.wordsIn(l, k)))).filter(t => t && L.agrees(t, want.id));
-      if (!L.touches(line.text, want.id) && (!mine.length || called.some(t => !L.tokens(t).some(w => L.tokens(line.text).includes(w))))) return refuse('nothing on the page is of this address', true);
+      if (!known && !L.touches(line.text, want.id) && (!mine.length || called.some(t => !L.tokens(t).some(w => L.tokens(line.text).includes(w))))) return refuse('nothing on the page is of this address', true);
       const said = bare(line.text), name = lower(said) === lower(title) ? title : said; // in capitals: as the title writes it
       return {name, id: want.id, key: want.key, lines: plain.filter(l => lower(bare(l.text)) === lower(name))};
     }

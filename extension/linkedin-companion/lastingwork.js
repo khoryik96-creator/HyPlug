@@ -51,7 +51,7 @@
     if (!head) return refuse('no Experience on the page');
     // The page still of the person before: its title names someone whom its links, or its way back, say is not this one.
     const named = lower(L.titled().split(/\s*\|\s*/).filter(t => !/^experience$/i.test(t)).at(-1)), other = page.links.filter(k => k.to?.kind === 'person' && k.to.key !== want.key);
-    if (named && !L.touches(named, want.id) && other.some(k => /^(?:details\/|overlay\/)/.test(k.to.page) || L.agrees(named, k.to.id))) return refuse('the page names another person', true);
+    if (named && !L.touches(named, want.id) && !L.numbered(want) && other.some(k => /^(?:details\/|overlay\/)/.test(k.to.page) || L.agrees(named, k.to.id))) return refuse('the page names another person', true);
     const kinds = page.links.filter(k => ['company', 'school', 'showcase', 'person'].includes(k.to?.kind));
     const suggested = L.heads(page, kinds).filter(h => h.no && h.line.i > head.i);
     const end = Math.min(...suggested.map(h => h.line.i), ...page.lines.filter(l => l.i > head.i && OVER.test(l.text) && (l.heading || l.bold) && !l.links.length).map(l => l.i), page.lines.length);

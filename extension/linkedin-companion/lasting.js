@@ -221,6 +221,12 @@
     if (!a.length || !b.length) { const x = tokens(name), y = slugWords(id); return !!x.length && x.join() === y.join(); }
     return a.every(w => b.includes(w)) || b.every(w => a.includes(w)) || a.join('') === b.join('');
   }
+  /** Whether this page was loaded at this very address: what it shows was drawn for it. */
+  function loadedAt(want) {
+    try { return address(performance.getEntriesByType('navigation')[0].name)?.key === want.key; } catch { return false; }
+  }
+  /** Whether a person's address is LinkedIn's number for them ("/in/ACoAAB…"), which the page's own links never use, and the page was loaded at it. */
+  const numbered = want => /^AC[ow]A/.test(want.id) && loadedAt(want);
   /** Whether an address has any of a name's words at all. */
   const touches = (name, id) => { const slug = tokens(decoded(id)).join(' '); return tokens(name).some(w => w.length > 2 && slug.includes(w)); };
   const DEGREE = /\s*(?:[•·∙|,]\s*)?(?:1st|2nd|3rd\+?)(?:\s+degree(?:\s+connection)?)?\s*$/i, PRONOUNS = /\s*\(?\b(?:he|she|they)\s*\/\s*\w+(?:\s*\/\s*\w+)?\)?\s*$/i;
@@ -283,6 +289,6 @@
   }
   const refuse = (why, disagree = false) => ({refused: why, ...(disagree ? {disagree: true} : {})});
 
-  globalThis.HyplugLasting = {read, reads, look, address, titled, tokens, agrees, touches, named, bare, own, suggests, place, PAY, HELD, MUTUAL, NOTHING, compact, lower, decoded, slugWords,
+  globalThis.HyplugLasting = {read, reads, look, address, titled, tokens, agrees, touches, loadedAt, numbered, named, bare, own, suggests, place, PAY, HELD, MUTUAL, NOTHING, compact, lower, decoded, slugWords,
     largest, smallest, common, inBlock, linesOf, linksOf, mutualLinks, refuse};
 })();

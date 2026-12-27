@@ -74,3 +74,17 @@ test('a role held now at a company with no page of its own: no role, and told th
   assert.deepEqual(await roles(row('HR Manager', 'Contoh Talent', 'Jan 2020 - Present · 7 yrs') + before), {roles: [], unread: true});
   assert.deepEqual(await roles(before), {roles: []});
 });
+
+test('an address by LinkedIn\'s number for a member, which the page\'s own links never use: read where the page was loaded at it', async () => {
+  const code = '/in/ACoAABc1d2EfGhIjKl', at = async (own, loaded = code, side = '') => {
+    const {ask, look} = await on(`${code}/`, 'Dana Lim | LinkedIn', `<div>${row('<h1>Dana Lim</h1>', 'HR Manager', own && a(`/in/${own}/overlay/contact-info/`, 'Contact info'), '<button>Message</button>', '<button>More</button>')}${side}</div>`, loaded);
+    const r = await ask('profile', {url: L + code});
+    return [r.value?.name || r.refused, (await look('L.top(page, location.href)')).controls?.length || 0];
+  };
+  assert.deepEqual(await at('dana-lim'), ['Dana Lim', 2], 'and its More is found');
+  assert.deepEqual(await at(''), ['Dana Lim', 2]);
+  assert.match((await at('dana-lim', '/in/arif-rahman'))[0], /name two people/, 'a click moved the address here: it may still be the last person\'s');
+  assert.match((await at('dana-lim', code, a('/in/mei-tan/details/skills/', 'Skills')))[0], /name two people/);
+  const work = await ask(`${code}/details/experience/`, 'Experience | Dana Lim | LinkedIn', `<div>${a('/in/dana-lim/', 'Dana Lim')}</div><div><h2>Experience</h2>${row('HR Manager', nw, 'Jan 2020 - Present · 6 yrs')}</div>`, 'experience', {url: L + code, left: ''});
+  assert.deepEqual(work.value?.roles.map(r => [r.title, r.company_name]), [['HR Manager', NAME]], work.refused);
+});
