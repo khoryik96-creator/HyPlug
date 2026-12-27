@@ -309,12 +309,19 @@ class Fast:
     def __init__(self, monkeypatch: pytest.MonkeyPatch, found: dict[str, bool]) -> None:
         self.checks = 0
         self.found = found
+        self.memory = True  # to load it into
         monkeypatch.setattr(parakeet, "installed", lambda _folder: True)
         monkeypatch.setattr(parakeet, "check_alone", self.check)
         real = parakeet.alone
         nothing: Any = object()
+
+        def load(_folder: Path, _threads: int) -> Any:
+            if not self.memory:
+                raise MemoryError
+            return nothing
+
         stands: dict[str, Any] = {
-            "load": lambda _f, _t: nothing,
+            "load": load,
             "load_malaysian": lambda _f, _t: nothing,
             "find": lambda: nothing,
         }
@@ -341,6 +348,11 @@ def test_who_reads_is_settled_before_anything_is_read(
         fast, says = call_reader.loaded(config(models, **state))
         assert (fast.usable, says) == (True, "parakeet")
         assert here.checks == 1, "known from the start before"
+    here.memory = False
+    with pytest.raises(SystemExit) as ended:
+        call_reader.loaded(config(models, **state))
+    assert ended.value.code == 1, "read right, but not loaded: tried again, not left to Whisper for good"
+    here.memory = True
 
     (models / "encoder.onnx").write_bytes(b"another")
     here.found = {ENGLISH: False, MALAYSIAN: True}

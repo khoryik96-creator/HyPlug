@@ -196,6 +196,12 @@ class Parakeet:
         """Whether nothing is left to check: usable then says how it is."""
         return self._settled
 
+    @property
+    def reads_right(self) -> bool:
+        """Whether the English one read right in its check here. One that is
+        not usable all the same could not be loaded (no memory just then)."""
+        return bool(self._known.get(ENGLISH))
+
     def warm(self, timeout: float = CHECK_TIMEOUT_SECONDS) -> None:
         """Checks both on this processor, then loads them (the worker's
         start). Where a check did not finish, Whisper reads for the English

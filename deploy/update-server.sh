@@ -144,7 +144,11 @@ fi
 # Two of them at once need the memory for it. With less free than that, or
 # when none reads, "up" replaces it: calls then wait about half a minute.
 memory_free=$(awk '/^MemAvailable:/ { print $2 }' "${MEMINFO:-/proc/meminfo}" 2>/dev/null || true)
-if [ -n "$speech" ] && { image_changed "$speech" || settings_changed "$speech"; } && [ "${memory_free:-0}" -ge 3145728 ]; then
+replaced=no
+if [ -n "$speech" ] && { image_changed "$speech" || settings_changed "$speech"; }; then replaced=yes; fi
+if [ "$replaced" = yes ] && [ "${memory_free:-0}" -lt 3145728 ]; then
+  say "Too little memory is free for two readers of recorded calls at once: calls wait while it is replaced."
+elif [ "$replaced" = yes ]; then
   say "Starting the new reader of recorded calls beside the one that reads (HyPlug keeps running)..."
   compose up -d --no-deps --no-recreate --scale speech=2 speech || true
   beside=$(compose ps -a -q speech 2>/dev/null | grep -vxF "$speech" | head -n 1 || true)
