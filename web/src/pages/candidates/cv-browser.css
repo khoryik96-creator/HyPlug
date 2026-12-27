@@ -146,6 +146,13 @@ select.cvs-file:hover { background-color: var(--soft); }
 .cvs-line { width: 1px; height: 22px; margin: 0 6px; background: var(--line); }
 .cvs-details-on { min-height: 36px; margin-left: 6px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--accent-dark); font: inherit; font-size: 13px; font-weight: 600; box-shadow: none; }
 .cvs-details-on[aria-pressed="true"] { background: var(--accent-soft); }
+/* On a phone: the file with its pages in one line, what can be done with it in the next (in two on the narrowest), never cut off. */
+.cvs.turns .cvs-file { max-width: calc(100% - 66px); }
+.cvs.turns .cvs-tools { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; }
+.cvs.turns .cvs-tool { width: 36px; }
+.cvs.turns .cvs-zoom { min-width: 44px; padding: 0; }
+.cvs.turns .cvs-line { display: none; }
+.cvs.turns .cvs-details-on { margin-left: auto; padding: 0 10px; }
 .cvs-paper { grid-area: paper; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #e9e4f5; }
 .cvs-paper > :is(.cv-pages, .cvs-picture, .cvs-text, .cvs-theirs, .cvs-blank, .cvs-says) { flex: 1; min-height: 0; box-sizing: border-box; }
 .cvs:is(.stacked, .turns) .cvs-paper > :is(.cv-pages, .cvs-picture, .cvs-text) { min-height: 20rem; max-height: 80vh; }

@@ -17,7 +17,7 @@ export function BroughtIntoView({ children }: { children: ReactNode }) {
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = top.current, at = el?.getBoundingClientRect().top ?? 0;
-    if (el && (at < 0 || at > window.innerHeight / 2) && typeof el.scrollIntoView === "function") el.scrollIntoView();
+    if (el && (at < 120 || at > window.innerHeight / 2) && typeof el.scrollIntoView === "function") el.scrollIntoView();
   }, []);
   return <div ref={top} className="chosen-form">{children}</div>;
 }

@@ -83,7 +83,7 @@ export function CvBrowser({ search, permissions, canAddToJob, head, chosenBar, a
   const open = (at: number) => {
     if (hits[at]?.candidate.id !== id && !mayClose(card.current)) return;
     flushSync(() => { person.open(at); setReading(true); });
-    if (turns) toTop(area.current);
+    if (turns) toTop(area.current, bars ?? 0);
   };
   const back = () => {
     flushSync(() => { setReading(false); });
@@ -141,6 +141,6 @@ function follow(list: HTMLElement | null, id: string) {
 }
 
 /** The page moved so that this is at the top of the window (under the bars: its scroll-margin). */
-function toTop(el: HTMLElement | null) {
-  if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView();
+function toTop(el: HTMLElement | null, bars: number) {
+  if (el && el.getBoundingClientRect().top < bars) el.scrollIntoView();
 }

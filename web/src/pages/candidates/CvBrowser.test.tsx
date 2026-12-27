@@ -231,6 +231,27 @@ describe("the CVs beside the list of candidates", () => {
     expect(document.activeElement, "back on the one read").toBe(inList("Arif Rahman"));
   });
 
+  it("on a phone a CV opens with its top clear of the bars kept over the page", async () => {
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 366 });
+    const bar = document.body.appendChild(document.createElement("header"));
+    bar.className = "topbar";
+    Object.defineProperty(bar, "offsetHeight", { value: 95 });
+    const into = vi.fn();
+    Element.prototype.scrollIntoView = into;
+    serve();
+    openCvs();
+    await waitFor(() => { inList("Dana Lim"); });
+    const top = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top: 109 } as DOMRect);
+    fireEvent.click(inList("Dana Lim"));
+    expect(into, "all of it seen already").not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Back to results" }));
+    top.mockReturnValue({ top: 10 } as DOMRect); // scrolled a little: under the bars, not above the window
+    fireEvent.click(inList("Arif Rahman"));
+    expect(into).toHaveBeenCalledTimes(1);
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    bar.remove();
+  });
+
   it("keeps a note typed for someone while others are read, says so, and saves it on them", async () => {
     const { writes } = serve({ found: () => ({ items: [hitOf(mei)] }) });
     openCvs();
