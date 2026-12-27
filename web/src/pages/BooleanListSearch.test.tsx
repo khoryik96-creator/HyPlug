@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
-import { ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
+import { ok, postsTo, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { CandidateList } from "./CandidateList";
 import { CompanyList } from "./CompanyList";
 import { ContactList } from "./ContactList";
@@ -24,7 +24,7 @@ const queryOf = (get: ReturnType<typeof reads>, path: string) =>
 describe("boolean rules in a list's search box", () => {
   it("runs the candidates' boolean search of CVs and profiles, with the filters", async () => {
     reads({ items: [], nextCursor: null });
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [], nextCursor: null, terms: ["sap"] }));
+    const post = postsTo("/v1/candidates/search").mockResolvedValue(ok({ items: [], nextCursor: null, terms: ["sap"] }));
     renderWithClient(<CandidateList />);
     const box = await screen.findByLabelText("Search candidates");
     fireEvent.change(box, { target: { value: "SAP AND (BW OR BPC) NOT intern*" } });
@@ -37,7 +37,7 @@ describe("boolean rules in a list's search box", () => {
 
   it("searches once typing pauses, not on every key", async () => {
     reads({ items: [], nextCursor: null });
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [], nextCursor: null, terms: [] }));
+    const post = postsTo("/v1/candidates/search").mockResolvedValue(ok({ items: [], nextCursor: null, terms: [] }));
     renderWithClient(<CandidateList />);
     const box = await screen.findByLabelText("Search candidates");
     for (const typed of ["SAP AND", "SAP AND (", "SAP AND (BW", "SAP AND (BW)"]) fireEvent.change(box, { target: { value: typed } });
@@ -49,7 +49,7 @@ describe("boolean rules in a list's search box", () => {
 
   it("keeps a plain search a name search", async () => {
     const get = reads({ items: [], nextCursor: null });
-    const post = vi.spyOn(api, "POST");
+    const post = postsTo("/v1/candidates/search");
     renderWithClient(<CandidateList />);
     fireEvent.change(await screen.findByLabelText("Search candidates"), { target: { value: "Tan - Maju" } });
     await waitFor(() => { expect(queryOf(get, "/v1/candidates")).toEqual({ q: "Tan - Maju" }); });

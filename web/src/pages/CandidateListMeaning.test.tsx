@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
-import { ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
+import { ok, postsTo, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { CandidateList } from "./CandidateList";
 
 afterEach(() => {
@@ -52,7 +52,7 @@ async function searchByMeaning(words: string) {
 describe("searching candidates by meaning", () => {
   it("sends the words to be read, says so meanwhile, then ranks with why", async () => {
     vi.spyOn(api, "GET").mockImplementation(answer());
-    const post = vi.spyOn(api, "POST")
+    const post = postsTo("/v1/candidates/search")
       .mockResolvedValueOnce(ok({ items: [], nextCursor: null, meaning: { status: "reading" } }))
       .mockResolvedValue(ranked());
     renderWithClient(<CandidateList canSeeSalary />);
@@ -79,7 +79,7 @@ describe("searching candidates by meaning", () => {
 
   it("offers a search by meaning when the words find no one, on a server that can", async () => {
     const get = vi.spyOn(api, "GET").mockImplementation(answer({ words: (q) => (q ? [] : [summary]) }));
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [], nextCursor: null, meaning: { status: "reading" } }));
+    const post = postsTo("/v1/candidates/search").mockResolvedValue(ok({ items: [], nextCursor: null, meaning: { status: "reading" } }));
     renderWithClient(<CandidateList canSeeSalary />);
     await screen.findByText("Siti Hajar");
     expect(get, "asked only when the offer could show").not.toHaveBeenCalledWith("/v1/meaning/status");
@@ -114,7 +114,7 @@ describe("searching candidates by meaning", () => {
     localStorage.setItem("hiringplug.candidates.meaning", "1");
     window.location.hash = "#/candidates?q=edran";
     const get = vi.spyOn(api, "GET").mockImplementation(answer());
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ranked());
+    const post = postsTo("/v1/candidates/search").mockResolvedValue(ranked());
     renderWithClient(<CandidateList />);
     await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/candidates", { params: { query: { q: "edran" } } }); });
     expect(screen.getByLabelText<HTMLInputElement>("Search candidates").value).toBe("edran");
@@ -132,7 +132,7 @@ describe("searching candidates by meaning", () => {
 
   it("reads AND, OR, NOT and quotes as words when searching by meaning, and says they work in the word search", async () => {
     vi.spyOn(api, "GET").mockImplementation(answer());
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ranked());
+    const post = postsTo("/v1/candidates/search").mockResolvedValue(ranked());
     renderWithClient(<CandidateList />);
     await screen.findByText("Siti Hajar");
     fireEvent.click(screen.getByRole("button", { name: /Meaning/ }));
@@ -154,7 +154,7 @@ describe("searching candidates by meaning", () => {
   it("ranks best match first: no sort, no sorting headers; the kept order is back with the words", async () => {
     localStorage.setItem("hiringplug.candidates.sort", "expected_salary_asc");
     vi.spyOn(api, "GET").mockImplementation(answer());
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ranked());
+    const post = postsTo("/v1/candidates/search").mockResolvedValue(ranked());
     renderWithClient(<CandidateList canSeeSalary />);
     await screen.findByText("Siti Hajar");
     expect(screen.getByRole("columnheader", { name: "Pay a month" }).getAttribute("aria-sort")).toBe("ascending");
@@ -176,7 +176,7 @@ describe("searching candidates by meaning", () => {
   it("exports those the search by meaning found, not everyone; a word search as before", async () => {
     localStorage.setItem("hiringplug.candidates.sort", "name"); // a kept order: no part of a search by meaning
     vi.spyOn(api, "GET").mockImplementation(answer());
-    vi.spyOn(api, "POST").mockResolvedValue(ranked());
+    postsTo("/v1/candidates/search").mockResolvedValue(ranked());
     const fetch = vi.fn().mockImplementation(() => Promise.resolve(new Response("x", { status: 200, headers: { "Content-Disposition": 'attachment; filename="Candidates.csv"' } })));
     vi.stubGlobal("fetch", fetch);
     vi.stubGlobal("URL", class extends URL { static override createObjectURL = vi.fn().mockReturnValue("blob:x"); static override revokeObjectURL = vi.fn(); });
@@ -211,7 +211,7 @@ describe("searching candidates by meaning", () => {
     const siti = { ...found, why: { ...found.why, passage: "Full set of accounts for a bank" } };
     const best = ranked([siti, { candidate: wei, matchedIn: [], why: { ...found.why, strength: "good", title: "Finance Executive" } }]);
     const words = ok({ items: [summary, wei].map((candidate) => ({ candidate, matchedIn: ["cv"], cvSnippet: null })), nextCursor: null, terms: ["accounts", "executive"] });
-    const post = vi.spyOn(api, "POST").mockImplementation(((_: string, init: { body: { meaning?: string } }) => Promise.resolve(init.body.meaning ? best : words)) as never);
+    const post = postsTo("/v1/candidates/search").mockImplementation(((_: string, init: { body: { meaning?: string } }) => Promise.resolve(init.body.meaning ? best : words)) as never);
     renderWithClient(<CandidateList />);
     fireEvent.change(await screen.findByLabelText("Search candidates"), { target: { value: "accounts executive" } });
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
@@ -259,7 +259,7 @@ describe("saying who you need", () => {
 
   it("puts what was said into the search by meaning, after the words typed (1.165.0)", async () => {
     speaking(true);
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ranked());
+    const post = postsTo("/v1/candidates/search").mockResolvedValue(ranked());
     renderWithClient(<CandidateList canSeeSalary />);
     await screen.findByText("Siti Hajar");
     expect(screen.queryByRole("button", { name: "Speak who you need" }), "searching by words: no mic").toBeNull();
@@ -275,7 +275,7 @@ describe("saying who you need", () => {
 
   it("offers no mic to someone who may not dictate", async () => {
     speaking(false);
-    vi.spyOn(api, "POST").mockResolvedValue(ranked());
+    postsTo("/v1/candidates/search").mockResolvedValue(ranked());
     renderWithClient(<CandidateList canSeeSalary />);
     await screen.findByText("Siti Hajar");
     fireEvent.click(screen.getByRole("button", { name: /Meaning/ }));
