@@ -17,7 +17,8 @@ const BUBBLE_MS = 15_000;
 /**
  * What needs the recruiter now (1.233.0), at the end of Bola's chat: their
  * follow-ups due, the jobs with possible candidates nobody has looked at and
- * those with people worth a call again, each opening where it is done, with Done on every one (first, on a line of
+ * those with people worth a call again, and who to pitch to a company that is
+ * hiring, each opening where it is done, with Done on every one (first, on a line of
  * its own) and Later as on the dashboard's Today list (the same marks), and
  * Undo. The rest stay on Today.
  */
@@ -26,7 +27,7 @@ export function BolaNudges({ nudges, zone }: { nudges: Nudges; zone?: string }) 
   const [last, setLast] = useState<Choice | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const goOnFrom = useNextDone(list, !busy, nudges);
-  const rows = [...nudges.follow, ...nudges.matches, ...nudges.again];
+  const rows = [...nudges.follow, ...nudges.matches, ...nudges.again, ...nudges.pitch];
   if (rows.length === 0 && !last) return null;
   const pick = (it: TodayItem, gone: "done" | "later") => {
     const c: Choice = { it, gone, ...(gone === "later" ? { later: "tomorrow" as const } : {}) };

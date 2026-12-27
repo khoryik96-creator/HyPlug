@@ -25127,8 +25127,9 @@ components:
         forTitle: {type: string, description: "They were pitched to this company lately for another ad of its, this one (none: for this lead)."}
     LeadPitchDraft:
       type: object
-      required: [subject, body]
+      required: [candidateName, subject, body]
       properties:
+        candidateName: {type: string, description: "Whom it pitches, for whoever sends it (the email does not say)."}
         subject: {type: string}
         body: {type: string, description: "Plain text, beginning \"Hi,\" (the page adds the contact's first name)."}
         companyId:

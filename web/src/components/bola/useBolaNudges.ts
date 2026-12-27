@@ -31,7 +31,7 @@ export function useBolaNudges(permissions: Permission[], enabled: boolean) {
   const list = useTodayKinds(NUDGE_KINDS, { enabled: may, staleTime: FRESH_MS });
   const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")), staleTime: 60_000, enabled: may });
   const [seen, setSeen] = useState(readSeen);
-  const nudges: Nudges = may && list.data ? nudgesOf(list.data.items, localDay(0, new Date(), me.data?.timeZone)) : { follow: [], matches: [], again: [] };
+  const nudges: Nudges = may && list.data ? nudgesOf(list.data.items, localDay(0, new Date(), me.data?.timeZone)) : { follow: [], matches: [], again: [], pitch: [] };
   const markSeen = () => {
     const keys = nudgeKeys(nudges);
     if (keys.every((k) => seen.includes(k))) return;

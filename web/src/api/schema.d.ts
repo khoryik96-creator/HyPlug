@@ -16905,6 +16905,8 @@ export interface components {
             forTitle?: string;
         };
         LeadPitchDraft: {
+            /** @description Whom it pitches, for whoever sends it (the email does not say). */
+            candidateName: string;
             subject: string;
             /** @description Plain text, beginning "Hi," (the page adds the contact's first name). */
             body: string;

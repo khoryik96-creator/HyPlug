@@ -32,6 +32,8 @@ export interface LeadDraft {
   companyName: string;
   location: string | null;
   adText: string | null;
+  /** Whom its company was pitched for it (1.280.0): offered to go on the job. */
+  people?: { id: string; name: string }[];
 }
 
 let pendingLead: LeadDraft | null = null;

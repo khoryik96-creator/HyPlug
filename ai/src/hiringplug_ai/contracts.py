@@ -8887,6 +8887,9 @@ class LeadPitch(BaseModel):
 
 
 class LeadPitchDraft(BaseModel):
+    candidateName: Annotated[
+        str, Field(description="Whom it pitches, for whoever sends it (the email does not say).")
+    ]
     subject: str
     body: Annotated[
         str, Field(description='Plain text, beginning "Hi," (the page adds the contact\'s first name).')

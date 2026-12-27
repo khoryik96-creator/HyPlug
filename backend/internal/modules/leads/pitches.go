@@ -229,9 +229,11 @@ const pitchedShown = 10
 // it again for another ad.
 func pitchedLately() time.Time { return time.Now().AddDate(0, 0, -90) }
 
-// PitchEmail is the email pitching a candidate, and the company in HyPlug it goes to (nil: not in HyPlug).
+// PitchEmail is the email pitching a candidate, whom it is about (it does not
+// name them), and the company in HyPlug it goes to (nil: not in HyPlug).
 type PitchEmail struct {
 	Draft
+	Candidate string
 	CompanyID *string
 }
 
@@ -258,6 +260,10 @@ func (s *Service) PitchDraft(ctx context.Context, p authz.Principal, leadID, can
 		if err != nil {
 			return err
 		}
+		names, err := s.candidates.Names(ctx, tx, []string{candidateID})
+		if err != nil {
+			return err
+		}
 		ad, err := q.LeadForPeople(ctx, leadID)
 		if err != nil {
 			return err
@@ -266,7 +272,7 @@ func (s *Service) PitchDraft(ctx context.Context, p authz.Principal, leadID, can
 		if ad.Location != nil {
 			place = *ad.Location
 		}
-		out = PitchEmail{Draft: PitchDraft(ad.Title, ad.CompanyName, place, ad.Ad, person), CompanyID: leads[0].CompanyID}
+		out = PitchEmail{Draft: PitchDraft(ad.Title, ad.CompanyName, place, ad.Ad, person), Candidate: names[candidateID], CompanyID: leads[0].CompanyID}
 		return nil
 	})
 	return out, err

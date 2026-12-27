@@ -175,6 +175,7 @@ func TestWhoeverLooksAfterAClientIsToldWhoToPitchToIt(t *testing.T) {
 	var draft api.LeadPitchDraft
 	res.JSON(&draft)
 	assert.Equal(t, client.Id, *draft.CompanyId, "whose contacts it can go to")
+	assert.Equal(t, "Aina Yusof", draft.CandidateName, "for whoever sends it")
 	assert.Equal(t, "Talent Acquisition Lead: a candidate who could suit you", draft.Subject)
 	assert.Contains(t, draft.Body, "Northwind Trading is hiring for its Talent Acquisition Lead role (Shah Alam)")
 	assert.Contains(t, draft.Body, "Current role: Senior Recruiter")

@@ -8,3 +8,9 @@
 .lead-people-list { display: grid; gap: 0.55rem; margin: 0; padding-left: 1.2rem; }
 .lead-people-list li { overflow-wrap: anywhere; }
 .lead-people-list .why-line { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: baseline; margin-top: 0.15rem; }
+/* Pitching them to the ad's company (1.280.0): the button at the end of their name's line, or why not. */
+.lead-people-write { margin-left: 0.5rem; }
+.lead-people-pitch { display: inline-block; margin-left: 0.5rem; padding: 0 0.5rem; border-radius: 999px; font-size: 0.74rem; font-weight: 600;
+  color: var(--muted); background: color-mix(in srgb, var(--muted) 12%, var(--surface)); }
+.lead-people-pitch.done { color: #13703a; background: color-mix(in srgb, #157a3c 13%, var(--surface)); }
+.lead-people-job { margin: 0; }

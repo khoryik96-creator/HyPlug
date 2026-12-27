@@ -4,7 +4,8 @@
 // (Find new ads › JobStreet, JobLeadsInternet, searches its ads with the company's
 // search provider). A few filters (the site, status, favourites, closed too)
 // and a side panel for one lead (its details, or Find HR). Who a lead was
-// found for is Lead finder's. #/leads?lead=<id> opens that lead's panel.
+// found for is Lead finder's. #/leads?lead=<id> opens that lead's panel (with
+// &pitch=<candidate>: the email pitching them to its company; &hr=1: Find HR).
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -27,7 +28,7 @@ import { useRowPicking } from "./useRowPicking";
 type Lead = Schemas["JobLead"];
 type Site = "" | "linkedin" | "jobstreet";
 type Filters = { status: Schemas["LeadStatus"] | ""; site: Site; closedToo: boolean; q: string; favorites: boolean };
-type Panel = { lead: Lead; mode: PanelMode };
+type Panel = { lead: Lead; mode: PanelMode; pitch?: string };
 
 const PAGE = 100;
 /** The sites leads come from (another is added here once it is wanted). */
@@ -81,15 +82,18 @@ export function JobLeads({ permissions, titleId, meId = "" }: { permissions: Per
     (from ?? document.getElementById(titleId))?.focus();
   };
   const toggle = (l: Lead, mode: PanelMode) => { setPanel(shown?.lead.id === l.id && shown.mode === mode ? null : { lead: l, mode }); };
-  const openSaved = async (id: string) => {
+  const openSaved = async (id: string, to: Omit<Panel, "lead"> = { mode: "detail" }) => {
     const lead = await queryClient.query({
       queryKey: jobLeadKey(id), queryFn: async () => unwrap(await api.GET("/v1/job-leads/{jobLeadId}", { params: { path: { jobLeadId: id } } })),
     });
-    setPanel({ lead, mode: "detail" });
+    setPanel({ lead, ...to });
   };
   // A lead's own address (#/leads?lead=<id>: the companion's Open in HyPlug) opens its panel.
   useEffect(() => {
-    const follow = () => { const id = hashParam("lead"); if (id) void openSaved(id).catch(() => undefined); };
+    const follow = () => {
+      const id = hashParam("lead"), pitch = hashParam("pitch");
+      if (id) void openSaved(id, hashParam("hr") ? { mode: "hr" } : { mode: "detail", ...(pitch ? { pitch } : {}) }).catch(() => undefined);
+    };
     follow();
     window.addEventListener("hashchange", follow);
     return () => { window.removeEventListener("hashchange", follow); };
@@ -187,7 +191,7 @@ export function JobLeads({ permissions, titleId, meId = "" }: { permissions: Per
           )}
         </section>
         {shown?.mode === "hr" && <LeadFindHR key={`hr-${shown.lead.id}`} lead={shown.lead} permissions={permissions} onClose={closePanel} onSaved={savedLead} />}
-        {shown?.mode === "detail" && <LeadDetail key={`detail-${shown.lead.id}`} lead={shown.lead} canManage={canManage} onClose={closePanel} onSaved={savedLead}
+        {shown?.mode === "detail" && <LeadDetail key={`detail-${shown.lead.id}-${shown.pitch ?? ""}`} lead={shown.lead} pitch={shown.pitch} canManage={canManage} onClose={closePanel} onSaved={savedLead}
           canSeePeople={permissions.includes("candidates:read")} canCreateJob={canManage && permissions.includes("jobs:create")}
           // Whoever saved it, or an owner or admin (1.181.0).
           canDelete={canManage && (shown.lead.savedBy === meId || permissions.includes("leads.any:delete"))}

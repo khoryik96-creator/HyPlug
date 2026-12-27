@@ -62,7 +62,7 @@ function InboxCard({ item, rank, canManage, canSeePeople, people }: {
             {people && people.people.length > 0 && `: ${people.people.slice(0, 3).map((p) => p.name).join(", ")}${people.people.length > 3 ? "…" : ""}`}
           </button>
         )}
-        {showPeople && <LeadPeopleList leadId={l.id} />}
+        {showPeople && <LeadPeopleList lead={l} canPitch={canManage} />}
         <ErrorMessage error={setStatus.error} />
       </div>
       {canManage && (

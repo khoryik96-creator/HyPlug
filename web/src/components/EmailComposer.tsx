@@ -9,7 +9,7 @@ import { candidateEmailsKey, contactEmailsKey, emailTemplatesKey } from "../api/
 import { BookingLinkForm } from "./CandidateBookings";
 import { LocalLinkWarning } from "./LocalLinkWarning";
 import { AttachedFiles, attachmentProblem, useEmailAttach } from "./clientEmail/Attachments";
-import { ShortlistPanel, useShortlist } from "./clientEmail/Shortlist";
+import { type Shortlisted, ShortlistPanel, useShortlist } from "./clientEmail/Shortlist";
 import { useCandidatePackages } from "./clientEmail/useCandidatePackages";
 import { useSpokenEmail } from "./dictation/useSpokenEmail";
 import { CvContactWarnings } from "./shortlists/CvContactWarnings";
@@ -49,6 +49,8 @@ type Props = {
   template?: string;
   /** A message to start with instead (plain text, e.g. telling a candidate the client's answer). */
   start?: { subject: string; body: string };
+  /** The candidates it is about, to start with (their CVs can be attached; a pitch to a client). */
+  people?: Shortlisted[];
   /** Called once it is sent (before onDone), e.g. to put a Today row off. */
   onSent?: () => void;
   canManageTemplates: boolean;
@@ -69,7 +71,7 @@ type Props = {
  * send. Placeholders without a value stay in brackets, and sending waits
  * until they are filled in.
  */
-export function EmailComposer({ candidateId, contactId, defaultTo = "", applications = [], applicationId, interviewId, template, start, onSent, canManageTemplates, canCreateTemplates = false, canBook = false, iconTools = false, permissions = [], onDone, closeRef }: Props) {
+export function EmailComposer({ candidateId, contactId, defaultTo = "", applications = [], applicationId, interviewId, template, start, people, onSent, canManageTemplates, canCreateTemplates = false, canBook = false, iconTools = false, permissions = [], onDone, closeRef }: Props) {
   const queryClient = useQueryClient();
   const templates = useQuery({ queryKey: emailTemplatesKey, queryFn: async () => unwrap(await api.GET("/v1/email-templates")) });
   const [about, setAbout] = useState(applicationId ?? "");
@@ -100,7 +102,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
     setReset((n) => n + 1);
   });
   const [missing, setMissing] = useState<string[]>([]);
-  const packages=useCandidatePackages();
+  const packages=useCandidatePackages(people);
   // To a candidate, other candidates' details may go, but never their salary (the server refuses it too).
   const othersToCandidate = !contactId && !!candidateId && packages.people.some((p) => p.candidateId !== candidateId);
   const list=useShortlist(packages.people,permissions.includes("documents:read"));
