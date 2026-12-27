@@ -20,10 +20,10 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Bola pitches candidates to clients who are hiring (next free minor at merge)
+### Bola pitches candidates to clients who are hiring (1.281.0, migration 00372)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/bola-pitches (stands on PR 266)
-- Touches: leads module (a lead's ad compared with the candidates), today module (a new kind of row), web lead pages and Bola's nudges, one migration after 00370; small read-only questions to matching, meaning, pipeline and contacts
+- Branch: claude/bola-pitches (holds main up to 1.280.0)
+- Touches: leads, today, assistant and matching modules; web lead pages (LeadDetail, LeadPeople, LeadInbox, JobLeads), Bola's nudges and chat, EmailComposer, JobForm and JobList (what "Create job" hands over); migration 00372
 - Started: 27 Dec 2026    Last update: 27 Dec 2026
-- State: in progress again; half done and pushed
-- Next: the hourly step, the Today row, the screens, Bola's nudge, tests. A lead's job ad that a candidate fits: Bola says so, and drafts the email for a person to edit and send. Never sent by itself.
+- State: built, tested and pushed; CI running
+- Next: own review of the whole branch, then the pull request; it is merged once the owner says yes
