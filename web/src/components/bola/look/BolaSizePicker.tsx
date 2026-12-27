@@ -34,7 +34,7 @@ export function BolaSizePicker() {
   }, []);
   return (
     <div className="bola-size">
-      <label htmlFor="bola-size">Size</label>
+      <h4><label htmlFor="bola-size">Bola's size</label></h4>
       <div className="bola-size-row">
         <span className="bola-size-slide">
           <span aria-hidden="true">Small</span>

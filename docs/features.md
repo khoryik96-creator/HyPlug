@@ -1447,7 +1447,7 @@ every ball is the Classic one. With reduced motion set each ball is a still
 picture, with no trail and no flight.
 **Each person picks how large the ball is** (1.282.0, the owner: "gotta
 increase it", "add a gauge in settings that allow me to adjust bola size"):
-the **Size** slider under the looks in Settings › Bola, from 24 px (the ball of
+the slider under **Bola's size**, below the looks in Settings › Bola, from 24 px (the ball of
 before) to 56 (as large as fits in the top bar, which keeps its height); 32
 until they choose (`START_SIZE`, `bolaSize.ts`). On a phone the ball in the
 bar is at most 42. The ball in the bar follows

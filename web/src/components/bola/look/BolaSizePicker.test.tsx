@@ -18,7 +18,7 @@ const saves = () => vi.spyOn(api, "PUT").mockImplementation(((_: string, { body 
   kept = { ...kept, ...body };
   return Promise.resolve(ok({ ...kept }));
 }) as never);
-const slider = () => screen.getByRole<HTMLInputElement>("slider", { name: "Size" });
+const slider = () => screen.getByRole<HTMLInputElement>("slider", { name: "Bola's size" });
 const ready = async (at = START_SIZE) => { await waitFor(() => { expect(slider().disabled).toBe(false); expect(slider().value).toBe(String(at)); }); };
 
 describe("Settings › Bola: how large Bola is", () => {

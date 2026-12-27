@@ -21,7 +21,7 @@ number is not the top one here.
 
 ## 1.282.0
 
-- Bola's ball is a bit larger, and you choose how large: move the Size slider in Settings › Bola, and the ball in the top bar changes as you slide. It is only for you: your colleagues' Bola stays as they chose it.
+- Bola's ball is a bit larger, and you choose how large: move the slider under Bola's size in Settings › Bola, and the ball in the top bar changes as you slide. It is only for you: your colleagues' Bola stays as they chose it.
 
 ## 1.280.1
 
