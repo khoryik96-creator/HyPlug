@@ -203,9 +203,9 @@ export const ROUTES: Route[] = [
         </section>
       </main>
     ) },
-  // Settings › Bola (1.244.0): what Bola learned from the agency's thumbs and corrections; the owner's.
-  { section: "settings-bola", path: /^#\/settings\/bola/, permission: "assistant.lessons:manage", menu: { in: "settings", label: "Bola", href: "#/settings/bola" },
-    render: () => <BolaSettings /> },
+  // Settings › Bola: how it looks for the person themselves (1.279.0), and what it learned from the agency's thumbs and corrections (1.244.0, the owner's).
+  { section: "settings-bola", path: /^#\/settings\/bola/, permission: "assistant:use", orPermission: "assistant.lessons:manage", menu: { in: "settings", label: "Bola", href: "#/settings/bola" },
+    render: (c) => <BolaSettings permissions={c.permissions} /> },
   { section: "ai-usage", path: /^#\/settings\/ai-usage/, permission: "aiusage:read", menu: { in: "settings", label: "AI usage", href: "#/settings/ai-usage" },
     render: (c) => <AiUsage canManage={can(c, "aiusage:manage")} /> },
   { section: "team", path: /^#\/team/, permission: "identity.team:manage", menu: { in: "settings", label: "Team", href: "#/team" },

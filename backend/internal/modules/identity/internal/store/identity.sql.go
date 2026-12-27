@@ -344,7 +344,7 @@ func (q *Queries) GetNamedRole(ctx context.Context, id string) (NamedRole, error
 }
 
 const getPreferences = `-- name: GetPreferences :one
-SELECT candidate_columns, dashboard_blocks, favourites, favourites_version, guide_dismissed, whats_new_seen, cv_format FROM user_preference WHERE user_id = app_current_user()
+SELECT candidate_columns, dashboard_blocks, favourites, favourites_version, guide_dismissed, whats_new_seen, cv_format, bola_look FROM user_preference WHERE user_id = app_current_user()
 `
 
 type GetPreferencesRow struct {
@@ -355,6 +355,7 @@ type GetPreferencesRow struct {
 	GuideDismissed    bool
 	WhatsNewSeen      *string
 	CvFormat          []byte
+	BolaLook          *string
 }
 
 // The signed-in person's own settings (none until they change one).
@@ -369,6 +370,7 @@ func (q *Queries) GetPreferences(ctx context.Context) (GetPreferencesRow, error)
 		&i.GuideDismissed,
 		&i.WhatsNewSeen,
 		&i.CvFormat,
+		&i.BolaLook,
 	)
 	return i, err
 }
@@ -1468,6 +1470,22 @@ func (q *Queries) SessionRevoked(ctx context.Context, id string) (bool, error) {
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const setBolaLook = `-- name: SetBolaLook :execrows
+INSERT INTO user_preference (tenant_id, user_id, bola_look)
+VALUES (app_current_tenant(), app_current_user(), $1::text)
+ON CONFLICT (tenant_id, user_id) DO UPDATE SET bola_look = EXCLUDED.bola_look, updated_at = now()
+WHERE user_preference.bola_look IS DISTINCT FROM EXCLUDED.bola_look
+`
+
+// How Bola looks for them. 0 rows: as it was already (nothing to audit).
+func (q *Queries) SetBolaLook(ctx context.Context, bolaLook string) (int64, error) {
+	result, err := q.db.Exec(ctx, setBolaLook, bolaLook)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setCandidateColumns = `-- name: SetCandidateColumns :exec

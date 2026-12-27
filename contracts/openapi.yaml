@@ -7818,7 +7818,7 @@ paths:
     get:
       operationId: getMyPreferences
       tags: [identity]
-      summary: Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist, the What's new you have seen and how you format CVs
+      summary: Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist, the What's new you have seen, how you format CVs and how Bola looks
       x-permission: authenticated
       responses:
         '200':
@@ -22431,6 +22431,13 @@ components:
             The newest HyPlug version whose What's new you have seen (the panel shown after an update closed, or the list opened). Left out until then. Saving an older version than the one kept keeps the newer one (a tab not reloaded since an update cannot bring the panel back).
 
         cvFormat: {$ref: '#/components/schemas/CvFormatChoices'}
+        bolaLook: {$ref: '#/components/schemas/BolaLook'}
+    BolaLook:
+      type: string
+      description: >
+        How Bola's ball and its trail look for you, and only for you. Left out until you choose one in Settings › Bola: it is lights then.
+
+      enum: [lights, silk, liquid, pearl, classic]
     CvFormatChoices:
       type: object
       additionalProperties: false

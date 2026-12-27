@@ -1,6 +1,7 @@
 import type { Document } from "../../api/client";
 import { isReferenceFile } from "../referenceFiles";
 import { type Dropped, dragRecord, KIND_WORD } from "./bolaDrop";
+import { BolaFace } from "./look/BolaFace";
 import "./bolaLook.css";
 
 const HREF: Record<Dropped["kind"], (r: Dropped) => string> = {
@@ -23,7 +24,7 @@ export function RecordGrip({ record, canAsk }: { record: Dropped; canAsk: boolea
   return (
     <span className="record-grip" aria-hidden="true" title={`Drag onto Bola to ask about this ${KIND_WORD[record.kind]}`}
       {...dragRecord(record, HREF[record.kind](record))}>
-      <span className="bola-orb"><span className="bola-shine" /></span>
+      <span className="bola-orb"><BolaFace still /></span>
     </span>
   );
 }

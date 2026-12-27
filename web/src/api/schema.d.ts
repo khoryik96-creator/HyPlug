@@ -4689,7 +4689,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist, the What's new you have seen and how you format CVs */
+        /** Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist, the What's new you have seen, how you format CVs and how Bola looks */
         get: operations["getMyPreferences"];
         /** Change your own settings (no one else's) */
         put: operations["putMyPreferences"];
@@ -14603,7 +14603,13 @@ export interface components {
              */
             whatsNewSeen?: string;
             cvFormat?: components["schemas"]["CvFormatChoices"];
+            bolaLook?: components["schemas"]["BolaLook"];
         };
+        /**
+         * @description How Bola's ball and its trail look for you, and only for you. Left out until you choose one in Settings › Bola: it is lights then.
+         * @enum {string}
+         */
+        BolaLook: "lights" | "silk" | "liquid" | "pearl" | "classic";
         /** @description How you last formatted a CV (or several) CV Studio's way: the start for your next one, on any computer. Left out until you format one. What is about one candidate (blind, the summary's direction) is not kept. */
         CvFormatChoices: {
             alignment: components["schemas"]["StudioCvAlignment"];

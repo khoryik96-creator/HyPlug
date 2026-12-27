@@ -3196,6 +3196,7 @@ type UserPreference struct {
 	FavouritesVersion int32
 	WhatsNewSeen      *string
 	CvFormat          []byte
+	BolaLook          *string
 }
 
 type UserTwoStep struct {

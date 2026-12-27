@@ -6218,6 +6218,14 @@ class MyPhone(BaseModel):
     ]
 
 
+class BolaLook(StrEnum):
+    lights = "lights"
+    silk = "silk"
+    liquid = "liquid"
+    pearl = "pearl"
+    classic = "classic"
+
+
 class CvFormatSummaryLength(StrEnum):
     short = "short"
     normal = "normal"
@@ -17853,6 +17861,7 @@ class Preferences(BaseModel):
         ),
     ] = None
     cvFormat: CvFormatChoices | None = None
+    bolaLook: BolaLook | None = None
 
 
 class Session(BaseModel):
