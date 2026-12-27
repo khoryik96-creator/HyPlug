@@ -125,19 +125,31 @@ type Notes interface {
 }
 
 // Documents keeps a CV for a candidate in the caller's transaction (the
-// documents module): documentID is "" when the profile has no room for it
-// or HyPlug does not take its kind, and added false when they had that very
-// file already (documentID is theirs); undo removes a file kept, if the
-// transaction rolls back. MoveCVs moves some of theirs, as MoveNotes, and has
-// them read again for whose they are now. The free rules alone read it (1.254.15). GiveAnswers
-// is for what the paid AI answers after they were brought in: that CV is read
-// again with it, and nothing is asked anew. ImportedWaiting is how many
-// imported CVs the free rules have still to read.
+// documents module); undo removes a file kept, if the transaction rolls back.
+// The free rules alone read it (1.254.15). MoveCVs moves some of theirs, as
+// MoveNotes, and has them read again for whose they are now; ReadAgain does so
+// for some that stay. RestoreReplaced puts back the CVs that gave their place
+// to another by themselves (CVKept.Replaced) where there is room again.
+// GiveAnswers is for what the paid AI answers after they were brought in: that
+// CV is read again with it, and nothing is asked anew. ImportedWaiting is how
+// many imported CVs the free rules have still to read.
 type Documents interface {
-	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, cv CVIn) (documentID string, added bool, undo func(), err error)
+	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, cv CVIn) (kept CVKept, undo func(), err error)
 	MoveCVs(ctx context.Context, tx pgx.Tx, tenantID, fromID, toID string, ids []string) error
+	ReadAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error
+	RestoreReplaced(ctx context.Context, tx pgx.Tx, ids []string) error
 	GiveAnswers(ctx context.Context, tx pgx.Tx, tenantID, documentID string, known Answered) error
 	ImportedWaiting(ctx context.Context, tx pgx.Tx) (int, error)
+}
+
+// CVKept is what became of a résumé: the candidate's CV it is (ID; "" when the
+// profile has no room for it or HyPlug does not take its kind), whether it is
+// new (else they had that very file already), and the CV that went to the Bin
+// for it ("" for none).
+type CVKept struct {
+	ID       string
+	Added    bool
+	Replaced string
 }
 
 // CVIn is a résumé of the archive, to be one of a candidate's CVs. It comes
@@ -156,8 +168,9 @@ type CVIn struct {
 	// Over are the CVs the archive made for them that are older than this one
 	// in JobAdder, the oldest first, for one that came after they were brought
 	// in: it comes in front of them, and on a full profile the oldest goes to
-	// the Bin for it (none: it is left out).
-	Over []string
+	// the Bin for it (none: it is left out). Under are those newer there: it
+	// never comes in front of one.
+	Over, Under []string
 }
 
 // Answered is what the AI answered about a résumé's text before ("" and

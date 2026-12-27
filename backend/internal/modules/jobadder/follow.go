@@ -98,8 +98,10 @@ func (m *Module) MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID 
 // giveBack moves the notes and CVs that came from JobAdder for the duplicate
 // since the merge (bring_later.go) from the candidate kept to them. One that
 // is the kept one's too stays, and the next import gives the duplicate
-// theirs, as it does a CV that found no room. A CV that gave its place to one
-// stays in the Bin, to be restored from there.
+// theirs, as it does a CV that found no room. A CV of either's that went to the
+// Bin for one of the other's comes back where there is room now, and the kept
+// one's own that came since are read again: beside the duplicate's, one may
+// not have been their newest.
 func (s *Service) giveBack(ctx context.Context, tx pgx.Tx, q *store.Queries, dupID, keptID string, moved mergeMoved) error {
 	notes, err := q.JobadderNotesGivenSince(ctx, store.JobadderNotesGivenSinceParams{KeptID: keptID, People: moved.People, Since: moved.At})
 	if err != nil {
@@ -130,14 +132,33 @@ func (s *Service) giveBack(ctx context.Context, tx pgx.Tx, q *store.Queries, dup
 			again = append(again, f.ID)
 		}
 	}
+	tenant, err := q.ArchiveTenant(ctx)
+	if err != nil {
+		return err
+	}
 	if len(cvs) > 0 {
-		tenant, err := q.ArchiveTenant(ctx)
-		if err != nil {
-			return err
-		}
 		if err := s.deps.Documents.MoveCVs(ctx, tx, tenant, keptID, dupID, cvs); err != nil {
 			return err
 		}
+	}
+	made, err := q.JobadderCVsMadeSince(ctx, store.JobadderCVsMadeSinceParams{CandidateIds: []string{keptID, dupID}, Since: moved.At})
+	if err != nil {
+		return err
+	}
+	var replaced, kepts []string
+	for _, cv := range made {
+		if cv.Replaced != "" {
+			replaced = append(replaced, cv.Replaced)
+		}
+		if cv.CandidateID == keptID {
+			kepts = append(kepts, cv.ID)
+		}
+	}
+	if err := s.deps.Documents.RestoreReplaced(ctx, tx, replaced); err != nil {
+		return err
+	}
+	if err := s.deps.Documents.ReadAgain(ctx, tx, tenant, kepts); err != nil {
+		return err
 	}
 	if len(again) == 0 {
 		return nil

@@ -116,6 +116,102 @@ func TestACVForAMergedDuplicateLeavesTheOthersProfileAlone(t *testing.T) {
 	assert.Equal(t, before.CurrentTitle, getCandidate(t, a, owner, kept).CurrentTitle)
 }
 
+// readSaying has a CV read as saying that they are a title at a company since a
+// month.
+func (a *testApp) readSaying(t *testing.T, documentID, title, company, since string) {
+	t.Helper()
+	text := "Kuala Lumpur\n" + title + " | " + company + " | " + since + " - Present\nIFRS\n"
+	readNewCV(t, a, aiConnFor(t), documentID, text, cvProfile("Kuala Lumpur", cvJob(title, company, since+" - Present", since, true)))
+}
+
+// cvNamed is a candidate's CV by its file name.
+func cvNamed(t *testing.T, candidateID, name string) string {
+	t.Helper()
+	return adminText(t, `SELECT id FROM document WHERE candidate_id = $1 AND file_name = $2`, candidateID, name)
+}
+
+// A newer CV that came for a merged duplicate keeps none of the kept one's own
+// from their profile, though it is behind it among their CVs.
+func TestTheKeptOnesOwnCVCountsBesideOneForTheDuplicate(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	e := people(dana, arif)
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	kept := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+	a.mergeAway(owner, kept, a.bringIn(owner, archivePerson(t, tenant.ID, "2")).CandidateId)
+
+	resume(e, "1", "10", "Dana 2025.pdf", "Resume", "2025-03-01")
+	resume(e, "2", "20", "Arif 2025.pdf", "Resume", "2025-05-01")
+	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 2}, a.later(tenant.ID, e))
+	a.readSaying(t, cvNamed(t, kept, "Arif 2025.pdf"), "Driver", "Contoh Logistics", "2025-04")
+	a.readSaying(t, cvNamed(t, kept, "Dana 2025.pdf"), "Finance Manager", "XYZ Berhad", "2025-02")
+	assert.Equal(t, "Finance Manager", given(getCandidate(t, a, owner, kept).CurrentTitle))
+}
+
+// A CV of the kept one's own that came while an even newer one of the
+// duplicate's (theirs since before the merge) was in front of it is their
+// newest once the merge is undone, and counts then.
+func TestAnUndoneMergeReadsTheKeptOnesOwnCVAgain(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	e := people(dana, arif)
+	resume(e, "2", "20", "Arif 2025.pdf", "Resume", "2025-05-01")
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	kept := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+	id := a.mergeAway(owner, kept, a.bringIn(owner, archivePerson(t, tenant.ID, "2")).CandidateId)
+
+	resume(e, "1", "10", "Dana 2025.pdf", "Resume", "2025-03-01")
+	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
+	doc := cvNamed(t, kept, "Dana 2025.pdf")
+	a.readSaying(t, doc, "Finance Manager", "XYZ Berhad", "2025-02")
+	require.Empty(t, given(getCandidate(t, a, owner, kept).CurrentTitle), "not their newest yet")
+
+	a.undone(owner, id)
+	conn := aiConnFor(t)
+	answerAIJob(t, a, conn, claimAIJobFor(t, conn, doc), api.JobKindDocumentCvParsed, api.DocumentCvParsedJob{DocumentId: doc, ErrorMessage: nullable.NewNullNullable[string](),
+		Profile: nullable.NewNullableWithValue(cvProfile("Kuala Lumpur", cvJob("Finance Manager", "XYZ Berhad", "2025-02 - Present", "2025-02", true)))})
+	assert.Equal(t, "Finance Manager", given(getCandidate(t, a, owner, kept).CurrentTitle))
+}
+
+// A CV that went to the Bin on the one full profile, for one of the other's,
+// is theirs again once the merge is undone: the kept one's, and the
+// duplicate's.
+func TestAnUndoneMergeGivesBackTheCVsThatMadeRoom(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	e := people(dana, arif)
+	resume(e, "2", "20", "Arif 2016.pdf", "Resume", "2016-05-01")
+	resume(e, "1", "10", "Dana 2017.pdf", "Resume", "2017-05-01")
+	resume(e, "1", "11", "Dana 2018.pdf", "Resume", "2018-05-01")
+	resume(e, "1", "12", "Dana 2019.pdf", "Resume", "2019-05-01")
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	kept := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+	dup := a.bringIn(owner, archivePerson(t, tenant.ID, "2")).CandidateId
+	id := a.mergeAway(owner, kept, dup)
+
+	resume(e, "1", "13", "Dana 2024.pdf", "Resume", "2024-05-01")
+	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
+	assert.Equal(t, "Arif 2016.pdf", inBinNow(t, kept))
+	resume(e, "2", "21", "Arif 2025.pdf", "Resume", "2025-05-01")
+	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
+	assert.Equal(t, "Arif 2016.pdf, Dana 2017.pdf", inBinNow(t, kept))
+
+	a.undone(owner, id)
+	assert.Equal(t, "Dana 2017.pdf, Dana 2018.pdf, Dana 2019.pdf, Dana 2024.pdf", inUse(t, kept))
+	assert.Equal(t, "Arif 2016.pdf, Arif 2025.pdf", inUse(t, dup))
+	assert.Empty(t, a.binList(owner))
+	assert.Zero(t, a.later(tenant.ID, e))
+}
+
 // A merge made before 1.276.0 kept the records it moved alone, not when: its
 // undo takes what came since along too.
 func TestAnOlderMergeUndoneTakesLaterNotesAlong(t *testing.T) {

@@ -40,14 +40,10 @@ func (m *Module) NewestCVOf(ctx context.Context, tx pgx.Tx, candidateID string, 
 	return id, err
 }
 
-// NewestCV is the candidate's newest CV (not one the app made, not in the
-// bin): "" when they have none.
-func (m *Module) NewestCV(ctx context.Context, tx pgx.Tx, candidateID string) (string, error) {
-	id, err := store.New(tx).NewestCVID(ctx, candidateID)
-	if database.IsNoRows(err) {
-		return "", nil
-	}
-	return id, err
+// OwnCVs are the candidate's CVs, the newest first (none the app made, none
+// in the bin).
+func (m *Module) OwnCVs(ctx context.Context, tx pgx.Tx, candidateID string) ([]string, error) {
+	return store.New(tx).OwnCVIDs(ctx, candidateID)
 }
 
 // LeadsCV is a CV as Lead finder reads it.

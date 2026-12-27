@@ -163,3 +163,54 @@ func TestTheNewestCVFromJobAdderIsTheirNewestWhateverItsType(t *testing.T) {
 	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 3}, a.later(tenant.ID, e))
 	assert.Equal(t, "Dana June.pdf, Dana January.pdf, Dana 2023.pdf, Dana undated.pdf", cvsOf(t, a, owner, candidate))
 }
+
+// An older CV never comes in front of one that is newer in JobAdder, also
+// where those are dated the day they were brought in (before 1.262.0).
+func TestAnOlderCVFromJobAdderNeverPassesForTheirNewest(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	e, candidate := fourCVs(t, a, tenant.ID, owner)
+	for _, year := range []int{2017, 2018, 2019, 2020} { // as each was added then, on one day
+		was := adminText(t, `SELECT id FROM document WHERE candidate_id = $1 AND file_name = $2`, candidate, fmt.Sprintf("Dana %d.pdf", year))
+		is := adminText(t, `UPDATE document SET created_at = date_trunc('day', now()) - interval '2 days',
+			id = new_id_at('doc', date_trunc('day', now()) - interval '2 days' + $2 * interval '1 millisecond') WHERE id = $1 RETURNING id`, was, year)
+		adminText(t, `UPDATE jobadder_file SET document_id = $2 WHERE document_id = $1 RETURNING id`, was, is)
+	}
+
+	resume(e, "1", "15", "Dana 2018 again.pdf", "Resume", "2018-07-01")
+	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
+	assert.Equal(t, "Dana 2018 again.pdf, Dana 2018.pdf, Dana 2019.pdf, Dana 2020.pdf", inUse(t, candidate))
+	for _, by := range []string{"created_at DESC, id", "id"} { // what her page opens, and what search and the AI read
+		assert.Equal(t, "Dana 2020.pdf", adminText(t, `SELECT file_name FROM document WHERE candidate_id = $1 AND binned_at IS NULL ORDER BY `+by+` DESC LIMIT 1`, candidate))
+	}
+}
+
+// A profile is full with 8 files too, whatever they are: a newer CV takes the
+// place of the oldest one from JobAdder then as well.
+func TestANewerCVFromJobAdderFindsRoomAmongEightFiles(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	e := people(dana)
+	resume(e, "1", "10", "Dana 2017.pdf", "Resume", "2017-05-01")
+	resume(e, "1", "11", "Dana 2018.pdf", "Resume", "2018-05-01")
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	candidate := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+	for i := range 3 {
+		res := a.upload("/v1/candidates/"+candidate+"/documents", owner, "formatted", fmt.Sprintf("formatted %d.pdf", i), pdfWith(fmt.Sprintf("formatted %d", i)))
+		require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	}
+	for i := range 3 {
+		adminText(t, `INSERT INTO document (tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, created_by)
+			VALUES ($1, $2, 'reference', $3, 'application/pdf', 1, md5($3) || md5($3), 'k/' || $3, 'system') RETURNING id`, tenant.ID, candidate, fmt.Sprintf("reference %d.pdf", i))
+	}
+
+	resume(e, "1", "12", "Dana 2024.pdf", "Resume", "2024-05-01")
+	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
+	assert.Equal(t, "Dana 2017.pdf", inBinNow(t, candidate))
+	assert.Contains(t, inUse(t, candidate), "Dana 2024.pdf")
+}

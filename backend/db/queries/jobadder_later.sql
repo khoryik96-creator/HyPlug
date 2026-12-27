@@ -55,7 +55,8 @@ UPDATE jobadder_note_person SET live_at = clock_timestamp(),
 WHERE person_id = @person_id AND note_id = ANY(@note_ids::text[]) AND live_at IS NULL;
 
 -- name: SetJobadderResumePlaced :exec
-UPDATE jobadder_file SET placed_at = clock_timestamp(), document_id = sqlc.narg(document_id), made_document = @made_document WHERE id = @id;
+UPDATE jobadder_file SET placed_at = clock_timestamp(), document_id = sqlc.narg(document_id), made_document = @made_document,
+  replaced_document = sqlc.narg(replaced_document) WHERE id = @id;
 
 -- An undone merge (follow.go): what the records that went back to the
 -- duplicate had given to the candidate kept since the merge.
@@ -81,12 +82,21 @@ SELECT f.id, coalesce(f.document_id, '')::text AS document_id, (f.made_document 
 FROM jobadder_file f JOIN jobadder_person r ON r.id = f.person_id
 WHERE f.person_id = ANY(@people::text[]) AND f.placed_at > greatest(@since::timestamptz, r.brought_at);
 
+-- The CVs made since for either of the two, the last first: whose each is now,
+-- and the CV that went to the Bin for it.
+-- name: JobadderCVsMadeSince :many
+SELECT f.document_id::text AS id, p.candidate_id::text AS candidate_id, coalesce(f.replaced_document, '')::text AS replaced
+FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
+WHERE p.candidate_id = ANY(@candidate_ids::text[]) AND f.made_document AND f.document_id IS NOT NULL
+  AND f.placed_at > greatest(@since::timestamptz, p.brought_at)
+ORDER BY f.placed_at DESC;
+
 -- Not on them any more: the next import gives them theirs.
 -- name: ForgetJobadderNoteLive :exec
 UPDATE jobadder_note_person SET live_at = NULL, live_notes = '{}' WHERE person_id = @person_id AND note_id = @note_id;
 
 -- name: ForgetJobadderResumesPlaced :exec
-UPDATE jobadder_file SET placed_at = NULL, document_id = NULL, made_document = false WHERE id = ANY(@ids::text[]);
+UPDATE jobadder_file SET placed_at = NULL, document_id = NULL, made_document = false, replaced_document = NULL WHERE id = ANY(@ids::text[]);
 
 -- Whose CV one the archive made is, and when it was given (not with them, when
 -- they were brought in).

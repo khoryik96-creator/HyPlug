@@ -324,6 +324,12 @@ func TestPeopleBroughtInBeforeAreGivenOnlyWhatCameSince(t *testing.T) {
 	set(`UPDATE jobadder_note SET body = 'Called.', noted_at = '2026-04-30T01:00:00Z' WHERE id = $1`, before)
 	set(`UPDATE jobadder_note SET body = E'\nHer own words. ' WHERE id = $1`, undated)
 	set(`UPDATE jobadder_note SET body = 'About Arif.', noted_at = '2026-04-29T01:00:00Z' WHERE id = $1`, linked)
+	// Notes with a subject alone, or nothing, dated after the day they came: copied as of that day.
+	subject, empty := note("n6", "2026-05-05T00:00:00Z", brought), note("n7", "2026-05-06T00:00:00Z", brought)
+	set(`UPDATE jobadder_note SET subject = ' Follow-up call ', noted_at = '2026-06-20T01:00:00Z' WHERE id = $1`, subject)
+	set(`UPDATE jobadder_note SET body = ' ', noted_at = '2026-06-21T01:00:00Z' WHERE id = $1`, empty)
+	linkedSubject := note("n8", "2026-05-07T00:00:00Z", brought)
+	set(`UPDATE jobadder_note SET subject = 'Arif visited', noted_at = '2026-05-07T01:00:00Z' WHERE id = $1`, linkedSubject)
 	copied := func(candidateID, body, at string) (id string) {
 		id = insert(`INSERT INTO note (tenant_id, subject_type, subject_id, kind, body, author_id, author_name, imported_from, created_at)
 			VALUES ($1, 'candidate', $2, 'general', $3, 'system', 'System', 'jobadder', $4::timestamptz)`, tenant, candidateID, body, at)
@@ -333,6 +339,8 @@ func TestPeopleBroughtInBeforeAreGivenOnlyWhatCameSince(t *testing.T) {
 	}
 	copied(candidate, "From JobAdder\n\nCalled, and reworded since.", "2026-04-30T01:00:00Z")
 	copied(candidate, "From JobAdder\n\nHer own words.", "2026-06-01T00:00:00Z")
+	copied(candidate, "From JobAdder · Call · 20 Jun 2026\nFollow-up call", "2026-06-01T00:00:00Z")
+	copied(candidate, "From JobAdder · 21 Jun 2026", "2026-06-01T00:00:00Z")
 	// Someone else, whose copied note was deleted in HyPlug since: it does not come back.
 	other := insert(`INSERT INTO candidate (tenant_id, first_name, last_name, created_by) VALUES ($1, 'Arif', 'Rahman', 'system')`, tenant)
 	cleaned := person("3", other)
@@ -367,9 +375,9 @@ func TestPeopleBroughtInBeforeAreGivenOnlyWhatCameSince(t *testing.T) {
 		require.NoError(t, sqlDB.QueryRowContext(ctx, query).Scan(&s))
 		return s
 	}
-	assert.Equal(t, before+" "+brought+", "+undated+" "+brought+", "+deleted+" "+cleaned,
+	assert.Equal(t, strings.Join([]string{before + " " + brought, undated + " " + brought, deleted + " " + cleaned, subject + " " + brought, empty + " " + brought}, ", "),
 		text(`SELECT string_agg(note_id || ' ' || person_id, ', ' ORDER BY note_id) FROM jobadder_note_person WHERE live_at IS NOT NULL`))
-	assert.Equal(t, linked+", "+since, text(`SELECT string_agg(note_id, ', ' ORDER BY note_id) FROM jobadder_note_person WHERE live_at IS NULL AND person_id = '`+brought+`'`))
+	assert.Equal(t, strings.Join([]string{linked, linkedSubject, since}, ", "), text(`SELECT string_agg(note_id, ', ' ORDER BY note_id) FROM jobadder_note_person WHERE live_at IS NULL AND person_id = '`+brought+`'`))
 	assert.Equal(t, "cv "+document+", dropped "+theirs+", too many none", text(`SELECT string_agg(file_name || ' ' || coalesce(document_id, 'none'), ', ' ORDER BY file_name) FROM jobadder_file WHERE placed_at IS NOT NULL`))
 	assert.Equal(t, "cv", text(`SELECT string_agg(file_name, ', ') FROM jobadder_file WHERE made_document`), "only what the archive made gives its place to a newer one")
 }

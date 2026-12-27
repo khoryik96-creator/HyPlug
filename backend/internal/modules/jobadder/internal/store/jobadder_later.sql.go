@@ -26,12 +26,53 @@ func (q *Queries) ForgetJobadderNoteLive(ctx context.Context, arg ForgetJobadder
 }
 
 const forgetJobadderResumesPlaced = `-- name: ForgetJobadderResumesPlaced :exec
-UPDATE jobadder_file SET placed_at = NULL, document_id = NULL, made_document = false WHERE id = ANY($1::text[])
+UPDATE jobadder_file SET placed_at = NULL, document_id = NULL, made_document = false, replaced_document = NULL WHERE id = ANY($1::text[])
 `
 
 func (q *Queries) ForgetJobadderResumesPlaced(ctx context.Context, ids []string) error {
 	_, err := q.db.Exec(ctx, forgetJobadderResumesPlaced, ids)
 	return err
+}
+
+const jobadderCVsMadeSince = `-- name: JobadderCVsMadeSince :many
+SELECT f.document_id::text AS id, p.candidate_id::text AS candidate_id, coalesce(f.replaced_document, '')::text AS replaced
+FROM jobadder_file f JOIN jobadder_person p ON p.id = f.person_id
+WHERE p.candidate_id = ANY($1::text[]) AND f.made_document AND f.document_id IS NOT NULL
+  AND f.placed_at > greatest($2::timestamptz, p.brought_at)
+ORDER BY f.placed_at DESC
+`
+
+type JobadderCVsMadeSinceParams struct {
+	CandidateIds []string
+	Since        time.Time
+}
+
+type JobadderCVsMadeSinceRow struct {
+	ID          string
+	CandidateID string
+	Replaced    string
+}
+
+// The CVs made since for either of the two, the last first: whose each is now,
+// and the CV that went to the Bin for it.
+func (q *Queries) JobadderCVsMadeSince(ctx context.Context, arg JobadderCVsMadeSinceParams) ([]JobadderCVsMadeSinceRow, error) {
+	rows, err := q.db.Query(ctx, jobadderCVsMadeSince, arg.CandidateIds, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderCVsMadeSinceRow
+	for rows.Next() {
+		var i JobadderCVsMadeSinceRow
+		if err := rows.Scan(&i.ID, &i.CandidateID, &i.Replaced); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const jobadderCandidatesWithMore = `-- name: JobadderCandidatesWithMore :many
@@ -435,16 +476,23 @@ func (q *Queries) SetJobadderNotesLive(ctx context.Context, arg SetJobadderNotes
 }
 
 const setJobadderResumePlaced = `-- name: SetJobadderResumePlaced :exec
-UPDATE jobadder_file SET placed_at = clock_timestamp(), document_id = $1, made_document = $2 WHERE id = $3
+UPDATE jobadder_file SET placed_at = clock_timestamp(), document_id = $1, made_document = $2,
+  replaced_document = $3 WHERE id = $4
 `
 
 type SetJobadderResumePlacedParams struct {
-	DocumentID   *string
-	MadeDocument bool
-	ID           string
+	DocumentID       *string
+	MadeDocument     bool
+	ReplacedDocument *string
+	ID               string
 }
 
 func (q *Queries) SetJobadderResumePlaced(ctx context.Context, arg SetJobadderResumePlacedParams) error {
-	_, err := q.db.Exec(ctx, setJobadderResumePlaced, arg.DocumentID, arg.MadeDocument, arg.ID)
+	_, err := q.db.Exec(ctx, setJobadderResumePlaced,
+		arg.DocumentID,
+		arg.MadeDocument,
+		arg.ReplacedDocument,
+		arg.ID,
+	)
 	return err
 }

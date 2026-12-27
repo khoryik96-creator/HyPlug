@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/bin"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/candidates"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/companies"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/contacts"
@@ -75,32 +76,47 @@ func (j jobadderCandidates) MergedIn(ctx context.Context, tx pgx.Tx, candidateID
 	return j.c.MovedInto(ctx, tx, candidateID, "jobadder")
 }
 
-type jobadderDocuments struct{ d *documents.Module }
+type jobadderDocuments struct {
+	d   *documents.Module
+	bin *bin.Module
+}
 
 // AddCV keeps a file as one of the candidate's CVs (its document id); one
 // the profile has no room for, of a kind HyPlug does not take, too large to
 // upload, or with a virus in it stays on the archive page (""). It came
-// with an import: no paid AI reads it (documents.AddImported). added is
-// false when they had that very file already.
-func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, cv jobadder.CVIn) (string, bool, func(), error) {
+// with an import: no paid AI reads it (documents.AddImported).
+func (j jobadderDocuments) AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, cv jobadder.CVIn) (jobadder.CVKept, func(), error) {
 	if int64(len(cv.Data)) > j.d.MaxUploadBytes() {
-		return "", false, nil, nil
+		return jobadder.CVKept{}, nil, nil
 	}
-	id, added, undo, err := j.d.AddImported(ctx, tx, tenantID, candidateID, "original", cv.FileName, cv.Data,
+	added, undo, err := j.d.AddImported(ctx, tx, tenantID, candidateID, "original", cv.FileName, cv.Data,
 		documents.Imported{TextSHA256: cv.Known.TextSHA256, Answers: cv.Known.Answers, Waited: cv.Waited,
-			Place: &documents.Place{At: cv.Dated, Behind: cv.Behind}, Over: cv.Over})
+			Place: &documents.Place{At: cv.Dated, Behind: cv.Behind}, Over: cv.Over, Under: cv.Under})
 	var e *apperr.Error
 	if errors.As(err, &e) {
 		switch e.Code {
 		case api.ErrorCodeDOCUMENTLIMIT, api.ErrorCodeFILELIMIT, api.ErrorCodeUNSUPPORTEDMEDIATYPE, api.ErrorCodeFILEINFECTED:
-			return "", false, undo, nil
+			return jobadder.CVKept{}, undo, nil
 		default: // any other refusal stops the bring-in
 		}
 	}
 	if err != nil {
-		return "", false, undo, err
+		return jobadder.CVKept{}, undo, err
 	}
-	return id, added, undo, nil
+	return jobadder.CVKept{ID: added.ID, Added: added.New, Replaced: added.Replaced}, undo, nil
+}
+
+func (j jobadderDocuments) ReadAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
+	return j.d.ReadAgain(ctx, tx, tenantID, ids)
+}
+
+func (j jobadderDocuments) RestoreReplaced(ctx context.Context, tx pgx.Tx, ids []string) error {
+	for _, id := range ids {
+		if _, err := j.bin.RestoreReplaced(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (j jobadderDocuments) MoveCVs(ctx context.Context, tx pgx.Tx, tenantID, fromID, toID string, ids []string) error {

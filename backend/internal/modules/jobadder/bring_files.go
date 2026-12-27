@@ -102,7 +102,8 @@ func given(ctx context.Context, tx pgx.Tx, tenantID string, records []*record) e
 				}
 			}
 			for _, id := range r.offered {
-				if err := q.SetJobadderResumePlaced(ctx, store.SetJobadderResumePlacedParams{ID: id, DocumentID: opt(r.docs[id]), MadeDocument: r.made[id]}); err != nil {
+				if err := q.SetJobadderResumePlaced(ctx, store.SetJobadderResumePlacedParams{ID: id,
+					DocumentID: opt(r.kept[id].ID), MadeDocument: r.kept[id].Added, ReplacedDocument: opt(r.kept[id].Replaced)}); err != nil {
 					return err
 				}
 			}
@@ -114,13 +115,13 @@ func given(ctx context.Context, tx pgx.Tx, tenantID string, records []*record) e
 // cvsHow is how bringFiles gives someone their résumés.
 type cvsHow struct {
 	waited bool // CVIn's
-	// later: they are in HyPlug already (bring_later.go), and over are the
+	// later: they are in HyPlug already (bring_later.go), and made are the
 	// CVs the archive made for them (CVIn's). A file gone from the file
 	// store is then passed over: it would keep the others from them for good.
 	// They come by their dates alone, also those of no type in JobAdder: one
 	// newer than all of theirs is their newest, whatever came with it.
 	later bool
-	over  []madeCV
+	made  []madeCV
 	dry   bool // counts what would come (its files are not in the file store)
 }
 
@@ -130,27 +131,28 @@ type madeCV struct {
 	at *time.Time
 }
 
-// older are those of them that are older in JobAdder than one dated at, the
-// oldest first (those of no date before all): none when it has no date to
-// tell by.
-func older(cvs []madeCV, at *time.Time) []string {
+// byAge are those of them that are older in JobAdder than one dated at, the
+// oldest first (those of no date before all), and those newer: none when it
+// has no date to tell by.
+func byAge(cvs []madeCV, at *time.Time) (older, newer []string) {
 	if at == nil {
-		return nil
+		return nil, nil
 	}
-	first := time.Time{}
 	when := func(c madeCV) time.Time {
 		if c.at == nil {
-			return first
+			return time.Time{}
 		}
 		return *c.at
 	}
-	before := slices.DeleteFunc(slices.Clone(cvs), func(c madeCV) bool { return !when(c).Before(*at) })
-	slices.SortStableFunc(before, func(a, b madeCV) int { return when(a).Compare(when(b)) })
-	var ids []string
-	for _, c := range before {
-		ids = append(ids, c.id)
+	for _, c := range slices.SortedStableFunc(slices.Values(cvs), func(a, b madeCV) int { return when(a).Compare(when(b)) }) {
+		switch when(c).Compare(*at) {
+		case -1:
+			older = append(older, c.id)
+		case 1:
+			newer = append(newer, c.id)
+		}
 	}
-	return ids
+	return older, newer
 }
 
 // byDate puts some files (their places in listed, NewestFirst) in the order of
@@ -188,7 +190,7 @@ func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 	var own []ownFile
 	var listed []ResumeFile
 	for _, r := range records {
-		r.docs, r.made = map[string]string{}, map[string]bool{}
+		r.kept = map[string]CVKept{}
 		for _, f := range r.files {
 			if f.NoteID != nil {
 				continue // a note's: stays with the note, on the archive page
@@ -223,29 +225,30 @@ func (s *Service) bringFiles(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		}
 		r.offered = append(r.offered, f.ID)
 		dated := FileDate(listed[i].Meta)
-		cv := CVIn{FileName: f.FileName, Data: data, Dated: dated, Behind: behind, Waited: how.waited, Over: older(how.over, dated)}
+		over, under := byAge(how.made, dated)
+		cv := CVIn{FileName: f.FileName, Data: data, Dated: dated, Behind: behind, Waited: how.waited, Over: over, Under: under}
 		if f.ID == r.answered.FileID {
 			cv.Known = Answered{TextSHA256: r.answered.TextSha256, Answers: r.answered.AiAnswers}
 		}
-		doc, added, u, err := s.deps.Documents.AddCV(ctx, tx, p.TenantID, candidateID, cv)
+		kept, u, err := s.deps.Documents.AddCV(ctx, tx, p.TenantID, candidateID, cv)
 		if u != nil {
 			*undo = append(*undo, u)
 		}
 		if err != nil {
 			return err
 		}
-		if doc == "" {
+		if kept.ID == "" {
 			r.resumesLeft++
 			continue
 		}
-		r.filesLeft, r.docs[f.ID] = r.filesLeft-1, doc
-		if added { // one they had already (the same file twice, or someone uploaded it) stays where it is
-			behind, r.made[f.ID] = doc, true
+		r.filesLeft, r.kept[f.ID] = r.filesLeft-1, kept
+		if kept.Added { // one they had already (the same file twice, or someone uploaded it) stays where it is
+			behind = kept.ID
 			r.filesAdded++
 		}
 		if f.ID == r.answered.FileID {
 			if err := database.AsSystem(ctx, tx, p.TenantID, func() error {
-				return store.New(tx).SetJobadderCvDocument(ctx, store.SetJobadderCvDocumentParams{PersonID: r.ID, FileID: f.ID, DocumentID: &doc})
+				return store.New(tx).SetJobadderCvDocument(ctx, store.SetJobadderCvDocumentParams{PersonID: r.ID, FileID: f.ID, DocumentID: &kept.ID})
 			}); err != nil {
 				return err
 			}

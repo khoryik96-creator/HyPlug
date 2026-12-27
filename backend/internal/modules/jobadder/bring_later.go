@@ -120,7 +120,7 @@ func (im *importer) give(ctx context.Context, tx pgx.Tx, candidateID string, und
 	if !there {
 		return LaterCounts{InBin: 1}, nil
 	}
-	records, over, err := laterOf(ctx, store.New(tx), candidateID)
+	records, made, err := laterOf(ctx, store.New(tx), candidateID)
 	if err != nil {
 		return did, err
 	}
@@ -131,7 +131,7 @@ func (im *importer) give(ctx context.Context, tx pgx.Tx, candidateID string, und
 	if err := im.s.bringNotes(ctx, tx, by, candidateID, records); err != nil {
 		return did, err
 	}
-	if err := im.s.bringFiles(ctx, tx, im.who, candidateID, records, cvsHow{later: true, over: over, dry: im.dry != nil}, undo); err != nil {
+	if err := im.s.bringFiles(ctx, tx, im.who, candidateID, records, cvsHow{later: true, made: made, dry: im.dry != nil}, undo); err != nil {
 		return did, err
 	}
 	if err := given(ctx, tx, im.who.TenantID, records); err != nil {
@@ -180,7 +180,7 @@ func (im *importer) broughtBy(ctx context.Context, tx pgx.Tx, records []*record)
 
 // laterOf are a candidate's JobAdder records, held, each with only what came
 // since, and the CVs the archive made for them already.
-func laterOf(ctx context.Context, q *store.Queries, candidateID string) (records []*record, over []madeCV, err error) {
+func laterOf(ctx context.Context, q *store.Queries, candidateID string) (records []*record, made []madeCV, err error) {
 	people, err := q.LockJobadderPeopleOfCandidate(ctx, candidateID)
 	if err != nil {
 		return nil, nil, err
@@ -203,13 +203,13 @@ func laterOf(ctx context.Context, q *store.Queries, candidateID string) (records
 		}
 		records = append(records, r)
 	}
-	made, err := q.JobadderDocumentsOfCandidate(ctx, candidateID)
-	for _, d := range made {
+	docs, err := q.JobadderDocumentsOfCandidate(ctx, candidateID)
+	for _, d := range docs {
 		cv := madeCV{id: d.ID}
 		if d.Meta != nil {
 			cv.at = FileDate(json.RawMessage(*d.Meta))
 		}
-		over = append(over, cv)
+		made = append(made, cv)
 	}
-	return records, over, err
+	return records, made, err
 }

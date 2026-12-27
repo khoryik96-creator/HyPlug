@@ -30,11 +30,11 @@ func (a Accepted) Fields() []string {
 }
 
 // nameCorrected keeps a skipped name of the résumé read as a correction of
-// its reading, when that résumé became one of the candidate's CVs (docs, by
+// its reading, when that résumé became one of the candidate's CVs (kept, by
 // archive file). The reading is the archive's (as the system: the bringer
 // may not read CVs' readings).
-func (s *Service) nameCorrected(ctx context.Context, tx pgx.Tx, p authz.Principal, personID, candidateID string, docs map[string]string) error {
-	if s.deps.Reader == nil || len(docs) == 0 {
+func (s *Service) nameCorrected(ctx context.Context, tx pgx.Tx, p authz.Principal, personID, candidateID string, kept map[string]CVKept) error {
+	if s.deps.Reader == nil || len(kept) == 0 {
 		return nil
 	}
 	var skipped store.SkippedJobadderCvNameRow
@@ -50,9 +50,9 @@ func (s *Service) nameCorrected(ctx context.Context, tx pgx.Tx, p authz.Principa
 	}); err != nil || !found {
 		return err
 	}
-	doc, ok := docs[skipped.FileID]
+	cv, ok := kept[skipped.FileID]
 	if !ok || skipped.DecidedBy == nil || skipped.Reader == nil {
 		return nil
 	}
-	return s.deps.Reader.NameCorrected(ctx, tx, doc, candidateID, *skipped.Reader, *skipped.DecidedBy)
+	return s.deps.Reader.NameCorrected(ctx, tx, cv.ID, candidateID, *skipped.Reader, *skipped.DecidedBy)
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
 
@@ -142,24 +143,38 @@ func (m *Module) MoveCVs(ctx context.Context, tx pgx.Tx, tenantID, fromID, toID 
 		if err != nil {
 			return err
 		}
-		for _, id := range moved {
-			row, err := q.GetDocument(ctx, id)
-			if err != nil {
-				return err
-			}
-			if row.BinnedAt != nil || !hasText(row.ExtractedText) {
-				continue
-			}
-			if active, err := jobqueue.Active(ctx, tx, readingKinds, "documentId", id); err != nil {
-				return err
-			} else if active {
-				continue // read for whose it is when that ends
-			}
-			row.ReadFree = true
-			if err := m.service.queueParse(ctx, tx, tenantID, row, jobqueue.RankNormal); err != nil {
-				return err
-			}
-		}
-		return nil
+		return m.service.readAgain(ctx, tx, tenantID, moved)
 	})
+}
+
+// ReadAgain has some CVs read already read again (nothing paid), in the
+// caller's transaction: what they say of whose they are may count now, and did
+// not before.
+func (m *Module) ReadAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
+	return m.service.readAgain(ctx, tx, tenantID, ids)
+}
+
+func (s *Service) readAgain(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
+	for _, id := range ids {
+		row, err := store.New(tx).GetDocument(ctx, id)
+		if database.IsNoRows(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if row.BinnedAt != nil || !hasText(row.ExtractedText) {
+			continue
+		}
+		if active, err := jobqueue.Active(ctx, tx, readingKinds, "documentId", id); err != nil {
+			return err
+		} else if active {
+			continue // it ends for whose it is then
+		}
+		row.ReadFree = true
+		if err := s.queueParse(ctx, tx, tenantID, row, jobqueue.RankNormal); err != nil {
+			return err
+		}
+	}
+	return nil
 }
