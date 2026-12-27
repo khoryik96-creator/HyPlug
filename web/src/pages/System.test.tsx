@@ -23,7 +23,7 @@ const status = (over: Partial<Schemas["SystemStatus"]> = {}): Schemas["SystemSta
   ...over,
 });
 
-const running = (name: "worker" | "ai-worker", version = "1.52.0", instance = `${name}-host/1`): Schemas["ServerProcess"] => ({
+const running = (name: Schemas["ServerProcess"]["name"], version = "1.52.0", instance = `${name}-host/1`): Schemas["ServerProcess"] => ({
   name, instance, state: "running", version, startedAt: "2026-11-26T08:00:00Z", seenAt: new Date().toISOString(),
 });
 const noSpeech: Schemas["SpeechSpeed"] = {
@@ -61,6 +61,22 @@ describe("System › server checks", () => {
     expect(panel.textContent).toContain("Runs 1.51.0, the rest of HyPlug 1.52.0: restart it after the update.");
     expect(panel.textContent).toContain("Files cannot be saved or opened: cannot write: permission denied");
     expect(screen.getByText(/The AI worker still runs version 1\.51\.0/, { selector: "li" })).toBeTruthy();
+  });
+
+  // 1.290.0: on a server the recorded calls are read by a program of their own.
+  it("shows the reader of recorded calls once it runs, and what waits when it stopped", async () => {
+    const reader = running("speech", "1.52.0", "speech-host");
+    vi.spyOn(api, "GET").mockResolvedValue(ok(status({ heldEveryCompany: true, server: server({ processes: [running("worker"), running("ai-worker"), reader] }) })));
+    renderWithClient(<System />);
+    const row = async () => (await screen.findByRole("cell", { name: "Recorded calls reader" })).closest("tr")?.textContent;
+    expect(await row()).toContain("RunningVersion 1.52.0");
+    expect(screen.getByRole("region", { name: "Server checks" }).textContent).toContain("All is well.");
+    cleanup();
+    vi.spyOn(api, "GET").mockResolvedValue(ok(status({
+      heldEveryCompany: true, server: server({ processes: [running("worker"), running("ai-worker"), { ...reader, state: "stopped" }] }),
+    })));
+    renderWithClient(<System />);
+    expect(await row()).toContain("recorded calls turn into words much later. If it was removed for good, forget it.");
   });
 
   // From the review of 1.62.0: each replica shows on its own, a restarted one

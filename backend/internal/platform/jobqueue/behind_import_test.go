@@ -105,6 +105,8 @@ func TestWhatTheQueueCostsDoesNotGrowWithWhatWaits(t *testing.T) {
 		"a slot no import's job goes to":      `SELECT id FROM job_claim_except_kinds('ai', 'w', 60, ARRAY['dictation.transcribe'], 7::smallint)`,
 		"the slot that takes an import's":     `SELECT id FROM job_claim_except_kinds('ai', 'w', 60, ARRAY['dictation.transcribe'], 9::smallint)`,
 		"a speech slot":                       `SELECT id FROM job_claim_kinds('ai', 'w', 60, ARRAY['dictation.transcribe', 'dictation.whisper'])`,
+		"a speech slot with no reader about":  `SELECT id FROM job_claim_waiting('ai', 'w', 60, ARRAY['dictation.transcribe'], 45)`,
+		"what a stopped worker held":          `SELECT job_release_worker('ai', 'gone')`,
 		"ending jobs whose worker died":       `SELECT job_end_expired('ai', NULL)`,
 		"the link of the piece being read":    fmt.Sprintf(`SELECT job_file_link_live('%s', '%s')`, link("piece"), sig("a")),
 		"a spent link":                        fmt.Sprintf(`SELECT job_file_link_live('%s', '%s')`, link("other"), sig("b")),

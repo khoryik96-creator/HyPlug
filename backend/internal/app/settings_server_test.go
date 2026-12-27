@@ -79,6 +79,20 @@ func TestTheAgencyRunningTheServerSeesItsChecks(t *testing.T) {
 	require.Len(t, about, 1)
 	assert.Contains(t, about[0], "The AI worker has not checked in since")
 
+	// The reader of recorded calls has a line of its own once it has reported
+	// (on a laptop there is none: the AI worker reads them).
+	require.Len(t, sc.Processes, 2)
+	require.NoError(t, heartbeat.Beat(ctx, testutil.Current.App, heartbeat.Speech, "speech-host", buildinfo.Version(), time.Now()))
+	sc = status(owner).Server.MustGet()
+	require.Len(t, sc.Processes, 3)
+	assert.Equal(t, api.ServerProcessNameSpeech, sc.Processes[2].Name)
+	assert.Equal(t, api.ServerProcessStateRunning, sc.Processes[2].State)
+	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE server_process SET seen_at = now() - interval '5 minutes' WHERE name = 'speech'`)
+	require.NoError(t, err)
+	sc = status(owner).Server.MustGet()
+	assert.Equal(t, api.ServerProcessStateStopped, sc.Processes[2].State)
+	require.Len(t, problemsAbout(sc.Problems, "reader of recorded calls"), 1)
+
 	// Another company's owner sees none of it.
 	assert.True(t, status(other.Users[api.RoleOwner].Token).Server.IsNull())
 }

@@ -129,7 +129,10 @@ def test_only_dictation_slots_keep_a_stopping_worker() -> None:
     config = load_config({**DB, "HP_AI_CONCURRENCY": "2", "HP_AI_DICTATION_READERS": "2"})
     stop = threading.Event()
     none: Any = None
-    queue: Any = lambda url, wid: Q()
+
+    def queue(_url: str, _worker_id: str) -> Any:
+        return Q()
+
     queues, general = worker.general_slots(config, none, stop, queue)
     dictation = dictation_slots.dictation_slots(config, none, stop, worker.run_slot, queue)
     assert len(queues) == len(general) == 3, "two general slots and the meaning one"

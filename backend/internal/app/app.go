@@ -74,7 +74,10 @@ func newMailSender(c config.SMTP) mail.Sender {
 // people wait for), 47 with as many speech readers as a server can ask for
 // (HP_AI_DICTATION_READERS=8: a slot each, and as many for Whisper); one of
 // its own to each Outlook send or sync (5 slots); 3 to the backup or a
-// command: 87 at most.
+// command: 87 at most. Where recorded calls are read in a container of their
+// own (HP_AI_SPEECH=apart) the AI worker has only Whisper's slots, 31 at
+// most, and the reader one for each of its children, 9 at most, twice that
+// while an update has two of them: 89.
 const minConnections = 16
 
 // NewDeps connects to the database and refuses to continue if it is unsafe or

@@ -20284,7 +20284,7 @@ export interface components {
         };
         ServerProcess: {
             /** @enum {string} */
-            name: "worker" | "ai-worker";
+            name: "worker" | "ai-worker" | "speech";
             /** @description Which one: its host and process id ("" for one of before 1.63.0); null for never_seen. */
             instance: string | null;
             /**
@@ -38108,7 +38108,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    name: "worker" | "ai-worker";
+                    name: "worker" | "ai-worker" | "speech";
                     /** @description As the server checks list it. */
                     instance: string;
                 };

@@ -56,7 +56,7 @@ func runRepairFiles(ctx context.Context, args []string) error {
 		fmt.Println("could not tell whether the API and workers are running (" + err.Error() + "): stop them first")
 	case running > 0 && *apply && !*force:
 		return fmt.Errorf("the API or a worker is running (%d database connections): stop them first "+
-			"(docker compose ... stop api worker ai-worker), then run hp repair-files -apply again", running)
+			"(docker compose ... stop api worker ai-worker, and speech where it runs), then run hp repair-files -apply again", running)
 	case running > 0:
 		fmt.Printf("the API or a worker is running (%d database connections): stop them before -apply\n", running)
 	}

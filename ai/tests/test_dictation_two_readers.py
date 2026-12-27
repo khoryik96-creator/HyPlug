@@ -311,17 +311,18 @@ def test_the_worker_gives_each_reader_its_own_slots() -> None:
         names.append(worker_id)
         return object()
 
+    none: Any = None
     made = functools.partial(
-        dictation_slots.dictation_slots, config, None, threading.Event(), worker.run_slot
-    )  # type: ignore[arg-type]
-    slots = made(queue, ready=ready, fast=fast)
+        dictation_slots.dictation_slots, config, none, threading.Event(), worker.run_slot, queue
+    )
+    slots = made(ready=ready, fast=fast)
     got = [(s._kwargs["only"], s._kwargs["ready"]) for _q, s in slots]  # type: ignore[attr-defined]
     assert got == [((JobKind.dictation_transcribe,), fast)] * 2 + [(WHISPER_KINDS, ready)] * 2, (
         "English goes on while Whisper reads Malay for a minute, and while its check runs"
     )
     assert len(set(names)) == 4
     # Without the fast reader Whisper's slots take both, jobs handed over before included.
-    slots = made(queue, ready=ready)
+    slots = made(ready=ready)
     assert [(s._kwargs["only"], s._kwargs["ready"]) for _q, s in slots] == [(DICTATION_KINDS, ready)] * 2  # type: ignore[attr-defined]
 
 

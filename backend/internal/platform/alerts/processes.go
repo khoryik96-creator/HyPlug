@@ -29,19 +29,23 @@ type ProcessState struct {
 }
 
 // processNames are the processes checked, in the order shown.
-var processNames = []string{heartbeat.Worker, heartbeat.AIWorker}
+var processNames = []string{heartbeat.Worker, heartbeat.AIWorker, heartbeat.Speech}
 
 // ProcessName is how a process is called in messages.
 func ProcessName(name string) string {
-	if name == heartbeat.AIWorker {
+	switch name {
+	case heartbeat.AIWorker:
 		return "The AI worker"
+	case heartbeat.Speech:
+		return "The reader of recorded calls"
 	}
 	return "The background worker"
 }
 
 // Processes returns how each instance of each background process is,
 // against c.Version: every kind's instances, oldest started first, or the
-// kind once (never seen) when none reported.
+// kind once (never seen) when none reported. The reader of recorded calls is
+// left out until it has: on a laptop the AI worker reads them.
 func (c Checks) Processes(ctx context.Context) ([]ProcessState, error) {
 	now := time.Now
 	if c.Now != nil {
@@ -55,6 +59,9 @@ func (c Checks) Processes(ctx context.Context) ([]ProcessState, error) {
 	for _, name := range processNames {
 		instances := seen[name]
 		if len(instances) == 0 {
+			if name == heartbeat.Speech {
+				continue
+			}
 			out = append(out, ProcessState{Process: heartbeat.Process{Name: name}, State: NeverSeen})
 			continue
 		}
