@@ -66,6 +66,7 @@ describe("the CV beside the list", () => {
     fireEvent.click(bar().getByRole("button", { name: "Show its text" }));
     expect(await screen.findByText("the CV of cand_1")).toBeTruthy();
     expect(bar().queryByRole("button", { name: "Bigger" }), "no zoom for its text").toBeNull();
+    expect(screen.getByRole("document", { name: "Text of the CV of Dana Lim" }).tabIndex, "the keyboard can scroll it").toBe(0);
     fireEvent.click(bar().getByRole("button", { name: "Show the CV as it looks" }));
     expect(await pages("Dana Lim")).toBeTruthy();
   });

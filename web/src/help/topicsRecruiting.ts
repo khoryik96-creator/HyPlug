@@ -3,6 +3,7 @@
 // docs/features.md; keep them short and in the words the screens use.
 import type { HelpTopic } from "./help";
 import { CALL_AGAIN_HELP } from "./topicsCallAgain";
+import { CV_LIST_HELP } from "./topicsCvList";
 import { CALL_HELP } from "./topicsCalls";
 import { CLIENT_LINK_HELP } from "./topicsClientLink";
 import { PROFILE_HELP } from "./topicsProfile";
@@ -87,7 +88,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
     id: "search",
     title: "Search for candidates",
     summary: "Quick search, boolean search, the advanced filters and AI search.",
-    words: "find look up boolean and or not near filters advanced ai search jd shortlist full resume phone email name keyword",
+    words: "find look up boolean and or not near filters advanced ai search jd shortlist full resume read cvs cv beside list table view preview pdf phone email name keyword",
     needs: ["candidates:read"],
     links: [{ label: "Candidates", href: "#/candidates" }, { label: "AI search", href: "#/candidates/ai-search" }],
     sections: [
@@ -113,9 +114,9 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "The funnel opens Filters: status, work authorization, nationality, where they live, source, industry, IT skills, certifications, tags, notice period, expected salary and when they were last updated.",
           "Owner, in the search bar, shows only the candidates of the people you tick: Me, one or more teammates, No owner, or Former teammates (who have left but still own candidates). It is kept in the address and works with every filter.",
           "Each result says whether the words were found in the CV or the profile, and opening a candidate marks the words in their CV.",
-          "\"Full resume\" reads the results without leaving the list: the CV on the right, Prev and Next (or the arrow keys).",
         ],
       },
+      CV_LIST_HELP,
       {
         heading: "AI search",
         needs: ["matching:create"],

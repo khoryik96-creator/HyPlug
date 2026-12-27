@@ -148,7 +148,7 @@ select.cvs-file:hover { background-color: var(--soft); }
 .cvs-paper > :is(.cv-pages, .cvs-picture, .cvs-text, .cvs-theirs, .cvs-blank, .cvs-says) { flex: 1; min-height: 0; box-sizing: border-box; }
 .cvs:is(.stacked, .turns) .cvs-paper > :is(.cv-pages, .cvs-picture, .cvs-text) { min-height: 20rem; max-height: 80vh; }
 .cvs-paper > .marking { flex: none; margin: 0; padding: 6px 14px; border-width: 0 0 1px; border-radius: 0; }
-.cvs-picture, .cvs-text { overflow: auto; padding: 22px 14px; }
+.cvs-picture, .cvs-text { overflow: auto; padding: 22px 14px; outline-offset: -3px; }
 .cvs-picture img { display: block; max-width: min(100%, 900px); margin: 0 auto; box-shadow: 0 12px 30px rgba(29, 21, 48, 0.12); }
 .cvs-text { background: #fff; padding: 14px 18px; }
 .cvs-text pre.extracted { max-height: none; overflow: visible; margin: 0; padding: 0; background: none; font: 0.95rem/1.55 Calibri, Carlito, Arial, sans-serif; color: #1f2937; }

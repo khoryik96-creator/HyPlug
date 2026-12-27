@@ -81,7 +81,7 @@ function More({ canMerge, canAiSearch, onExport }: { canMerge: boolean; canAiSea
   const { go, busy, error } = useExport((format) => onExport?.(format) ?? Promise.resolve());
   return (
     <>
-      <Menu className="cvs-dots" ariaLabel="More for this list" label={<MoreIcon />}>
+      <Menu className="cvs-dots" ariaLabel={canAiSearch ? "AI search and more" : "More for this list"} label={<MoreIcon />}>
         {(close) => (
           <>
             {canAiSearch && <a href="#/candidates/ai-search" onClick={close}>✦ AI search</a>}

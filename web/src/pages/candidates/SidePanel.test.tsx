@@ -59,7 +59,7 @@ describe("beside the CV", () => {
     expect(open.getByRole("button", { name: "Delete note" })).toBeTruthy();
     const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...mine, body: "Older note, corrected", version: 2 }));
     fireEvent.click(open.getByRole("button", { name: "Edit" }));
-    fireEvent.change(open.getByLabelText("Note"), { target: { value: "Older note, corrected" } });
+    fireEvent.change(open.getByRole("textbox", { name: "Note" }), { target: { value: "Older note, corrected" } });
     fireEvent.click(open.getByRole("button", { name: "Save" }));
     await waitFor(() => { expect(patch).toHaveBeenCalled(); });
     expect(sentBody(patch)).toMatchObject({ body: "Older note, corrected" });
@@ -79,7 +79,7 @@ describe("beside the CV", () => {
 
   it("Jobs: those they are on, how long in the stage and the next interview, then those that are over", async () => {
     const next = new Date(Date.now() + 2 * 86_400_000).toISOString();
-    serve({ people: [dana], jobs: [job(1), job(2, { stage: "rejected", reason: "salary_mismatch", stageChangedAt: "2026-10-05T12:00:00Z" }), job(3, { jobStatus: "filled", stageChangedAt: "2026-09-05T12:00:00Z" })],
+    serve({ people: [dana], jobs: [job(1), job(2, { stage: "rejected", reason: "salary_mismatch", stageChangedAt: "2026-10-05T12:00:00Z" }), job(3, { jobStatus: "filled", stageChangedAt: "2026-08-05T12:00:00Z" })],
       get: (path) => (path === "/v1/applications/{applicationId}/interviews" ? { items: [{ id: "int_1", startsAt: next, status: "scheduled" }] } : undefined) });
     openCvs();
     await screen.findByText("the CV of cand_1");
@@ -87,7 +87,7 @@ describe("beside the CV", () => {
     press("Jobs");
     expect(about().getByRole("link", { name: /^Job 1/ }).textContent).toContain("In this stage for 3 days");
     const over = about().getByText("Earlier").closest("section") as HTMLElement;
-    expect([...over.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["Job 2Contoh BerhadRejected (salary does not match), 5 Oct 2026", "Job 3Contoh BerhadJob filled, 5 Sep 2026"]);
+    expect([...over.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["Job 2Contoh BerhadRejected (salary does not match), 5 Oct 2026", "Job 3Contoh BerhadJob filled, 5 Aug 2026"]);
     expect(about().getByRole("link", { name: "Move them on, on their profile" }).getAttribute("href")).toBe("#/candidates/cand_1?tab=jobs");
   });
 

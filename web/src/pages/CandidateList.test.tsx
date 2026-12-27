@@ -93,7 +93,7 @@ describe("candidate list", () => {
     expect(screen.queryByRole("button", { name: /^Owner:/ }), "the owner is in Filters' panel (1.198.0)").toBeNull();
     expect(screen.queryByRole("heading", { name: "Candidates" })?.className, "no title on show").toContain("visually-hidden");
     const tools = screen.getByRole("button", { name: "Columns" }).closest(".list-tools");
-    expect(screen.getByRole("group", { name: "Clicking a candidate opens" }).closest(".list-tools")).toBe(tools);
+    expect(screen.getByRole("group", { name: "How candidates are shown" }).closest(".list-tools")).toBe(tools);
     const dupes = await screen.findByRole("link", { name: "Possible duplicates" });
     expect(dupes.closest(".list-tools"), "with the view tools, not running off the search bar").toBe(tools);
     expect(dupes.getAttribute("href")).toBe("#/candidates/duplicates");
@@ -261,37 +261,38 @@ describe("candidate list", () => {
     expect(screen.getByRole("img", { name: "Status: Not set" }).closest("tr")?.textContent).toContain("Mei");
   });
 
-  it("switches clicks between opening the profile and reading the full resume, and remembers it", async () => {
+  it("switches between the table and the CVs beside the list, and remembers it", async () => {
     vi.spyOn(api, "GET").mockImplementation(answer([summary]));
     renderWithClient(<CandidateList />);
-    const resume = await screen.findByRole("button", { name: "Full resume" });
-    expect(screen.getByRole("button", { name: "Profile" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Table" }).getAttribute("aria-pressed")).toBe("true");
     await screen.findByRole("link", { name: "Siti Aisyah" }); // the usual table
-    fireEvent.click(resume);
-    expect(resume.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "CVs" }));
+    expect(screen.getByRole("button", { name: "CVs" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("region", { name: "Resume of Siti Aisyah" })).toBeTruthy();
     expect(document.querySelector("table.candidates-table")).toBeNull();
     cleanup();
     renderWithClient(<CandidateList />); // later, on this computer
     expect(await screen.findByRole("region", { name: "Resume of Siti Aisyah" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Profile" }));
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
     expect(screen.getByRole("link", { name: "Siti Aisyah" }).closest("table")).toBeTruthy();
     expect(localStorage.getItem("hiringplug.candidates.openAs")).toBe("profile");
   });
 
-  it("in Full resume, starts again at the first result for a new search, and has no column picker", async () => {
+  it("beside the CVs, starts again at the first one found for a new search, and has no column picker", async () => {
     const wei = { ...summary, id: "cand_01jbz6w0m0k8q9x2r3s4t5v6w8", fullName: "Wei Tan" };
     vi.spyOn(api, "GET").mockImplementation(answer([summary, wei]));
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [summary, wei].map((candidate) => ({ candidate, matchedIn: [], cvSnippet: null })), nextCursor: null, terms: ["a"] }));
     localStorage.setItem("hiringplug.candidates.openAs", "resume");
     renderWithClient(<CandidateList />);
-    fireEvent.click(await screen.findByRole("button", { name: /Wei Tan/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Wei Tan/ }));
     expect(screen.getByRole("region", { name: "Resume of Wei Tan" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Columns" })).toBeNull();
     fireEvent.change(screen.getByRole("textbox", { name: "Search candidates" }), { target: { value: "a" } });
     expect(await screen.findByRole("region", { name: "Resume of Siti Aisyah" })).toBeTruthy();
+    expect(sentBody(post), "their CVs' words too").toEqual({ limit: 25, skillsMatch: "all", q: "a", qInCvs: true });
   });
 
-  it("asks for salaries only while it shows them: a salary column, or the full-resume reader", async () => {
+  it("asks for salaries only while it shows them: a salary column, or beside the CVs", async () => {
     const paid = { ...summary, currentSalary: { amount: "8517.00", currency: "MYR", period: "month" } };
     const get = vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: { includeSalary?: boolean } } }) => {
       if (path === "/v1/candidates") {
@@ -305,10 +306,10 @@ describe("candidate list", () => {
     await screen.findByRole("link", { name: "Siti Aisyah" });
     expect(asked(), "no salary column: no salaries").toEqual([false]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Full resume" }));
+    fireEvent.click(screen.getByRole("button", { name: "CVs" }));
     const pane = await screen.findByRole("region", { name: "Resume of Siti Aisyah" });
     await waitFor(() => { expect(pane.textContent).toContain("8,517"); });
-    expect(asked().at(-1), "the reader shows each candidate's pay").toBe(true);
+    expect(asked().at(-1), "each one's pay shows beside their CV").toBe(true);
   });
 
   it("by default leaves out a Work authorization column: it shows in colour under each name", async () => {

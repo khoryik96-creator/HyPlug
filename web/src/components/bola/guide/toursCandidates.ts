@@ -1,5 +1,5 @@
 // Bola's tutorials on a candidate's page (1.266.0); tours.ts says how they are written.
-import type { WrittenTour } from "./guideTypes";
+import { tableFirst, type WrittenTour } from "./guideTypes";
 
 const CV = ["cv", "cvs", "resume", "resumes", "résumé"];
 
@@ -62,17 +62,20 @@ export const CANDIDATE_TOURS: readonly WrittenTour[] = [
     id: "folders", title: "Keep candidates in a folder", on: "#/candidates", needs: ["folders:use"],
     words: [["folder", "folders"], ["candidate", "candidates", "add", "create", "make", "new", "use", "folder", "share", "put"]], not: ["lead", "leads", "outlook", "mail"],
     steps: [
+      tableFirst("Folders are made"),
       { at: { role: "button", name: "+ New folder" }, say: "New folder makes one. Then drag people onto it, or tick several and add them together." }],
   },
   {
     id: "export", title: "Export a list to Excel", on: "#/candidates", needs: ["candidates:export"],
     words: [["export", "excel", "csv", "spreadsheet", "eksport"], ["candidate", "candidates", "list", "calon", "excel", "csv"]], not: ["import", "job", "jobs", "company", "companies", "contact", "contacts", "placement", "placements", "report", "reports", "bola", "can you"],
-    steps: [{ at: { role: "fold", name: "Export candidates" }, say: "Export makes an Excel or CSV file of what the list shows. Jobs, Companies, Contacts and Placements have one too." }],
+    steps: [{ at: { role: "fold", name: ["Export candidates", "AI search and more", "More for this list"] }, say: "Export makes an Excel or CSV file of what the list shows. Jobs, Companies, Contacts and Placements have one too." }],
   },
   {
     id: "duplicates", title: "Merge duplicate candidates", on: "#/candidates", needs: ["candidates:merge"],
     words: [["merge", "duplicate", "duplicates", "gabung", "pendua"], ["candidate", "candidates", "duplicate", "duplicates", "calon", "people", "records"]], not: ["company", "companies", "contact", "contacts", "undo", "unmerge"],
-    steps: [{ at: { role: "link", name: "Possible duplicates" }, say: "Possible duplicates lists people who look the same, side by side, to merge or keep apart." }],
+    steps: [
+      { at: { role: "fold", name: ["AI search and more", "More for this list"] }, press: true, maybe: true, say: "It is under these three dots." },
+      { at: { role: "link", name: "Possible duplicates" }, say: "Possible duplicates lists people who look the same, side by side, to merge or keep apart." }],
   },
   {
     id: "delete-candidate", title: "Delete a candidate", on: "candidate", needs: ["candidates:read"],

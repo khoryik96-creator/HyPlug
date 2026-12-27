@@ -192,7 +192,7 @@ undoes it.
 search bar holding its filters (Candidates: a funnel for **Filters** and
 **✦ AI**; Companies: type and category; Contacts: role and status; all three:
 **Owner**), the folder tabs with the view tools at their
-end (Candidates: columns, table or full resume), a count line, and once
+end (Candidates: columns, Table or CVs), a count line, and once
 rows are chosen a dark bar: Email each separately, Add to folder, Select
 all, Clear. On Candidates, **Add N to a job ▾** (1.188.0, for those who may
 add candidates to jobs) lists the newest open jobs, with a box to find
@@ -273,15 +273,38 @@ hover or keyboard focus (and for screen readers). There is no AI assistant tab
 page and in a job's pipeline; their work authorization is written under the
 name in its own colour.
 
-**Click opens: Profile | Full resume** (the switch above the results, kept
-on that computer). Profile is the usual table. Full resume reads the
-results without leaving the list: the results down the left (pay, notice,
-"in CV", "✓ read" for those already looked at), the chosen candidate's
-newest CV on the right with the search's words marked, their current and
-expected pay and notice on top (pay only for roles that may see it), Prev
-and Next (or the ← → keys), Open profile, + Add to job (open jobs) and
-Choose to email. On a phone the list and the resume take turns ("Back to
-results").
+**Table | CVs** (1.285.0; the switch above the list, kept on that computer).
+Table is the usual table. CVs reads those found without leaving the list, in
+three parts side by side:
+
+- **The people** down the left: status in the colour of their circle, job,
+  when they can start and what they want, why the search found them (the
+  words around it in their CV), a tick on those already read, "note not
+  saved". Their circle chooses them; the bar at the foot then has Email
+  each, Add to job, To a folder and Format CVs. Words typed here are looked
+  for in the CVs' own words too (`qInCvs` in `POST /v1/candidates/search`:
+  those the quick search finds first, then those whose CV or profile has
+  every word).
+- **Their CV**, drawn by HyPlug itself as it looks (pdf.js, loaded only when
+  a CV is shown; Word files as their PDF copy), with the words searched for
+  marked in place and "Go to the first", then "Next place". **Their CV |
+  Formatted** switches between their own CV and the formatted one, which can
+  be made there; the side chosen is kept from person to person. Which file,
+  zoom, the CV's text, download, and a window of its own are in the same
+  bar. A scan says that words cannot be marked on it, and offers its text.
+  What cannot be drawn (a password) opens in the browser's own viewer.
+- **About them** on the right, in tabs, each only for roles that may see it:
+  Details (pay, start, town, last contact, jobs, what happened lately),
+  Notes (read, edit and delete in place), Activity and Jobs (every job they
+  are on, their stage, how long, the next interview; then those that are
+  over). At its foot a note is written and saved; one not saved stays with
+  that person while others are read, and when the table is opened.
+
+Previous and Next, or the ← → keys, go through them (into the next page of
+results too); ↑ ↓ in the list. Status, WhatsApp, Call, Add to job and
+Profile are over the CV. The page fits its own width, not the window's: the
+right side moves under the CV below 1,000 px, and on a phone the list and
+the CV take turns ("Back to results").
 
 **Search by meaning** ✅ (1.40.0; the **≈ Meaning** switch in the search box,
 kept on that computer): type who you need in your own words, a role
@@ -5182,7 +5205,7 @@ scrolled sideways.
 - **Lists ask for salaries.** `GET /v1/candidates` and
   `POST /v1/candidates/search` return salaries only with `includeSalary`
   (for roles that may see them); the candidate list asks only while it shows
-  them (a salary column, or the full-resume reader, which shows each
+  them (a salary column, or the CVs beside the list, which show each
   candidate's pay), once the person's columns are known, and does not fetch
   such a list again just because the window got focus. Sorting by salary or
   the expected salary filter work without them (and are counted), and a name

@@ -34,7 +34,7 @@ export function CvView({ doc, name, file, asText, marks, onStopMarking, ...pages
   // It could not be drawn here (a password on it, a page part gone after an update): the browser's own viewer shows it.
   const [failed, setFailed] = useState(false);
   const view = previewOf(doc.id, doc.contentType, doc.pdfStatus);
-  if (asText || !view) return isImage(doc) && !asText ? <p className="cvs-says">{notShown(doc.contentType)}</p> : <CvText doc={doc} marks={marks} onStopMarking={onStopMarking} />;
+  if (asText || !view) return isImage(doc) && !asText ? <p className="cvs-says">{notShown(doc.contentType)}</p> : <CvText doc={doc} name={name} marks={marks} onStopMarking={onStopMarking} />;
   if (file.error) return <div className="cvs-says"><ErrorMessage error={file.error} /></div>;
   if (!file.data) return <div className="cvs-blank" role="status" aria-busy="true"><span className="visually-hidden">Opening the CV…</span></div>;
   if (view.type !== "application/pdf") return <Picture file={file.data} name={name} />;
@@ -47,14 +47,14 @@ export function CvView({ doc, name, file, asText, marks, onStopMarking, ...pages
 
 function Picture({ file, name }: { file: Blob; name: string }) {
   const address = useFileAddress(file, "src");
-  return <div className="cvs-picture"><img ref={address} alt={`CV of ${name}`} /></div>;
+  return <div className="cvs-picture" role="group" aria-label="The picture of the CV" tabIndex={0}><img ref={address} alt={`CV of ${name}`} /></div>;
 }
 
 /** Its words as they were read, those searched for marked. */
-function CvText({ doc, marks, onStopMarking }: { doc: Document; marks: string; onStopMarking: () => void }) {
+function CvText({ doc, name, marks, onStopMarking }: { doc: Document; name: string; marks: string; onStopMarking: () => void }) {
   const full = useDocument(doc.id);
   return (
-    <div className="cvs-text">
+    <div className="cvs-text" role="document" aria-label={`Text of the CV of ${name}`} tabIndex={0}>
       {doc.pdfStatus === "queued" && <p className="muted small" role="status">Making a preview of the Word file… its text meanwhile:</p>}
       {doc.pdfStatus === "failed" && isWord(doc) && <p className="muted small">No preview of this Word file could be made, so this is its text. Download the Word file to see it as it looks.</p>}
       <ErrorMessage error={full.error} />

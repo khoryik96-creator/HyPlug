@@ -205,23 +205,27 @@ describe("searching candidates by meaning", () => {
     expect(byWords.meaning).toBeUndefined();
   });
 
-  it("in Full resume, starts again at the best match when Meaning is switched on, and says why each was found", async () => {
+  it("beside the CVs, starts again at the best match when Meaning is switched on, and says why each was found", async () => {
     localStorage.setItem("hiringplug.candidates.openAs", "resume");
-    const get = vi.spyOn(api, "GET").mockImplementation(answer({ words: () => [summary, wei] }));
+    vi.spyOn(api, "GET").mockImplementation(answer({ words: () => [summary, wei] }));
     const siti = { ...found, why: { ...found.why, passage: "Full set of accounts for a bank" } };
-    vi.spyOn(api, "POST").mockResolvedValue(ranked([siti, { candidate: wei, matchedIn: [], why: { ...found.why, strength: "good", title: "Finance Executive" } }]));
+    const best = ranked([siti, { candidate: wei, matchedIn: [], why: { ...found.why, strength: "good", title: "Finance Executive" } }]);
+    const words = ok({ items: [summary, wei].map((candidate) => ({ candidate, matchedIn: ["cv"], cvSnippet: null })), nextCursor: null, terms: ["accounts", "executive"] });
+    const post = vi.spyOn(api, "POST").mockImplementation(((_: string, init: { body: { meaning?: string } }) => Promise.resolve(init.body.meaning ? best : words)) as never);
     renderWithClient(<CandidateList />);
     fireEvent.change(await screen.findByLabelText("Search candidates"), { target: { value: "accounts executive" } });
-    await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/candidates", { params: { query: { q: "accounts executive" } } }); });
-    fireEvent.click(await screen.findByRole("button", { name: /Wei Tan/ }));
+    await waitFor(() => { expect(post).toHaveBeenCalled(); });
+    expect(sentBody(post)).toMatchObject({ q: "accounts executive", qInCvs: true });
+    await waitFor(() => { expect(screen.getByRole("button", { name: /^Wei Tan/ }).textContent).toContain("in their CV"); });
+    fireEvent.click(screen.getByRole("button", { name: /^Wei Tan/ }));
     expect(screen.getByRole("region", { name: "Resume of Wei Tan" })).toBeTruthy();
-    expect(document.querySelector(".pane-why"), "a word search: no why").toBeNull();
+    expect(document.querySelector(".cvs-why"), "a word search: no why").toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Meaning/ })); // the same words, by meaning
     const pane = await screen.findByRole("region", { name: "Resume of Siti Hajar" }); // the best match, not the resume left open
-    expect(pane.querySelector(".pane-why")?.textContent).toBe("Strong matchas Account Executive (now) · accounting · level: executiveFull set of accounts for a bank");
-    expect(screen.getByRole("button", { name: /Siti Hajar/ }).textContent).toContain("Strong match");
-    expect(screen.getByRole("button", { name: /Wei Tan/ }).textContent).toContain("Good match");
+    expect(pane.querySelector(".cvs-why")?.textContent).toBe("Strong matchas Account Executive (now) · accounting · level: executiveFull set of accounts for a bank");
+    expect(screen.getByRole("button", { name: /^Siti Hajar/ }).textContent).toContain("Strong match");
+    expect(screen.getByRole("button", { name: /^Wei Tan/ }).textContent).toContain("Good match");
   });
 });
 
