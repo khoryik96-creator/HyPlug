@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### An interview's changed message reaches the candidate; Send again stands out (1.292.3)
-- Who: Claude (account A)
-- Branch: claude/interview-message-reaches-candidate
-- Touches: calendars module (invitation_message.go, invitation_states.go, invitation_sync.go, push_change.go), interviews module (service.go, outlook.go), contracts/modules/interviews.yaml, web/src/components/InterviewForm, InterviewInvitation, Interviews, components/calendar (EventDetails, UnsentInvites)
-- Started: 28 Dec 2026    Last update: 28 Dec 2026
-- State: in progress (server side and its tests done)
-- Next: the form opens with the message the candidate has, an interview saved without an invitation can be sent from it, each card says where its invitation stands, orange outline on Send again (not on reminders without people)
-
 ### The searched words marked on the CV itself on a candidate's page (1.293.0)
 - Who: Claude (account A)
 - Branch: claude/stop-marking
