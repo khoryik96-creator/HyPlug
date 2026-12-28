@@ -112,9 +112,13 @@ func processProblems(procs []ProcessState, version string) []Problem {
 		}
 		switch p.State {
 		case Stopped:
+			meanwhile := "the work it does waits"
+			if p.Name == heartbeat.Speech { // ai/src/hiringplug_ai/dictation_backup.py
+				meanwhile = "the AI worker reads the calls meanwhile, fewer at the same time"
+			}
 			out = append(out, Problem{"process-stopped-" + key, fmt.Sprintf(
-				"%s has not checked in since %s: the work it does waits (if it was removed for good, forget it in Settings > System).",
-				who, p.SeenAt.Format(time.RFC1123))})
+				"%s has not checked in since %s: %s (if it was removed for good, forget it in Settings > System).",
+				who, p.SeenAt.Format(time.RFC1123), meanwhile)})
 		case OldVersion:
 			out = append(out, Problem{"process-version-" + key, fmt.Sprintf(
 				"%s still runs version %s, the rest of HyPlug %s: restart it after the update.", who, p.Version, version)})
