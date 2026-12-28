@@ -74,6 +74,7 @@ describe("a CV opened from a search", () => {
     open(PDF);
     const pane = (await pages()).closest<HTMLElement>("section");
     if (!pane) throw new Error("no pane");
+    expect(pane.closest<HTMLElement>(".candidate-cv")?.style.getPropertyValue("--under-bars"), "beside a review it stays under them").toBe("60px");
     const stands = (top: number) => { pane.getBoundingClientRect = () => new DOMRect(0, top, 900, 700); };
     await screen.findByRole("button", { name: "Go to the first" });
     stands(650);
@@ -174,6 +175,16 @@ describe("a CV opened from a search", () => {
     expect(await screen.findByText("SAP", { selector: "pre mark" })).toBeTruthy();
   });
 
+  it("stays open where it was read when it is renamed or made the main CV", async () => {
+    const { becomes } = open(PDF);
+    const shown = await pages();
+    fireEvent.click(await screen.findByRole("button", { name: "Go to the first" }));
+    await becomes({ ...PDF, fileName: "Main CV.pdf", updatedAt: "2026-12-01T00:00:00Z" });
+    expect(await pages("Main CV.pdf"), "the very same pages").toBe(shown);
+    expect(shown.dataset["at"]).toBe("0");
+    expect(fetchFile).toHaveBeenCalledTimes(1);
+  });
+
   it("is shown all the same when the words cannot be looked up", async () => {
     open(PDF, { found: failure("INTERNAL", "Something went wrong on our side.", undefined, 500) });
     expect(await pages()).toBeTruthy();
@@ -194,6 +205,14 @@ describe("a Word CV opened from a search", () => {
     await waitFor(async () => { expect((await pages("cv.docx")).dataset["words"]).toBe("finance,sap"); });
     expect(fetchFile).toHaveBeenCalledWith("/v1/documents/doc_1/pdf", "application/pdf", expect.anything());
     expect(document.querySelector("pre.extracted")).toBeNull();
+  });
+
+  it("is read again once its pages are made anew", async () => {
+    const { becomes } = open(word("ready"));
+    await pages("cv.docx");
+    await becomes({ ...word("ready"), updatedAt: "2026-12-01T00:00:00Z" });
+    await waitFor(() => { expect(fetchFile).toHaveBeenCalledTimes(2); });
+    expect(await pages("cv.docx")).toBeTruthy();
   });
 
   it("keeps to its text after Stop marking while there is nothing else to show", async () => {
