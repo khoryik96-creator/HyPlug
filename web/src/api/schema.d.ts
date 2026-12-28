@@ -776,7 +776,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** One event of your calendar as it is now */
+        get: operations["getCalendarEvent"];
         /** Change your appointment; Outlook notifies its attendees */
         put: operations["updateCalendarEvent"];
         post?: never;
@@ -10522,6 +10523,8 @@ export interface components {
         };
         CalendarEventList: {
             items: components["schemas"]["CalendarEvent"][];
+            /** @description Your own appointments and interview invitations to come, whatever the days asked for, that are not in Outlook as they are here - not sent, held back, a part of them missing there, or waiting for Outlook for more than ten minutes. The soonest first, at most 50. */
+            unsent: components["schemas"]["CalendarEvent"][];
             connection: components["schemas"]["OutlookConnection"];
         };
         CalendarAuthorize: {
@@ -15587,7 +15590,7 @@ export interface components {
             reminderMinutes: number;
             /** @description Email the candidate the day before. Defaults to off. */
             candidateReminder?: boolean;
-            /** @description The invitation's message, formatted, as the candidate sees it in Outlook (else the interview's instructions). Interview fields a template filled in (<span data-field="interview.when">, .length, .how, .where) are filled again when the interview changes; other text stays as written. Outlook keeps a Teams meeting's message as it was first sent (its join details are in it). Only for a first invitation. */
+            /** @description The invitation's message, formatted, as the candidate sees it in Outlook (else the interview's instructions). Interview fields a template filled in (<span data-field="interview.when">, .length, .how, .where) are filled again when the interview changes; other text stays as written. Only for a first invitation: one that is made is changed with its interview (InterviewUpdate's invitation). */
             bodyHtml?: string;
             /** @description Optional attendees (Outlook's Optional, the meeting's Cc), e.g. the hiring manager. Meeting invitations have no Bcc. Only for a first invitation. */
             optional?: string[];
@@ -15597,8 +15600,7 @@ export interface components {
             enabled: boolean;
         };
         InterviewInvitation: {
-            /** @enum {string} */
-            status: "none" | "pending" | "sent" | "failed" | "conflict" | "cancelled";
+            status: components["schemas"]["InterviewInvitationStatus"];
             canSend: boolean;
             teamsAvailable: boolean;
             teams: boolean;
@@ -15606,10 +15608,21 @@ export interface components {
             recipient: string | null;
             joinUrl: string | null;
             issue: string | null;
+            /** @description The message as the candidate has it, formatted, for who may change the interview (null when it says nothing). */
+            bodyHtml?: string | null;
             /** @enum {string} */
             candidateResponse?: "not_responded" | "accepted" | "tentative" | "declined";
             candidateReminder?: boolean;
             canManageReminder?: boolean;
+        };
+        /** @enum {string} */
+        InterviewInvitationStatus: "none" | "pending" | "sent" | "failed" | "conflict" | "cancelled";
+        InterviewInvitationState: {
+            status: components["schemas"]["InterviewInvitationStatus"];
+            /** @description You can send it (again) from your Outlook calendar. */
+            canSend: boolean;
+            /** @description Why the candidate does not have it, or not all of it. */
+            issue: string | null;
         };
         /** @example intv_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         InterviewId: string;
@@ -15669,6 +15682,8 @@ export interface components {
              * @description When HyPlug last took a change its organizer made in Outlook to this interview.
              */
             outlookChangedAt: string | null;
+            /** @description Where its Outlook invitation to the candidate stands. Left out when there is none, except for an upcoming interview you could invite the candidate to from your calendar (none). */
+            invitation?: components["schemas"]["InterviewInvitationState"];
         };
         InterviewList: {
             items: components["schemas"]["Interview"][];
@@ -15697,6 +15712,14 @@ export interface components {
             interviewerIds?: components["schemas"]["UserId"][];
             status?: components["schemas"]["InterviewStatus"];
             ignoreClashes?: boolean;
+            invitation?: components["schemas"]["InterviewInvitationChange"];
+        };
+        /** @description What changes in the interview's Outlook invitation beside the interview itself: its title, time, place and instructions go into it by themselves. Changes nothing while there is none. */
+        InterviewInvitationChange: {
+            /** @description The whole message to the candidate, formatted (signature included), in place of the one they have. Without it, changed instructions take the place of the old ones in the message, or stand above it. Outlook's join details of a Teams meeting stay under it. */
+            bodyHtml?: string;
+            /** @description True has the organizer's Outlook make a Teams meeting of a video interview that has none. */
+            teams?: boolean;
         };
         FeedbackInput: {
             recommendation: components["schemas"]["Recommendation"];
@@ -22796,6 +22819,31 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getCalendarEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: components["schemas"]["CalendarEventId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarEvent"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     updateCalendarEvent: {

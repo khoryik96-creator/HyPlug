@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/url"
+	"net/http"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -108,79 +108,49 @@ func (s *Service) push(ctx context.Context, job jobqueue.Job) error {
 		if err != nil {
 			return s.pushFailure(ctx, conn, p, row, current, err)
 		}
-		path := s.calendarPath(current.CalendarID) + "/events"
-		method := "POST"
-		var body []byte
 		same := row.RemoteID != nil && (text(row.RemoteConnection) == current.ID || row.Source == invitationSource && inviteCalendar(row, current))
-		key := ""
-		if same {
-			path += "/" + url.PathEscape(*row.RemoteID)
-			method = "PATCH"
-			if row.RemoteKey != nil {
-				key = *row.RemoteKey
-			}
-		}
-		if row.Forgotten {
-			key = "" // deleted there whatever was changed in Outlook since
-		}
 		if row.Status == "cancelled" {
-			if !same {
-				return s.receipt(ctx, conn, p, row, current, graphEvent{})
+			if same {
+				if err := s.cancelRemote(ctx, current, row, token); err != nil {
+					return s.pushFailure(ctx, conn, p, row, current, err)
+				}
 			}
-			method = "DELETE"
-		} else {
-			body, err = eventBody(row)
-			if err != nil {
-				return err
-			}
+			return s.receipt(ctx, conn, p, row, current, outcome{})
 		}
-		if method == "PATCH" {
-			if body, err = patchBody(row, body); err != nil {
-				return err
-			}
+		if same {
+			return s.sendChange(ctx, conn, p, row, current, token)
 		}
-		raw, writeErr := s.request(ctx, method, s.graph(path), token, body, key)
-		var provider *providerError
-		if errors.As(writeErr, &provider) && provider.Status == 404 && method == "DELETE" {
-			writeErr = nil
+		body, err := eventBody(row)
+		if err != nil {
+			return err
 		}
-		if errors.As(writeErr, &provider) && provider.Status == 404 && method == "PATCH" {
-			return database.InTx(ctx, conn, p, func(t pgx.Tx) error {
-				return store.New(t).MarkCalendarConflict(ctx, store.MarkCalendarConflictParams{ID: row.ID, RemoteSnapshot: []byte(`{"deleted":true}`)})
-			})
+		made, err := s.writeEvent(ctx, http.MethodPost, current, row, token, json.RawMessage(body), "")
+		if err != nil {
+			return s.pushFailure(ctx, conn, p, row, current, err)
 		}
-		if errors.As(writeErr, &provider) && provider.Status == 412 && same {
-			latest, readErr := s.oneRemote(ctx, current, *row.RemoteID, token)
-			if readErr != nil {
-				return s.pushFailure(ctx, conn, p, row, current, readErr)
-			}
-			snapshot, _ := json.Marshal(latest)
-			return database.InTx(ctx, conn, p, func(t pgx.Tx) error {
-				return store.New(t).MarkCalendarConflict(ctx, store.MarkCalendarConflictParams{ID: row.ID, RemoteKey: latest.key(), RemoteSnapshot: snapshot})
-			})
-		}
-		if writeErr != nil {
-			return s.pushFailure(ctx, conn, p, row, current, writeErr)
-		}
-		var remote graphEvent
-		if method != "DELETE" {
-			if len(raw) == 0 && same {
-				remote, err = s.oneRemote(ctx, current, *row.RemoteID, token)
-			} else {
-				err = json.Unmarshal(raw, &remote)
-			}
-			if err != nil || remote.ID == "" {
-				return s.pushFailure(ctx, conn, p, row, current, &outlookProblem{what: "Outlook did not confirm the change", check: "the answer to a write has no event id"})
-			}
-		}
-		return s.receipt(ctx, conn, p, row, current, remote)
+		return s.receipt(ctx, conn, p, row, current, s.checked(ctx, current, token, row, outcome{event: made, sent: outlookDiff{Title: true, Location: true, Body: true, Attendees: true, Time: true}}))
 	})
 }
-func (s *Service) receipt(ctx context.Context, conn *pgx.Conn, p authz.Principal, row store.CalendarEvent, c store.CalendarConnection, remote graphEvent) error {
-	snapshot, _ := json.Marshal(remote)
+
+// receipt keeps what Outlook confirmed. Changes made there that this write
+// left as they are are taken in, as at a refresh.
+func (s *Service) receipt(ctx context.Context, conn *pgx.Conn, p authz.Principal, row store.CalendarEvent, c store.CalendarConnection, o outcome) error {
+	remote := o.event
 	var remoteID *string
 	if remote.ID != "" {
 		remoteID = &remote.ID
+	}
+	kept, key, version := remote, remote.key(), row.Version
+	if o.unseen != nil {
+		kept, key = *o.unseen, row.RemoteKey
+	}
+	snapshot := snapshotOf(row, kept)
+	if o.sent.Body {
+		kept.TextSent = o.remark != textLost
+		snapshot, _ = json.Marshal(kept)
+	}
+	if o.lost != "" {
+		version-- // not sent: no refresh takes Outlook's half of it over HyPlug's
 	}
 	// The receipt commits independently of the queue transaction. A retry reuses
 	// both this ID and the stable Graph transactionId if the worker loses its lease.
@@ -194,37 +164,72 @@ func (s *Service) receipt(ctx context.Context, conn *pgx.Conn, p authz.Principal
 				return err
 			}
 		}
-		updated, err := q.SaveCalendarReceipt(ctx, store.SaveCalendarReceiptParams{ID: row.ID, ConnectionID: ptr(c.ID), SentVersion: row.Version, RemoteID: remoteID, RemoteKey: remote.key(), RemoteSnapshot: snapshot, WebUrl: safeWebURL(remote.WebLink), JoinUrl: remote.join()})
-		if err == nil && updated != 0 && row.Source == invitationSource && row.Status == "cancelled" {
-			// Cancelled in Outlook for an interview deleted with its candidate:
-			// nothing is left to manage, and the row holds their address.
-			if _, err := s.deps.Sources.Meeting(ctx, tx, "interview", text(row.SourceID)); database.IsNoRows(err) {
-				return dropInvitation(ctx, tx, row)
-			} else if err != nil {
+		updated, err := q.SaveCalendarReceipt(ctx, store.SaveCalendarReceiptParams{ID: row.ID, ConnectionID: ptr(c.ID), SentVersion: version, RemoteID: remoteID, RemoteKey: key, RemoteSnapshot: snapshot, WebUrl: safeWebURL(remote.WebLink), JoinUrl: remote.join()})
+		if err != nil || updated == 0 {
+			return err
+		}
+		if o.lost != "" {
+			return q.CalendarPushFailed(ctx, store.CalendarPushFailedParams{ID: row.ID, ExpectedVersion: row.Version, SyncError: &o.lost})
+		}
+		if o.remark != "" {
+			if err := q.RemarkCalendarEvent(ctx, store.RemarkCalendarEventParams{ID: row.ID, ExpectedVersion: row.Version, SyncError: &o.remark, SendText: o.remark == textLost}); err != nil {
 				return err
 			}
 		}
-		if err == nil && updated != 0 && row.Source == invitationSource && remoteID != nil {
-			var missing bool
-			missing, err = saveCandidateResponse(ctx, q, row, remote)
-			if err == nil && missing {
-				return q.MarkCalendarConflict(ctx, store.MarkCalendarConflictParams{ID: row.ID, RemoteKey: remote.key(), RemoteSnapshot: snapshot})
-			}
-			if err == nil && row.CandidateReminder && row.Status == "active" {
-				meeting, readErr := s.deps.Sources.Meeting(ctx, tx, "interview", text(row.SourceID))
-				if readErr != nil {
-					return readErr
-				}
-				err = s.queueCandidateReminder(ctx, tx, p.TenantID, row, meeting)
+		if row.Source == invitationSource {
+			if done, err := s.invitationReceipt(ctx, tx, p.TenantID, row, remote, remoteID != nil); err != nil || done {
+				return err
 			}
 		}
-		if err == nil && updated != 0 && row.Source == invitationSource && row.RemoteID == nil && remoteID != nil {
-			_, err = jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindCalendarSourceChanged,
-				api.CalendarSourceJob{Kind: "interview", SourceId: text(row.SourceID)})
+		if o.unseen == nil {
+			return nil
 		}
-		return err
+		fresh, err := q.CalendarEvent(ctx, row.ID)
+		if err != nil {
+			return err
+		}
+		return s.mergeRemote(ctx, tx, c, fresh, remote)
 	})
 }
+
+// invitationReceipt is what else a receipt of an interview invitation does;
+// done says that nothing more is to be taken from it.
+func (s *Service) invitationReceipt(ctx context.Context, tx pgx.Tx, tenant string, row store.CalendarEvent, remote graphEvent, sent bool) (done bool, err error) {
+	q := store.New(tx)
+	if row.Status == "cancelled" {
+		// Cancelled in Outlook for an interview deleted with its candidate:
+		// nothing is left to manage, and the row holds their address.
+		if _, err := s.deps.Sources.Meeting(ctx, tx, "interview", text(row.SourceID)); database.IsNoRows(err) {
+			return true, dropInvitation(ctx, tx, row)
+		} else if err != nil {
+			return true, err
+		}
+	}
+	if !sent {
+		return true, nil
+	}
+	missing, err := saveCandidateResponse(ctx, q, row, remote)
+	if err != nil {
+		return true, err
+	}
+	if missing {
+		return true, q.MarkCalendarConflict(ctx, store.MarkCalendarConflictParams{ID: row.ID, RemoteKey: remote.key(), RemoteSnapshot: snapshotOf(row, remote), SyncError: ptr(candidateTakenOff)})
+	}
+	if row.CandidateReminder && row.Status == "active" {
+		meeting, err := s.deps.Sources.Meeting(ctx, tx, "interview", text(row.SourceID))
+		if err != nil {
+			return true, err
+		}
+		if err := s.queueCandidateReminder(ctx, tx, tenant, row, meeting); err != nil {
+			return true, err
+		}
+	}
+	if row.RemoteID == nil {
+		_, err = jobqueue.Enqueue(ctx, tx, tenant, api.JobKindCalendarSourceChanged, api.CalendarSourceJob{Kind: "interview", SourceId: text(row.SourceID)})
+	}
+	return false, err
+}
+
 func (s *Service) pushFailure(ctx context.Context, conn *pgx.Conn, p authz.Principal, row store.CalendarEvent, c store.CalendarConnection, cause error) error {
 	var provider *providerError
 	transient := errors.As(cause, &provider) && (provider.Status == 0 || provider.Status == 429 || provider.Status >= 500)

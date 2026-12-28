@@ -9,6 +9,7 @@ import { IconButton, TrashIcon } from "../ActionIcons";
 import { plainToHtml } from "../clientEmail/richText";
 import { ErrorMessage } from "../ErrorMessage";
 import { fieldErrors, FormInvalid } from "../forms";
+import { saveChange } from "./changes";
 import { Composer, EndTime, MeetingPicker, NotesIcon, PeopleIcon, PinIcon, Row, SendIcon, StartTime, TimeIcon, VideoIcon } from "./Composer";
 import { EmailChips } from "./EmailChips";
 import { nextDay, wallTime, zonedInput } from "./dates";
@@ -86,7 +87,7 @@ export function EventForm({ event, date, startAtSlot = false, connection, onClos
         location: autoTeams ? form.place.trim() : joinLocation(form.place, service ?? "none", form.link), teams,
         attendees: [...form.attendees.map((email) => ({ email })), ...form.optional.map((email) => ({ email, optional: true }))],
       };
-      if (event) return unwrap(await api.PUT("/v1/calendar/events/{eventId}", { params: { path: { eventId: event.id } }, body: { ...body, version: event.version } }));
+      if (event) return saveChange(event, body);
       return unwrap(await api.POST("/v1/calendar/events", { body }));
     },
     onSuccess: onSaved,
@@ -155,7 +156,6 @@ export function EventForm({ event, date, startAtSlot = false, connection, onClos
         </Row>
         <Row icon={<NotesIcon />} label="Details" className="composer-notes">
           <ComposeBody html={message.html} resetKey={message.reset} onChange={write} />
-          {event?.teams && <small className="composer-hint">Changed notes stay in HyPlug: Outlook keeps this Teams meeting&apos;s own notes, which hold its join details.</small>}
           {errors.notes && <small className="error">{errors.notes}</small>}
         </Row>
         {errors.notesHtml && <small className="error" role="alert">{errors.notesHtml}</small>}

@@ -34,16 +34,20 @@ import (
 // is on its way to Outlook.
 func (s *Service) mergeManaged(ctx context.Context, tx pgx.Tx, tenant string, row store.CalendarEvent, e graphEvent, missingAttendee bool) error {
 	q := store.New(tx)
-	snapshot, _ := json.Marshal(e)
+	snapshot := snapshotOf(row, e)
 	start, end, err := e.times()
 	if err != nil {
 		return err
 	}
-	conflict := func() error {
-		return q.MarkCalendarConflict(ctx, store.MarkCalendarConflictParams{ID: row.ID, RemoteKey: e.key(), RemoteSnapshot: snapshot})
+	conflict := func(why string) error {
+		return q.MarkCalendarConflict(ctx, store.MarkCalendarConflictParams{ID: row.ID, RemoteKey: e.key(), RemoteSnapshot: snapshot, SyncError: &why})
 	}
-	if missingAttendee || e.IsCancelled {
-		return conflict()
+	if e.IsCancelled {
+		snapshot = goneSnapshot
+		return conflict(cancelledInOutlook)
+	}
+	if missingAttendee {
+		return conflict(candidateTakenOff)
 	}
 	known := knownEvent(row)
 	diff := diffOutlook(row, known, e, start, end)
@@ -63,7 +67,7 @@ func (s *Service) mergeManaged(ctx context.Context, tx pgx.Tx, tenant string, ro
 	if !taking {
 		// Already waiting for review (or nothing here can take it): as before.
 		if diff.Time {
-			return conflict()
+			return conflict(movedInOutlook)
 		}
 		return nil
 	}
@@ -74,12 +78,12 @@ func (s *Service) mergeManaged(ctx context.Context, tx pgx.Tx, tenant string, ro
 	}
 	if row.Source != invitationSource {
 		if diff.Time {
-			return conflict()
+			return conflict(movedInOutlook)
 		}
 		return s.takeHoldChange(ctx, tx, row, e, snapshot, diff)
 	}
 	if diff.Time && e.IsAllDay {
-		return conflict() // an interview is never all day
+		return conflict(movedInOutlook) // an interview is never all day
 	}
 	return s.takeInvitationChange(ctx, tx, tenant, row, e, snapshot, known, diff, conflict)
 }
@@ -119,16 +123,16 @@ func (s *Service) takeHoldChange(ctx context.Context, tx pgx.Tx, row store.Calen
 // interview, or one with a HyPlug change not yet sent, is left for the
 // next refresh (when both sides changed, that change meets Outlook's and is
 // flagged for review).
-func (s *Service) takeInvitationChange(ctx context.Context, tx pgx.Tx, tenant string, row store.CalendarEvent, e graphEvent, snapshot []byte, known *graphEvent, diff outlookDiff, conflict func() error) error {
+func (s *Service) takeInvitationChange(ctx context.Context, tx pgx.Tx, tenant string, row store.CalendarEvent, e graphEvent, snapshot []byte, known *graphEvent, diff outlookDiff, conflict func(why string) error) error {
 	q := store.New(tx)
 	id := text(row.SourceID)
 	people := e.attendees()
 	if len(people) > maxEventAttendees {
-		return conflict() // more people than an invitation holds
+		return conflict(tooManyPeople)
 	}
 	notTaken := func() error {
 		if diff.Time {
-			return conflict()
+			return conflict(movedInOutlook)
 		}
 		return nil
 	}
@@ -208,7 +212,7 @@ func (s *Service) takeInvitationChange(ctx context.Context, tx pgx.Tx, tenant st
 				return nil
 			}
 			if diff.Time {
-				return conflict() // a time HyPlug does not schedule (not scheduled any more, too long)
+				return conflict(movedInOutlook) // a time HyPlug does not schedule (not scheduled any more, too long)
 			}
 			refused = true
 		} else if err != nil {

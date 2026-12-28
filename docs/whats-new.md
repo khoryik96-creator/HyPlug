@@ -19,9 +19,20 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.293.0
+
+- A CV opened from a search shows the file as it looks, such as the PDF's own pages, with the words you searched for marked on it. Press a word to go to its next place. Stop marking takes the marks off and leaves the page as it was.
+- A scan or a photo of a CV cannot be marked: HyPlug says so and offers its text with the words marked.
+
+## 1.292.3
+
+- Change an interview's message after inviting the candidate and they get it: press Send update. An interview saved without an invitation now offers Send and Save without inviting.
+- Each interview says whether its invitation is in Outlook. "Send again" has an orange outline wherever people are still waiting for an invite.
+
 ## 1.292.2
 
-- A CV opened from a search: Stop marking now shows the file itself again, such as the PDF as it looks, instead of leaving you with its plain text. Their other files show as they look too, also when you leave the page and come back.
+- Invites: every change you save now reaches Outlook, also text and people added later, on Teams meetings too, and after Outlook touched the invite itself. If Outlook does not have an invite as it is here, the Calendar page says so at the top, with the reason and Send again.
+- To check: open the Calendar page. Upcoming invites whose text or people never got to Outlook are listed there within a few minutes, and one press sends them. A change to an interview now also reaches the candidate when an earlier update to them had failed.
 
 ## 1.292.1
 

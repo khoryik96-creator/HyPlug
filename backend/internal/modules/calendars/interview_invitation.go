@@ -37,7 +37,7 @@ func (m *Module) InterviewJoinLink(ctx context.Context, tx pgx.Tx, tenant, id st
 func (m *Module) InterviewInvitation(ctx context.Context, tx pgx.Tx, p authz.Principal, id string) (api.InterviewInvitation, error) {
 	s := m.service
 	row, err := readInterviewInvitation(ctx, tx, p.TenantID, id)
-	out := invitationAPI(row)
+	out := invitationFor(row, p.UserID)
 	if err != nil {
 		return out, err
 	}
@@ -47,6 +47,9 @@ func (m *Module) InterviewInvitation(ctx context.Context, tx pgx.Tx, p authz.Pri
 	}
 	if meeting.Cancelled {
 		out.JoinUrl = c.OrNull[string](nil)
+	}
+	if row.Status == "active" && p.Can(api.PermissionInterviewsSchedule) {
+		out.BodyHtml = c.OrNull(messageHTML(row))
 	}
 	if !p.Can(api.PermissionInterviewsSchedule) || !p.Can(api.PermissionCalendarsUse) || row.ID != "" && row.UserID != p.UserID {
 		return out, nil
@@ -60,7 +63,7 @@ func (m *Module) InterviewInvitation(ctx context.Context, tx pgx.Tx, p authz.Pri
 		if row.ID == "" {
 			out.Issue = c.OrNull(ptr("Connect Outlook Calendar to send a native invitation."))
 		} else if out.Status != "cancelled" {
-			out.Issue = c.OrNull(ptr("Reconnect the original Outlook calendar to manage this invitation."))
+			out.Issue = c.OrNull(ptr(originalCalendar))
 		}
 		return out, nil
 	}
@@ -117,14 +120,14 @@ func (m *Module) SendInterviewInvitation(ctx context.Context, tx pgx.Tx, p authz
 	}
 	if row.ID != "" {
 		if !inviteCalendar(row, conn) {
-			return out, invitationDenied("Reconnect the original Outlook calendar to manage this invitation.")
+			return out, invitationDenied(originalCalendar)
 		}
-		if row.SyncStatus != "failed" && row.SyncStatus != "conflict" {
+		if !notInOutlook(row) {
 			return out, nil // already made: the same request again is answered, not refused
 		}
 		if in.BodyHtml != nil || in.Optional != nil {
-			// A retry sends the invitation as it was made: its message and attendees are changed in Outlook.
-			return out, apperr.Validation(apperr.FieldErrors{{Field: "bodyHtml", Message: "an invitation already made keeps its message and attendees: change them in Outlook"}})
+			// A retry sends the invitation as it is.
+			return out, apperr.Validation(apperr.FieldErrors{{Field: "bodyHtml", Message: "the invitation is made already: change its message with the interview, its attendees in Outlook"}})
 		}
 	}
 	if !s.canManageInvitation(meeting, row) {
@@ -212,6 +215,8 @@ func invitationAPI(row store.CalendarEvent) api.InterviewInvitation {
 			status = "sent"
 			if row.Status == "cancelled" {
 				status = "cancelled"
+			} else if notInOutlook(row) { // not all of it: it can be sent again
+				status = "failed"
 			}
 		}
 	}

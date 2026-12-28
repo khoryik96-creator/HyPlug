@@ -5,6 +5,7 @@ import (
 	htmlpkg "html"
 	"math"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -45,7 +46,24 @@ func (s *Service) syncInvitationProjection(ctx context.Context, tx pgx.Tx, row s
 	return store.New(tx).SyncInterviewInvitation(ctx, store.SyncInterviewInvitationParams{
 		ID: row.ID, Title: title, Notes: notes, NotesHtml: formatted, Location: location, StartsAt: start, EndsAt: end,
 		Status: status, SourceVersion: int32(meeting.Version), //nolint:gosec // source versions are int32
+		SendAgain: sendsAgain(row),
 	})
+}
+
+// sendsAgain is whether a change made in HyPlug takes an invitation along that
+// was not sent, or whose time was changed on both sides: what is saved here
+// goes to Outlook. One deleted or cancelled there, or without its candidate,
+// waits for its organizer's Send again: that invites the candidate anew.
+func sendsAgain(row store.CalendarEvent) bool {
+	if row.SyncStatus != "conflict" || row.Status == "cancelled" {
+		return true
+	}
+	known := knownEvent(row)
+	if known == nil {
+		return false
+	}
+	_, there := graphAttendeeSet(known.Attendees)[strings.ToLower(text(row.CandidateEmail))]
+	return there
 }
 
 // reconcileInvitation also names the organizer whose native event replaces
@@ -59,7 +77,7 @@ func (s *Service) reconcileInvitation(ctx context.Context, tx pgx.Tx, tenant str
 	if err != nil {
 		return "", err
 	}
-	before := row.Version
+	before, source := row.Version, row.SourceVersion
 	if meeting.Version == math.MaxInt32 {
 		return "", s.invitationOfDeleted(ctx, tx, tenant, row, meeting)
 	}
@@ -80,12 +98,14 @@ func (s *Service) reconcileInvitation(ctx context.Context, tx pgx.Tx, tenant str
 	}
 	err = nil // A missing connection is handled as a paused invitation.
 	same := inviteCalendar(row, conn)
-	if row.SyncStatus == "pending" && row.Version != before {
+	// Changed just now, or its message was with the interview (ChangeInterviewInvitation).
+	changed := row.Version != before || row.SourceVersion != source && row.Version != row.SentVersion
+	if row.SyncStatus == "pending" && changed {
 		switch {
 		case same && conn.Status != "reconnect":
 			err = s.queuePush(ctx, tx, tenant, row.ID, conn.ID)
 		default:
-			err = q.CalendarPushFailed(ctx, store.CalendarPushFailedParams{ID: row.ID, ExpectedVersion: row.Version, SyncError: ptr("Reconnect the original Outlook calendar to manage this invitation.")})
+			err = q.CalendarPushFailed(ctx, store.CalendarPushFailedParams{ID: row.ID, ExpectedVersion: row.Version, SyncError: ptr(originalCalendar)})
 		}
 	}
 	if same && row.Status == "active" && row.RemoteID != nil {
@@ -141,7 +161,7 @@ func dropInvitation(ctx context.Context, tx pgx.Tx, row store.CalendarEvent) err
 
 func (s *Service) validateInvitationPush(ctx context.Context, tx pgx.Tx, row store.CalendarEvent, c store.CalendarConnection) error {
 	if !inviteCalendar(row, c) {
-		return invitationDenied("Reconnect the original Outlook calendar to manage this invitation.")
+		return invitationDenied(originalCalendar)
 	}
 	meeting, err := s.deps.Sources.Meeting(ctx, tx, "interview", text(row.SourceID))
 	if database.IsNoRows(err) && row.Status == "cancelled" {

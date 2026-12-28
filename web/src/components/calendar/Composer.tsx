@@ -103,8 +103,8 @@ export function EndTime({ start, minutes, onChange, choices }: { start: string; 
 }
 
 /** Choosing the online meeting, then its link (or, for Teams through Outlook, nothing to paste). */
-export function MeetingPicker({ online, link, onChange, teamsAuto, extra }: {
-  online: string; link: string; onChange: (online: string, link: string) => void; teamsAuto: boolean;
+export function MeetingPicker({ online, link, onChange, teamsAuto, teamsMade, extra }: {
+  online: string; link: string; onChange: (online: string, link: string) => void; teamsAuto: boolean; teamsMade?: boolean;
   extra?: { value: string; label: string; icon?: ReactNode }[];
 }) {
   const [touched, setTouched] = useState(false);
@@ -128,7 +128,7 @@ export function MeetingPicker({ online, link, onChange, teamsAuto, extra }: {
         ))}
       </div>
       {teamsByOutlook && (
-        <p className="composer-hint">Outlook adds the Teams link when it sends the invitation.{" "}
+        <p className="composer-hint">{teamsMade ? "The Teams link is in the invitation." : "Outlook adds the Teams link when it sends the invitation."}{" "}
           <button type="button" className="link" onClick={() => { setPasteTeams(true); }}>Paste a link instead</button></p>
       )}
       {pasting && (

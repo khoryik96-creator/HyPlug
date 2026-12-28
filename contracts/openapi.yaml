@@ -1747,6 +1747,31 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
   /v1/calendar/events/{eventId}:
+    get:
+      operationId: getCalendarEvent
+      tags:
+        - calendars
+      summary: One event of your calendar as it is now
+      x-permission: calendars:use
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarEvent'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/CalendarEventId'
     put:
       operationId: updateCalendarEvent
       tags:
@@ -16514,10 +16539,16 @@ components:
       type: object
       required:
         - items
+        - unsent
         - connection
       properties:
         items:
           type: array
+          items:
+            $ref: '#/components/schemas/CalendarEvent'
+        unsent:
+          type: array
+          description: Your own appointments and interview invitations to come, whatever the days asked for, that are not in Outlook as they are here - not sent, held back, a part of them missing there, or waiting for Outlook for more than ten minutes. The soonest first, at most 50.
           items:
             $ref: '#/components/schemas/CalendarEvent'
         connection:
@@ -23809,7 +23840,7 @@ components:
           type: string
           maxLength: 30000
           description: >
-            The invitation's message, formatted, as the candidate sees it in Outlook (else the interview's instructions). Interview fields a template filled in (<span data-field="interview.when">, .length, .how, .where) are filled again when the interview changes; other text stays as written. Outlook keeps a Teams meeting's message as it was first sent (its join details are in it). Only for a first invitation.
+            The invitation's message, formatted, as the candidate sees it in Outlook (else the interview's instructions). Interview fields a template filled in (<span data-field="interview.when">, .length, .how, .where) are filled again when the interview changes; other text stays as written. Only for a first invitation: one that is made is changed with its interview (InterviewUpdate's invitation).
 
         optional:
           type: array
@@ -23826,7 +23857,7 @@ components:
       type: object
       required: [status, canSend, teamsAvailable, teams, reminderMinutes, recipient, joinUrl, issue]
       properties:
-        status: {type: string, enum: [none, pending, sent, failed, conflict, cancelled]}
+        status: {$ref: '#/components/schemas/InterviewInvitationStatus'}
         canSend: {type: boolean}
         teamsAvailable: {type: boolean}
         teams: {type: boolean}
@@ -23834,11 +23865,25 @@ components:
         recipient: {type: string, nullable: true}
         joinUrl: {type: string, nullable: true}
         issue: {type: string, nullable: true}
+        bodyHtml:
+          type: string
+          nullable: true
+          description: The message as the candidate has it, formatted, for who may change the interview (null when it says nothing).
         candidateResponse:
           type: string
           enum: [not_responded, accepted, tentative, declined]
         candidateReminder: {type: boolean}
         canManageReminder: {type: boolean}
+    InterviewInvitationStatus:
+      type: string
+      enum: [none, pending, sent, failed, conflict, cancelled]
+    InterviewInvitationState:
+      type: object
+      required: [status, canSend, issue]
+      properties:
+        status: {$ref: '#/components/schemas/InterviewInvitationStatus'}
+        canSend: {type: boolean, description: You can send it (again) from your Outlook calendar.}
+        issue: {type: string, nullable: true, description: 'Why the candidate does not have it, or not all of it.'}
     InterviewId:
       type: string
       pattern: '^intv_[0-9a-hjkmnp-tv-z]{26}$'
@@ -23900,6 +23945,11 @@ components:
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
         outlookChangedAt: {type: string, format: date-time, nullable: true, description: 'When HyPlug last took a change its organizer made in Outlook to this interview.'}
+        invitation:
+          allOf: [{$ref: '#/components/schemas/InterviewInvitationState'}]
+          description: >
+            Where its Outlook invitation to the candidate stands. Left out when there is none, except for an upcoming interview you could invite the candidate to from your calendar (none).
+
     InterviewList:
       type: object
       required: [items]
@@ -23943,6 +23993,23 @@ components:
           items: {$ref: '#/components/schemas/UserId'}
         status: {$ref: '#/components/schemas/InterviewStatus'}
         ignoreClashes: {type: boolean}
+        invitation: {$ref: '#/components/schemas/InterviewInvitationChange'}
+    InterviewInvitationChange:
+      type: object
+      additionalProperties: false
+      description: >
+        What changes in the interview's Outlook invitation beside the interview itself: its title, time, place and instructions go into it by themselves. Changes nothing while there is none.
+
+      properties:
+        bodyHtml:
+          type: string
+          maxLength: 30000
+          description: >
+            The whole message to the candidate, formatted (signature included), in place of the one they have. Without it, changed instructions take the place of the old ones in the message, or stand above it. Outlook's join details of a Teams meeting stay under it.
+
+        teams:
+          type: boolean
+          description: True has the organizer's Outlook make a Teams meeting of a video interview that has none.
     FeedbackInput:
       type: object
       additionalProperties: false
@@ -31075,7 +31142,7 @@ x-jobs:
     module: calendars
     queue: core
     payload: CalendarPushJob
-    priority: low
+    priority: normal
     description: Write one managed appointment to Outlook, with stable transaction ID and source checks.
   calendar.refresh:
     module: calendars
@@ -31087,7 +31154,7 @@ x-jobs:
     module: calendars
     queue: core
     payload: CalendarSourceJob
-    priority: low
+    priority: normal
     description: Mirror the latest interview or booking to participants private calendars.
   call_outcome.gather:
     module: notes

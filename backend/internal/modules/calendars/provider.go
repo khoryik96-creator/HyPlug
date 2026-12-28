@@ -35,7 +35,14 @@ func (e *providerError) Error() string {
 	}
 	return "outlook calendar: HTTP " + strconv.Itoa(e.Status)
 }
+
+// request asks Microsoft; an event in the answer has its message as text.
 func (s *Service) request(ctx context.Context, method, target, token string, body []byte, key string) ([]byte, error) {
+	return s.requestAs(ctx, "text", method, target, token, body, key)
+}
+
+// requestAs asks Microsoft for messages as "text" or as "html".
+func (s *Service) requestAs(ctx context.Context, messages, method, target, token string, body []byte, key string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, method, target, bytes.NewReader(body))
 	if err != nil {
 		return nil, errors.New("calendar request could not be prepared")
@@ -46,7 +53,7 @@ func (s *Service) request(ctx context.Context, method, target, token string, bod
 	} else {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
-	req.Header.Set("Prefer", `outlook.timezone="UTC", IdType="ImmutableId", outlook.body-content-type="text"`)
+	req.Header.Set("Prefer", `outlook.timezone="UTC", IdType="ImmutableId", outlook.body-content-type="`+messages+`"`)
 	if key != "" {
 		req.Header.Set("If-Match", key)
 	}

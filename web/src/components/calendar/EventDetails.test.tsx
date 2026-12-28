@@ -50,3 +50,14 @@ it("says that only the first 100 people of a big Outlook appointment are listed"
   renderWithClient(<EventDetails event={{ ...invitation, source: "outlook", outlookChangedAt: null }} onClose={none} onEdit={none} onChanged={none} />);
   expect(screen.queryByText(said)).toBeNull();
 });
+
+it("makes Send again stand out while people wait for the invite, not on a reminder or placeholder of your own", () => {
+  const button = (event: Partial<Schemas["CalendarEvent"]>) => {
+    cleanup();
+    renderWithClient(<EventDetails event={{ ...invitation, source: "local", syncStatus: "failed", syncError: "Outlook did not take it.", ...event }} canSendInterviews onClose={none} onEdit={none} onChanged={none} />);
+    return screen.getByRole("button", { name: "Send again" }).className;
+  };
+  expect(button({})).toBe("send-again");
+  expect(button({ source: "interview_invitation", attendees: [] }), "its candidate waits, whoever is on it").toBe("send-again");
+  expect(button({ attendees: [] }), "a reminder Bola set").toBe("");
+});

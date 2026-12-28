@@ -38,7 +38,7 @@ const (
 	maxLookUps = 100
 )
 
-const eventFields = "id,subject,body,bodyPreview,start,end,isAllDay,isCancelled,isOrganizer,sensitivity,showAs,location,onlineMeeting,webLink,changeKey,attendees,transactionId"
+const eventFields = "id,subject,body,bodyPreview,start,end,isAllDay,isCancelled,isOrganizer,sensitivity,showAs,location,onlineMeeting,webLink,changeKey,attendees,transactionId,isDraft"
 
 // eventList is events in the order Outlook first gave them. One given twice
 // (an event over the middle of a halved period) is there once, as it was given

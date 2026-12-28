@@ -52,6 +52,16 @@ type graphEvent struct {
 	Location                                             struct{ DisplayName string }
 	OnlineMeeting                                        *struct{ JoinURL string }
 	Attendees                                            []graphAttendee
+	LastModifiedDateTime                                 string
+	IsDraft                                              bool // has changes made in Outlook that were not sent to its people
+	IsReminderOn                                         *bool
+	ReminderMinutesBeforeStart                           int32
+	// TextSent is HyPlug's own mark on a receipt it keeps: its text of the
+	// event has reached Outlook (see invite_check.go).
+	TextSent bool `json:"hyplugTextSent,omitempty"`
+	// TextChanged is its mark on the receipt of an invitation whose message
+	// was changed in HyPlug since: it is to go, not only its fields filled again.
+	TextChanged bool `json:"hyplugTextChanged,omitempty"`
 }
 
 // moment is how long an appointment of no minutes (a reminder, say) is kept
@@ -75,6 +85,44 @@ func (e graphEvent) times() (start, end time.Time, err error) {
 		end = start.Add(moment)
 	}
 	return start, end, nil
+}
+
+// timesIn is when the event starts and ends for a row of HyPlug's: an all-day
+// one is of days, which begin at midnight in the row's time zone (Outlook
+// answers with midnight UTC).
+func (e graphEvent) timesIn(zone string) (start, end time.Time, err error) {
+	if start, end, err = e.times(); err != nil || !e.IsAllDay {
+		return start, end, err
+	}
+	loc, err := time.LoadLocation(zone)
+	if err != nil {
+		return time.Time{}, time.Time{}, err
+	}
+	if start, err = e.Start.day(loc); err == nil {
+		end, err = e.End.day(loc)
+	}
+	return start, end, err
+}
+
+func (t graphTime) day(loc *time.Location) (time.Time, error) {
+	return time.ParseInLocation(time.DateOnly, t.DateTime[:min(len(t.DateTime), len(time.DateOnly))], loc)
+}
+
+// allDayDates are the midnights an all-day row starts and ends at, in its time
+// zone. One taken from Outlook before HyPlug knew better is at midnight UTC.
+func allDayDates(row store.CalendarEvent) (start, end time.Time, err error) {
+	loc, err := time.LoadLocation(row.TimeZone)
+	if err != nil {
+		return start, end, err
+	}
+	day := func(at time.Time) time.Time {
+		local, utc := at.In(loc), at.UTC()
+		if h, m, _ := local.Clock(); h+m != 0 && utc.Equal(utc.Truncate(24*time.Hour)) {
+			local = utc
+		}
+		return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
+	}
+	return day(row.StartsAt), day(row.EndsAt), nil
 }
 
 // takesTime is whether the event keeps its owner from start to end busy.
@@ -115,8 +163,13 @@ func (e graphEvent) join() *string {
 	return safeWebURL(e.OnlineMeeting.JoinURL)
 }
 
+// oneRemote reads one event as Outlook has it now, its message as text.
 func (s *Service) oneRemote(ctx context.Context, c store.CalendarConnection, id, token string) (graphEvent, error) {
-	raw, err := s.request(ctx, "GET", s.graph(s.calendarPath(c.CalendarID)+"/events/"+url.PathEscape(id)), token, nil, "")
+	return s.oneRemoteAs(ctx, "text", c, id, token)
+}
+
+func (s *Service) oneRemoteAs(ctx context.Context, messages string, c store.CalendarConnection, id, token string) (graphEvent, error) {
+	raw, err := s.requestAs(ctx, messages, "GET", s.graph(s.calendarPath(c.CalendarID)+"/events/"+url.PathEscape(id)), token, nil, "")
 	if err != nil {
 		return graphEvent{}, err
 	}
@@ -138,11 +191,11 @@ func eventBody(row store.CalendarEvent) ([]byte, error) {
 	start, end := row.StartsAt.UTC(), row.EndsAt.UTC()
 	zone := "UTC"
 	if row.AllDay {
-		loc, err := time.LoadLocation(row.TimeZone)
-		if err != nil {
+		var err error
+		if start, end, err = allDayDates(row); err != nil {
 			return nil, err
 		}
-		start, end, zone = row.StartsAt.In(loc), row.EndsAt.In(loc), row.TimeZone
+		zone = row.TimeZone
 	}
 	people := make([]map[string]any, 0, len(attendees))
 	for _, a := range attendees {
@@ -183,40 +236,4 @@ func transactionID(row store.CalendarEvent, generation int32) string {
 	return stableTransactionID(row.ID + ":" + strconv.FormatInt(int64(generation), 10))
 }
 
-// patchBody is what a change sends to an event already in Outlook: never its
-// transaction ID, and the notes only when they changed (or are formatted) and the event is no
-// Teams meeting (its body carries the join details; replacing it can turn the
-// online meeting off).
-func patchBody(row store.CalendarEvent, body []byte) ([]byte, error) {
-	var patch map[string]any
-	if err := json.Unmarshal(body, &patch); err != nil {
-		return nil, err
-	}
-	delete(patch, "transactionId")
-	var sent graphEvent
-	_ = json.Unmarshal(row.RemoteSnapshot, &sent)
-	// Free is said once, as the event is made: after that Outlook's own Show as
-	// stays, as a person may have changed it there. A free all-day event given a
-	// time in HyPlug is an appointment: Busy.
-	delete(patch, "showAs")
-	if !row.Free && !row.AllDay && sent.IsAllDay && sent.ShowAs == showFree {
-		patch["showAs"] = "busy"
-	}
-	// Formatted notes are sent only when HyPlug changed them (Outlook rewrites
-	// HTML, so they cannot be compared with what it holds).
-	formatted := row.NotesHtml != nil && *row.NotesHtml != ""
-	// A message rewritten in Outlook stays as Outlook has it.
-	if row.Teams || sent.OnlineMeeting != nil || (formatted && !row.BodyDirty) || (row.OutlookBody && !row.BodyDirty) ||
-		(!formatted && sent.Body.ContentType == "text" && strings.TrimSpace(sent.Body.Content) == strings.TrimSpace(row.Notes)) {
-		delete(patch, "body")
-	}
-	// The people are sent only when they are not those Outlook last had:
-	// people added in Outlook stay, even those HyPlug cannot read, and so do
-	// those of an invitation with more than HyPlug keeps.
-	if sent.ID != "" && (sameAttendees(sent.attendees(), row.Attendees) || row.Source == invitationSource && len(sent.Attendees) > maxEventAttendees) ||
-		row.Source == "interview" || row.Source == "booking" { // a hold has no people of HyPlug's: those added in Outlook stay
-		delete(patch, "attendees")
-	}
-	return json.Marshal(patch)
-}
 func toEmail(s string) openapi_types.Email { return openapi_types.Email(strings.TrimSpace(s)) }

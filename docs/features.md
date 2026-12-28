@@ -3522,7 +3522,10 @@ the ad you are viewing, and AI-suggested titles.
   time is a clash, shown with the other interview, and "Schedule anyway"
   overrides it. An interview's Outlook invitation changed in Outlook (people
   added, a new time, place, title or notes) shows in HyPlug on the next
-  refresh, the interview moving with it (1.43.0). Interviews are changed, marked done, "did not come" or
+  refresh, the interview moving with it (1.43.0). Its message changed in HyPlug
+  goes to the candidate as an update, and the card says where the invitation
+  stands, with **Send again** when Outlook does not have it as it is (1.292.3).
+  Interviews are changed, marked done, "did not come" or
   cancelled from a row of icons on the card (1.96.0), and every one has "Add to calendar" (an .ics file for Outlook,
   Google or Apple Calendar; importing it again after a change updates the
   event). Interviewers give feedback (strong yes / yes / no / strong no, and
@@ -6276,8 +6279,12 @@ Calendar supports local appointments,
 Microsoft default-calendar connection, Teams when supported, and Outlook busy-time
 checks for interviews and booking links. HyPlug meetings sync as private holds;
 candidate invitations retain their existing flow. Attendee invitations on ordinary
-appointments are explicit. See [calendar.md](calendar.md) for setup, privacy,
-synchronization behavior and the sync window.
+appointments are explicit. Every change saved on an invite goes to Outlook, text
+and people added later and Teams meetings included; **invites not in Outlook**
+above the calendar names every upcoming one Outlook does not have as it is in
+HyPlug, with the reason and **Send again** (1.292.2). See
+[calendar.md](calendar.md) for setup, privacy, synchronization behavior and the
+sync window.
 
 **Search invites** (1.69.0): the box in the calendar's toolbar finds your
 invites, past and upcoming, by every word typed (at least 2 letters) in the

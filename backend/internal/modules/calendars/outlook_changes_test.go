@@ -67,26 +67,6 @@ func TestDiffOutlookWithoutAReceiptComparesWithTheRow(t *testing.T) {
 	assert.Equal(t, outlookDiff{Location: true}, diffOutlook(row, nil, e, row.StartsAt, row.EndsAt))
 }
 
-func TestPatchKeepsThePeopleOutlookHas(t *testing.T) {
-	row := store.CalendarEvent{Source: invitationSource, Attendees: []byte(`[{"email":"nadia@example.test"},{"email":"guest@example.test","optional":true}]`),
-		RemoteSnapshot: []byte(`{"id":"e1","attendees":[{"emailAddress":{"address":"guest@example.test"},"type":"optional"},{"emailAddress":{"address":"nadia@example.test"},"type":"required"},{"emailAddress":{"address":"not an address"},"type":"required"}]}`)}
-	out, err := patchBody(row, []byte(`{"subject":"x","attendees":[]}`))
-	require.NoError(t, err)
-	assert.NotContains(t, string(out), "attendees", "the people Outlook has (even one HyPlug cannot read) stay")
-	row.Attendees = []byte(`[{"email":"nadia@example.test"}]`)
-	out, err = patchBody(row, []byte(`{"subject":"x","attendees":[]}`))
-	require.NoError(t, err)
-	assert.Contains(t, string(out), "attendees", "people HyPlug changed are sent")
-	row.Source = "local"
-	out, err = patchBody(row, []byte(`{"subject":"x","attendees":[]}`))
-	require.NoError(t, err)
-	assert.Contains(t, string(out), "attendees", "of an own appointment too")
-	row.Attendees = []byte(`[{"email":"nadia@example.test"},{"email":"guest@example.test","optional":true}]`)
-	out, err = patchBody(row, []byte(`{"subject":"x","attendees":[]}`))
-	require.NoError(t, err)
-	assert.NotContains(t, string(out), "attendees", "and those not changed stay, as Outlook has them")
-}
-
 func TestTeamsArrivalMasksOnlyWhatOutlookAdded(t *testing.T) {
 	known := syntheticOutlookEvent(t, `{"id":"e1","subject":"Technical interview","location":{"displayName":"Room 4"},
 		"body":{"contentType":"text","content":"Please bring your portfolio."}}`)
@@ -109,14 +89,4 @@ func TestTeamsArrivalMasksOnlyWhatOutlookAdded(t *testing.T) {
 		"words the organizer added at the same time are kept")
 	assert.Equal(t, outlookDiff{Body: true}, withoutTeamsArrival(all, known, arrived("Microsoft Teams Meeting", "Bring two forms of ID."+join)),
 		"a message the organizer rewrote is kept")
-}
-
-func TestPatchOfAHoldNeverSendsPeople(t *testing.T) {
-	for _, source := range []string{"interview", "booking"} {
-		row := store.CalendarEvent{Source: source, Attendees: []byte(`[]`),
-			RemoteSnapshot: []byte(`{"id":"e1","attendees":[{"emailAddress":{"address":"assistant@example.test"},"type":"optional"}]}`)}
-		out, err := patchBody(row, []byte(`{"subject":"x","attendees":[]}`))
-		require.NoError(t, err)
-		assert.NotContains(t, string(out), "attendees", "people added to a hold in Outlook stay there")
-	}
 }

@@ -53,7 +53,22 @@ func accessRefused(cause error) bool {
 	return errors.As(cause, &provider) && (provider.Status == http.StatusUnauthorized || provider.Status == http.StatusForbidden)
 }
 
-const accessWords = "Outlook did not let HyPlug use your calendar. Press Reconnect on the Calendar page and approve the calendar permissions."
+// Why HyPlug may not use a person's Outlook calendar, in their words.
+const (
+	accessWords       = "Outlook did not let HyPlug use your calendar. Press Reconnect on the Calendar page and approve the calendar permissions."
+	connectionChanged = "Your Outlook connection was changed meanwhile. Check it on the Calendar page."
+	accountMayNot     = "Your HyPlug account may no longer use the calendar. Ask your HyPlug admin."
+	companyChanged    = "Your company's Microsoft connection was changed. Press Reconnect on the Calendar page."
+	signInUnreadable  = "HyPlug can no longer open your saved Outlook sign-in. Press Reconnect on the Calendar page."
+	signInEnded       = "Your Outlook sign-in has ended. Press Reconnect on the Calendar page."
+	originalCalendar  = "Reconnect the original Outlook calendar to manage this invitation."
+	anotherAccount    = "You connected another Outlook account since. Send it again to invite its people from the new one."
+)
+
+// forAccess is why something was not sent that the person's next sign-in puts
+// right: it goes then, without being asked for again.
+var forAccess = []string{accessWords, connectionChanged, accountMayNot, companyChanged, signInUnreadable, signInEnded, originalCalendar,
+	"Reconnect the original Outlook calendar to manage this interview invitation."} // as it was said until 1.292.1
 
 const triesAgain = "It tries again by itself every few minutes."
 
@@ -91,7 +106,7 @@ func pushWords(cause error) string {
 	case accessRefused(cause):
 		return accessWords
 	case errors.As(cause, &provider) && provider.Status == http.StatusPreconditionFailed:
-		return "This appointment was changed in Outlook. Check it there before you keep HyPlug's details."
+		return changedInOutlook
 	case what == "":
 		return "HyPlug could not send this appointment to Outlook. Check it, then send it again."
 	default:
