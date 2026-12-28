@@ -140,6 +140,23 @@ def test_it_ends_rather_than_fork_with_a_thread_of_its_own(program: Callable[[st
     )
 
 
+def test_the_library_that_runs_the_models_starts_no_thread_and_reports_nothing() -> None:
+    # As on a server, where nobody has told it so but this package: with the
+    # thread its reports go out over, the reader of calls ended as it began.
+    asks = (
+        "import os\n"
+        "from hiringplug_ai import readers\n"
+        "from hiringplug_ai.dictation.speech import SpeechFinder\n"
+        "finds = SpeechFinder()\n"
+        "print(os.environ['ORT_DISABLE_TELEMETRY'], readers.threads())\n"
+    )
+    env = {"PATH": os.environ["PATH"], "PYTHONPATH": str(AI / "src"), "OPENBLAS_NUM_THREADS": "1"}
+    said = subprocess.run(  # noqa: S603 # this Python, the lines above: no shell
+        [sys.executable, "-c", asks], env=env, capture_output=True, text=True, check=True, timeout=60
+    )
+    assert said.stdout.split() == ["1", "1"]
+
+
 def test_its_children_never_outlive_it(program: Callable[[str], Program]) -> None:
     p = program("idle,idle")
     begun = p.until(lambda: p.said(did="ready") and p.said(did="began"))

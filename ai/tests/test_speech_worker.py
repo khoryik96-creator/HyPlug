@@ -116,7 +116,9 @@ class Calls:
     def start(
         self, readings: int, says: str = call_reader.FAST, asks_every: float = 0.3
     ) -> subprocess.Popen[bytes]:
-        env = {k: v for k, v in os.environ.items() if not k.startswith("HP_")}
+        # Nothing this computer is set to beside that: ORT_DISABLE_TELEMETRY,
+        # set on the one it was written on, hid that it did not start on a server.
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("HP_", "ORT_"))}
         env |= {"PYTHONPATH": str(AI / "src"), "HP_AI_DATABASE_URL": self._urls["ai"]}
         env |= {"OPENBLAS_NUM_THREADS": "1", "NO_PROXY": "127.0.0.1", "HP_AI_POLL_SECONDS": str(asks_every)}
         self._run = subprocess.Popen(  # noqa: S603 # this Python, these tests: no shell
