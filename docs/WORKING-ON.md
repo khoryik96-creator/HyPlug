@@ -28,10 +28,3 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: kept only if a test on made-up calls shows the notes as good as one answer's; then 1.292.0
 
-### Recorded calls, step 3: the notes are in their boxes sooner after End
-- Who: Claude (account A), session "HyPlug updates"
-- Branch: claude/call-notes-sooner
-- Touches: contracts/modules/dictations.yaml, modules/dictations (sort.go), ai/src/hiringplug_ai/jobs/dictation_sort*.py, web/src/components/dictation (CallTranscript.tsx), CallNoteForm.tsx, ScreeningForm.tsx
-- Started: 28 Dec 2026    Last update: 28 Dec 2026
-- State: in progress
-- Next: each box shown as soon as the AI has written it; then the question asked in parts at the same moment, if a test shows the notes as good
