@@ -41,11 +41,16 @@ func (c candidateFollowUp) outlook(change func(f *outlookFixture)) {
 func (c candidateFollowUp) there() (title, start, body string) {
 	c.t.Helper()
 	c.outlook(func(f *outlookFixture) {
-		require.Len(c.t, f.events, 1)
+		invitations := 0
 		for _, e := range f.events {
+			if people, _ := e["attendees"].([]any); len(people) == 0 {
+				continue // the organizer's own entry
+			}
+			invitations++
 			from, _ := e["start"].(map[string]any)
 			title, start, body = fmt.Sprint(e["subject"]), fmt.Sprint(from["dateTime"]), bodyOf(e)
 		}
+		require.Equal(c.t, 1, invitations)
 	})
 	return
 }
@@ -140,4 +145,31 @@ func TestAnInviteWaitsForItsPersonAfterAnotherAccountIsConnected(t *testing.T) {
 	s.sent()
 	creates, _ = s.writes()
 	assert.Equal(t, 2, creates)
+}
+
+// An interview's invitation belongs to the account it was sent from. Changed
+// while another one is connected, it waits and says so; once the first account
+// is back the change goes out, with nobody pressing anything.
+func TestAnInvitationGoesOutOnceItsOwnAccountIsBack(t *testing.T) {
+	t.Parallel()
+	c := startOutlookInvitation(t, outlookInvite{})
+	var first string
+	c.outlook(func(f *outlookFixture) { first, f.account = f.account, "new-work-account" })
+	connectOutlook(t, c.a, c.user)
+	later := c.iv.StartsAt.Add(3 * time.Hour)
+	c.change(map[string]any{"startsAt": later})
+	unsent := c.unsent()
+	require.Len(t, unsent, 1)
+	assert.EqualValues(t, "failed", unsent[0].SyncStatus)
+	assert.Contains(t, orEmpty(unsent[0].SyncError), "Reconnect the original Outlook calendar")
+	_, start, _ := c.there()
+	assert.NotEqual(t, outlookPlain(later), start, "nothing is sent from the other account")
+
+	c.outlook(func(f *outlookFixture) { f.account = first })
+	connectOutlook(t, c.a, c.user)
+	runCoreJobsUntilIdle(t, c.a, c.tenant)
+	assert.EqualValues(t, "sent", c.invitation().Status)
+	_, start, _ = c.there()
+	assert.Equal(t, outlookPlain(later), start)
+	assert.Empty(t, c.unsent())
 }

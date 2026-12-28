@@ -33,14 +33,16 @@ export function UnsentInvites({ events, reconnect, canSendInterviews, onOpen }: 
   const client = useQueryClient();
   const [all, setAll] = useState(false);
   const [going, setGoing] = useState(0);
+  const [refused, setRefused] = useState<ReadonlyMap<string, unknown>>(new Map());
   const send = useMutation({
     mutationFn: async (invites: Event[]) => {
-      let failed: unknown = null, sent = 0;
+      const failed = new Map<string, unknown>();
       for (const invite of invites) { // one that cannot go holds up none of the others
-        try { await sendAgain(invite); sent += 1; } catch (error) { failed ??= error; }
+        try { await sendAgain(invite); } catch (error) { failed.set(invite.id, error); }
       }
-      setGoing(sent);
-      if (failed) throw failed as Error;
+      setGoing(invites.length - failed.size);
+      setRefused(failed);
+      if (failed.size > 0) setAll(true); // each says why on its own row
     },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: ["calendar"] });
@@ -63,15 +65,15 @@ export function UnsentInvites({ events, reconnect, canSendInterviews, onOpen }: 
       <strong>{count(events.length)} {waiting ? (events.length === 1 ? "is waiting for Outlook" : "are waiting for Outlook")
         : events.length === 1 ? "is not in Outlook as it is here" : "are not in Outlook as they are here"}</strong>
       {!reconnect && ready.length > 1 && <button type="button" className="primary small-button" disabled={send.isPending} onClick={() => { send.mutate(ready); }}>
-        {ready.length === events.length ? "Send all" : `Send ${String(ready.length)}`}</button>}
+        {ready.length === events.length ? "Send all" : `Send ${String(ready.length)} of ${String(events.length)}`}</button>}
     </div>
     {reconnect && <p className="small">Press Reconnect on your Outlook connection first.</p>}
-    <ErrorMessage error={send.error} />
     <ul>{(all ? events : events.slice(0, SHOWN)).map((event) => <li key={event.id}>
       <div>
         <button type="button" className="calendar-unsent-open" onClick={() => { onOpen(event); }}>{event.title}</button>
         <span className="calendar-unsent-when">{when(event)}</span>
-        <span className="calendar-unsent-why">{event.syncError ?? (event.syncStatus === "pending" ? "Waiting for Outlook. It goes out by itself." : "It is not in Outlook yet.")}</span>
+        {refused.has(event.id) ? <ErrorMessage error={refused.get(event.id)} />
+          : <span className="calendar-unsent-why">{event.syncError ?? (event.syncStatus === "pending" ? "Waiting for Outlook. It goes out by itself." : "It is not in Outlook yet.")}</span>}
       </div>
       {!reconnect && canSendAgain(event, canSendInterviews) && <button type="button" className="small-button" aria-label={`Send again: ${event.title}`} disabled={send.isPending}
         onClick={() => { send.mutate([event]); }}>{busy(event) ? "Sending…" : "Send again"}</button>}

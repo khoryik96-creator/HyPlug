@@ -22,7 +22,7 @@ number is not the top one here.
 ## 1.292.2
 
 - Invites: every change you save now reaches Outlook, also text and people added later, on Teams meetings too, and after Outlook touched the invite itself. If Outlook does not have an invite as it is here, the Calendar page says so at the top, with the reason and Send again.
-- To check: open the Calendar page. Upcoming invites whose text or people never got to Outlook are listed there within a few minutes; Send all sends them. A change to an interview now also reaches the candidate when an earlier update to them had failed.
+- To check: open the Calendar page. Upcoming invites whose text or people never got to Outlook are listed there within a few minutes, and one press sends them. A change to an interview now also reaches the candidate when an earlier update to them had failed.
 
 ## 1.292.1
 

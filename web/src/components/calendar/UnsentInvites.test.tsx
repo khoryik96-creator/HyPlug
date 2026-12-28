@@ -56,7 +56,7 @@ describe("invites not in Outlook", () => {
     server.unsent = [catchUp, interview, deleted];
     const post = vi.spyOn(api, "POST").mockImplementation((() => { server.unsent = [deleted]; return Promise.resolve(ok({})); }) as never);
     renderWithClient(<Calendar canMoveInterviews />);
-    fireEvent.click(within(await list()).getByRole("button", { name: "Send 2" }));
+    fireEvent.click(within(await list()).getByRole("button", { name: "Send 2 of 3" }));
     await waitFor(async () => { expect(rows(await list())).toEqual(["Fees with Bluewater"]); });
     expect(post.mock.calls).toEqual([
       ["/v1/calendar/events/{eventId}/retry", { params: { path: { eventId: "cev_1" } }, body: { version: 4 } }],
@@ -65,12 +65,14 @@ describe("invites not in Outlook", () => {
     expect((await list()).textContent).toContain("1 upcoming invite is not in Outlook as it is here");
   });
 
-  it("sends the others when one cannot go, and says why it did not", async () => {
+  it("sends the others when one cannot go, and says why it did not on its own row", async () => {
     server.unsent = [catchUp, invite("cev_5", "Career fair")];
     const post = vi.spyOn(api, "POST").mockResolvedValueOnce(failure("CALENDAR_NOT_CONNECTED", "Connect Outlook first.")).mockResolvedValueOnce(ok({}));
     renderWithClient(<Calendar />);
     fireEvent.click(within(await list()).getByRole("button", { name: "Send all" }));
-    expect(await screen.findByText(/Connect Outlook first\./)).toBeTruthy();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Connect Outlook first.");
+    expect(alert.closest("li")?.textContent, "the one it is about").toContain("Catch-up with Maju Foods");
     expect(post).toHaveBeenCalledTimes(2);
   });
 
