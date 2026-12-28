@@ -2,34 +2,16 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fetchDocumentFile, fetchFile } from "../../api/files";
-import type { CvPages } from "../../components/cvPages/CvPages";
-import { bySide } from "./useCvFiles";
 import { nextZoom } from "../../components/cvPages/CvTools";
+import { drawAsUsual, drawn } from "../../components/cvPages/standInPages";
+import { bySide } from "./useCvFiles";
 import { arif, CAN, cvOf, dana, hitOf, openCvs, pdfOf, serve } from "./cvsTestApi";
 
-// jsdom draws nothing: the pages say what they were given, and what a test wants of them.
-const drawn = vi.hoisted(() => ({ written: true, places: [] as string[], fails: false }));
-vi.mock("../../components/cvPages/CvPages", async () => {
-  const { useEffect, useRef } = await import("react");
-  return {
-    CvPages: function Pages({ title, zoom, words, at, asked, onPages, onMarks, onZoom, onFail }: Parameters<typeof CvPages>[0]) {
-      const tell = useRef({ onPages, onMarks, onZoom, onFail }); // as the real one: told once, whatever is drawn again
-      useEffect(() => { tell.current = { onPages, onMarks, onZoom, onFail }; });
-      useEffect(() => {
-        if (drawn.fails) { tell.current.onFail(new Error("a password")); return; }
-        tell.current.onPages?.(2);
-      }, []);
-      const marked = words.join(",");
-      useEffect(() => { if (!drawn.fails) tell.current.onMarks?.({ written: drawn.written, places: drawn.places }); }, [marked]);
-      useEffect(() => { tell.current.onZoom?.(zoom ?? 0.93); }, [zoom]);
-      return <div role="document" aria-label={title} data-words={words.join(",")} data-at={at} data-asked={asked} data-zoom={zoom ?? "wide"} />;
-    },
-  };
-});
+vi.mock("../../components/cvPages/CvPages", () => import("../../components/cvPages/standInPages"));
 vi.mock("../../api/files", async (all) => ({ ...await all<typeof import("../../api/files")>(), fetchFile: vi.fn(), fetchDocumentFile: vi.fn() }));
 
 beforeEach(() => {
-  Object.assign(drawn, { written: true, places: [], fails: false });
+  drawAsUsual();
   vi.mocked(fetchFile).mockImplementation((_, type) => Promise.resolve(new Blob(["%PDF-"], { type })));
   vi.mocked(fetchDocumentFile).mockResolvedValue(new Blob(["%PDF-"], { type: "application/pdf" }));
   URL.createObjectURL = vi.fn(() => "blob:cv");
