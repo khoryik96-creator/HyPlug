@@ -82,8 +82,9 @@ def test_words_that_only_look_a_little_like_it_are_not_asked_about() -> None:
 def test_what_is_written_right_keeps_its_marks_and_takes_the_pages_capitals() -> None:
     english = said("I am dana lim, and Farah's boss at northwind.")
     names = ["Dana Lim", "Farah", "Northwind Trading"]
-    # No need to ask about a name that is there letter for letter.
-    assert read(english, NOTHING, names, {})[0] == "I am Dana Lim, and Farah's boss at Northwind."
+    # No need to ask about a name that is there letter for letter, nor is a word beside it part of it.
+    for gains in ({}, {"am dana lim, = Dana Lim,": 1.0}):
+        assert read(english, NOTHING, names, gains)[0] == "I am Dana Lim, and Farah's boss at Northwind."
     english = said("it was Fara's, yes")
     assert read(english, NOTHING, names, {"Fara's, = Farah's,": -1})[0] == "it was Farah's, yes"
 
@@ -209,6 +210,18 @@ def test_a_name_is_looked_for_in_the_few_places_most_like_it() -> None:
     mine, _ = with_names(words_of(english), [], Names(["Arif"]), sound)
     assert len(sound.asked) == PLACES
     assert text_of(mine).endswith("a rif Arif hello"), "written right it needs no asking"
+
+
+def test_words_are_not_lost_should_looking_for_names_break(caplog: pytest.LogCaptureFixture) -> None:
+    english, malaysian = said("she said new rule ain, okay"), heard("she said nuru lain okay")
+
+    def breaks(where: range, name: str) -> float:
+        raise ValueError(f"no such part: {name}")
+
+    mine, theirs = with_names(words_of(english), words_of(malaysian), Names(["Nurul Ain"]), breaks)
+    assert (text_of(mine), text_of(theirs)) == ("she said new rule ain, okay", "she said nuru lain okay")
+    assert "names not looked for: ValueError in breaks" in caplog.text
+    assert "Nurul" not in caplog.text, "whose name it was stays unsaid"
 
 
 def test_without_names_nothing_changes() -> None:

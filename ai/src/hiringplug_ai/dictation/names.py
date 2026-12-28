@@ -14,7 +14,9 @@ lost for a name, nor an amount or a "not" that is as likely."""
 
 from __future__ import annotations
 
+import logging
 import re
+import traceback
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 
@@ -26,6 +28,8 @@ from .mixed_numbers import amount_in
 from .mixed_words import Word, text_of
 from .names_alike import Sounds, alike, plain
 from .names_list import known, listened_for
+
+log = logging.getLogger(__name__)
 
 # So alike (names_alike.py), words may be a name. Under it come those that only
 # look like one ("in travel", Intel), and of a short name's under more than that.
@@ -114,12 +118,15 @@ class _Place:
 def with_names(
     said: Sequence[Word], other: Sequence[Word], names: Names, likelier: Likelier
 ) -> tuple[list[Word], list[Word]]:
-    """The words of the English reader and of the Malaysian one, with the names in them."""
-    judged = [
-        (place, _gain(place, said, likelier), _allowed(place, said, other))
-        for place in _places(said, other, names)
-    ]
-    chosen = _chosen([(place, gain, gain + much) for place, gain, much in judged if gain >= -much])
+    """The words of the English reader and of the Malaysian one, with the
+    names in them. Should looking for those break, the words as they were
+    heard: they are worth more, and a reader that breaks is turned off."""
+    try:
+        chosen = _found(said, other, names, likelier)
+    except Exception as error:  # noqa: BLE001 # whatever it is; its text may hold a name, so it is not logged
+        where = traceback.extract_tb(error.__traceback__)[-1]
+        log.warning("names not looked for: %s in %s, %s", type(error).__name__, where.name, where.lineno)
+        chosen = []
     mine, theirs = list(said), list(other)
     for place in sorted(chosen, key=lambda place: -place.said.start):
         begins, ends = _time(said, place.said)
@@ -131,11 +138,21 @@ def with_names(
     return mine, theirs
 
 
+def _found(said: Sequence[Word], other: Sequence[Word], names: Names, likelier: Likelier) -> list[_Place]:
+    """The places where a name is written."""
+    judged = [
+        (place, _gain(place, said, likelier), _allowed(place, said, other))
+        for place in _places(said, other, names)
+    ]
+    return _chosen([(place, gain, gain + much) for place, gain, much in judged if gain >= -much])
+
+
 def _chosen(judged: Iterable[tuple[_Place, float, float]]) -> list[_Place]:
-    """Of the places that share a word, one: for a name where it is likeliest,
-    of two names the one with most to spare, but "Nurul Ain" before "Nurul"."""
+    """Of the places that share a word, one: for a name where it is written
+    already, or likeliest, of two names the one with most to spare, but
+    "Nurul Ain" before "Nurul"."""
     best: list[tuple[_Place, float]] = []
-    for place, _, spare in sorted(judged, key=lambda j: (-j[1], -j[0].alike - j[0].too)):
+    for place, _, spare in sorted(judged, key=lambda j: (j[2] < np.inf, -j[1], -j[0].alike - j[0].too)):
         if not any(b.name is place.name and b.meets(place) for b, _ in best):
             best.append((place, spare))
 
