@@ -135,18 +135,25 @@ class ProviderLog:
     # This attempt's own id: the app counts each attempt once, even one of a
     # job tried again from attempt 1 (Settings > System).
     attempt_id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    # A call's notes are asked for by several questions at once, each on a thread of its own.
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     def note(self, provider: str, error: str | None) -> None:
-        self.provider, self.ok, self.error = provider, error is None, error
+        with self._lock:
+            self.provider, self.ok, self.error = provider, error is None, error
 
     def spent(self, done: Completion) -> None:
-        self.input_tokens += max(done.input_tokens, 0)
-        self.output_tokens += max(done.output_tokens, 0)
+        self._count(max(done.input_tokens, 0), max(done.output_tokens, 0))
+
+    def _count(self, input_tokens: int, output_tokens: int) -> None:
+        with self._lock:
+            self.input_tokens += input_tokens
+            self.output_tokens += output_tokens
 
     def timed_out(self, system: str, user: str) -> None:
         """A call that timed out: the provider may have read the prompt (and
         billed it) though no answer came, so at least its input counts."""
-        self.input_tokens += estimate_tokens(system) + estimate_tokens(user)
+        self._count(estimate_tokens(system) + estimate_tokens(user), 0)
 
     def spent_report(self, job_id: str, job_kind: str, attempt: int) -> FollowUp | None:
         """A failed attempt's spend for the app to record, or None when it spent nothing."""

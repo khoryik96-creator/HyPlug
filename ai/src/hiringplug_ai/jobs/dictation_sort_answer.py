@@ -26,6 +26,7 @@ MAX_TEXT = 100000  # characters a box may have (the contract's most): longer tha
 _OTHER = ""  # the box for what answers no section (a section's key is never empty)
 _GAP = re.compile(r"[\s,]*")
 _COLON = re.compile(r"\s*:\s*")
+_BREAK = re.compile(r"\s*<br\s*/?>\s*", re.IGNORECASE)  # how the AI now and then ends a line
 
 
 def read(text: str) -> dict[str, Any]:
@@ -98,7 +99,7 @@ def placed(
             for one in value:
                 put(one, box)
         elif isinstance(value, str | bool):
-            line = (value if isinstance(value, str) else json.dumps(value)).strip()
+            line = _BREAK.sub("\n", value if isinstance(value, str) else json.dumps(value)).strip()
             if line and line not in boxes.setdefault(box, []):
                 boxes[box].append(line)
 

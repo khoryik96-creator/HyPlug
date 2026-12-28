@@ -7,16 +7,18 @@ takes the place of every part.
 A part is read by the reader of whole answers (dictation_sort_answer.py),
 from the answer's JSON cut after its last whole line, with the brackets still
 open closed. A line with a code nobody gave is left out: a figure the AI mixed
-up is never shown."""
+up is never shown. The answers a call's notes are asked for at the same moment
+(dictation_sort_shares.py) are shown together, each in its own boxes."""
 
 from __future__ import annotations
 
 import re
+import threading
 import time
 from collections.abc import Callable, Sequence
 
 from ..contracts import DictationSection, DictationSortedText
-from .dictation_sort_answer import placed, read
+from .dictation_sort_answer import MAX_TEXT, placed, read
 from .dictation_sort_figures import Hidden
 
 # A part is a job and a write, and the page asks once a second. The first one is looked for more often.
@@ -29,6 +31,7 @@ _TOKEN = re.compile(r'"(?:[^"\\]|\\.)*+(?P<end>"?)|[{}\[\]:,]', re.DOTALL)
 _BREAK = re.compile(r"(?P<line>\\n|\n)|\\.", re.DOTALL)
 
 Send = Callable[[list[DictationSortedText], str | None], None]
+OTHER = ""  # what answers no section, among the sections' keys (one of them is never empty)
 
 
 def whole_lines(text: str) -> str:
@@ -63,8 +66,8 @@ def whole_lines(text: str) -> str:
 
 
 class Parts:
-    """Collects an answer's text as it is written (add) and sends its whole
-    lines, in their sections, whenever there are more of them."""
+    """Collects the text of the answers as they are written (add) and sends
+    their whole lines, in their sections, whenever there are more of them."""
 
     def __init__(
         self,
@@ -72,41 +75,61 @@ class Parts:
         sections: Sequence[DictationSection],
         hidden: Hidden,
         clock: Callable[[], float] = time.monotonic,
+        answers: int = 1,
     ) -> None:
         self._send, self._sections, self._hidden, self._clock = send, sections, hidden, clock
-        self._text: list[str] = []
+        self._texts: list[list[str]] = [[] for _ in range(answers)]
+        # The most each answer has shown: one asked once more shows no less meanwhile.
+        self._shown: list[dict[str, str]] = [{} for _ in range(answers)]
         self._sent = 0  # characters
         self._next = 0.0
+        self._lock = threading.Lock()  # each answer comes on a thread of its own
 
-    def add(self, piece: str) -> None:
-        self._text.append(piece)
-        now = self._clock()
-        if now >= self._next:
+    def add(self, piece: str, answer: int = 0) -> None:
+        with self._lock:
+            self._texts[answer].append(piece)
+            now = self._clock()
+            if now >= self._next:
+                self._tell()
+                self._next = now + (PART_EVERY_SECONDS if self._sent else FIRST_EVERY_SECONDS)
+
+    def again(self, answer: int = 0) -> None:
+        """This answer is all there, but the AI is asked once more: its lines
+        are all shown meanwhile, and the next one is read from its start."""
+        with self._lock:
             self._tell()
-            self._next = now + (PART_EVERY_SECONDS if self._sent else FIRST_EVERY_SECONDS)
-
-    def again(self) -> None:
-        """The answer is all there, but the AI is asked once more: its lines
-        are all shown meanwhile, and the next answer is read from its start."""
-        self._tell()
-        self._text, self._sent, self._next = [], 0, 0.0
+            self._texts[answer], self._next = [], 0.0
 
     def _tell(self) -> None:
-        boxes, other = self._so_far()
-        length = sum(len(box.text) for box in boxes) + len(other or "")
+        for answer, text in enumerate(self._texts):
+            now = self._so_far("".join(text))
+            if _length(now) > _length(self._shown[answer]):
+                self._shown[answer] = now
+        length = sum(map(_length, self._shown))
         if length > self._sent:
             self._sent = length
-            self._send(boxes, other)
+            texts = {
+                key: "\n".join(shown[key] for shown in self._shown if key in shown)[:MAX_TEXT]
+                for key in [*(s.key for s in self._sections), OTHER]
+            }
+            other = texts.pop(OTHER) or None
+            self._send([DictationSortedText(key=k, text=text) for k, text in texts.items() if text], other)
 
-    def _so_far(self) -> tuple[list[DictationSortedText], str | None]:
+    def _so_far(self, answer: str) -> dict[str, str]:
+        """The whole lines of an answer, by the key of their section."""
         try:
-            boxes, other = placed(read(whole_lines("".join(self._text))), self._sections)
+            boxes, other = placed(read(whole_lines(answer)), self._sections)
         except (ValueError, RecursionError):  # no whole line yet, or not as asked
-            return [], None
-        shown = [DictationSortedText(key=box.key, text=self._figures_back(box.text)) for box in boxes]
-        return [box for box in shown if box.text], self._figures_back(other or "") or None
+            return {}
+        texts = [*((box.key, box.text) for box in boxes), (OTHER, other or "")]
+        shown = {key: self._figures_back(text) for key, text in texts}
+        return {key: text for key, text in shown.items() if text}
 
     def _figures_back(self, text: str) -> str:
         """Go's placeholders in place of the codes, without a line that has a code nobody gave."""
         lines = (self._hidden.back(line) for line in text.splitlines())
         return "\n".join(line for line in lines if line.strip() and not self._hidden.fit(line).lost)
+
+
+def _length(shown: dict[str, str]) -> int:
+    return sum(map(len, shown.values()))

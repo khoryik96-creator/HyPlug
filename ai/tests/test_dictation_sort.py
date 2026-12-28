@@ -151,13 +151,14 @@ def test_a_recorded_call_is_noted_with_time_to_answer() -> None:
         )
     )
     assert [(s.key, s.text) for s in got.sections] == [("rfl", "No growth since the merger.")]
-    ((system, max_tokens, timeout),) = ai.calls
-    assert "full, detailed notes" in system, "a call is noted, not moved word for word"
-    assert "small talk" in system
-    assert "push factor" in system, "the shorthand still applies"
-    assert max_tokens <= 6000, "answered within the long timeout"
-    assert max_tokens < len(call) // 2
-    assert timeout == 300.0, "a long call may take minutes to answer"
+    assert len(ai.calls) == 3, "a long call's notes are written by several at the same moment"
+    for system, max_tokens, timeout in ai.calls:
+        assert "full, detailed notes" in system, "a call is noted, not moved word for word"
+        assert "small talk" in system
+        assert "push factor" in system, "the shorthand still applies"
+        assert max_tokens <= 6000, "answered within the long timeout"
+        assert max_tokens < len(call) // 2
+        assert timeout == 300.0, "a long call may take minutes to answer"
 
 
 def test_a_screening_call_is_noted_in_full_not_oversimplified() -> None:

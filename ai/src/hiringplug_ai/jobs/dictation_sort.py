@@ -16,7 +16,8 @@ a short answer with what it answers, 1.215.1).
 
 Every line the AI wrote is kept, wherever it wrote it (dictation_sort_answer.py),
 and shown as soon as it is written, while the AI writes the rest
-(dictation_sort_parts.py, 1.291.0).
+(dictation_sort_parts.py, 1.291.0). A call's notes are asked for in shares, by
+about four questions at the same moment (dictation_sort_shares.py, 1.292.0).
 
 With the AI off, its limit used, failing or giving no answer of use (1.195.0),
 a call's notes are sorted roughly instead, on this server and free: each
@@ -27,8 +28,13 @@ installed."""
 from __future__ import annotations
 
 import logging
+import threading
 import time
-from dataclasses import dataclass
+from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
+from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from ..contracts import (
@@ -46,6 +52,7 @@ from ..queue import FollowUp
 from .dictation_sort_answer import placed, read
 from .dictation_sort_figures import Fit, Hidden
 from .dictation_sort_parts import Parts
+from .dictation_sort_shares import Share, question, shares, together
 
 if TYPE_CHECKING:
     from . import Deps
@@ -183,73 +190,123 @@ LOST = "The AI did not keep every number in the notes: nothing was sorted, the n
 
 @dataclass
 class Spent:
-    """What the AI's answers cost, one of no use too."""
+    """What the AI's answers cost, one of no use too; they come on several threads."""
 
     model: str | None = None
     input_tokens: int = 0
     output_tokens: int = 0
     answers: int = 0
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     def add(self, done: Completion) -> None:
-        self.model = done.model
-        self.input_tokens += done.input_tokens
-        self.output_tokens += done.output_tokens
-        self.answers += 1
+        with self._lock:
+            self.model = done.model
+            self.input_tokens += done.input_tokens
+            self.output_tokens += done.output_tokens
+            self.answers += 1
 
 
 @dataclass(frozen=True)
 class Notes:
     """An answer of the AI, its figures Go's placeholders again."""
 
-    sections: list[DictationSortedText]
+    sections: Sequence[DictationSortedText]
     other: str | None
     fit: Fit
 
 
 def noted(ai: Provider, payload: DictationSortJob, deps: Deps, spent: Spent) -> Notes:
-    """The AI's notes: asked once more when their figures do not fit what was said, the better answer kept."""
+    """The AI's notes: of one answer, or, for a recorded call, of about four asked for at the same moment."""
     hidden = Hidden(payload.text)
     asked = payload.model_copy(update={"text": hidden.text})
-    own = not (is_call(payload) or is_note(payload))  # a person's own notes: Go wants every number back
+    ours = shares(hidden.text, payload.sections) if is_call(payload) and payload.sections else []
 
     def tell(sections: list[DictationSortedText], other: str | None) -> None:
         part = DictationSortPartJob(sortId=payload.sortId, sections=sections, other=other)
         deps.tell(FollowUp(queue=RESULT_QUEUE, kind=JobKind.dictation_sort_part, payload=part))
 
-    parts = Parts(tell, payload.sections, hidden)
+    parts = Parts(tell, payload.sections, hidden, answers=max(1, len(ours)))
+    ask = _Asking(ai, asked, hidden, deps, spent, parts, began=time.monotonic())
+    if len(ours) < 2:
+        return ask.for_notes(*instructions(asked))
+    room = CALL_ROOM // len(ours)
+    with ThreadPoolExecutor(len(ours), thread_name_prefix="notes") as pool:
+        # Each on its own copy of the context: what it logs names the job.
+        futures = [
+            pool.submit(
+                copy_context().run, ask.for_share, question(asked.text, asked.sections, share, room), n
+            )
+            for n, share in enumerate(ours)
+        ]
+    return _one_of([(share, future.result()) for share, future in zip(ours, futures, strict=True)], asked)
 
-    def answer() -> Notes:
+
+def _one_of(answers: list[tuple[Share, Notes]], asked: DictationSortJob) -> Notes:
+    """The shares' notes as one; one share's figures wrong are the whole's."""
+    sections, other = together([(share, (n.sections, n.other)) for share, n in answers], asked.sections)
+    return Notes(sections, other, Fit.of([notes.fit for _, notes in answers]))
+
+
+@dataclass(frozen=True)
+class _Asking:
+    """The questions of one sort, each answered by itself (parts and spent are all theirs)."""
+
+    ai: Provider
+    asked: DictationSortJob  # its figures codes
+    hidden: Hidden
+    deps: Deps
+    spent: Spent
+    parts: Parts
+    began: float
+
+    def _answer(self, system: str, user: str, number: int) -> Notes:
+        most = budget(self.asked)
         try:
-            if is_note(payload):  # no boxes to show it in: it comes back whole
-                done = ai.complete(*instructions(asked), max_tokens=budget(asked))
+            if is_note(self.asked):  # no boxes to show it in: it comes back whole
+                done = self.ai.complete(system, user, max_tokens=most)
             else:
-                done = complete_streaming(
-                    ai, *instructions(asked), max_tokens=budget(asked), on_text=parts.add
-                )
+                shown = partial(self.parts.add, answer=number)
+                done = complete_streaming(self.ai, system, user, max_tokens=most, on_text=shown)
         except CutOffError as exc:
-            spent.add(exc.done)
+            self.spent.add(exc.done)
             raise
-        spent.add(done)
-        boxes, rest = placed(answer_of(done.text), payload.sections)
-        sections = [DictationSortedText(key=box.key, text=hidden.back(box.text)) for box in boxes]
-        other = hidden.back(rest) if rest is not None else None
+        self.spent.add(done)
+        boxes, rest = placed(answer_of(done.text), self.asked.sections)
+        sections = [DictationSortedText(key=box.key, text=self.hidden.back(box.text)) for box in boxes]
+        other = self.hidden.back(rest) if rest is not None else None
         notes = "\n".join([*(s.text for s in sections), other or ""])
-        return Notes(sections, other, hidden.fit(notes, every=own))
+        own = not (is_call(self.asked) or is_note(self.asked))  # a person's own notes: Go wants every number
+        return Notes(sections, other, self.hidden.fit(notes, every=own))
 
-    began = time.monotonic()
-    first = answer()
-    # Again only while half of the job's time is left (lane.within: shorter than its page waits), the first
-    # answer's waits for a busy provider counted too.
-    in_time = not deps.within or time.monotonic() - began <= deps.within / 2
-    if not (first.fit.wrong and in_time):
-        return first
-    parts.again()
-    deps.keep_alive()  # a second answer may take its whole time: the job is still this worker's
-    try:
-        second = answer()
-    except (ProviderError, ValueError, RecursionError):
-        return first
-    return second if second.fit.better_than(first.fit) else first
+    def _again(self, number: int) -> bool:
+        """Whether the AI may be asked once more: only while half of the job's time is left (lane.within:
+        shorter than its page waits), the first answer's waits for a busy provider counted too."""
+        within = self.deps.within
+        if within and time.monotonic() - self.began > within / 2:
+            return False
+        self.parts.again(number)
+        self.deps.keep_alive()  # a second answer may take its whole time: the job is still this worker's
+        return True
+
+    def for_notes(self, system: str, user: str, number: int = 0) -> Notes:
+        """An answer: asked once more when its figures do not fit what was said, the better one kept."""
+        first = self._answer(system, user, number)
+        if not first.fit.wrong or not self._again(number):
+            return first
+        try:
+            second = self._answer(system, user, number)
+        except (ProviderError, ValueError, RecursionError):
+            return first
+        return second if second.fit.better_than(first.fit) else first
+
+    def for_share(self, user: str, number: int) -> Notes:
+        """One share's answer: asked once more too when none came, as the others' are no use without it."""
+        try:
+            return self.for_notes(SYSTEM_CALL, user, number)
+        except (ProviderError, ValueError, RecursionError):
+            if not self._again(number):
+                raise
+        return self._answer(SYSTEM_CALL, user, number)
 
 
 def run(payload: DictationSortJob, deps: Deps) -> list[FollowUp]:
@@ -269,7 +326,7 @@ def run(payload: DictationSortJob, deps: Deps) -> list[FollowUp]:
             if fit.wrong:
                 error = LOST
             else:
-                sections, other = notes.sections, notes.other
+                sections, other = [*notes.sections], notes.other
     except ProviderError as exc:
         error = str(exc)
     except (ValueError, RecursionError):  # not the JSON asked for, or nested without end

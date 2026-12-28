@@ -202,8 +202,7 @@ def test_an_answer_asked_for_again_shows_all_its_lines_meanwhile(monkeypatch: py
             {"rfl": "- No growth\n- Boss left", "current_salary": "- Basic: RM ⟨1⟩\n- No bonus"},
             "- Has a cat\n- Notice: ⟨3⟩ month",
         ),
-        ({"rfl": "- No growth"}, None),
-    ], "the first answer's first line, all of it, then the second answer from its start"
+    ], "the first answer's first line, then all of it; what the second one writes shows no less"
 
 
 def test_a_note_and_a_provider_that_cannot_stream_come_back_whole(monkeypatch: pytest.MonkeyPatch) -> None:

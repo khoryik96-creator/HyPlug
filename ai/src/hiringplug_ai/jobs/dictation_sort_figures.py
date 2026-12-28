@@ -81,6 +81,16 @@ class Fit:
         """The AI is asked once more; failing that the notes are not used."""
         return self.lost > 0 or (self.compared >= ENOUGH and self.share < GOOD)
 
+    @staticmethod
+    def of(answers: list[Fit]) -> Fit:
+        """That of several answers put together: a wrong one of them makes them all wrong."""
+        return Fit(
+            figures=sum(fit.figures for fit in answers),
+            lost=sum(max(fit.lost, fit.wrong) for fit in answers),
+            compared=sum(fit.compared for fit in answers),
+            beside=sum(fit.beside for fit in answers),
+        )
+
     def better_than(self, other: Fit) -> bool:
         """The better of two answers to one text. An answer with less than half of the other's figures
         left most of the notes out: it is not."""
@@ -151,6 +161,11 @@ def _code(digits: str) -> str:
     for digit in digits:
         check = _ON[check] ^ DIGITS.index(digit)
     return LETTERS[check] + digits
+
+
+def words_of(text: str) -> set[str]:
+    """What a text says, in words cut to their first letters, the small ones left out."""
+    return _words(_spaced(text))
 
 
 def _spaced(text: str) -> str:
