@@ -6,6 +6,9 @@
 --    job_release_worker), and the AI worker must not open it, with all that
 --    it has in hand. Now only one nobody has taken yet, or whose reader is
 --    gone with nobody of its name to give it back (its lease ran out).
+--    Written as "attempts < 1", never "= 0": that is also "attempts >= 0",
+--    the mark of job_pending_idx (00351), and PostgreSQL then read the whole
+--    queue in its order, with an import's jobs in it, to find one kind.
 -- Committed migrations are never edited (CI enforces this): add a new file.
 
 -- +goose Up
@@ -28,7 +31,7 @@ LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp AS $$
                                    SELECT id, priority, run_after FROM job
                                     WHERE queue = p_queue AND kind = k
                                       AND status = 'pending' AND max_attempts >= 1 AND run_after <= now()
-                                      AND attempts = 0  -- nobody has taken it
+                                      AND attempts < 1  -- nobody has taken it
                                       AND created_at <= now() - make_interval(secs => p_seconds)
                                     ORDER BY priority, run_after, id LIMIT 50) p)
                            UNION ALL
@@ -38,7 +41,7 @@ LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp AS $$
                               AND created_at <= now() - make_interval(secs => p_seconds)) c
                     ORDER BY c.priority, c.run_after, c.id LIMIT 50) w
              JOIN job j ON j.id = w.id
-              AND ((j.status = 'pending' AND j.run_after <= now() AND j.attempts = 0)
+              AND ((j.status = 'pending' AND j.run_after <= now() AND j.attempts < 1)
                 OR (j.status = 'running' AND j.locked_until < now() AND j.attempts < j.max_attempts))
             ORDER BY w.priority, w.run_after, w.id
             LIMIT 1
