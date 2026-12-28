@@ -71,6 +71,18 @@ def _loaded(folder: Path, threads: int, kind: str, *, alone: bool) -> Any:
     ).with_timestamps()
 
 
+def overflows(cpuinfo: Path = Path("/proc/cpuinfo")) -> bool:
+    """Whether the sums of 8-bit models overflow on this processor: on Intel's
+    and AMD's without VNNI (before 2019, before 2022). The English model hears
+    nothing at all there."""
+    try:
+        lines = cpuinfo.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return False
+    flags = next((line for line in lines if line.startswith("flags")), "")  # only theirs are called that
+    return bool(flags) and "vnni" not in flags
+
+
 def _options(threads: int, *, alone: bool) -> Any:
     import onnxruntime  # noqa: PLC0415
 
@@ -78,6 +90,8 @@ def _options(threads: int, *, alone: bool) -> Any:
     options.intra_op_num_threads, options.inter_op_num_threads = threads, 1
     # Its threads sleep while they wait, leaving the CPUs to Whisper's.
     options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+    if overflows():  # those sums in 16 bits there: a little slower, and right
+        options.add_session_config_entry("session.x64quantprecision", "1")
     if alone:  # see parakeet.alone()
         options.enable_cpu_mem_arena = options.enable_mem_pattern = False
         options.add_session_config_entry("session.disable_quant_qdq", "1")
