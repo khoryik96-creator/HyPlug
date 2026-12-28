@@ -22,11 +22,12 @@ export const cvListQuery = (candidateId: string, withReferences = false) => ({
 export const cvFileQuery = (doc: Document | undefined) => {
   const view = doc ? previewOf(doc.id, doc.contentType, doc.pdfStatus) : null;
   return {
-    // Edited or made again, it is another file: its address stays the same.
-    queryKey: ["cv-file", doc?.id, doc?.sha256, doc?.updatedAt, view?.path] as const,
+    // Edited, or its PDF copy made again, it is another file at the same address. A PDF or a picture itself is
+    // the same one until its content changes: renamed or made the main CV, it stays open where it was read.
+    queryKey: ["cv-file", doc?.id, doc?.sha256, view?.path.endsWith("/file") ? null : doc?.updatedAt, view?.path] as const,
     queryFn: ({ signal }: { signal: AbortSignal }) => fetchFile(view?.path ?? "", view?.type ?? "", signal),
     enabled: view !== null,
-    staleTime: Infinity,
+    staleTime: "static" as const, // this file stays as it is, whatever else is read again (after a merge, all is)
     gcTime: 2 * 60_000, // each may be some megabytes
   };
 };

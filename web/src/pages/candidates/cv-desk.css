@@ -6,11 +6,6 @@ select.cvs-file { flex: 0 1 auto; width: auto; padding-left: 6px; border-color: 
 select.cvs-file:hover { background-color: var(--soft); }
 .cvs-pages { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
 .cvs-tools { display: flex; align-items: center; margin-left: auto; }
-.cvs-tool { display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); box-shadow: none; }
-.cvs-tool:hover:not(:disabled) { background: var(--soft); color: var(--ink); }
-.cvs-tool:disabled { opacity: 0.4; }
-.cvs-tool svg { width: 17px; height: 17px; }
-.cvs-zoom { min-width: 48px; min-height: 40px; padding: 0 4px; border: 0; background: transparent; color: #3d3652; font-size: 13px; font-weight: 600; box-shadow: none; }
 .cvs-line { width: 1px; height: 22px; margin: 0 6px; background: var(--line); }
 .cvs-details-on { min-height: 36px; margin-left: 6px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--accent-dark); font: inherit; font-size: 13px; font-weight: 600; box-shadow: none; }
 .cvs-details-on[aria-pressed="true"] { background: var(--accent-soft); }

@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.293.0
+
+- A CV opened from a search shows the file as it looks, such as the PDF's own pages, with the words you searched for marked on it. Press a word to go to its next place. Stop marking takes the marks off and leaves the page as it was.
+- A scan or a photo of a CV cannot be marked: HyPlug says so and offers its text with the words marked.
+
 ## 1.292.3
 
 - Change an interview's message after inviting the candidate and they get it: press Send update. An interview saved without an invitation now offers Send and Save without inviting.

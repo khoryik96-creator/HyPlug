@@ -2,34 +2,16 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fetchDocumentFile, fetchFile } from "../../api/files";
-import type { CvPages } from "../../components/cvPages/CvPages";
+import { nextZoom } from "../../components/cvPages/CvTools";
+import { drawAsUsual, drawn } from "../../components/cvPages/standInPages";
 import { bySide } from "./useCvFiles";
-import { nextZoom } from "./CvBar";
 import { arif, CAN, cvOf, dana, hitOf, openCvs, pdfOf, serve } from "./cvsTestApi";
 
-// jsdom draws nothing: the pages say what they were given, and what a test wants of them.
-const drawn = vi.hoisted(() => ({ written: true, places: [] as string[], fails: false }));
-vi.mock("../../components/cvPages/CvPages", async () => {
-  const { useEffect, useRef } = await import("react");
-  return {
-    CvPages: function Pages({ title, zoom, words, at, asked, onPages, onMarks, onZoom, onFail }: Parameters<typeof CvPages>[0]) {
-      const tell = useRef({ onPages, onMarks, onZoom, onFail }); // as the real one: told once, whatever is drawn again
-      useEffect(() => { tell.current = { onPages, onMarks, onZoom, onFail }; });
-      useEffect(() => {
-        if (drawn.fails) { tell.current.onFail(new Error("a password")); return; }
-        tell.current.onPages?.(2);
-      }, []);
-      const marked = words.join(",");
-      useEffect(() => { if (!drawn.fails) tell.current.onMarks?.({ written: drawn.written, places: drawn.places }); }, [marked]);
-      useEffect(() => { tell.current.onZoom?.(zoom ?? 0.93); }, [zoom]);
-      return <div role="document" aria-label={title} data-words={words.join(",")} data-at={at} data-asked={asked} data-zoom={zoom ?? "wide"} />;
-    },
-  };
-});
+vi.mock("../../components/cvPages/CvPages", () => import("../../components/cvPages/standInPages"));
 vi.mock("../../api/files", async (all) => ({ ...await all<typeof import("../../api/files")>(), fetchFile: vi.fn(), fetchDocumentFile: vi.fn() }));
 
 beforeEach(() => {
-  Object.assign(drawn, { written: true, places: [], fails: false });
+  drawAsUsual();
   vi.mocked(fetchFile).mockImplementation((_, type) => Promise.resolve(new Blob(["%PDF-"], { type })));
   vi.mocked(fetchDocumentFile).mockResolvedValue(new Blob(["%PDF-"], { type: "application/pdf" }));
   URL.createObjectURL = vi.fn(() => "blob:cv");
@@ -193,6 +175,9 @@ describe("the CV beside the list", () => {
     expect(await screen.findByText("This CV is a picture: words cannot be marked on it.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show its text, marked" }));
     expect(await screen.findByText("sap", { selector: "pre mark" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Stop marking" }));
+    expect((await pages("Dana Lim")).dataset["words"], "the CV as it looks again, nothing marked").toBe("");
+    expect(document.querySelector("pre.extracted")).toBeNull();
   });
 
   it("shows a file it cannot draw (a password on it) in the browser's own viewer", async () => {

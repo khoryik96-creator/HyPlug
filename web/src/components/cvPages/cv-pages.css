@@ -19,3 +19,10 @@
 .cv-words ::selection { background: rgba(115, 82, 216, 0.28); }
 .cv-words br::selection { background: transparent; }
 @media print { .cv-pages { overflow: visible; background: none; padding: 0; } }
+/* The small buttons over the pages (CvTools.tsx). */
+.cvs-zooms { display: flex; align-items: center; }
+.cvs-tool { display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); box-shadow: none; }
+.cvs-tool:hover:not(:disabled) { background: var(--soft); color: var(--ink); }
+.cvs-tool:disabled { opacity: 0.4; }
+.cvs-tool svg { width: 17px; height: 17px; }
+.cvs-zoom { min-width: 48px; min-height: 40px; padding: 0 4px; border: 0; background: transparent; color: #3d3652; font-size: 13px; font-weight: 600; box-shadow: none; }

@@ -8,7 +8,10 @@ import { useEffect, useRef, useState } from "react";
 import type { Permission, Schemas } from "../../api/client";
 import { cvFileQuery, cvListQuery } from "../../components/cvList";
 import type { Marks } from "../../components/cvPages/CvPages";
-import { latestCv, MarkingBar, markedWords, useHighlights } from "../../components/CvPane";
+import { widestZoom } from "../../components/cvPages/CvTools";
+import { useMarkedPlaces } from "../../components/cvPages/useMarkedPlaces";
+import { MarkingBar } from "../../components/cvMarking";
+import { latestCv } from "../../components/CvPane";
 import { ErrorMessage } from "../../components/ErrorMessage";
 import { FormatHere } from "./FormatHere";
 import { CvBar } from "./CvBar";
@@ -36,7 +39,7 @@ export function CvDesk({ candidate: c, marks, permissions, following, details, o
   const { doc } = files;
   const file = useQuery(cvFileQuery(doc));
   const [zoom, setZoom] = useState<number | null>(null);
-  const [most] = useState(() => (window.innerWidth > 1700 ? 1.3 : 1.15));
+  const [most] = useState(widestZoom);
   // What is known of the file shown, once drawn; another file starts anew.
   const key = doc ? `${doc.id} ${doc.sha256} ${doc.updatedAt}` : "";
   const [drawn, setDrawn] = useState<Drawn>(NOTHING);
@@ -46,16 +49,9 @@ export function CvDesk({ candidate: c, marks, permissions, following, details, o
   const asText = textOf === key && doc !== undefined;
   const [unmarked, setUnmarked] = useState<string>(); // whose CV is no longer marked, and with which words (Stop marking)
   const boolean = unmarked === `${c.id} ${marks}` ? "" : marks;
-  const stopMarking = () => { setUnmarked(`${c.id} ${marks}`); };
+  const stopMarking = () => { setUnmarked(`${c.id} ${marks}`); setTextOf(undefined); }; // from its text too: the CV as it looks again
   const onPages = file.data?.type === "application/pdf" && !asText;
-  const found = markedWords(useHighlights(onPages ? doc?.id : undefined, boolean).data?.parts ?? []);
-  const words = boolean ? found.words : [];
-  const wanted = words.map((w) => w.key).join("\n");
-  const places = now.marksOf === wanted ? now.marks : undefined; // not those of the words searched for before
-  // The place gone to in this CV, among these words; asked: how often, so the same one again is brought back into view.
-  const [place, setPlace] = useState({ of: "", ...NO_PLACE });
-  const here = place.of === `${key} ${wanted}` ? place : NO_PLACE;
-  const go = (at: number) => { setPlace({ of: `${key} ${wanted}`, at, asked: here.asked + 1 }); };
+  const marked = useMarkedPlaces(key, onPages ? doc?.id : undefined, boolean);
   useNextCv(following, canRead && now.pages !== undefined);
 
   return (
@@ -70,24 +66,21 @@ export function CvDesk({ candidate: c, marks, permissions, following, details, o
           : !doc ? <NoCv key={c.id} c={c} formatted={files.side === "formatted"} any={files.sides.theirs.length + files.sides.formatted.length > 0} permissions={permissions} />
           : <>
             {files.side === "formatted" && <FormatHere key={c.id} candidate={c} permissions={permissions} have />}
-            {onPages && words.length > 0 && places && (
-              <MarkingBar says={says(places)} words={words.map((w) => ({ ...w, count: places.places.filter((p) => p === w.key).length })).filter((w) => w.count > 0)}
-                order={places.places} at={here.at} onGo={go} onStop={stopMarking}>
-                {!places.written && <button type="button" className="link" onClick={() => { setTextOf(key); }}>Show its text, marked</button>}
+            {onPages && marked.marks && (
+              <MarkingBar {...marked.bar} says={says(marked.marks)} onStop={stopMarking}>
+                {!marked.marks.written && <button type="button" className="link" onClick={() => { setTextOf(key); }}>Show its text, marked</button>}
               </MarkingBar>
             )}
             <CvView key={key} doc={doc} name={c.fullName} file={file} asText={asText} marks={boolean} onStopMarking={stopMarking}
-              zoom={zoom} most={most} words={words.map((w) => w.key)} at={here.at} asked={here.asked}
-              onPages={(pages) => { learn({ pages }); }} onMarks={(found) => { learn({ marks: found, marksOf: wanted }); }} onZoom={(z) => { learn({ zoom: z }); }} />
+              zoom={zoom} most={most} {...marked.pages} onPages={(pages) => { learn({ pages }); }} onZoom={(z) => { learn({ zoom: z }); }} />
           </>}
       </div>
     </>
   );
 }
 
-type Drawn = { key: string; pages?: number; zoom?: number; marks?: Marks; marksOf?: string };
+type Drawn = { key: string; pages?: number; zoom?: number };
 const NOTHING: Drawn = { key: "" };
-const NO_PLACE = { at: -1, asked: 0 };
 
 const says = ({ places, written }: Marks) => (!written ? "This CV is a picture: words cannot be marked on it."
   : places.length === 0 ? "The words searched for are not on these pages."
