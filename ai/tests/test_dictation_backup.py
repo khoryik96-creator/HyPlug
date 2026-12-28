@@ -32,6 +32,7 @@ class Fast(program.StandIn):
     def __init__(self, folder: Path, *checks: bool | None) -> None:
         super().__init__(folder)
         self.settled, self.checks, self.warmed = False, list(checks or (True,)), 0
+        self.let_go = 0
 
     def warm(self) -> None:
         self.warmed += 1
@@ -41,6 +42,10 @@ class Fast(program.StandIn):
     def check_again(self, _stop: threading.Event) -> None:
         while not self.settled:
             self.warm()
+
+    def let_go_if_idle(self) -> bool:
+        self.let_go += 1
+        return True
 
 
 class Seen:
@@ -73,10 +78,11 @@ def test_the_fast_reader_is_loaded_here_only_while_nobody_reads_calls(tmp_path: 
     assert (backup.needed.is_set(), fast.warmed) == (False, 0)
     clock[0] += 1
     backup.look()
-    assert (backup.needed.is_set(), fast.warmed) == (True, 1)
+    backup.look()
+    assert (backup.needed.is_set(), fast.warmed, fast.let_go) == (True, 1, 0), "kept while it is needed"
     seen.there = True
     backup.look()
-    assert not backup.needed.is_set()
+    assert (backup.needed.is_set(), fast.let_go) == (False, 1)
     # Away again: a moment is let pass, for it to start again. Checked once.
     seen.there = False
     clock[0] += AWAY_SECONDS - 1
@@ -185,10 +191,16 @@ def test_calls_are_read_here_until_their_program_is_back(calls: Calls, ai_worker
     calls.until(ai_worker.needed.is_set)
     calls.send(program.READ)
     calls.until(lambda: calls.words() == [program.WORDS[program.READ]])
-    # What it had in hand as it went may be what ended it: never opened here.
-    calls.sql("UPDATE job SET status = 'done' WHERE status = 'pending'")
-    ended_it = calls.send(program.READ)
-    calls.sql("UPDATE job SET attempts = 1 WHERE id = %s", (ended_it,))
+    # The app is away as well: asked until it is there, as nobody would take it again.
+    calls.files.away = True
+    late = calls.send(program.READ)
+    calls.until(lambda: calls.files.asked.count(str(program.READ)) >= 3)
+    calls.files.away = False
+    calls.until(lambda: calls.job(late) == ("done", 1))
+    # One that a reader there had in its hands may be what ended it: never opened here.
+    with calls._admin.transaction():
+        ended_it = calls.send(program.READ)
+        calls.sql("UPDATE job SET attempts = 1 WHERE id = %s", (ended_it,))
     another = calls.send(program.READ)
     calls.until(lambda: calls.job(another)[0] == "done")
     assert calls.job(ended_it) == ("pending", 1)

@@ -942,13 +942,21 @@ process of its own with one thread. On a laptop nothing changes
   (no memory just then), ends the program: Docker starts it again, and it tries
   again. The small one alone is asked for again three times (2, 5 and 10 seconds
   apart), then done without until the next start.
-- **The AI worker beside it** (`HP_AI_SPEECH=apart`) does not load the fast
-  reader and keeps Whisper's slots only. Once Whisper is ready they also read
-  what nobody has taken for 45 seconds (`job_claim_waiting`), should the program
-  be away: not one a child had and gave back, which may be what ended it. While
-  Whisper's own check goes on (minutes, after some updates) words already heard
-  stand as they are, and Malay or Chinese is put back (`NotYetError`) until it
-  is ready, no attempt counted.
+- **The AI worker beside it** (`HP_AI_SPEECH=apart`) keeps Whisper's slots and
+  does not load the fast reader while the program is there. While Whisper's own
+  check goes on (minutes, after some updates) words already heard stand as they
+  are, and Malay or Chinese is put back (`NotYetError`) until it is ready, no
+  attempt counted.
+- **Its backup** (`dictation_backup.py`, 1.291.3). Each child holds a lock in the
+  database for as long as it is connected (`Queue.reads_calls`), and the AI
+  worker asks every 3 seconds whether anyone does. Nobody for 12 seconds (for a
+  minute, as the AI worker itself starts), and it loads the fast reader, checked
+  as above, and reads the recordings as on a laptop, each in about a second,
+  until the program is back; ten minutes later that memory (about 1 GB) is free
+  again. It takes what nobody has taken, and what a child had whose lease ran
+  out (`job_claim_waiting`): never one a child gave back, which may be what
+  ended it. Reads the fast one wrong there too, or is a recording left for 45
+  seconds for another reason, Whisper reads it, once it is ready.
 
 Its heartbeat is `speech` (*Recorded calls reader* in Settings › System); its
 log has the AI worker's lines (*recording read*).

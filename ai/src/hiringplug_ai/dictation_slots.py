@@ -8,7 +8,6 @@ Whisper reads here. Is it away, the fast one is loaded here after all
 
 from __future__ import annotations
 
-import dataclasses
 import functools
 import logging
 import threading
@@ -167,12 +166,11 @@ def dictation_slots(
             )
             out.append((q, slot))
     if backup is not None:
-        reads = dataclasses.replace(deps, parakeet=lambda: backup.fast)
         for i in range(config.dictation_readers):
             q = queue(config.database_url, f"{config.worker_id}/dictation-{i + 1}")
             slot = threading.Thread(
                 target=run,
-                args=(q, reads, config, stop),
+                args=(q, backup.deps(deps), config, stop),
                 kwargs={
                     "only": (JobKind.dictation_transcribe,),
                     "untaken": True,

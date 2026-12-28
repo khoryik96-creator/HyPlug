@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.291.3
+
+- Recorded calls: should the part of HyPlug that reads your calls ever stop, another part now takes over by itself within seconds. Words keep appearing as you speak, instead of about a minute later.
+
 ## 1.291.2
 
 - Recorded calls are read within seconds again. Since 1.290.0 the new reader for calls did not start on the server, so each piece of a call waited about a minute for the slower one. To check: record a short call and watch the words follow a few seconds behind you.

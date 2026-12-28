@@ -8,6 +8,10 @@ missing" and "link expired" in a job's last error (documents/reading.go).
 
 from __future__ import annotations
 
+import threading
+import time
+from collections.abc import Callable
+
 import httpx
 
 
@@ -82,3 +86,19 @@ def download(
     except httpx.HTTPError as exc:
         # The exception's own text may hold the link: only its kind is kept.
         raise DownloadError(f"download failed: {type(exc).__name__}") from None
+
+
+def once_there(
+    fetch: Callable[[], bytes], seconds: float, stop: threading.Event, every: float = 0.5
+) -> bytes:
+    """What fetch gives, asked again while the app is away (an update restarts
+    it), for up to so many seconds, or until stop is set."""
+    until = time.monotonic() + seconds
+    while True:
+        try:
+            return fetch()
+        except GiveUpError:
+            raise
+        except DownloadError:
+            if time.monotonic() >= until or stop.wait(every):
+                raise

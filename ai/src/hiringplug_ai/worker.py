@@ -199,7 +199,7 @@ def main() -> None:
     threading.Thread(target=ahead, name="dictation-warm", daemon=True).start()
     if spare is not None:
         threading.Thread(target=spare.watch, name="dictation-backup", daemon=True).start()
-    idle = (spare.fast if spare is not None else fast, speech, stop)
+    idle = (fast, speech, stop)
     threading.Thread(target=let_go_when_idle, args=idle, name="dictation-idle", daemon=True).start()
     stop_on_signals(stop)
 
@@ -376,8 +376,9 @@ def run_slot(
     takes (all of it, unless said); left: recordings, which another program
     reads, taken when there is nothing else and that one has left them for
     LEFT_SECONDS: only once Whisper can read them, or taking them would keep
-    them from that program; untaken: only what nobody has taken yet, while
-    that program is away: what it had in hand may be what ended it."""
+    them from that program; untaken: recordings nobody has taken yet, only
+    (job_claim_waiting), while that program is away: one that a reader there
+    had in its hands may be what ended it."""
     if nice:
         lower_priority(nice)
     lease = lease_seconds or config.lease_seconds
