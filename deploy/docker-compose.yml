@@ -273,7 +273,7 @@ services:
   # are sent to it inside Docker and never leave the server; it fetches only
   # its virus list from ClamAV, several times a day.
   clamav:
-    image: clamav/clamav:1.4.7
+    image: clamav/clamav:1.5.5
     profiles: [antivirus]
     restart: unless-stopped
     mem_limit: ${HP_MEM_CLAMAV:-4g}
