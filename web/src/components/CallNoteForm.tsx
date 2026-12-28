@@ -10,18 +10,20 @@ import { type ReactNode, useRef, useState } from "react";
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, notesKey } from "../api/keys";
 import { AttendeePicker, JOINABLE } from "./AttendeePicker";
-import { addTo, CallTranscript, type SortedCall } from "./dictation/CallTranscript";
+import { CallTranscript } from "./dictation/CallTranscript";
 import { LEFT_OUT, leavesOut, NOTHING_YET } from "./dictation/callWords";
 import { type CallWaits, type KeptCall, KeptCallBox } from "./dictation/RecordCall";
+import { addTo, type SortedCall } from "./dictation/sortedCall";
+import { CallBox } from "./CallBox";
 import { CallItems, type CallAnswers, type CallList, callNote, useCallItems } from "./CallItems";
 import { CallSaveTop, SaveWaits, useSaveErrorInView } from "./CallSaveTop";
 import { attendeesOf, callPartsOf, noCallParts, readCallDraft, RESTORED, shownAnswers } from "./callDraft";
+import { bySection, withSorted } from "./callSorting";
 import { useCallOutcome } from "./CallOutcome";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { fieldErrors } from "./forms";
 import { goneWords, withoutGone } from "./goneSections";
-import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { useHoldPage } from "./keptPages";
 import { TYPED } from "./typedHold";
 import { newSaveKey } from "./saveKey";
@@ -45,7 +47,8 @@ export interface CallAsks {
   sections: (items: Option[]) => Option[];
   sorted: (byKey: Map<string, string>, notes: string, other: string) => string;
   payTalk: (byKey: Map<string, string>) => void;
-  fields: (error: unknown) => ReactNode;
+  /** `coming`: what the AI has written of the call so far, by section, while it sorts it. */
+  fields: (error: unknown, coming: Map<string, string>) => ReactNode;
   /** Why a save failed (`clear`: once their newer version is loaded). */
   problem: (error: unknown, clear: () => void) => ReactNode;
   /** Saves the call with it, as it stood when Save was pressed; what the profile then says of it. */
@@ -91,6 +94,8 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
   const waits = useRef<CallWaits | null>(start?.waits ?? null); // its words in the call notes, to sort before saving
   const letGoCall = useHoldPage(call ? "A recorded call is not saved yet" : null); // going elsewhere keeps the page, the call in it
   const [busy, setBusy] = useState<string | null>(null); // why there is nothing to save yet (a call recorded or sorted)
+  const [coming, setComing] = useState<SortedCall | null>(null); // what the AI has written of a sort so far: only shown, in the boxes
+  const soon = bySection(coming);
   const [sensitive, setSensitive] = useState(start?.sensitive ?? false);
   const [attendees, setAttendees] = useState<string[]>(start?.attendees ?? []);
   // Words brought back in a section HyPlug no longer asks for go to Other notes, once the company's sections are known.
@@ -116,12 +121,8 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
   const letGoTyped = useHoldPage(restored && !empty ? TYPED : null);
   const body = written || ended.label; // only an outcome tapped: its name is the note
   const sorted = (got: SortedCall) => {
-    const byKey = new Map(got.sections.map((s) => [s.key, s.text]));
-    setAnswers((a) => {
-      const next = { ...a };
-      for (const i of items) { const t = byKey.get(i.key); if (t) next[i.key] = addTo(next[i.key], t); }
-      return next;
-    });
+    const byKey = bySection(got);
+    setAnswers((a) => withSorted(a, items, byKey));
     if (asks) {
       asks.payTalk(byKey);
       setOther((o) => asks.sorted(byKey, o, got.other));
@@ -169,19 +170,19 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
       {restored && !empty && <p className="muted small full" role="status">{RESTORED}</p>}
       {joinable && <AttendeePicker subjectType={subjectType} subjectId={subjectId} value={attendees} onChange={setAttendees} sensitive={sensitive} />}
       {dictate && (
-        <CallTranscript value={spoken} onValue={setSpoken} dictate onSorted={sorted}
+        <CallTranscript value={spoken} onValue={setSpoken} dictate onSorted={sorted} onComing={setComing}
           sections={asks ? asks.sections(items) : items.map((i) => ({ key: i.key, label: i.label }))}
           call={call} onCall={setCall} canKeep={canKeep} onBusy={setBusy} waits={start?.waits} onWaits={(w) => { waits.current = w; }}
           endNow={save.ending} onEndedNow={save.ended} saving={save.step !== null} />
       )}
-      <CallItems list={list} answers={answers} onChange={setAnswers} />
+      <CallItems list={list} answers={answers} onChange={setAnswers} coming={soon} />
       <Field label="Other notes" error={asks && fieldErrors(save.error).notes}>
-        <KeepCaretTextarea rows={4} value={other} onValue={setOther} />
+        <CallBox rows={4} value={other} coming={asks ? asks.sorted(soon, "", coming?.other ?? "") : coming?.other} onValue={setOther} />
       </Field>
       {permissions.includes("notes.sensitive:read") && (
         <label className="row full"><input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive note (only roles that see sensitive notes)</label>
       )}
-      {asks?.fields(save.error)}
+      {asks?.fields(save.error, soon)}
       {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
       <div className="row full">
         <button type="submit" title={save.tip ?? undefined} disabled={saveOff}>{save.doing ?? saveLabel}</button>

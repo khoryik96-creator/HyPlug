@@ -280,14 +280,9 @@ it("brought back after a reload with the figures still being checked: a figure c
   expect(body()).toContain('"amount":"5000"');
 });
 
-it("lets Salary notes grow with what is in them, two to eight rows (1.212.2)", () => {
-  const rows = (salaryNotes?: string) => {
-    renderWithClient(<Harness initial={{ ...formFromCompensation(null), ...(salaryNotes === undefined ? {} : { salaryNotes }) }} />);
-    const n = screen.getByLabelText<HTMLTextAreaElement>("Salary notes").rows;
-    cleanup();
-    return n;
-  };
-  expect(rows()).toBe(2);
-  expect(rows("CS: RM 8,200 basic plus RM 500 car allowance, 2 months bonus.\nES: RM 9,500.")).toBe(3);
-  expect(rows(Array(20).fill("x").join("\n"))).toBe(8);
+it("lets Salary notes grow with what is in them, two rows at least (1.212.2)", () => {
+  renderWithClient(<Harness initial={{ ...formFromCompensation(null), salaryNotes: "CS: RM 8,200 basic\nRM 500 car allowance\nES: RM 9,500" }} />);
+  const notes = screen.getByLabelText<HTMLTextAreaElement>("Salary notes");
+  expect(notes.rows).toBe(2);
+  expect(notes.closest(".call-box")?.getAttribute("data-text"), "the copy that gives it its height").toBe(notes.value);
 });
