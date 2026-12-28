@@ -19,7 +19,7 @@ import { localInput } from "./calendar/dates";
 import { DayPeek } from "./calendar/DayPeek";
 import { joinLocation, linkProblem, type Service, splitLocation, TEAMS_LOCATION } from "./calendar/meeting";
 import { FormInvalid, fieldErrors } from "./forms";
-import { asInstructions, instructionsAfter, type Invitation, stands } from "./interviewMessage";
+import { asInstructions, instructionsAfter, type Invitation, sentAgain, stands } from "./interviewMessage";
 import { SaveError } from "./SaveError";
 
 type Interview = Schemas["Interview"];
@@ -129,11 +129,14 @@ function InterviewComposer({ applicationId, interview, invitation, onDone, permi
         ? unwrap(await api.PATCH("/v1/interviews/{interviewId}", { params: { path: { interviewId: interview.id } },
           body: { version: opened.version, ...body, ...(Object.keys(change).length ? { invitation: change } : {}) } }))
         : unwrap(await api.POST("/v1/applications/{applicationId}/interviews", { params: { path: { applicationId } }, body }));
-      if (!sending) return null;
+      // The change took the candidate's invitation along, but for one Outlook does not have: that is sent again.
+      const state = invited ? saved.invitation : undefined;
+      const again = Boolean(state?.canSend) && (state?.status === "failed" || state?.status === "conflict");
+      if (!sending && !again) return null;
       try { // The interview stands either way: only the invitation can fail here.
         unwrap(await api.POST("/v1/interviews/{interviewId}/outlook-invitation", {
           params: { path: { interviewId: saved.id } },
-          body: { version: saved.version, teams: where === "teams" && !form.link.trim() && teamsAuto, reminderMinutes: invite.reminderMinutes,
+          body: again ? sentAgain(saved.version) : { version: saved.version, teams: where === "teams" && !form.link.trim() && teamsAuto, reminderMinutes: invite.reminderMinutes,
             ...(invite.candidateReminder ? { candidateReminder: true } : {}),
             ...(saysSomething(message.html) ? { bodyHtml: message.html } : {}), ...(invite.optional.length ? { optional: invite.optional } : {}) },
         }));
@@ -239,7 +242,7 @@ function InterviewComposer({ applicationId, interview, invitation, onDone, permi
           {errors.startsAt && <small className="error">{errors.startsAt}</small>}
         </Row>
         <Row icon={<VideoIcon />} label="Where">
-          <MeetingPicker online={where} link={form.link} teamsAuto={teamsAuto && (invited || sending)}
+          <MeetingPicker online={where} link={form.link} teamsAuto={teamsAuto && (invited || sending)} teamsMade={Boolean(invitation?.joinUrl)}
             onChange={(online, link) => { set({ where: online as Where, link }); }}
             extra={[{ value: "other", label: "Other link" }, { value: "in_person", label: "In person", icon: <PinIcon /> }, { value: "phone", label: "Phone", icon: <PhoneIcon /> }]} />
           {where === "other" && <input type="url" aria-label="Meeting link" placeholder="Paste the meeting link" maxLength={500} value={form.link} onChange={(e) => { set({ link: e.target.value }); }} />}

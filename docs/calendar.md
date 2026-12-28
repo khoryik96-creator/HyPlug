@@ -136,10 +136,22 @@ shared/delegated calendars are not included.
   time or place; text typed by hand stays as written, and a message that
   would grow past the size limit stays as it was. That goes for a Teams
   invitation too (1.292.2): its message stands above Outlook's join details,
-  which stay. A sent invitation's
-  message and optional attendees are changed in Outlook, not on a retry (the
-  same first request again is simply answered); those Outlook changes show in
-  HyPlug, and a later HyPlug change keeps the message rewritten there.
+  which stay.
+- **A changed message reaches the candidate (1.292.3).** The form of an
+  interview whose candidate was invited opens with the message they have, and
+  **Send update** saves the interview and sends the message on with it
+  (`invitation` of `PATCH /v1/interviews/{interviewId}`). Without a new message,
+  changed instructions take the place of the old ones in it, or stand above it
+  (`invitation_message.go`), whoever changes them and whatever the message began
+  with. Choosing Teams there has Outlook make the meeting where the invitation
+  had none. What was saved last goes: a message rewritten in Outlook after the
+  save waits for **Send again**, and one nobody changed in HyPlug keeps what was
+  written in Outlook. The optional attendees are changed in Outlook, not on a
+  retry (the same first request again is simply answered).
+- **An interview without an invitation says so and can get one (1.292.3).** Its
+  form opens with the person's signature and offers **Send** (saves it and
+  invites the candidate) beside **Save without inviting**; where it cannot be
+  sent, it says why (no valid address, say).
 - Scheduling an interview with Outlook connected sends the candidate's Outlook
   invitation in the same step (the **Outlook invitation** toggle, its reminder
   and **Email candidate a day before** sit in the toolbar as icons), with any
@@ -157,6 +169,11 @@ shared/delegated calendars are not included.
   The existing candidate ICS/email invitation flow remains. A booking host whose
   Outlook is working receives the native hold instead of another ICS email copy;
   while their connection is failing or needs reconnecting they are emailed.
+- Every interview's card says where its invitation stands without being opened
+  (`invitation` of the interview): Not sent, Waiting for Outlook, Sent in
+  Outlook, or Not in Outlook as it is here, with the reason and **Send again**
+  for its organizer (1.292.3). A colleague reads only that its sender can send it
+  again. An interview that is over is not nagged about.
 - On a scheduled interview, open **Outlook invitation** and check the candidate's
   address before sending (Teams starts ticked for an interview scheduled as a
   Teams meeting). The organizer can add a Teams meeting for a video
@@ -241,7 +258,8 @@ shared/delegated calendars are not included.
   each with its time, why, and **Send again**; **Send all** sends every one that
   needs no decision. One waiting for Outlook longer than 10 minutes is listed as
   waiting (it goes by itself). They carry a "!" in every view, and their details
-  the reason with **Send again**. Sent again, HyPlug's time and text go, a
+  the reason with **Send again**, outlined in orange on an invite with people on
+  it (not on a reminder or placeholder of your own). Sent again, HyPlug's time and text go, a
   meeting deleted in Outlook is made anew, and a candidate taken off is invited
   again. What failed for want of a sign-in goes by itself once Outlook is
   reconnected with the same account (upcoming ones and cancellations); after

@@ -80,6 +80,37 @@ describe("changing an interview the candidate is invited to", () => {
     expect(sentBody(patch)).toMatchObject({ mode: "video", location: "Microsoft Teams Meeting", invitation: { teams: true } });
   });
 
+  it("says that the Teams link is in the invitation, and asks for no second meeting", async () => {
+    const teams = interview({ location: "Microsoft Teams Meeting" });
+    const { patch } = await change(teams, invitation({ teams: true, joinUrl: "https://teams.microsoft.com/l/meetup-join/1" }));
+    expect(await screen.findByText(/The Teams link is in the invitation\./)).toBeTruthy();
+    expect(screen.queryByText(/Outlook adds the Teams link/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Second interview" } });
+    press("Send update");
+    await waitFor(() => { expect(patch).toHaveBeenCalled(); });
+    expect(sentBody(patch)).toMatchObject({ title: "Second interview", location: "Microsoft Teams Meeting" });
+    expect(sentBody(patch)).not.toHaveProperty("invitation");
+  });
+
+  it.each(["failed", "conflict"] as const)("sends one again that Outlook did not have (%s), also when nothing was changed", async (status) => {
+    const stuck = interview({ invitation: { status, canSend: true, issue: "This was deleted in Outlook." } });
+    const { patch, post, onDone } = await change(stuck, invitation({ status, canSend: true }));
+    patch.mockResolvedValue(ok(stuck));
+    press("Send update");
+    await waitFor(() => { expect(onDone).toHaveBeenCalled(); });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(sentBody(post), "as it was made").toEqual({ version: 4, teams: false, reminderMinutes: 15 });
+  });
+
+  it("leaves one that a colleague sent to them", async () => {
+    const theirs = interview({ invitation: { status: "failed", canSend: false, issue: "Only the person who sent it can send it again." } });
+    const { patch, post, onDone } = await change(theirs, invitation({ status: "failed" }));
+    patch.mockResolvedValue(ok(theirs));
+    press("Send update");
+    await waitFor(() => { expect(onDone).toHaveBeenCalled(); });
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it("has only the instructions to go by when the invitation cannot be read", async () => {
     const { patch } = await change(interview(), "fails");
     expect(box().textContent).toBe("Bring your portfolio.");

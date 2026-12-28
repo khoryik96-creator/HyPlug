@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -22,6 +23,52 @@ func (c candidateFollowUp) rewrite(text string, at time.Time) {
 			e["lastModifiedDateTime"] = at.UTC().Format(time.RFC3339Nano)
 		}
 	})
+}
+
+// One deleted in Outlook, or without its candidate there, waits for its
+// organizer's word; sent again (the form's Send update does that), it goes out
+// with what was changed since.
+func TestAMessageChangedWhileItsInvitationIsGoneGoesWithTheNextOne(t *testing.T) {
+	t.Parallel()
+	for name, take := range map[string]func(c candidateFollowUp){
+		"deleted": func(c candidateFollowUp) {
+			c.outlook(func(f *outlookFixture) { clear(f.events) })
+			refreshOutlook(c.t, c.a, c.user, c.tenant)
+		},
+		"candidate taken off": func(c candidateFollowUp) {
+			c.editInOutlook(func(e map[string]any) {
+				e["attendees"] = []any{outlookAttendee("panel.guest@example.test", "required")}
+			})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := startOutlookInvitation(t, outlookInvite{bodyHTML: "<p>" + portfolio + "</p>" + signedOff})
+			take(c)
+			c.change(map[string]any{"instructions": "Bring your IC."})
+			state := c.interview().Invitation
+			require.NotNil(t, state)
+			assert.EqualValues(t, "conflict", state.Status, "nobody is invited anew unasked")
+			require.True(t, state.CanSend)
+
+			res := c.a.request(http.MethodPost, c.path+"/outlook-invitation", c.user, inviteInput(c.interview(), false))
+			require.Equal(t, 202, res.Status, "%s", res.Body)
+			runCoreJobsUntilIdle(t, c.a, c.tenant)
+			_, _, body := c.there()
+			assert.Contains(t, body, "Bring your IC.")
+			assert.Contains(t, body, "Demo, Orbit Recruitment")
+			assert.NotContains(t, body, "portfolio")
+			assert.EqualValues(t, "sent", c.interview().Invitation.Status)
+			c.outlook(func(f *outlookFixture) {
+				for _, e := range f.events {
+					if people, _ := e["attendees"].([]any); len(people) > 0 {
+						assert.Contains(t, fmt.Sprint(people), c.email, "the candidate is on it")
+					}
+				}
+			})
+			assert.Empty(t, c.unsent())
+		})
+	}
 }
 
 // A message changed in HyPlug was dropped without a word when Outlook's had

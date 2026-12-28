@@ -9,6 +9,9 @@ export type Invitation = Schemas["InterviewInvitation"];
 /** The candidate has an invitation, or it is on its way or stuck: a change of the interview is sent with it. */
 export const stands = (invitation: Invitation | undefined): boolean => Boolean(invitation) && invitation?.status !== "none" && invitation?.status !== "cancelled";
 
+/** Sent again, an invitation is as it was made: its Teams meeting and reminders are chosen with the first one. */
+export const sentAgain = (version: number): Schemas["InterviewInvitationInput"] => ({ version, teams: false, reminderMinutes: 15 });
+
 /** A text as an interview's instructions hold it. */
 export const asInstructions = (text: string): string | null => text.trim().slice(0, 2000) || null;
 

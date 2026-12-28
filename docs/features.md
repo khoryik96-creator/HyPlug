@@ -3521,7 +3521,10 @@ the ad you are viewing, and AI-suggested titles.
   time is a clash, shown with the other interview, and "Schedule anyway"
   overrides it. An interview's Outlook invitation changed in Outlook (people
   added, a new time, place, title or notes) shows in HyPlug on the next
-  refresh, the interview moving with it (1.43.0). Interviews are changed, marked done, "did not come" or
+  refresh, the interview moving with it (1.43.0). Its message changed in HyPlug
+  goes to the candidate as an update, and the card says where the invitation
+  stands, with **Send again** when Outlook does not have it as it is (1.292.3).
+  Interviews are changed, marked done, "did not come" or
   cancelled from a row of icons on the card (1.96.0), and every one has "Add to calendar" (an .ics file for Outlook,
   Google or Apple Calendar; importing it again after a change updates the
   event). Interviewers give feedback (strong yes / yes / no / strong no, and

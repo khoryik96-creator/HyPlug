@@ -8,6 +8,7 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { applicationInterviewsKey, interviewsKey } from "../api/keys";
 import { splitLocation } from "./calendar/meeting";
 import { ErrorMessage } from "./ErrorMessage";
+import { sentAgain } from "./interviewMessage";
 import { InPlace, Opened, type Place } from "./Place";
 
 type Interview = Schemas["Interview"];
@@ -43,9 +44,8 @@ export function InterviewInvitation({ interview, buttonAt }: { interview: Interv
   const send = useMutation({
     mutationFn: async (first: boolean) => unwrap(await api.POST("/v1/interviews/{interviewId}/outlook-invitation", {
       params,
-      // Sent again, it keeps its own Teams meeting and reminders: they are chosen with the first one.
       body: first ? { version: interview.version, teams: Boolean(row?.teamsAvailable) && teams, reminderMinutes: minutes, candidateReminder: candidateReminder || undefined }
-        : { version: interview.version, teams: false, reminderMinutes: 15 },
+        : sentAgain(interview.version),
     })),
     onSuccess: (sent) => {
       client.setQueryData(key, sent);
