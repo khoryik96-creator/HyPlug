@@ -99,7 +99,10 @@ def test_the_words_are_the_same_beside_it_as_after_it(
     def heard(spare: int) -> object:
         models = Model(english), Model(malaysian), Model(zh)
         fast = reader(models[0], malaysian=models[1], chinese=models[2], spare=lambda: spare)
-        said = fast.read(sound(3), language=language)
+        try:
+            said: object = fast.read(sound(3), language=language)
+        except parakeet.LeftToWhisper as why:  # Malay, and its reader broke
+            said = str(why)
         assert all(len(m.seconds) <= 1 for m in models), "each once at most"
         return said
 

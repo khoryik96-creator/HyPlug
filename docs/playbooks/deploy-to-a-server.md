@@ -349,7 +349,7 @@ calls (`speech`) is replaced without a pause: its new version starts beside
 it, checks and loads its models, and the old one stops once the new one
 reads. One that does not get ready in five minutes, or reads wrong on this
 server, is taken away again and the update ends there, with nothing
-restarted; with under 3 GB of memory free there is no room for two, and calls
+restarted; with under 4 GB of memory free there is no room for two, and calls
 wait about half a minute instead. Tabs left open show "HyPlug …
 is ready: reload to use it" within a few minutes, and a page they had not
 opened yet asks them to reload; nothing reloads by itself.

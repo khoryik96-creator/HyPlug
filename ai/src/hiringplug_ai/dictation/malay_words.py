@@ -31,8 +31,8 @@ kepada kepala keputusan kerana kerani keras kereta kering kerja kerjakerja kerja
 kesian kesihatan ketika kewangan khamis kilang kita kitorang komisen komputer kongsi kononnya kontraktor
 korang kosong kotor kuah kucing kunci kuning kunyit kurang kursus lagi lagipun lagu lahir laju laku laman
 lambat lampu langsung lapan lapar latihan lebar lebih lelaki lemak lembut lepas letak letih libat lif
-lihat lokasi luar lupa lusa maaf macam macamana mahir mahkamah mahu majikan majlis makan makcik maksimum
-maksud malah malam manakah manamana manis marah masak masakan masalah masam masih masin masingmasing
+lihat lokasi lorong luar lupa lusa maaf macam macamana mahir mahkamah mahu majikan majlis makan makcik
+maksimum maksud malah malam manakah manamana manis marah masak masakan masalah masam masih masin masingmasing
 masjid masuk meja melalui melayu memandu memang memohon menetap mengapa mengikut menjaga menteri menurut
 merah mereka mesej mesti mesyuarat minat minggu minta mintak minum mohon muda mudah mula mungkin murah
 nak nampak nampaknya namun nanti nasi niaga nipis notis ogos oktober oleh operasi orang pagi pahit pakai

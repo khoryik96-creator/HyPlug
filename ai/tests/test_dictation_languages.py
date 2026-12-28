@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from hiringplug_ai.dictation.parakeet import Heard, Parakeet
+from hiringplug_ai.dictation.parakeet import FAILURES, Heard, LeftToWhisper, Parakeet
 from hiringplug_ai.dictation.parakeet_models import CHINESE, MALAYSIAN
 
 from .test_dictation_parakeet import ALL, Model, Said, reader, sound, spoken
@@ -84,7 +84,17 @@ def test_in_a_call_set_to_chinese_its_reader_hears_everything() -> None:
 
 def test_a_recording_its_own_reader_broke_on_is_left_to_whisper(caplog: pytest.LogCaptureFixture) -> None:
     clear = spoken("I can start next month okay", -0.01)
-    assert not three(NOISE, BROKE, chinese("我 不")).read(sound(2.4), language="ms").sure
+    # Of Malay the English one makes words nobody said: they do not go along, to
+    # stand when Whisper is busy. And it did not break itself.
+    fast = three(NOISE, BROKE, chinese("我 不"))
+    for _ in range(FAILURES + 1):
+        with pytest.raises(LeftToWhisper, match="Malay"):
+            fast.read(sound(2.4), language="ms")
+    assert fast.usable
+    assert not fast.read(sound(2.4), language="en").sure, "as in any English call without it"
+    assert three(clear, BROKE, clear).read(sound(2), language="ms") == Heard(
+        "I can start next month okay", sure=False
+    )
     fast = three(clear, clear, BROKE)
     assert fast.read(sound(2), language="zh") == Heard("I can start next month okay", sure=False)
     assert fast.read(sound(2), language="en").sure, "that one is not needed for English"

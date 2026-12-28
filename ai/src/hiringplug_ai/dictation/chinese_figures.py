@@ -4,9 +4,12 @@ write them as they were said, where Whisper writes figures, and a salary is
 read (and hidden from the AI) best as one. figures.py does it for English.
 
 Only what is surely one number is changed. Left as said: numbers under ten
-(两个月), about so many (三四十, 一两千, 几十, 上万), words with a number in them
-(万一, 千万不要, 十分), half past three or 3.5 (三点五), and a number the
-recording was cut in the middle of."""
+(两个月), about so many (三四十, 一两千, 几十, 上万), one after another (七八九月,
+July to September), words with a number in them (万一, 千万不要, 十分, 七七八八),
+half past three or 3.5 (三点五), a range whose thousands are said once (三到四万,
+30,000 to 40,000), and a number the recording was cut in the middle of. A time
+is an hour and its minutes, never a decimal: 十一点四十五分 is 11点45分. The number
+of a weekday is not of the hour after it: 星期三十点 is Wednesday at ten."""
 
 from __future__ import annotations
 
@@ -16,18 +19,35 @@ _DIGITS = "零〇一二两兩三四五六七八九"
 _ALL = _DIGITS + "十百千万萬亿億"
 DIGIT = {c: n for n, c in enumerate("零一二三四五六七八九")} | {"\u3007": 0, "两": 2, "兩": 2}
 UNIT = {"十": 10, "百": 100, "千": 1000}
+_UNITS = re.compile("[百千万萬亿億]")
 TEN_THOUSAND, HUNDRED_MILLION = 10**4, 10**8
+# An hour is one by the minutes after it: 点三十, 点四十五, 点五分, 点零五分, 点一刻.
+_MINUTES = rf"点(?:[{_DIGITS}]?十|[零〇]?[{_DIGITS}]分|[一三]刻)"
+# Wednesday at ten (星期三十点) is no 30; 一周三十个小时 is, a week. A date after a
+# weekday (星期二十五号: Tuesday the 15th, or the 25th this week) and several
+# weekdays (星期一三五) stay as said.
+_WEEKDAY = (
+    rf"(?<!一[个個])(?:星期|礼拜|禮拜|(?<!一)[周週])"
+    rf"(?:[一二三四五六](?=[{_ALL}]+点)|[一二三四五六][{_ALL}]+(?=[月号號])|[一二三四五六]{{2,}}(?![{_ALL}点]))"
+)
 _NUMBER = re.compile(
-    rf"百分之(?P<percent>[{_ALL}]+)(?:点(?P<after>[{_DIGITS}]+))?"
+    rf"(?P<weekday>{_WEEKDAY})"
+    rf"|百分之(?P<percent>[{_ALL}]+)(?:点(?P<after>[{_DIGITS}]+))?"
+    rf"|(?P<hour>二十[一二三四]?|十[一二三四五六七八九]?|[{_DIGITS}])(?={_MINUTES})"
     rf"|(?P<number>[{_ALL}]+)(?:点(?P<point>[{_DIGITS}]+))?(?=(?P<of>[月号號日年])?)"
 )
 # Before a number it is not one by itself: 几十, 数百, 上千, 第一百.
 _ABOUT = re.compile(r"[几幾数數好多上成第]$")
+# The first of a range whose 百, 千 or 万 is said once, after the second: 三到四万.
+_SAID_ONCE = re.compile(rf"(?<![{_ALL}点])[{_DIGITS}十点]+(?:到|至|或者?)$")
 _LARGE = re.compile(r"(?:(.+)[亿億])?(?:(.+)[万萬])?(.*)")
 _SMALL = re.compile(
     rf"(?:[{_DIGITS}]千)?(?:[零〇]?[{_DIGITS}]百)?(?:[零〇]?[{_DIGITS}]十)?(?:[零〇]?[{_DIGITS}])?"
 )
 SPELT_OUT = 3  # so many digits one by one are a year, a phone number, a bus
+# But three that follow each other are about so many, or some months (三四五个人,
+# 七八九月), and this is "nearly all".
+_NOT_SPELT_OUT = {"七七八八", *("一二三四五六七八九"[n : n + 3] for n in range(7))}
 
 
 def chinese_figures(text: str, *, cut_start: bool = False, cut_end: bool = False) -> str:
@@ -36,13 +56,20 @@ def chinese_figures(text: str, *, cut_start: bool = False, cut_end: bool = False
     there may go on."""
 
     def written(m: re.Match[str]) -> str:
-        cut = (cut_start and m.start() == 0) or (cut_end and m.end() == len(text))
-        if cut or (m["number"] and _ABOUT.search(text[: m.start()])):
+        before = text[: m.start()]
+        cut = (cut_start and not before) or (cut_end and m.end() == len(text))
+        if cut or m["weekday"] or m["number"] in _NOT_SPELT_OUT:
             return m[0]
         if m["percent"]:
             whole = value(m["percent"])
             return m[0] if whole is None else f"{whole}{_decimals(m['after'])}%"
-        return _amount(m["number"], m["point"] or "", m["of"] or "") or m[0]
+        if _ABOUT.search(before):
+            return m[0]
+        said = m["hour"] or m["number"]
+        amount = _amount(said, m["point"] or "", m["of"] or "")
+        if amount and amount[-1].isdigit() and _UNITS.search(said) and _SAID_ONCE.search(before):
+            return m[0]
+        return amount or m[0]
 
     return _NUMBER.sub(written, text)
 

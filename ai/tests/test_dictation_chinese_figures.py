@@ -59,6 +59,25 @@ def test_every_number_said_is_the_number_written() -> None:
         ("百分之三点五", "3.5%"),
         ("一万二点五", "12,000.5"),
         ("七十多个人", "70多个人"),
+        # A time is an hour and its minutes, never a decimal, nor one with a figure stuck to it.
+        ("十二点三十分见", "12点30分见"),
+        ("明天十点四十五分", "明天十点45分"),
+        ("下午三点二十五", "下午三点25"),
+        ("十一点四十五到十二点五十", "11点45到12点50"),
+        ("十一点一刻", "11点一刻"),
+        ("十二点零五分", "12点零五分"),
+        ("九十二点五分", "92.5分"),  # out of a hundred
+        ("津贴十二点五", "津贴12.5"),
+        # The number of a weekday is not of the hour after it.
+        ("星期五十二点吃饭", "星期五12点吃饭"),
+        ("下周五十点四十五分", "下周五十点45分"),
+        ("一周三十个小时", "一周30个小时"),
+        ("每周四十五小时", "每周45小时"),
+        ("一个星期三十点五小时", "一个星期30.5小时"),
+        # A range, where each number was said whole or 万 stays beside the figure.
+        ("一万到一万五", "10,000到15,000"),
+        ("八千到九千", "8,000到9,000"),
+        ("十五到十八万", "15到18万"),
     ],
 )
 def test_a_number_is_written_as_a_figure(words: str, figures: str) -> None:
@@ -83,6 +102,16 @@ def test_a_number_is_written_as_a_figure(words: str, figures: str) -> None:
         "下午三点五分",  # the time
         "三年经验",
         "一万五六",
+        "三四五个人",
+        "七八九月比较忙",
+        "已经七七八八了",  # nearly all done
+        "三到四万",  # 30,000 to 40,000, not from three
+        "大概两到三千块",
+        "三到四万五",
+        "三或者四千",
+        "星期三十点面试",  # Wednesday at ten
+        "星期二十五号",  # Tuesday the 15th, or the 25th this week
+        "星期一三五在公司",
     ],
 )
 def test_what_is_not_surely_one_number_stays_as_said(words: str) -> None:

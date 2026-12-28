@@ -1019,9 +1019,10 @@ in its place. So how fast calls are read is checked in three places:
 
 - **On every change** (`task test:calls`, CI's job *Recorded calls stay fast*,
   `ai/tests/calls`). The program runs as on a server, with its real models, and
-  reads a known recording (11 seconds) from the queue: one call set to each
-  language, and nine at once. The version before (what main holds; for a push
-  to main, what it held before that) reads the same turn about with it, with
+  reads a piece as long as the page sends them (20 seconds: a known recording,
+  and its beginning again) from the queue: one call set to each language, and
+  nine at once. The version before (what main holds; for a push to main, what
+  it held before that) reads the same turn about with it, with
   its own code, libraries, models and database (`.github/scripts/calls-stay-fast.sh`),
   each started several times, as one start of a program is quicker than the
   next by chance; the quickest reading of each counts. The new version fails

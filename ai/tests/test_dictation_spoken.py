@@ -68,6 +68,10 @@ def test_a_stretch_partly_malay_is_the_malaysian_readers_where_the_other_was_gue
     malaysian = said("my salary now is gaji pokok RM7,500 a month")
     english = "my salary now is guy jee RM8,500~-0.05 a month"
     assert whose(said(english, -0.4), malaysian).text == "my salary now is gaji pokok RM8,500 a month"
+    # An address is Malay words in an English sentence.
+    malaysian = said("my house is at lorong cempaka dua")
+    english = "my house is at Lauren champ acca dua"
+    assert whose(said(english, -0.4), malaysian).text == "my house is at lorong cempaka dua"
 
 
 @pytest.mark.parametrize(
@@ -84,6 +88,37 @@ def test_what_shows_no_malay_leaves_the_english_reader_its_words(malaysian: str)
     assert not whose(english, said(malaysian)).foreign
 
 
+@pytest.mark.parametrize(
+    "malaysian",
+    [
+        "we need a fintech record who does pharma onsite and crm",  # written by both
+        "we need a fin tek record who does farma onsite and crm",  # spelt its own way
+    ],
+)
+def test_words_of_the_trade_do_not_make_english_malay(malaysian: str) -> None:
+    """In no dictionary, they were taken for Malay, and "recruiter" came out as "record"."""
+    english = "we need a fintech recruiter who does pharma onsite and crm"
+    got = whose(said(english, -0.3), said(malaysian, -0.3))
+    assert (got.text, got.foreign) == (english, False)
+    malay = said("kita need seorang fintech recruiter yang buat pharma onsite", -0.3)
+    noise = said("key ta need sir rang fintech recruiter young boo at pharma onsite", -0.5)
+    assert whose(noise, malay).text == "kita need seorang fintech recruiter yang buat pharma onsite"
+
+
+@pytest.mark.parametrize("in_chinese", [False, True])
+def test_clear_english_the_malaysian_reader_misspelt_is_not_malay(in_chinese: bool) -> None:
+    """Nearly every word of a short answer is in no list as that one spells
+    it: with none that is surely Malay, the English reader's stand, if sure."""
+    for clear, misspelt in (
+        ("Kubernetes, Terraform, Ansible", "kubernetis terafom ansibel"),
+        ("Okay, sounds good.", "oke saun gud"),
+    ):
+        got = whose(said(clear, -0.05), said(misspelt, -0.3), always=in_chinese)
+        assert (got.text, got.foreign) == (clear, False)
+    # The English one guessed: another language, as near as the Malaysian one comes to it.
+    assert whose(said("Sam go yet", -0.9), said("sam ko yuet", -0.4)).text == "sam ko yuet"
+
+
 def test_chinese_is_the_chinese_readers_with_a_comma_where_it_paused() -> None:
     malaysian = said("我 现在 的 公司 很 远")
     chinese = Chinese(said("我 现在 的 公司 很 远 所以@4 想 换"))
@@ -96,6 +131,17 @@ def test_chinese_is_the_chinese_readers_with_a_comma_where_it_paused() -> None:
     assert whose(said("", -0.9), malaysian, noise).text == "我现在的公司很远"
 
 
+def test_a_short_answer_in_a_chinese_call_is_the_chinese_readers() -> None:
+    """In Cantonese it is noise to both the others, too short to tell by its length."""
+    noise, guesses = said("Sam go yet", -0.9), said("sam ko yuet", -0.7)
+    got = whose(noise, guesses, Chinese(said("三 个 月")), always=True)
+    assert (got.text, got.foreign) == ("三个月", True)
+    # Not where that one guessed as well, nor where the English reader held it.
+    assert whose(noise, guesses, Chinese(said("三 个 月", -0.8)), always=True).text != "三个月"
+    held = said("okay sounds good", -0.2)
+    assert whose(held, guesses, Chinese(said("三 个 月")), always=True).text == "okay sounds good"
+
+
 def test_the_english_in_between_is_the_english_readers_where_it_held_it() -> None:
     malaysian = said("我 的 老板 很 不 好 所以 我 想 走")
     chinese = Chinese(said("我 的 老板 very@1.6 stric notis@2.4 所以@3 我 想 走"))
@@ -103,6 +149,13 @@ def test_the_english_in_between_is_the_english_readers_where_it_held_it() -> Non
     assert whose(held, malaysian, chinese).text == "我的老板 very strict notice 所以我想走"
     for unsure in (said("very@1.6 strict notice@2.4", -0.6), said("a@1.6", -0.1), said("")):
         assert whose(unsure, malaysian, chinese).text == "我的老板 very stric notis 所以我想走"
+
+
+def test_what_was_heard_at_a_short_character_is_not_written_on_both_its_sides() -> None:
+    malaysian = said("我 的 哎取 的@1.2 慢呢之@1.32 很@2.6 不 好 所以 我 想 走")
+    chinese = Chinese(said("我 的 HR@0.8 的@1.2 manager@1.32 很@1.8 不 好 所以 我 想 走"))
+    held = said("war~-0.9 dee~-0.9 HR@0.8 the@1.2 manager@1.32 hen@1.8~-0.9", -0.1)
+    assert whose(held, malaysian, chinese).text == "我的 HR 的 manager 很不好所以我想走"
 
 
 def test_cantonese_is_heard_where_neither_of_the_others_knew_a_word() -> None:
@@ -137,6 +190,19 @@ def test_a_passage_of_chinese_is_put_in_where_it_was_said() -> None:
     clear = said("I told him the firm is far then@4 he said okay")
     got = whose(clear, said("I told him the firm is far then@4 he"), chinese, always=True)
     assert (got.text, got.foreign) == ("I told him the firm is far then he said okay", False)
+
+
+def test_what_the_english_reader_was_sure_of_right_beside_a_passage_is_not_lost_for_it() -> None:
+    """The Chinese reader wrote nothing for it: "not now" came out as "now"."""
+    noise = "wore@1.1~-0.8 dee~-0.8 gong~-0.8"
+    malaysian = said("I told him to@0.95 我@1.1 的@1.3 公@1.5 司@1.7 not@2.4 now@2.6 he@2.8 said okay")
+    chinese = Chinese(said("I@0 to him 我@1.1 的@1.3 公@1.5 司@1.7 很@1.9 远@2.1 he@2.82", -0.05))
+    for sure, words in ((-0.02, "I told him to 我的公司很远 not now he said okay"), (-0.6, None)):
+        english = said(
+            f"I told@0.3 him@0.6 to@0.95~{sure} {noise} not@2.38~{sure} now@2.58~-0.02 he@2.8 said okay", -0.1
+        )
+        text = whose(english, malaysian, chinese).text
+        assert text == (words or "I told him 我的公司很远 now he said okay"), "but not one it guessed at"
 
 
 def test_in_malay_too() -> None:

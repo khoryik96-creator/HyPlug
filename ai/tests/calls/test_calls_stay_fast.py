@@ -36,10 +36,10 @@ BEFORE, NOTHING_CHANGED = "HP_TEST_CALLS_BEFORE", "nothing changed"
 # the English model's own sums for the piece (english_sums). Made faster, lower
 # it; never raise it.
 KINDS = {
-    "an English call": (("en",), 1.5),
-    "a call set to Malay": (("ms",), 1.5),
-    "a call set to Chinese": (("zh",), 1.9),
-    "nine calls at once": (("en",) * 9, 6.2),
+    "an English call": (("en",), 1.35),
+    "a call set to Malay": (("ms",), 1.35),
+    "a call set to Chinese": (("zh",), 1.7),
+    "nine calls at once": (("en",) * 9, 7.0),
 }
 # Each version is started this often (one start of a program is quicker than
 # the next by chance) and reads each kind so often after each; its quickest

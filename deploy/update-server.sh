@@ -161,12 +161,13 @@ if [ -n "$speech" ]; then
     fi
   done
 fi
-# Two of them at once need the memory for it. With less free than that, or
-# when none reads, "up" replaces it: calls then wait about half a minute.
+# Two of them at once need the memory for it: the new one takes up to 3.3 GB
+# (docker-compose.prod.yml). With less than 4 GB free, or when none reads,
+# "up" replaces it: calls then wait about half a minute.
 memory_free=$(awk '/^MemAvailable:/ { print $2 }' "${MEMINFO:-/proc/meminfo}" 2>/dev/null || true)
 replaced=no
 if [ -n "$speech" ] && { image_changed "$speech" || settings_changed "$speech"; }; then replaced=yes; fi
-if [ "$replaced" = yes ] && [ "${memory_free:-0}" -lt 3145728 ]; then
+if [ "$replaced" = yes ] && [ "${memory_free:-0}" -lt 4194304 ]; then
   say "Too little memory is free for two readers of recorded calls at once: calls wait while it is replaced."
   replaced=no
 fi

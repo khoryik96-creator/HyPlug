@@ -272,11 +272,14 @@ class Parakeet:
     ) -> Heard:
         """What is said in the recording (nothing said: no words, surely).
         began is called when its turn comes; names may be said in it; language
-        is what the call is set to. An exception: it broke."""
+        is what the call is set to. LeftToWhisper: the reader that language
+        needs broke on it. Any other exception: it broke."""
         with self._lock:
             began()
             try:
                 heard = self._read(audio, Names(names), language)
+            except LeftToWhisper:  # the English one did not break
+                raise
             except Exception:
                 self._broke += 1
                 if self._broke >= FAILURES:
@@ -327,7 +330,11 @@ class Parakeet:
             said = self._put_together(got, small(), seconds, named, ask, always=in_chinese)
         if said is None:
             text = text_of(named(words_of(got), [])[0]) if names.all else got.text.strip()
-            return text, language == IN_ENGLISH and sure_of(text, got.logprobs or [], seconds)
+            held = sure_of(text, got.logprobs or [], seconds)
+            if language != IN_ENGLISH and not held:
+                # Words and amounts nobody said: they must not stand when Whisper is busy.
+                raise LeftToWhisper(f"the reader of {NEEDS[language]} broke on it")
+            return text, language == IN_ENGLISH and held
         text = said.text
         if in_chinese and not said.foreign:  # English, unless the Chinese reader broke
             return text, ask() is not None and sure_of(text, got.logprobs or [], seconds)

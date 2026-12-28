@@ -285,9 +285,9 @@ class UpdateToACommit(Server):
 
     def test_two_readers_of_calls_need_the_memory_for_both(self):
         self.update()
-        self.memory(2.9)
+        self.memory(3.9)
         self.assertEqual(self.update(**self.READER), ROUTINE_STEPS, "too little free: up replaces it")
-        self.memory(3.1)
+        self.memory(4.1)
         self.assertEqual(self.update(**self.READER), ["build", *self.SWAP, "up -d --remove-orphans"])
         (self.dir / "meminfo").unlink()
         self.assertEqual(self.update(**self.READER), ROUTINE_STEPS, "Linux says nothing: up as before")

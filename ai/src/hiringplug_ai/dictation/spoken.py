@@ -28,7 +28,7 @@ from .malay_words import chinese
 from .mixed import SILENT_SECONDS, Named, heard_by_both, not_english, with_malay_and_chinese
 from .mixed_numbers import can_be, figures_in
 from .mixed_rude import without_rude
-from .mixed_words import COMMA, WORD_SECONDS, Tokens, Word, likely, text_of, words_of
+from .mixed_words import COMMA, LAST_SECONDS, WORD_SECONDS, Tokens, Word, likely, text_of, words_of
 from .places import places_in
 from .sure import CHARACTERS_A_WORD
 
@@ -54,6 +54,7 @@ ENGLISH_THERE = 0.35  # of a passage's time: words the English reader was sure o
 AS_SURE, AS_MUCH = 0.1, 0.8  # the Malaysian reader's own Chinese with English in it stands, if it is
 ENGLISH_HELD, ENGLISH_AS_MUCH = -0.35, 0.6  # the English reader's words, for those between Chinese ones
 PAUSE_SECONDS = 0.5  # between two characters: a comma
+NEAR_SECONDS = 0.1  # a word whose middle is this far outside a moment is still of it
 
 NUMERALS = "零〇一二两兩三四五六七八九十百千万萬亿億半点點"
 # Said in every language here: they show none.
@@ -89,12 +90,15 @@ def spoken(
     and the Malaysian one wrote. ask: has the Chinese reader read them too
     (None: not there); always: a call set to Chinese."""
     said, other = heard_by_both(english, malaysian, names)
-    lost = seconds >= SECONDS_UNKNOWN and _sure(english) < LOST and _sure(malaysian) < LOST_TOO
+    neither = _sure(english) < LOST and _sure(malaysian) < LOST_TOO  # knew the language
+    lost = neither and seconds >= SECONDS_UNKNOWN
     worth = lost or _passages(other, CHARACTERS_IN_A_ROW) or _unknown(said, other, seconds) >= SECONDS_UNKNOWN
     read = ask() if always or worth else None
     malay = _in_malay(said, other, english)
     if read is None or _characters(read.text) < FEWEST or _sure(read) < HELD:
         return malay or Spoken(with_malay_and_chinese(said, other))
+    # In a call set to Chinese a short answer is enough ("三个月"), where its reader held it.
+    lost = lost or (neither and always and _sure(read) >= PASSAGE_HELD)
     theirs = _with_commas(without_rude(words_of(read), said))
     if _share(theirs) >= CHINESE_MOST and _in_chinese(other, malaysian, theirs, lost=lost):
         return Spoken(_with_english(theirs, said), foreign=True)
@@ -118,15 +122,25 @@ def _in_malay(said: Sequence[Word], other: Sequence[Word], english: Tokens) -> S
     """The Malaysian reader's words, where the stretch is Malay; the English
     one's only where that one wrote none and it was sure of its own."""
     towns = {n for place in places_in([w.key for w in other]) for n in place}
-    malay = [
-        (o and not chinese(w.text)) or _in_no_list(w)
+    both = {w.key for w in said}
+    # Of each word that shows a language: is it on the list of Malay ones, and on none.
+    shown = [
+        (o and not chinese(w.text), _in_no_list(w))
         for n, (w, o) in enumerate(zip(other, not_english(other), strict=True))
         if n not in towns and not w.name and not _DIGIT.search(w.text) and w.key not in SOUNDS
+        # On none, and written by both readers: a word of the trade (fintech,
+        # onsite), said in English calls as in Malay ones. It shows neither.
+        if o or w.key not in both or not _in_no_list(w)
     ]
+    malay = [is_listed or on_none for is_listed, on_none in shown]
+    # A word that is surely Malay, not only English spelt badly ("fin tek").
+    listed = any(is_listed for is_listed, _ in shown)
+    if not listed and _sure(english) >= UNSURE:
+        return None
     if sum(malay) < 2 or sum(map(_spoken_in, other)) < AT_LEAST * sum(map(_spoken_in, said)):
         return None
     if sum(malay) < MALAY_MOST * len(malay):
-        if sum(malay) < MALAY_PART * len(malay) or _sure(english) >= UNSURE:
+        if not listed or sum(malay) < MALAY_PART * len(malay) or _sure(english) >= UNSURE:
             return None
         figures = figures_in(w for w in said if w.likely >= SURE)
         if not (figures <= figures_in(other) and all(can_be(w, said) for w in other)):
@@ -179,11 +193,23 @@ def _with_english(theirs: Sequence[Word], said: Sequence[Word]) -> list[Word]:
         run = list(theirs[i:j])
         begins = max(theirs[i - 1].end if i else 0.0, run[0].start - 0.4)
         ends = min(theirs[j].start if j < len(theirs) else float("inf"), run[-1].end + 0.5)
-        there = _between(said, begins, ends)
+        there = _beside(_between(said, begins, ends), theirs[i - 1 : i], theirs[j : j + 1])
         as_much = sum(len(w.key) for w in there) >= ENGLISH_AS_MUCH * sum(len(w.key) for w in run)
         out += there if there and as_much and likely(there) >= ENGLISH_HELD else run
         i = j
     return out
+
+
+def _beside(there: Sequence[Word], before: Sequence[Word], after: Sequence[Word]) -> list[Word]:
+    """The English reader's words between two characters, without those said at
+    the very moment of one so short that it is near enough to both its sides:
+    they are what that reader made of it, and would be written on each."""
+    return [
+        w
+        for w in there
+        if not any(w.middle <= min(c.end, c.start + NEAR_SECONDS) for c in before)
+        and not any(w.middle >= max(c.start, c.end - NEAR_SECONDS) for c in after)
+    ]
 
 
 def _with_passages(
@@ -193,7 +219,7 @@ def _with_passages(
     where it was said; none when no passage stands."""
     put_in = False
     for passage in passages:
-        begins, ends = passage[0].start, passage[-1].end
+        begins, ends = _time_of(passage, said)
         there, own = _between(said, begins, ends), _between(other, begins, ends)
         english = sum(w.end - w.start for w in there) >= ENGLISH_THERE * (ends - begins)
         if likely(passage) < PASSAGE_HELD or (there and english and likely(there) >= UNSURE):
@@ -207,6 +233,19 @@ def _with_passages(
         words[at:at] = passage
         put_in = True
     return words if put_in else []
+
+
+def _time_of(passage: Sequence[Word], said: Sequence[Word]) -> tuple[float, float]:
+    """From when to when a passage was said. Its reader tells when a character
+    began, not when it ended, and may write nothing for the English beside it:
+    a word the English reader was sure of, over before the first character or
+    begun after the last had its time, is not of the passage."""
+    begins, ends = passage[0].start, passage[-1].end
+    past = passage[-1].start + LAST_SECONDS
+    held = [w for w in said if w.likely >= SURE]
+    begins = max([begins, *(w.end + NEAR_SECONDS for w in held if w.end <= begins)])
+    ends = min([ends, *(w.start - NEAR_SECONDS for w in held if w.start >= past)])
+    return begins, ends
 
 
 def _with_commas(words: Sequence[Word]) -> list[Word]:
@@ -248,7 +287,7 @@ def _unknown(said: Sequence[Word], other: Sequence[Word], seconds: float) -> flo
 
 
 def _between(words: Sequence[Word], begins: float, ends: float) -> list[Word]:
-    return [w for w in words if begins - 0.1 <= w.middle <= ends + 0.1]
+    return [w for w in words if begins - NEAR_SECONDS <= w.middle <= ends + NEAR_SECONDS]
 
 
 def _sure(read: Tokens) -> float:
