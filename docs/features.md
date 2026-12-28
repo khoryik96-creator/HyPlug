@@ -6275,8 +6275,12 @@ Calendar supports local appointments,
 Microsoft default-calendar connection, Teams when supported, and Outlook busy-time
 checks for interviews and booking links. HyPlug meetings sync as private holds;
 candidate invitations retain their existing flow. Attendee invitations on ordinary
-appointments are explicit. See [calendar.md](calendar.md) for setup, privacy,
-synchronization behavior and the sync window.
+appointments are explicit. Every change saved on an invite goes to Outlook, text
+and people added later and Teams meetings included; **invites not in Outlook**
+above the calendar names every upcoming one Outlook does not have as it is in
+HyPlug, with the reason and **Send again** (1.292.2). See
+[calendar.md](calendar.md) for setup, privacy, synchronization behavior and the
+sync window.
 
 **Search invites** (1.69.0): the box in the calendar's toolbar finds your
 invites, past and upcoming, by every word typed (at least 2 letters) in the

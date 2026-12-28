@@ -249,6 +249,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "The calendar icon in the top bar opens it (day, week, month or agenda). Point at the icon and click Dock to keep it on the right while you work (Outlook's icon does the same for the mail); Open full calendar brings it back.",
           "Today opens a small calendar: pick any date to go to it (‹ › change the month), or Go to today.",
           "Connect your Microsoft calendar to see busy times when scheduling. Reminders you ask Bola for show here too; an all-day one is shown as free, so it takes none of your booking times.",
+          "Every change you save on an invite goes to Outlook, also text and people added later, on a Teams meeting too. Should Outlook not have an invite as it is in HyPlug, the Calendar page says so at the top, with the reason: click it to see it, or press Send again. Send all sends them in one go.",
         ],
       },
       {
