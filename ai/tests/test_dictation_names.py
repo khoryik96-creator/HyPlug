@@ -139,6 +139,33 @@ def test_twice_as_much_is_allowed_where_the_other_reader_heard_the_name_itself()
         assert got == f"I met {text} here", wrote
 
 
+def test_where_the_english_reader_was_silent_the_other_alone_says_a_name() -> None:
+    # It leaves out many a sentence that is mostly Malay.
+    names = ["Contoh Logistik Sdn Bhd", "Wei Ling", "Salina Aziz"]
+    english = said("so@0.0 two months.")
+    for wrote, text in (
+        ("kerja di contoh logistic, per five years", "kerja di Contoh Logistik, per five years"),
+        ("kerja dengan weling contoh logistik lagi", "kerja dengan Wei Ling Contoh Logistik lagi"),
+        ("kerja dengan selina dulu", "kerja dengan Salina dulu"),
+        # An everyday word for a name of one word, or less like it: as heard.
+        ("kerja dengan saline dulu", "kerja dengan saline dulu"),
+        ("kerja di contoh logis dulu", "kerja di contoh logis dulu"),
+    ):
+        malaysian = heard(f"so two months. {wrote.replace('kerja', 'kerja@2.0')}")
+        sound = Sound(english, {})
+        with_names(words_of(english), words_of(malaysian, LATE_SECONDS), Names(names), sound)
+        assert sound.asked == [], "there is nothing to compare it with"
+        assert read(english, malaysian, names, {}) == ("so two months.", f"so two months. {text}")
+    # Some of it written by both, or beside a word of the English reader's: the sound is asked.
+    english = said("so two months. chantal@3.0")
+    malaysian = heard("so two months. kerja@2.0 di contoh logistic")
+    assert read(english, malaysian, names, {})[1] == "so two months. kerja di contoh logistic"
+    assert read(english, malaysian, names, {"chantal = Contoh Logistik": -9}) == (
+        "so two months. Contoh Logistik",
+        "so two months. kerja di Contoh Logistik",
+    )
+
+
 def test_an_everyday_word_or_place_both_readers_wrote_stays() -> None:
     # Two readers do not both write "Hong Kong" for a Hong Keong: he must be nearly as likely.
     english = said("we were in Hong@1.2 Kong@1.6 last year")

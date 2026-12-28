@@ -8,9 +8,11 @@ written unless it is much less likely.
 
 A name said among Malay words the English reader writes as anything at all:
 so names are looked for in the Malaysian reader's words too, and where that
-one has much the same, more is allowed. The name goes into the words of both,
-and is one word to mixed.py, which puts them together. Malay words are never
-lost for a name, nor an amount or a "not" that is as likely."""
+one has much the same, more is allowed. Where the English one wrote nothing at
+all (it leaves out many a sentence that is mostly Malay), the other's words
+say it alone, if they are nearly the name. The name goes into the words of
+both, and is one word to mixed.py, which puts them together. Malay words are
+never lost for a name, nor an amount or a "not" that is as likely."""
 
 from __future__ import annotations
 
@@ -25,7 +27,7 @@ import numpy as np
 from .figures import NUMBERS
 from .malay_words import surely
 from .mixed_numbers import amount_in
-from .mixed_words import Word, text_of
+from .mixed_words import Word, shared, text_of
 from .names_alike import Sounds, alike, plain
 from .names_list import known, listened_for
 
@@ -106,7 +108,7 @@ class _Place:
     would stand for, and how much they sound like it."""
 
     name: Name
-    said: range
+    said: range  # none: the English reader was silent
     other: range
     alike: float  # the words of the reader it was found by
     too: float  # the Malaysian reader's
@@ -129,12 +131,13 @@ def with_names(
         chosen = []
     mine, theirs = list(said), list(other)
     for place in sorted(chosen, key=lambda place: -place.said.start):
-        begins, ends = _time(said, place.said)
-        mine[place.said.start : place.said.stop] = _written(
-            place.name, begins, ends, said[place.said.stop - 1]
-        )
+        if place.said:
+            when = _time(said, place.said)
+            mine[place.said.start : place.said.stop] = _written(place.name, when, said[place.said.stop - 1])
+    for place in sorted(chosen, key=lambda place: (-place.other.start, -place.said.start)):
+        when = _time(said, place.said) if place.said else _time(other, place.other)
         last = other[place.other.stop - 1] if place.other else None
-        theirs[place.other.start : place.other.stop] = _written(place.name, begins, ends, last)
+        theirs[place.other.start : place.other.stop] = _written(place.name, when, last)
     return mine, theirs
 
 
@@ -183,17 +186,28 @@ def _places(said: Sequence[Word], other: Sequence[Word], names: Names) -> list[_
     for name, run, much in theirs:
         if there := _at(said, *_time(other, run), EDGE_SECONDS):
             found.append(_Place(name, _closest(name, said, there), run, much, much))
+        elif much >= HEARD_TOO and _alone(name, other[run.start : run.stop], said):
+            found.append(_Place(name, there, run, much, much))
     few: dict[_Place, None] = {}
     asked: dict[str, int] = {}
     for place in sorted(found, key=lambda place: -place.alike):
         if place in few:
             continue
-        if not _is(place.name, said[place.said.start : place.said.stop]):
+        if place.said and not _is(place.name, said[place.said.start : place.said.stop]):
             asked[place.name.text] = asked.get(place.name.text, 0) + 1
             if asked[place.name.text] > PLACES:
                 continue
         few[place] = None
     return list(few)
+
+
+def _alone(name: Name, heard: Sequence[Word], said: Sequence[Word]) -> bool:
+    """Whether the Malaysian reader's words, nearly the name, say it by
+    themselves: the English one was silent, and they are not an everyday word,
+    "saline" for Salina ("contoh logistic" is Contoh Logistik)."""
+    if any(shared(w, v) > 0 for w in said for v in heard):
+        return False
+    return " " in name.letters or not _another(name, heard)
 
 
 def _closest(name: Name, words: Sequence[Word], run: range) -> range:
@@ -212,9 +226,9 @@ def _closest(name: Name, words: Sequence[Word], run: range) -> range:
 
 
 def _gain(place: _Place, said: Sequence[Word], likelier: Likelier) -> float:
-    """How much likelier the name is than what was written there."""
+    """How much likelier the name is than what was written there (nothing: as likely)."""
     run = said[place.said.start : place.said.stop]
-    if _is(place.name, run):
+    if not run or _is(place.name, run):
         return 0.0
     if all(w.key in NUMBERS for w in run):
         return -np.inf
@@ -224,28 +238,36 @@ def _gain(place: _Place, said: Sequence[Word], likelier: Likelier) -> float:
 
 def _allowed(place: _Place, said: Sequence[Word], other: Sequence[Word]) -> float:
     """How much less likely it may be; what is written so already, however much."""
-    run, heard = said[place.said.start : place.said.stop], other[place.other.start : place.other.stop]
-    if _is(place.name, run):
+    name, run = place.name, said[place.said.start : place.said.stop]
+    heard = other[place.other.start : place.other.stop]
+    if _is(name, run or heard):
         return np.inf
+    if not run:
+        return name.allowed * place.too
     if any(_NOT.fullmatch(w.key) for w in run) or amount_in([*run, *said[place.said.stop :][:1]]):
         return 0.0
-    name, theirs = place.name, plain(text_of(heard))
-    as_known = place.too > 0 and _joined(theirs) != _joined(name.letters) and known(theirs)
+    as_known = place.too > 0 and _another(name, heard)
     if place.too >= HEARD_TOO and not as_known:
         return name.allowed * TOO
     if as_known:  # "Hong Leong" for "Holy Hong" of "Holy Hong Kong", where the other wrote "Hong Kong"
         there = _at(said, *_time(other, place.other), EDGE_SECONDS)
         both = said[min(place.said.start, there.start) : max(place.said.stop, there.stop)]
-        as_known = set(theirs.split()) <= set(plain(text_of(both)).split())
+        as_known = set(plain(text_of(heard)).split()) <= set(plain(text_of(both)).split())
     if as_known or (len(run) == 1 and name.long <= SHORT and known(plain(text_of(run)))):
         return min(name.allowed, NEARLY)
     return name.allowed
 
 
-def _written(name: Name, begins: float, ends: float, last: Word | None) -> list[Word]:
+def _another(name: Name, words: Sequence[Word]) -> bool:
+    """Whether words are everyday ones or a place, and not the name's own letters."""
+    letters = plain(text_of(words))
+    return _joined(letters) != _joined(name.letters) and known(letters)
+
+
+def _written(name: Name, when: tuple[float, float], last: Word | None) -> list[Word]:
     """The name as words of that moment, with the marks of the last word it stands for."""
     end = _parted(last.text)[1] if last else ""
-    texts = name.text.split()
+    texts, (begins, ends) = name.text.split(), when
     share = (ends - begins) / sum(map(len, texts))
     words = []
     for text in texts:
