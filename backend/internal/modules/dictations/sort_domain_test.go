@@ -7,7 +7,7 @@ import (
 )
 
 func TestNumbersNeverReachTheAIAndComeBack(t *testing.T) {
-	masked, amounts := Mask("Current RM 8,500 plus 2 months bonus, expects 9.5k; notice 1 month, left in 2023.")
+	masked, amounts := Mask("Current RM 8,500 plus 2 months bonus, expects 9.5k; notice 1 month, left in 2023.", false)
 	assert.Equal(t, "Current RM ⟨1⟩ plus ⟨2⟩ months bonus, expects ⟨3⟩k; notice ⟨4⟩ month, left in ⟨5⟩.", masked)
 	assert.Equal(t, []string{"8,500", "2", "9.5", "1", "2023"}, amounts)
 
@@ -24,7 +24,7 @@ func TestNumbersNeverReachTheAIAndComeBack(t *testing.T) {
 }
 
 func TestASortThatLosesOrInventsANumberIsNotUsed(t *testing.T) {
-	_, amounts := Mask("expects 9k, notice 1 month")
+	_, amounts := Mask("expects 9k, notice 1 month", false)
 	asked := []Section{{Key: "es", Label: "ES"}}
 	_, problem := Restore(asked, []SortedText{{"es", "expects ⟨1⟩k"}}, "", amounts, true)
 	assert.Equal(t, lost, problem, "the notice period's number went missing")
@@ -41,13 +41,28 @@ func TestASortThatLosesOrInventsANumberIsNotUsed(t *testing.T) {
 // writes for a code nobody gave is refused, and a time of day comes back.
 func TestANumberNobodyGaveIsRefusedAndATimeOfDayComesBack(t *testing.T) {
 	said := "Call Mei Tan back at 4:30 pm on 5/1"
-	masked, amounts := Mask(said)
+	masked, amounts := Mask(said, false)
 	assert.Equal(t, "Call Mei Tan back at ⟨1⟩:⟨2⟩ pm on ⟨3⟩/⟨4⟩", masked)
 	sorted, problem := Restore(nil, nil, masked, amounts, true)
 	assert.Empty(t, problem)
 	assert.Equal(t, said, sorted.Other)
 	_, problem = Restore(nil, nil, "Call Mei Tan back at ⟨0⟩", amounts, false)
 	assert.Equal(t, lost, problem)
+}
+
+// Four codes for one time of day read as four times of day (1.291.1).
+func TestANumberACallSaysAgainIsTheSameNumberToTheAI(t *testing.T) {
+	said := "Call you Wednesday at 8:15? 8:15, no problem. 15 people, basic 9,000, still 9,000."
+	masked, amounts := Mask(said, true)
+	assert.Equal(t, "Call you Wednesday at ⟨1⟩:⟨2⟩? ⟨1⟩:⟨2⟩, no problem. ⟨2⟩ people, basic ⟨3⟩, still ⟨3⟩.", masked)
+	assert.Equal(t, []string{"8", "15", "9,000"}, amounts)
+	sorted, problem := Restore(nil, nil, masked, amounts, true)
+	assert.Empty(t, problem)
+	assert.Equal(t, said, sorted.Other)
+
+	masked, amounts = Mask(said, false)
+	assert.Contains(t, masked, "basic ⟨6⟩, still ⟨7⟩", "a person's own notes: each has to come back")
+	assert.Len(t, amounts, 7)
 }
 
 func TestTheLanguageIsEnglishUnlessChosen(t *testing.T) {
@@ -81,12 +96,12 @@ func TestAnAmountSaidInWordsIsHiddenToo(t *testing.T) {
 		"期望一万二，现在八千五":                                 {"期望⟨1⟩，现在⟨2⟩", []string{"一万二", "八千五"}},
 		"RM 9 thousand":                               {"RM ⟨1⟩ ⟨2⟩", []string{"9", "thousand"}},
 	} {
-		masked, amounts := Mask(in)
+		masked, amounts := Mask(in, false)
 		assert.Equal(t, want.masked, masked, in)
 		assert.Equal(t, want.amounts, amounts, in)
 	}
 	for _, kept := range []string{"one month notice, two kids", "dua bulan notis", "我们一起去", "thousands of people"} {
-		masked, amounts := Mask(kept)
+		masked, amounts := Mask(kept, false)
 		assert.Equal(t, kept, masked, "small numbers in words, and words that are not amounts, stay to read")
 		assert.Empty(t, amounts)
 	}
@@ -103,11 +118,11 @@ func TestANumberOfTenOrMoreSaidInWordsIsHidden(t *testing.T) {
 		"lapan perpuluhan lima sebulan":                           "⟨1⟩ sebulan",
 		"call me at zero one two three four five six seven eight": "call me at ⟨1⟩",
 	} {
-		masked, _ := Mask(in)
+		masked, _ := Mask(in, false)
 		assert.Equal(t, want, masked, in)
 	}
 	for _, kept := range []string{"two months", "two to three years", "one point of contact", "one and a half days", "nine to five", "tiga atau empat bulan"} {
-		masked, amounts := Mask(kept)
+		masked, amounts := Mask(kept, false)
 		assert.Equal(t, kept, masked, "small ones stay to read")
 		assert.Empty(t, amounts)
 	}
@@ -123,18 +138,18 @@ func TestAnAmountSaidInMalayOrChineseInAnEnglishCallIsHidden(t *testing.T) {
 		"about 三点五k, or 八 thousand":                                  "about ⟨1⟩, or ⟨2⟩",
 		"薪水二十五, dulu lapan point five k":                             "薪水⟨1⟩, dulu ⟨2⟩",
 	} {
-		masked, _ := Mask(in)
+		masked, _ := Mask(in, false)
 		assert.Equal(t, want, masked, in)
 	}
 	for _, kept := range []string{"notis dua bulan, 三个月 also can", "一点点 only, 我们一起去", "万一 cannot, 千万不要"} {
-		masked, amounts := Mask(kept)
+		masked, amounts := Mask(kept, false)
 		assert.Equal(t, kept, masked, "small ones, and words that hold a numeral, stay to read")
 		assert.Empty(t, amounts)
 	}
 }
 
 func TestARecordedCallsShortNotesMayLeaveNumbersOut(t *testing.T) {
-	_, amounts := Mask("we spoke 2 times; expects 9k")
+	_, amounts := Mask("we spoke 2 times; expects 9k", false)
 	asked := []Section{{Key: "es", Label: "ES"}}
 	sorted, problem := Restore(asked, []SortedText{{"es", "expects ⟨2⟩k"}}, "", amounts, false)
 	assert.Empty(t, problem, "the small talk's number was left out: the call itself is kept whole")
@@ -149,14 +164,14 @@ func TestASalaryRangeOrDecimalSaidInWordsIsHiddenWhole(t *testing.T) {
 		"eight or nine k, now eight point two k": {"eight or nine k", "eight point two k"},
 		"lapan hingga sembilan ribu":             {"lapan hingga sembilan ribu"},
 	} {
-		masked, amounts := Mask(in)
+		masked, amounts := Mask(in, false)
 		assert.Equal(t, want, amounts, in)
 		for _, word := range []string{"eight", "lapan"} {
 			assert.NotContains(t, masked, word, "no part of the amount reaches the AI")
 		}
 	}
 	for _, kept := range []string{"one to one, at this point", "two or three months"} {
-		masked, _ := Mask(kept)
+		masked, _ := Mask(kept, false)
 		assert.Equal(t, kept, masked, "not amounts: stay to read")
 	}
 }
@@ -165,7 +180,7 @@ func TestASalaryRangeOrDecimalSaidInWordsIsHiddenWhole(t *testing.T) {
 // longest text kept, its numbers back; one with a number the notes did not have
 // is left out, never shown with a gap.
 func TestTheNotesSoFarGrowInWhateverOrderTheirPartsCome(t *testing.T) {
-	_, amounts := Mask("now 8,500, asking 9.5k, notice 2 months")
+	_, amounts := Mask("now 8,500, asking 9.5k, notice 2 months", false)
 	asked := []Section{{Key: "rfl", Label: "RFL"}, {Key: "cs", Label: "CS"}, {Key: "es", Label: "ES"}}
 	so := SoFar(asked, Sorted{}, []SortedText{{"cs", "- Basic: RM ⟨1⟩\n- No bonus"}, {"rfl", "- No growth"}}, "", amounts)
 	assert.Equal(t, []SortedText{{"rfl", "- No growth"}, {"cs", "- Basic: RM 8,500\n- No bonus"}}, so.Sections, "in the order asked")

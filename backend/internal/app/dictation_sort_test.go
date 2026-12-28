@@ -98,6 +98,46 @@ func TestCallNotesAreSortedByTheAIWithoutItSeeingTheNumbers(t *testing.T) {
 		tenant.Users[api.RoleSourcer].Token, nil).Status, "only for the person who asked")
 }
 
+// A number said again in a call is one number to the AI, not another one like
+// it (1.291.1); a person's own notes come back whole, so there each has its own.
+func TestANumberSaidAgainInACallIsOneNumberToTheAI(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, matchingOn)
+	aiConn := aiConnFor(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	for kind, want := range map[api.DictationNotesKind]string{
+		api.DictationNotesKindCall:  "Basic ⟨1⟩? Yes, ⟨1⟩, and ⟨2⟩ days of leave.",
+		api.DictationNotesKindNote:  "Basic ⟨1⟩? Yes, ⟨1⟩, and ⟨2⟩ days of leave.",
+		api.DictationNotesKindNotes: "Basic ⟨1⟩? Yes, ⟨2⟩, and ⟨3⟩ days of leave.",
+	} {
+		body := map[string]any{"text": "Basic 9,000? Yes, 9,000, and 14 days of leave.", "kind": kind, "sections": callSections}
+		if kind == api.DictationNotesKindNote {
+			body["sections"] = []map[string]string{}
+		}
+		res := a.request(http.MethodPost, "/v1/dictations/sorts", token, body)
+		require.Equal(t, http.StatusAccepted, res.Status, "%s: %s", kind, res.Body)
+		var started api.DictationSort
+		res.JSON(&started)
+		job := claimAIJobWhere(t, aiConn, "sortId", started.Id)
+		var asked api.DictationSortJob
+		require.NoError(t, json.Unmarshal(job.Payload, &asked))
+		assert.Equal(t, want, asked.Text, kind)
+
+		// The AI wrote a number nobody gave for the days: marked in a call's notes, which are used all the same.
+		if kind != api.DictationNotesKindCall {
+			continue
+		}
+		answerAIJob(t, a, aiConn, job, api.JobKindDictationSorted, api.DictationSortedJob{
+			SortId: started.Id, Sections: []api.DictationSortedText{{Key: "current_salary", Text: "- Basic: ⟨1⟩\n- Leave: (?) days"}},
+			Other: nullable.NewNullNullable[string](), Error: nullable.NewNullNullable[string](), Model: nullable.NewNullNullable[string](),
+		})
+		got := a.notesSort(token, started.Id)
+		assert.Equal(t, api.DictationSortStatusDone, got.Status)
+		assert.Equal(t, []api.DictationSortedText{{Key: "current_salary", Text: "- Basic: 9,000\n- Leave: (?) days"}}, got.Sections)
+	}
+}
+
 // An answer that lost a number is not used: the notes stay as spoken.
 func TestASortThatLostANumberLeavesTheNotesAsSpoken(t *testing.T) {
 	t.Parallel()

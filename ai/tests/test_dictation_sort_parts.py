@@ -181,15 +181,17 @@ def test_a_calls_notes_are_told_as_they_are_written(monkeypatch: pytest.MonkeyPa
     assert (whole.other, whole.inputTokens, whole.outputTokens) == (parts[-1].other, 30, 9)
 
 
-def test_a_line_whose_figure_the_ai_mixed_up_is_never_shown(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Its second figure is a code nobody gave: the whole answer is not used either (sorted roughly, or why).
+def test_a_line_whose_figure_the_ai_made_up_waits_for_the_whole_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Its second figure is a code nobody gave, and again when asked once more: marked, in the notes to keep.
     ai = Writing(REPLY, spoil=lambda text: text.replace("Asks ⟨", "Asks ⟨9"))
     parts, whole = told(ai, monkeypatch)
     shown = "\n".join(s.text for p in parts for s in p.sections)
     assert "Basic: RM ⟨1⟩" in shown
     assert "Asks" not in shown
-    assert whole.error == dictation_sort.LOST
-    assert len(ai.streamed) == 2, "asked once more, as before"
+    assert len(ai.streamed) == 2, "asked once more"
+    assert "- Asks (?)k" in [s.text for s in whole.sections]
 
 
 def test_an_answer_asked_for_again_shows_all_its_lines_meanwhile(monkeypatch: pytest.MonkeyPatch) -> None:

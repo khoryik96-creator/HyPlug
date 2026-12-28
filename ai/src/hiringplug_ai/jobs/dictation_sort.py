@@ -66,9 +66,11 @@ ANSWER = (
 )
 # What the AI is told of the hidden figures; the codes in the examples are ones no text gets.
 CODES = (
-    "Codes such as ⟨a0⟩ stand for numbers (salaries, fees, dates, times, notice): copy each code you use "
-    "exactly, every letter and digit, with the words it was said with. The codes have no order and their "
-    "digits say nothing about the numbers; never write a figure yourself.\n"
+    "Codes such as ⟨q74⟩ stand for numbers (salaries, fees, dates, times, notice): copy each code you use "
+    "exactly, every letter and digit, with the words it was said with. The same code is the same number. "
+    "The codes have no order and their digits say nothing about the numbers. A number said in words (six "
+    "people, two months) has no code and stays in words: never make up a code, never write a figure "
+    "yourself.\n"
 )
 
 SYSTEM = (
@@ -77,7 +79,7 @@ SYSTEM = (
     "sections. The notes were spoken in any order, as the call went; they may be the recruiter's own words "
     "or the call itself (both sides written down, without names). Move each part of the notes to the "
     "section it answers, in the recruiter's own words: never add, summarise, reword or translate, and "
-    'leave nothing out. A part that answers no section goes to "other". Codes such as ⟨a0⟩ stand for '
+    'leave nothing out. A part that answers no section goes to "other". Codes such as ⟨q74⟩ stand for '
     "numbers: keep every code exactly as written, every letter and digit, with the words it was said with. "
     "The codes have no order and their digits say nothing about the numbers.\n" + SHORTHAND + ANSWER
 )
@@ -98,7 +100,7 @@ SYSTEM_CALL = (
     'starting with "- ". Keep every specific they gave: companies, roles and titles, team size and who '
     "they report to, scope, products, clients, tools and systems, dates and how long, reasons and what "
     "lies behind them, other interviews and offers, conditions, and who decides. A short answer is noted "
-    'with what it answers ("- Managed a team: yes, ⟨a0⟩ people for ⟨a9⟩ years"), never the question alone. '
+    'with what it answers ("- Managed a team: yes, ⟨q74⟩ people for ⟨q29⟩ years"), never the question alone. '
     "Do not merge separate points, shorten a reason to a word, or leave a detail out because it seems "
     "small; the recruiter decides what matters (within the room given with the notes, the fullest notes "
     "it holds). Keep the language spoken (never translate). Leave out "
@@ -118,7 +120,7 @@ SYSTEM_NOTE = (
     'a line, each starting with "- ", correct grammar and punctuation, in the order it matters. Keep every '
     "fact, name, date and commitment said, and the recruiter's own open questions and things to do; on a "
     "call, keep every specific the other person gave and note a short answer with what it answers "
-    '("- Managed a team: yes, ⟨a0⟩ people"), never the question alone; always leave out filler, greetings '
+    '("- Managed a team: yes, ⟨q74⟩ people"), never the question alone; always leave out filler, greetings '
     "and small talk; never "
     "add, guess or translate (keep the language spoken). "
     + CODES
@@ -210,7 +212,8 @@ def noted(ai: Provider, payload: DictationSortJob, deps: Deps, spent: Spent) -> 
     """The AI's notes: asked once more when their figures do not fit what was said, the better answer kept."""
     hidden = Hidden(payload.text)
     asked = payload.model_copy(update={"text": hidden.text})
-    own = not (is_call(payload) or is_note(payload))  # a person's own notes: Go wants every number back
+    call = is_call(payload)
+    own = not (call or is_note(payload))  # a person's own notes: Go wants every number back
 
     def tell(sections: list[DictationSortedText], other: str | None) -> None:
         part = DictationSortPartJob(sortId=payload.sortId, sections=sections, other=other)
@@ -231,10 +234,12 @@ def noted(ai: Provider, payload: DictationSortJob, deps: Deps, spent: Spent) -> 
             raise
         spent.add(done)
         boxes, rest = placed(answer_of(done.text), payload.sections)
-        sections = [DictationSortedText(key=box.key, text=hidden.back(box.text)) for box in boxes]
-        other = hidden.back(rest) if rest is not None else None
-        notes = "\n".join([*(s.text for s in sections), other or ""])
-        return Notes(sections, other, hidden.fit(notes, every=own))
+        texts = [hidden.back(text) for text in (*(box.text for box in boxes), rest or "")]
+        fit = hidden.fit("\n".join(texts), instead=not call, every=own)
+        if call:
+            texts = [hidden.marked(text) for text in texts]
+        sections = [DictationSortedText(key=b.key, text=text) for b, text in zip(boxes, texts, strict=False)]
+        return Notes(sections, texts[-1] if rest is not None else None, fit)
 
     began = time.monotonic()
     first = answer()
@@ -266,7 +271,7 @@ def run(payload: DictationSortJob, deps: Deps) -> list[FollowUp]:
         else:
             notes = noted(ai, payload, deps, spent)
             fit = notes.fit
-            if fit.wrong:
+            if fit.refused:
                 error = LOST
             else:
                 sections, other = notes.sections, notes.other
@@ -289,9 +294,11 @@ def run(payload: DictationSortJob, deps: Deps) -> list[FollowUp]:
             "call": is_call(payload),
             "rough": rough,
             "ok": error is None,
-            # How many figures the AI's notes had and the share beside their words: never which.
+            # How many figures the AI's notes had, how many of them nobody gave, and the share
+            # beside their words: never which.
             "answers": spent.answers,
             "figures": fit.figures if fit else None,
+            "figures_lost": fit.lost if fit else None,
             "figures_fit": round(fit.share, 2) if fit and fit.compared else None,
         },
     )

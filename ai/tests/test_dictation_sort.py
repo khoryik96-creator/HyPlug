@@ -176,7 +176,7 @@ def test_a_screening_call_is_noted_in_full_not_oversimplified() -> None:
     assert dictation_sort.budget(payload) == 6000, "room for full notes of a long call"
     short = payload.model_copy(update={"text": call[:8000]})
     assert dictation_sort.budget(short) >= 3000, "a shorter call gets room for full notes too"
-    assert "⟨a0⟩ people for ⟨a9⟩ years" in system, "the example keeps numbers as codes"
+    assert "⟨q74⟩ people for ⟨q29⟩ years" in system, "the example keeps numbers as codes"
     assert not re.search(r"\b\d+ (people|years)", system), "a bare figure would teach the AI to write its own"
     request = dictation_sort.prompt(payload)
     assert "at most about 8,000 characters" in request, "a screening call's notes are saved in 10,000"

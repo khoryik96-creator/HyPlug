@@ -4606,10 +4606,14 @@ sourcers, hiring managers): speak instead of typing.
   salary, which the recruiter fills in: 1.212.2) and the notice period
   (an "NP: ..." line in Other notes); the rest goes to Other notes. **No number
   reaches the AI**: every number is sent as a code in no order (⟨r93⟩, ⟨z45⟩), so
-  that the AI cannot count them itself, and put back on the server (1.261.11).
-  When the numbers do not stand beside the words they were said with, the AI
-  is asked once more; an answer that still mixed them up, lost or invented one
-  is not used (sorted roughly instead, below, or the notes stay as spoken).
+  that the AI cannot count them itself, and put back on the server (1.261.11);
+  a number a call says again has the code it had before (1.291.1). When the
+  numbers do not stand beside the words they were said with, or the AI made one
+  up, it is asked once more; an answer that still mixed them up is not used
+  (sorted roughly instead, below, or the notes stay as spoken). A number it
+  still made up shows as **(?)** in a recorded call's notes, to look up in the
+  call's words, and the rest of the notes stay (1.291.1); a person's own notes
+  and a spoken note are not used with even one.
   Whatever the AI wrote that fits no box goes to
   Other notes, never dropped (1.261.10). **Without the AI** (off, the month's or the
   feature's limit used, or no answer of use) call notes are still sorted,
