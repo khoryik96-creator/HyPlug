@@ -256,11 +256,14 @@ updated. What is set shows as chips to remove one by one; the search is
 kept while you open candidates and come back. Each result says whether it
 was found in the CV or the profile, with the lines of the CV where the
 words are, marked. Opening a candidate from the results shows their CV as
-text with the words marked ("4 places for ...", each word with its count
-to jump to its next place, "Next place"); "Stop marking" shows the file
-itself again, as it looks. Words are matched in their other forms (manager,
-managers), as CVs are indexed; symbols are not searchable (C++ is C, .NET is
-NET).
+the file looks (its own pages, a Word CV's PDF copy; 1.293.0) with the words
+marked on it: "4 places for ...", each word with its count to go to its next
+place, and "Next place", which bring the CV up in the window; larger and
+smaller beside the file's name. "Stop marking" takes the marks off and leaves
+the page as it was. On a scan or a photo words cannot be marked: the bar says
+so and offers "Show its text, marked". Words are matched in their other forms
+(manager, managers), as CVs are indexed; symbols are not searchable (C++ is C,
+.NET is NET).
 
 **A record's page** (candidate, company, contact, job) has its actions as a
 neat row of icons above the card: for a candidate email, screening call,

@@ -66,6 +66,28 @@ describe("a CV opened from a search", () => {
     expect([at(), shown.dataset["asked"]], "its only place: brought back into view").toEqual(["1", "5"]);
   });
 
+  it("comes up under the bars at the top with a place gone to, where it stands lower or higher than the window shows", async () => {
+    const scroll = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
+    const topbar = Object.assign(document.createElement("header"), { className: "topbar" });
+    Object.defineProperty(topbar, "offsetHeight", { value: 60 });
+    document.body.append(topbar);
+    open(PDF);
+    const pane = (await pages()).closest<HTMLElement>("section");
+    if (!pane) throw new Error("no pane");
+    const stands = (top: number) => { pane.getBoundingClientRect = () => new DOMRect(0, top, 900, 700); };
+    await screen.findByRole("button", { name: "Go to the first" });
+    stands(650);
+    press("Go to the first");
+    expect(scroll).toHaveBeenLastCalledWith({ top: 582, behavior: "smooth" });
+    stands(-40);
+    press("SAP 1");
+    expect(scroll).toHaveBeenLastCalledWith({ top: -108, behavior: "smooth" });
+    stands(68);
+    press("SAP 1");
+    expect(scroll, "all of it is in the window already").toHaveBeenCalledTimes(2);
+    topbar.remove();
+  });
+
   it("stays as it is after Stop marking, only without the marks", async () => {
     const { onStop } = open(PDF);
     const shown = await pages();

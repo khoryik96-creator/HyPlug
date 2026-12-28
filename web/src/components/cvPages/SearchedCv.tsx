@@ -16,10 +16,12 @@ import { widestZoom } from "./CvTools";
 import { useMarkedPlaces } from "./useMarkedPlaces";
 
 /** Give it a new key for a new file. */
-export function SearchedCv({ doc, boolean, onStop, onText, zoom, onShown, otherwise }: {
+export function SearchedCv({ doc, boolean, onGo, onStop, onText, zoom, onShown, otherwise }: {
   doc: Document;
   /** The search whose words are marked ("" for none any more). */
   boolean: string;
+  /** A place is gone to: the CV is to stand where it can be read. */
+  onGo: () => void;
   onStop: () => void;
   /** Shows its text instead, with the words marked in it. */
   onText: () => void;
@@ -47,7 +49,7 @@ export function SearchedCv({ doc, boolean, onStop, onText, zoom, onShown, otherw
   return (
     <>
       {boolean && (
-        <MarkingBar {...bar} says={says} onStop={onStop}>
+        <MarkingBar {...bar} onGo={(place) => { bar.onGo(place); onGo(); }} says={says} onStop={onStop}>
           {inIt && (picture || failed || marks?.places.length === 0) && <button type="button" className="link" onClick={onText}>Show its text, marked</button>}
         </MarkingBar>
       )}

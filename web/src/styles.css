@@ -492,7 +492,7 @@ section[aria-label="Mandatory fields"] .row { align-items: flex-start; }
 .candidate-cv .cv-frame { height: 80vh; border-radius: 10px; border-color: var(--line); }
 .candidate-cv .extracted { max-height: 70vh; overflow: auto; }
 /* The CV's own pages with the words searched for marked on them (cvPages/SearchedCv.tsx). */
-.candidate-cv .cv-pages { box-sizing: border-box; height: 80vh; border: 1px solid var(--line); border-radius: 10px; }
+.candidate-cv .cv-pages { box-sizing: border-box; height: 80vh; border: 1px solid var(--line); border-radius: 10px; overscroll-behavior: auto; } /* at its end the page scrolls on */
 /* Make formatted CV: from their CV (CV Studio) or from their profile; runs being made. */
 .format-cv .choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.6rem; margin-bottom: 0.9rem; }
 .format-cv .choice label { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.7rem 0.85rem; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); cursor: pointer; font-weight: 400; }

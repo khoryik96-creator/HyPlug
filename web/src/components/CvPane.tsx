@@ -1,7 +1,7 @@
 // One CV shown in full: the PDF itself (or its text), with a version picker.
 // Used where a CV is read side by side with something else.
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { api, type Document, unwrap } from "../api/client";
@@ -13,6 +13,7 @@ import { ZoomTools } from "./cvPages/CvTools";
 import { SearchedCv } from "./cvPages/SearchedCv";
 import { ErrorMessage } from "./ErrorMessage";
 import { isReferenceFile } from "./referenceFiles";
+import { bringUp } from "./useUnderBars";
 
 export const SOURCE: Record<Document["source"], string> = {
   original: "Original", jobstreet: "JobStreet", linkedin: "LinkedIn", formatted: "Formatted", other: "Other", reference: "Reference",
@@ -75,6 +76,7 @@ export function CvPane({ docs, doc, selected, onSelect, title, highlight = "", o
   const [view, setView] = useState<"original" | "text">("original");
   const [zoom, setZoom] = useState<number | null>(null);
   const [drawn, setDrawn] = useState<{ id: string; zoom: number | null }>(); // the file drawn so, and how large
+  const pane = useRef<HTMLElement>(null);
   // A PDF or a picture shows itself; a Word, RTF or ODT file shows its PDF copy once made. A picture browsers cannot draw: its text while words are marked.
   const looks = doc !== undefined && (doc.contentType === "application/pdf" || (isImage(doc) && !(marking && undrawn(doc.contentType))) || doc.pdfStatus === "ready");
   const asText = !looks || view === "text";
@@ -93,7 +95,7 @@ export function CvPane({ docs, doc, selected, onSelect, title, highlight = "", o
       onClick={() => { void downloadDocumentPdf(doc); }} />
   );
   return (
-    <section className="panel" aria-label={doc ? label(doc) : "CV"}>
+    <section ref={pane} className="panel" aria-label={doc ? label(doc) : "CV"}>
       {toolbar?.target && createPortal(<>{viewButton}{downloadButton}{pdfButton}{toolbar.details}</>, toolbar.target)}
       <div className="row">
         {title && <h3 className="cv-pane-title">{title}</h3>}
@@ -108,7 +110,7 @@ export function CvPane({ docs, doc, selected, onSelect, title, highlight = "", o
         {actions}
       </div>
       {!doc ? <p className="muted">Loading…</p> : !asText ? (searched
-        ? <SearchedCv key={doc.id} doc={doc} boolean={marking} onStop={stopMarking} onText={() => { setView("text"); }}
+        ? <SearchedCv key={doc.id} doc={doc} boolean={marking} onGo={() => { bringUp(pane.current); }} onStop={stopMarking} onText={() => { setView("text"); }}
           zoom={zoom} onShown={(at) => { setDrawn({ id: doc.id, zoom: at }); }} otherwise={<Original doc={doc} />} />
         : <Original key={doc.id} doc={doc} />) : (
         <>

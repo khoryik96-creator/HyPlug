@@ -114,7 +114,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         points: [
           "The funnel opens Filters: status, work authorization, nationality, where they live, source, industry, IT skills, certifications, tags, notice period, expected salary and when they were last updated.",
           "Owner, in the search bar, shows only the candidates of the people you tick: Me, one or more teammates, No owner, or Former teammates (who have left but still own candidates). It is kept in the address and works with every filter.",
-          "Each result says whether the words were found in the CV or the profile, and opening a candidate marks the words in their CV.",
+          "Each result says whether the words were found in the CV or the profile. Opening a candidate shows their CV as the file looks, with the words marked on it: press a word to go to its next place. Stop marking takes the marks off.",
         ],
       },
       TABLE_HELP,
