@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"regexp"
-
 	"strings"
 	"sync"
 	"testing"
@@ -49,6 +49,8 @@ type outlookFixture struct {
 	outsideWindow               map[string]bool // events the calendar no longer lists, but their id still finds: moved outside the sync's window, or put in Deleted Items
 	signInLasts                 int             // seconds the first sign-in lasts (1 when 0; a renewed one an hour)
 	endsMidRead, signInEnded    bool            // the first sign-in ends after the first page of a calendar
+	joinDetails                 bool            // as Outlook does, a Teams meeting's join details are written under its text, and it is no Teams meeting any more once they are gone
+	dropsText, dropsPeople      bool            // a write is taken without its text, or without its people
 	config                      calendars.Config
 }
 
@@ -119,8 +121,9 @@ func (f *outlookFixture) serve(w http.ResponseWriter, r *http.Request) {
 			e["showAs"] = "busy"
 		}
 		if f.trialJoinURL != "" && e["isOnlineMeeting"] == true {
-			e["onlineMeeting"] = map[string]string{"joinUrl": f.trialJoinURL}
+			f.makeOnline(e)
 		}
+		f.loseParts(e)
 		e["_account"] = f.signedIn()
 		f.events[id] = e
 		if f.loseCreateAnswer > 0 {
@@ -164,6 +167,14 @@ func (f *outlookFixture) serve(w http.ResponseWriter, r *http.Request) {
 			for key, v := range patch {
 				e[key] = v
 			}
+			if f.joinDetails && patch["body"] != nil && e["onlineMeeting"] != nil && !strings.Contains(bodyOf(e), f.trialJoinURL) {
+				delete(e, "onlineMeeting")
+				e["isOnlineMeeting"] = false
+			}
+			if f.joinDetails && patch["isOnlineMeeting"] == true && e["onlineMeeting"] == nil {
+				f.makeOnline(e)
+			}
+			f.loseParts(e)
 			e["changeKey"] = fmt.Sprintf("v%d", f.patches+1)
 		}
 		_ = json.NewEncoder(w).Encode(answered(r, e))
@@ -245,22 +256,78 @@ func runPostponedCalendarJobs(t *testing.T, a *testApp, tenant string) {
 	runCoreJobsUntilIdle(t, a, tenant)
 }
 
-var tagRe = regexp.MustCompile(`<[^>]*>`)
+// teamsBlock is what Outlook writes under the text of a Teams meeting (its
+// join link in the middle), between two lines of underscores.
+const (
+	underscores = "________________________________________________________________________________"
+	teamsBlock  = `<div style="width:100%; height:20px"><span style="white-space:nowrap; opacity:.36">` + underscores + `</span> </div>` +
+		`<div class="me-email-text" lang="en-US" style="font-family:'Segoe UI',sans-serif"><div style="margin-top:24px"><span style="font-size:24px">Microsoft Teams meeting</span> </div>` +
+		`<div><b>Join on your computer or mobile app</b></div><a class="me-email-headline" href="JOIN" target="_blank">Click here to join the meeting</a></div>` +
+		`<div style="width:100%; height:20px"><span style="white-space:nowrap; opacity:.36">` + underscores + `</span> </div>`
+)
+
+// makeOnline makes e a Teams meeting (callers hold f.mu).
+func (f *outlookFixture) makeOnline(e map[string]any) {
+	e["onlineMeeting"] = map[string]string{"joinUrl": f.trialJoinURL}
+	if !f.joinDetails {
+		return
+	}
+	e["isOnlineMeeting"] = true
+	e["body"] = map[string]any{"contentType": "html", "content": "<html><head></head><body>" + htmlOf(e) + strings.Replace(teamsBlock, "JOIN", f.trialJoinURL, 1) + "</body></html>"}
+}
+
+// loseParts is an Outlook that takes a write but not all of it (callers hold f.mu).
+func (f *outlookFixture) loseParts(e map[string]any) {
+	if f.dropsText {
+		e["body"] = map[string]any{"contentType": "html", "content": "<html><body></body></html>"}
+	}
+	if f.dropsPeople {
+		e["attendees"] = []any{}
+	}
+}
+
+func bodyOf(e map[string]any) string {
+	body, _ := e["body"].(map[string]any)
+	content, _ := body["content"].(string)
+	return content
+}
+
+// htmlOf is an event's text as HTML, whichever way it was sent.
+func htmlOf(e map[string]any) string {
+	body, _ := e["body"].(map[string]any)
+	if body["contentType"] == "html" {
+		return bodyOf(e)
+	}
+	return strings.ReplaceAll(html.EscapeString(bodyOf(e)), "\n", "<br>")
+}
+
+var (
+	tagRe    = regexp.MustCompile(`<[^>]*>`)
+	anchorRe = regexp.MustCompile(`<a [^>]*href="([^"]*)"[^>]*>(.*?)</a>`)
+)
 
 // answered is an event as Outlook answers it: with Prefer
 // outlook.body-content-type="text", an HTML body comes back as its text (the
-// event keeps what was sent, for the tests to read).
+// event keeps what was sent, for the tests to read), with "html" a plain one as HTML.
 func answered(r *http.Request, e map[string]any) map[string]any {
 	body, _ := e["body"].(map[string]any)
-	if body == nil || body["contentType"] != "html" || !strings.Contains(r.Header.Get("Prefer"), `body-content-type="text"`) {
+	prefer := r.Header.Get("Prefer")
+	asText := strings.Contains(prefer, `body-content-type="text"`)
+	if body == nil || body["contentType"] == "html" && !asText || body["contentType"] != "html" && !strings.Contains(prefer, `body-content-type="html"`) {
 		return e
 	}
 	out := make(map[string]any, len(e))
 	for k, v := range e {
 		out[k] = v
 	}
-	content, _ := body["content"].(string)
-	text := tagRe.ReplaceAllString(strings.NewReplacer("</p>", "\n", "<br>", "\n", "</li>", "\n").Replace(content), "")
+	if !asText {
+		out["body"] = map[string]any{"contentType": "html", "content": "<html><body>" + htmlOf(e) + "</body></html>"}
+		return out
+	}
+	// A link's address is written after it in angle brackets.
+	content := anchorRe.ReplaceAllString(bodyOf(e), "$2\x01$1\x02")
+	text := tagRe.ReplaceAllString(strings.NewReplacer("</p>", "\n", "<br>", "\n", "</li>", "\n", "</div>", "\n").Replace(content), "")
+	text = html.UnescapeString(strings.NewReplacer("\x01", "<", "\x02", ">").Replace(text))
 	out["body"] = map[string]any{"contentType": "text", "content": strings.TrimSpace(text)}
 	return out
 }
