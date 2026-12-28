@@ -76,7 +76,7 @@ func (s *Service) Sort(ctx context.Context, p authz.Principal, text string, sect
 		if err := q.DeleteOldSorts(ctx); err != nil {
 			return err
 		}
-		masked, amounts := Mask(text)
+		masked, amounts := Mask(text, kind != string(api.DictationNotesKindNotes))
 		if len(amounts) > maxAmounts[kind] {
 			why := "has too many numbers to sort at once: sort it in parts"
 			if kind != string(api.DictationNotesKindNotes) {

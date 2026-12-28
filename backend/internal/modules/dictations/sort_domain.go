@@ -19,15 +19,23 @@ import (
 // placeholder finds ⟨n⟩ in an answer (or <n>, should the AI write it so).
 var placeholder = regexp.MustCompile(`[⟨<](\d{1,3})[⟩>]`)
 
-// Mask replaces every number in text with a placeholder, returning the numbers in order.
-func Mask(text string) (string, []string) {
+// Mask replaces every number in text with a placeholder, returning the numbers
+// in order. With alike, a number said again has the placeholder it had before
+// (1.291.1): a call set for "8:15" said it four times, and the AI, given four
+// pairs of codes, could not tell that they were one time of day. A person's own
+// notes have one for each, as each has to come back (Restore).
+func Mask(text string, alike bool) (string, []string) {
 	var amounts []string
+	at := map[string]int{}
 	masked := redact.Number.ReplaceAllStringFunc(text, func(n string) string {
 		if !redact.SaysAmount(n) { // words, but no amount: "two months"
 			return n
 		}
-		amounts = append(amounts, n)
-		return fmt.Sprintf("⟨%d⟩", len(amounts))
+		if !alike || at[n] == 0 {
+			amounts = append(amounts, n)
+			at[n] = len(amounts)
+		}
+		return fmt.Sprintf("⟨%d⟩", at[n])
 	})
 	return masked, amounts
 }

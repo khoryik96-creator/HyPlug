@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.291.1
+
+- Notes of a recorded call are more dependable: a time or an amount said several times is understood as one and the same, and one number the AI is not sure of no longer costs you all the notes. That number shows as (?) instead: look it up in the Full call under the boxes.
+
 ## 1.291.0
 
 - A call's notes now show in their boxes while the AI is still writing them: press Sort into the boxes, and the first lines come after about two seconds, in purple, the rest as they are written. You can type in any box meanwhile; your own words stay as they are.

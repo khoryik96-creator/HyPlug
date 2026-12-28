@@ -1106,17 +1106,37 @@ changed over, is nobody's. What nobody gave becomes ⟨0⟩, which Go refuses;
 other brackets, capitals and spaces are understood. A code without its
 brackets is not guessed, it counts as lost; so do its digits alone beside the
 words said with its number, for once the AI took them for the number itself
-("the 93rd" for ⟨r93⟩). The examples in the prompts are codes no text gets.
+("the 93rd" for ⟨r93⟩). The examples in the prompts are codes no text gets. A
+number said again in a call has the placeholder, and so the code, it had before
+(`Mask`, 1.291.1): a call set for "8:15" said it four times, and with four pairs
+of codes the AI could not tell that they were one time of day. A person's own
+notes have one for each, as each has to come back.
 
 Then each number's line in the notes is held against the words said round that
-number, as far as the numbers beside it. When a code was lost, a number of a
-person's own notes did not come back (Go wants them all), or fewer than 80 in
-100 (of six numbers or more) stand beside their words, the AI is asked once
-more, unless the first answer took over half a minute, one minute for a long
-text: the page would not wait for both. If the second is no better than that,
-neither is used: call notes are sorted roughly (below), a note stays as said.
-Both answers' tokens are counted. The log has how many numbers there were and
-the share, never the words.
+number, wherever in the call it was said, as far as the numbers beside it. When
+a code was lost, a number of a person's own notes did not come back (Go wants
+them all), or the numbers are mixed up (of six or more, over one in five, and
+one, stand beside other words), the AI is asked once more, unless half of the
+job's time is gone: the page would not wait for both. The better answer is
+kept, never one with far fewer numbers: asked again for one number it had made
+up, the AI wrote half as much, and ten facts of the call were gone. A call's
+notes that still have a number nobody gave are used all the same, "(?)" in its
+place (1.291.1; before, one in a hundred cost all of them): the call is there to
+look it up. Neither answer is used when its numbers are mixed up, when over one
+in five is nobody's, or when one is in a note that takes the place of the words
+themselves: call notes are sorted roughly (below), a note stays as said. Both
+answers' tokens are counted. The log has how many numbers there were, how many
+were lost and the share, never the words.
+
+**One question, not four** (tried on 28 Dec 2026, kept on the branch
+`claude/call-notes-four`): a call's notes asked for in about four parts at the
+same moment, each part by a question of its own with the whole call in it. On
+eight made-up calls the real AI had them all written after 5 to 9 seconds
+instead of 6 to 18, but for three times the tokens of the company's monthly
+limit, with more said twice, more old values left standing (0.75 a call, one
+question left 0.1 to 0.5), and with points that fell between two questions and
+were in neither's answer. The first lines show after one to two seconds either
+way (1.291.0), so one question stays.
 
 What this does not see: two numbers side by side that the AI swapped; numbers
 in the wrong places where there are fewer than six, in a part of a long call,

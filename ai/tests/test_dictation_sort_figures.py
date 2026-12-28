@@ -105,7 +105,20 @@ def one_left_out(notes: str, asked: str) -> str:
 
 
 def example(notes: str, asked: str) -> str:
-    return copied(notes, asked).replace(figures(asked)[4], "⟨a0⟩")
+    """One number made up: the prompt's own example (the code of the car allowance, in the call)."""
+    return copied(notes, asked).replace(figures(asked)[6], "⟨q74⟩")
+
+
+def three_made_up(notes: str, asked: str) -> str:
+    """As the real AI counted on from the example the prompt had: ⟨a0⟩, then ⟨a1⟩, ⟨a2⟩, ⟨a3⟩."""
+    n, made_up = count(1), set(figures(asked)[4:7])
+    return re.sub(r"⟨\w+⟩", lambda m: f"⟨a{next(n)}⟩" if m[0] in made_up else m[0], copied(notes, asked))
+
+
+def half(notes: str, asked: str) -> str:
+    """Every figure right, and half of the notes gone."""
+    boxes = json.loads(notes)
+    return copied(json.dumps(boxes | {"other": ""}, ensure_ascii=False), asked)
 
 
 def garbled(notes: str, asked: str) -> str:
@@ -178,8 +191,12 @@ def test_the_notes_read_as_the_call_was_said() -> None:
     assert "A factory in Ipoh offered 9,900 by mouth; answer by the 28th" in read
 
 
-@pytest.mark.parametrize("way", [counted, in_order, partly, digits_alone, bare, example])
-@pytest.mark.parametrize("kind", ["call", "note"])
+WRONG = [counted, in_order, partly, digits_alone, bare, three_made_up]
+
+
+@pytest.mark.parametrize(
+    ("kind", "way"), [*product(["call", "note"], WRONG), ("note", example), ("notes", example)]
+)
 def test_wrong_twice_no_notes_of_the_ais_are_used(kind: str, way: Way) -> None:
     got, ai = sort(kind, way)
     assert len(ai.asked) == 2, "asked once more, never on and on"
@@ -196,6 +213,27 @@ def test_wrong_twice_a_call_is_sorted_roughly_with_all_that_was_said(kind: str) 
     assert (got.error, got.rough, got.inputTokens) == (None, True, 2000)
     assert sorted(" ".join(boxes_of(got).values()).split()) == sorted(said.split()), "Go's placeholders too"
     assert not any(re.search(r"⟨|\b[a-z]\d", read) for read in meaning.read), "never sees a code"
+
+
+def test_one_number_made_up_twice_is_marked_in_a_calls_notes() -> None:
+    """1.291.1: one of a hundred cost all of them, and the call came back as a rough sort."""
+    got, ai = sort("call", example)
+    assert (len(ai.asked), got.error, got.rough) == (2, None, None), "asked once more first"
+    marked = NOTED | {"current_salary": NOTED["current_salary"].replace("⟨7⟩", "(?)")}
+    assert boxes_of(got) == marked
+    read = put_back("\n".join(boxes_of(got).values()), CALLS)
+    assert "- Basic salary 8,500\n- Car allowance (?), phone 120" in read, "the others are as they were said"
+
+
+@pytest.mark.parametrize(("second", "kept"), [(copied, NOTED), (half, None), (counted, None), (down, None)])
+def test_notes_with_one_number_made_up_stay_unless_the_next_are_as_full(
+    second: Way, kept: dict[str, str] | None
+) -> None:
+    """The real AI, asked again for one number, wrote half as much with every number right: ten facts of
+    the call were gone."""
+    got, _ = sort("call", example, second)
+    assert got.error is None
+    assert boxes_of(got) == (kept or boxes_of(sort("call", example)[0]))
 
 
 def test_an_answer_that_copies_is_asked_for_once() -> None:
@@ -223,19 +261,40 @@ def test_notes_in_doubt_are_never_used_for_want_of_better_ones(first: Way, secon
 
 
 @pytest.mark.parametrize(
-    ("fit", "wrong"),
+    ("figures", "beside", "mixed_up"),
     [
-        ((10, 0, 10, 8), False),
-        ((10, 0, 10, 7), True),
-        ((60, 1, 60, 60), True),
-        ((6, 0, 6, 4), True),
-        ((6, 0, 5, 0), False),
+        (6, 4, False),
+        (6, 3, True),
+        (10, 7, False),
+        (10, 6, True),
+        (60, 47, False),
+        (60, 46, True),
+        (5, 0, False),
     ],
 )
-def test_eight_of_ten_figures_beside_their_words_are_enough(
-    fit: tuple[int, int, int, int], wrong: bool
+def test_one_figure_in_five_and_one_may_stand_beside_other_words(
+    figures: int, beside: int, mixed_up: bool
 ) -> None:
-    assert Fit(*fit).wrong is wrong
+    fit = Fit(figures, 0, figures, beside)
+    assert (fit.wrong, fit.refused) == (mixed_up, mixed_up)
+
+
+@pytest.mark.parametrize(
+    ("figures", "lost", "refused"),
+    [
+        (60, 0, False),
+        (60, 1, False),
+        (60, 12, False),
+        (60, 13, True),
+        (6, 1, False),
+        (6, 2, True),
+        (3, 1, False),
+    ],
+)
+def test_one_figure_in_five_of_a_calls_notes_may_be_marked(figures: int, lost: int, refused: bool) -> None:
+    fit = Fit(figures, lost, figures, figures - lost)
+    assert (fit.wrong, fit.refused) == (lost > 0, refused)
+    assert replace(fit, instead=True).refused is (lost > 0), "none in a note that takes the words' place"
 
 
 @pytest.mark.parametrize(
@@ -244,17 +303,22 @@ def test_eight_of_ten_figures_beside_their_words_are_enough(
         ((60, 0, 60, 21), (55, 0, 55, 54), True),
         ((60, 0, 60, 45), (55, 0, 55, 41), False),
         ((60, 1, 60, 58), (55, 0, 55, 50), True),
-        ((60, 0, 60, 45), (55, 1, 55, 55), False),
+        ((60, 1, 60, 59), (47, 0, 47, 47), False),
+        ((60, 1, 60, 59), (60, 2, 60, 60), False),
+        ((60, 2, 60, 58), (60, 1, 60, 58), True),
+        ((60, 1, 60, 59), (60, 0, 60, 30), False),
+        ((60, 0, 60, 45), (55, 1, 55, 55), True),
         ((1, 1, 1, 0), (1, 0, 1, 1), True),
         ((60, 0, 60, 45), (20, 0, 20, 20), False),
         ((1, 1, 1, 0), (0, 0, 0, 0), False),
-        ((9, 0, 9, 7), (8, 0, 0, 0), False),
+        ((9, 0, 9, 6), (8, 0, 0, 0), False),
     ],
 )
 def test_the_better_of_two_answers(
     first: tuple[int, int, int, int], second: tuple[int, int, int, int], better: bool
 ) -> None:
-    """The higher share, but never one with a figure lost, one that left most of the notes out, or one
+    """One that can be used, then the fewest figures lost, then the higher share; never one that left
+    much of the notes out (most of them, or a fifth when the first can be used but for a number), or one
     whose figures cannot be compared at all (in another language)."""
     assert Fit(*second).better_than(Fit(*first)) is better
 
@@ -296,15 +360,25 @@ def test_the_log_has_how_many_figures_and_the_share_alone(caplog: pytest.LogCapt
     plain = {*logging.makeLogRecord({}).__dict__, "message"}
     with caplog.at_level(logging.INFO, logger=dictation_sort.__name__):
         sort("call", partly, copied)
+        sort("call", example)
         sort("call", partly)
         ai = StandIn(reply({"other": "- Grundgehalt ⟨1⟩"}), [copied])
         dictation_sort.run(asked_with("call", "Basic ⟨1⟩."), deps(ai))
     said = [{k: v for k, v in r.__dict__.items() if k not in plain} for r in caplog.records]
     known = {"sort_id": SORT, "sections": 4, "call": True, "rough": False, "ok": True}
     assert said == [
-        {**known, "answers": 2, "figures": 13, "figures_fit": 1.0},
-        {**known, "answers": 2, "figures": 13, "figures_fit": 0.69, "sections": 0, "ok": False},
-        {**known, "answers": 1, "figures": 1, "figures_fit": None, "sections": 0},
+        {**known, "answers": 2, "figures": 13, "figures_lost": 0, "figures_fit": 1.0},
+        {**known, "answers": 2, "figures": 13, "figures_lost": 1, "figures_fit": 0.92},
+        {
+            **known,
+            "answers": 2,
+            "figures": 13,
+            "figures_lost": 0,
+            "figures_fit": 0.69,
+            "sections": 0,
+            "ok": False,
+        },
+        {**known, "answers": 1, "figures": 1, "figures_lost": 0, "figures_fit": None, "sections": 0},
     ]
 
 
@@ -387,6 +461,7 @@ def test_a_code_without_its_brackets_is_never_guessed(written: str) -> None:
     for line in (written.format(code), written.format(code.upper())):
         assert text.back(line) == line
         assert text.fit(line).lost == 1, "the AI is asked again"
+        assert text.marked(line) == written.removeprefix("⟨").format("(?)")
 
 
 def test_digits_are_a_codes_only_beside_the_words_of_its_number() -> None:
@@ -394,10 +469,12 @@ def test_digits_are_a_codes_only_beside_the_words_of_its_number() -> None:
     year = figures(text.text)[2].strip("⟨⟩")[1:]
     assert text.fit(f"- Finance manager since {year}").lost == 1
     assert text.fit(f"- Finance manager, {year}k").lost == 1
+    assert text.marked(f"- Finance manager, {year}k, room b{year}") == "- Finance manager, (?)k, room b(?)"
     said_in_words = (
         f"- Swims {year} minutes\n- Finance manager for 3 years, 1,{year} people, {year}.5 or 2.{year}"
     )
     assert text.fit(said_in_words).lost == 0, "three years is no code: one has two digits or more"
+    assert text.marked(said_in_words) == said_in_words
 
 
 def test_a_note_of_one_figure_never_has_a_codes_digits_in_its_place() -> None:
