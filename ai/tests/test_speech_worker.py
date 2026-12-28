@@ -156,8 +156,10 @@ class Calls:
         return done.fetchall() if done.description else []
 
     def logs(self) -> list[dict[str, Any]]:
+        """Its own lines: the library that runs the models prints a warning of
+        its own as it is loaded on some computers (GitHub's)."""
         lines = (self.folder / "logs").read_text(encoding="utf-8").splitlines()
-        return [json.loads(line) for line in lines]
+        return [json.loads(line) for line in lines if line.startswith("{")]
 
     def logged(self, words: str) -> list[dict[str, Any]]:
         return [r for r in self.logs() if words in r["msg"]]
