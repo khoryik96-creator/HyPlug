@@ -93,10 +93,7 @@ class Parts:
     def _so_far(self) -> tuple[list[DictationSortedText], str | None]:
         try:
             boxes, other = placed(read(whole_lines("".join(self._text))), self._sections)
-        except (
-            ValueError,
-            RecursionError,
-        ):  # nothing whole yet, or not as asked: only the whole answer shows
+        except (ValueError, RecursionError):  # no whole line yet, or not as asked
             return [], None
         shown = [DictationSortedText(key=box.key, text=self._figures_back(box.text)) for box in boxes]
         return [box for box in shown if box.text], self._figures_back(other or "") or None

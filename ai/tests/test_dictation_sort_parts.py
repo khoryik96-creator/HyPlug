@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 import pytest
 
 from hiringplug_ai.contracts import (
+    DictationNotesKind,
     DictationSection,
     DictationSortedJob,
     DictationSortedText,
@@ -34,15 +35,19 @@ def boxes(answer: str) -> dict[str, list[str]]:
     return {**{s.key: s.text.splitlines() for s in sections}, "": (other or "").splitlines()}
 
 
-@pytest.mark.parametrize(
-    "answer",
-    [
-        r'{"sections": {"rfl": "- No growth\n- The \"politics\", said twice\n", "lf": "- C:\\new \u4e2d\n- Regional"}, "other": "- Has a {cat}"}',
-        # As an AI writes it now and then: a fence round it, a section as a list, a line broken as it is.
-        '```json\n{"sections": {"rfl": ["- No growth", "- Politics"],\n "lf": "- Regional\n- Remote"}, "other": ""}\n```',
-        '{"other": "- Has a cat, [two] dogs", "sections": {"LF": "- Regional", "rfl": "- No growth"}}',
-    ],
+QUOTED = (
+    r'{"sections": {"rfl": "- No growth\n- The \"politics\", said twice\n", '
+    r'"lf": "- C:\\new \u4e2d\n- Regional"}, "other": "- Has a {cat}"}'
 )
+# As an AI writes it now and then: a fence round it, a section as a list, a line broken as it is.
+FENCED = (
+    '```json\n{"sections": {"rfl": ["- No growth", "- Politics"],\n'
+    ' "lf": "- Regional\n- Remote"}, "other": ""}\n```'
+)
+OTHER_FIRST = '{"other": "- Has a cat, [two] dogs", "sections": {"LF": "- Regional", "rfl": "- No growth"}}'
+
+
+@pytest.mark.parametrize("answer", [QUOTED, FENCED, OTHER_FIRST])
 def test_wherever_an_answer_stops_its_whole_lines_are_read(answer: str) -> None:
     whole = boxes(answer)
     seen: dict[str, list[str]] = {}
@@ -95,7 +100,7 @@ def test_parts_go_about_once_a_second_and_only_when_there_is_more() -> None:
 
 @dataclass
 class Writing:
-    """A provider that writes its answer a few characters at a time (its figures copied, as in test_dictation_sort)."""
+    """A provider that writes its answer a few characters at a time, the figures copied (copied)."""
 
     reply: str
     spoil: Callable[[str], str] = lambda text: text
@@ -130,7 +135,7 @@ def told(
     monkeypatch.setattr("hiringplug_ai.jobs.dictation_sort_parts.FIRST_EVERY_SECONDS", 0.0)
     follow_ups: list[FollowUp] = []
     with_tell = deps(None)
-    payload = job().model_copy(update={"kind": dictation_sort.DictationNotesKind(kind)})
+    payload = job().model_copy(update={"kind": DictationNotesKind(kind)})
     if kind == "note":
         payload = payload.model_copy(update={"sections": []})
     [done] = dictation_sort.run(
