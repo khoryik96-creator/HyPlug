@@ -53,7 +53,20 @@ func accessRefused(cause error) bool {
 	return errors.As(cause, &provider) && (provider.Status == http.StatusUnauthorized || provider.Status == http.StatusForbidden)
 }
 
-const accessWords = "Outlook did not let HyPlug use your calendar. Press Reconnect on the Calendar page and approve the calendar permissions."
+// Why HyPlug may not use a person's Outlook calendar, in their words.
+const (
+	accessWords       = "Outlook did not let HyPlug use your calendar. Press Reconnect on the Calendar page and approve the calendar permissions."
+	connectionChanged = "Your Outlook connection was changed meanwhile. Check it on the Calendar page."
+	accountMayNot     = "Your HyPlug account may no longer use the calendar. Ask your HyPlug admin."
+	companyChanged    = "Your company's Microsoft connection was changed. Press Reconnect on the Calendar page."
+	signInUnreadable  = "HyPlug can no longer open your saved Outlook sign-in. Press Reconnect on the Calendar page."
+	signInEnded       = "Your Outlook sign-in has ended. Press Reconnect on the Calendar page."
+	originalCalendar  = "Reconnect the original Outlook calendar to manage this invitation."
+)
+
+// forAccess is why something was not sent that the person's next sign-in puts
+// right: it goes then, without being asked for again.
+var forAccess = []string{accessWords, connectionChanged, accountMayNot, companyChanged, signInUnreadable, signInEnded, originalCalendar}
 
 const triesAgain = "It tries again by itself every few minutes."
 

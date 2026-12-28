@@ -251,7 +251,9 @@ func (s *Service) action(ctx context.Context, p authz.Principal, id string, vers
 			sync = "pending"
 		}
 		if retry {
-			row, err = q.RetryCalendarEvent(ctx, store.RetryCalendarEventParams{ID: id, ExpectedVersion: int32(version)}) //nolint:gosec // range checked above
+			// HyPlug's version is kept over Outlook's: its text too.
+			sendText := row.Source == "local" && row.SyncStatus == "conflict" && textDiffers(row)
+			row, err = q.RetryCalendarEvent(ctx, store.RetryCalendarEventParams{ID: id, ExpectedVersion: int32(version), SendText: sendText}) //nolint:gosec // range checked above
 		} else {
 			row, err = q.CancelCalendarEvent(ctx, store.CancelCalendarEventParams{ID: id, ExpectedVersion: int32(version), SyncStatus: sync}) //nolint:gosec // range checked above
 		} //nolint:gosec // checked above

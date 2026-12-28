@@ -31075,7 +31075,7 @@ x-jobs:
     module: calendars
     queue: core
     payload: CalendarPushJob
-    priority: low
+    priority: normal
     description: Write one managed appointment to Outlook, with stable transaction ID and source checks.
   calendar.refresh:
     module: calendars
@@ -31087,7 +31087,7 @@ x-jobs:
     module: calendars
     queue: core
     payload: CalendarSourceJob
-    priority: low
+    priority: normal
     description: Mirror the latest interview or booking to participants private calendars.
   call_outcome.gather:
     module: notes

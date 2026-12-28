@@ -3,7 +3,6 @@ package calendars
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -66,6 +65,9 @@ func (s *Service) applySnapshot(ctx context.Context, tx pgx.Tx, c store.Calendar
 				if err := s.mergeRemote(ctx, tx, c, row, e); err != nil {
 					return err
 				}
+				if err := s.checkInvite(ctx, tx, c, row.ID, e); err != nil {
+					return err
+				}
 			}
 			if row.Source == "local" && noTime == nil {
 				// Outlook has this appointment: its busy time (or Free) governs
@@ -122,7 +124,7 @@ func (s *Service) applySnapshot(ctx context.Context, tx pgx.Tx, c store.Calendar
 					return err
 				}
 			} else {
-				if err := q.MarkCalendarConflict(ctx, store.MarkCalendarConflictParams{ID: row.ID, RemoteSnapshot: []byte(`{"deleted":true}`)}); err != nil {
+				if err := q.MarkCalendarConflict(ctx, store.MarkCalendarConflictParams{ID: row.ID, RemoteSnapshot: goneSnapshot, SyncError: ptr(goneInOutlook)}); err != nil {
 					return err
 				}
 			}
@@ -186,37 +188,54 @@ func (s *Service) mergeRemote(ctx context.Context, tx pgx.Tx, c store.CalendarCo
 	if row.Source != "local" {
 		return s.mergeManaged(ctx, tx, c.TenantID, row, e, missingAttendee)
 	}
-	snapshot, _ := json.Marshal(e)
-	start, end, err := e.times()
+	return s.mergeLocal(ctx, tx, row, e)
+}
+
+// mergeLocal takes into an own appointment what was changed in Outlook.
+func (s *Service) mergeLocal(ctx context.Context, tx pgx.Tx, row store.CalendarEvent, e graphEvent) error {
+	q := store.New(tx)
+	start, end, err := e.timesIn(row.TimeZone)
 	if err != nil {
 		return err
 	}
-	// Outlook answers with the body as text. Only a body changed in Outlook since
+	// Outlook answers with the body as text. Only a text changed in Outlook since
 	// the last receipt replaces the notes (and their formatting): a reply or
-	// another change leaves HyPlug's formatted notes as they are.
-	var known graphEvent
-	bodyChanged := strings.TrimSpace(e.Body.Content) != strings.TrimSpace(row.Notes)
-	if json.Unmarshal(row.RemoteSnapshot, &known) == nil && len(row.RemoteSnapshot) > 0 {
-		bodyChanged = strings.TrimSpace(e.Body.Content) != strings.TrimSpace(known.Body.Content)
+	// another change leaves HyPlug's formatted notes as they are, and so do the
+	// join details Outlook writes under a Teams meeting's text.
+	there := outlookText(e)
+	bodyChanged := !sameText(there, ownText(row))
+	known := knownEvent(row)
+	if known != nil {
+		bodyChanged = !sameText(there, outlookText(*known))
 	}
-	notes := row.Notes
-	if e.Body.ContentType == "text" && bodyChanged {
-		notes = bounded(e.Body.Content, 4000)
+	bodyChanged = bodyChanged && e.Body.ContentType == "text"
+	next := store.UpdateManagedFromOutlookParams{ID: row.ID, Title: bounded(e.Subject, 200), Notes: row.Notes, PlainBody: bodyChanged, Location: row.Location, StartsAt: start, EndsAt: end, AllDay: e.IsAllDay, Free: row.Free,
+		// The Teams meeting turned off in Outlook: a later change must not ask for a new one.
+		TeamsOff:  row.Teams && known != nil && known.OnlineMeeting != nil && e.OnlineMeeting == nil,
+		Status:    "active",
+		RemoteKey: e.key(), WebUrl: safeWebURL(e.WebLink), JoinUrl: e.join(), RemoteSnapshot: snapshotOf(row, e)}
+	if bodyChanged {
+		next.Notes = bounded(there, 4000)
 	}
-	attendees, _ := json.Marshal(e.attendees())
-	title := bounded(e.Subject, 200)
-	if title == "" {
-		title = "Busy"
+	if next.Title == "" {
+		next.Title = "Busy"
 	}
-	status := "active"
+	if !samePlace(row, e) {
+		next.Location = bounded(e.Location.DisplayName, 500)
+	}
 	if e.IsCancelled {
-		status = "cancelled"
+		next.Status = "cancelled"
 	}
-	free := row.Free
 	if e.ShowAs != "" { // Free or busy as Outlook shows it now: a person may have changed it there
-		free = e.ShowAs == showFree
+		next.Free = e.ShowAs == showFree
 	}
-	if err := q.UpdateManagedFromOutlook(ctx, store.UpdateManagedFromOutlookParams{ID: row.ID, Title: title, Notes: notes, PlainBody: e.Body.ContentType == "text" && bodyChanged, Location: bounded(e.Location.DisplayName, 500), StartsAt: start, EndsAt: end, AllDay: e.IsAllDay, Free: free, Attendees: attendees, Status: status, RemoteKey: e.key(), WebUrl: safeWebURL(e.WebLink), JoinUrl: e.join(), RemoteSnapshot: snapshot}); err != nil {
+	people := e.attendees()
+	next.Attendees, _ = json.Marshal(people)
+	if row.SyncStatus == "synced" && next.Title == row.Title && !bodyChanged && next.Location == row.Location && next.StartsAt.Equal(row.StartsAt) && next.EndsAt.Equal(row.EndsAt) &&
+		next.AllDay == row.AllDay && next.Free == row.Free && !next.TeamsOff && next.Status == row.Status && sameAttendees(people, row.Attendees) {
+		return q.AcceptLocalReceipt(ctx, store.AcceptLocalReceiptParams{ID: row.ID, RemoteKey: next.RemoteKey, RemoteSnapshot: next.RemoteSnapshot, WebUrl: next.WebUrl, JoinUrl: next.JoinUrl})
+	}
+	if err := q.UpdateManagedFromOutlook(ctx, next); err != nil {
 		return err
 	}
 	updated, err := q.CalendarEvent(ctx, row.ID)

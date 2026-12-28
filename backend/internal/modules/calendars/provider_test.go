@@ -104,11 +104,12 @@ func TestAnInvitationWithMorePeopleThanHyPlugHoldsNeverSendsItsOwn(t *testing.T)
 	snapshot, err := json.Marshal(sent)
 	require.NoError(t, err)
 	row := store.CalendarEvent{Source: invitationSource, Attendees: []byte(`[{"email":"dana.lim@example.test"}]`), RemoteSnapshot: snapshot}
-	out, err := patchBody(row, []byte(`{"subject":"x","attendees":[]}`))
+	_, changed, err := mergedPeople(row, &sent, sent)
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"subject":"x"}`, string(out))
-	row.Source = "local" // the person took people off in HyPlug
-	out, err = patchBody(row, []byte(`{"subject":"x","attendees":[]}`))
+	assert.False(t, changed)
+	row.Source, row.Attendees = "local", []byte(`[{"email":"guest007@example.test"}]`) // the person took the others off in HyPlug
+	people, changed, err := mergedPeople(row, &sent, sent)
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"subject":"x","attendees":[]}`, string(out))
+	assert.True(t, changed)
+	assert.Equal(t, []string{"guest007@example.test"}, addressesOf(people))
 }

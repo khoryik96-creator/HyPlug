@@ -141,11 +141,28 @@ func TestHyPlugsOwnAppointmentNeverLosesPeopleAddedInOutlook(t *testing.T) {
 	require.Equal(t, 200, r.Status, "%s", r.Body)
 	runCoreJobsUntilIdle(t, a, tenant.ID)
 	f.mu.Lock()
-	defer f.mu.Unlock()
-	assert.Equal(t, 1, f.patches)
-	assert.NotContains(t, f.lastPatch, "attendees")
-	assert.Equal(t, f.lastPatch["start"], f.lastPatch["end"], "still of no minutes")
+	assert.Zero(t, f.patches, "nothing of it changed in HyPlug, so nobody is mailed")
 	for _, e := range f.events {
 		assert.Len(t, e["attendees"], 150)
+		e["attendees"] = append(guests(40), outlookAttendee("/O=NORTHWIND/CN=ARIF RAHMAN", "required"))
+		e["changeKey"] = "smaller"
+	}
+	f.mu.Unlock()
+
+	// An edit in HyPlug, which knows nothing of the one it cannot read.
+	refreshOutlook(t, a, token, tenant.ID)
+	event = eventsByTitle(t, a, token)[event.Title]
+	require.Len(t, event.Attendees, 40)
+	input = map[string]any{"version": event.Version, "title": "Contoh town hall", "notes": event.Notes, "location": event.Location, "startsAt": event.StartsAt,
+		"endsAt": event.EndsAt, "timeZone": event.TimeZone, "allDay": event.AllDay, "teams": event.Teams, "attendees": event.Attendees}
+	r = a.request(http.MethodPut, "/v1/calendar/events/"+event.Id, token, input)
+	require.Equal(t, 200, r.Status, "%s", r.Body)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	assert.Equal(t, 1, f.patches)
+	assert.Equal(t, map[string]any{"subject": "Contoh town hall"}, f.lastPatch, "its people and its time stay as Outlook has them")
+	for _, e := range f.events {
+		assert.Len(t, e["attendees"], 41)
 	}
 }

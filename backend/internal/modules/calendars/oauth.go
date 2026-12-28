@@ -232,7 +232,7 @@ func (s *Service) connect(ctx context.Context, p authz.Principal, app Applicatio
 					}
 				}
 			}
-			if err := q.PrepareCalendarTargets(ctx); err != nil {
+			if err := q.PrepareCalendarTargets(ctx, forAccess); err != nil {
 				return err
 			}
 			pending, err := q.PendingCalendarEvents(ctx, p.UserID)

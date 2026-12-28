@@ -31,12 +31,12 @@ x-module:
     calendar.push:
       queue: core
       payload: CalendarPushJob
-      priority: low
+      priority: normal # someone waits for the invite: ahead of the upkeep
       description: Write one managed appointment to Outlook, with stable transaction ID and source checks.
     calendar.source_changed:
       queue: core
       payload: CalendarSourceJob
-      priority: low
+      priority: normal # a changed interview's invitation follows from here
       description: Mirror the latest interview or booking to participants private calendars.
 paths:
   /v1/calendar/connection:
