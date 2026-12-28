@@ -67,7 +67,11 @@ func (h *HTTP) UpdateInterview(ctx context.Context, req api.UpdateInterviewReque
 		Interviewers: c.Required(b.InterviewerIds),
 		Status:       c.Required(c.Convert[string](b.Status)),
 	}
-	v, err := h.svc.Update(ctx, authz.MustFromContext(ctx), req.InterviewId, b.Version, patch, b.IgnoreClashes != nil && *b.IgnoreClashes)
+	var invited api.InterviewInvitationChange
+	if b.Invitation != nil {
+		invited = *b.Invitation
+	}
+	v, err := h.svc.Update(ctx, authz.MustFromContext(ctx), req.InterviewId, b.Version, patch, invited, b.IgnoreClashes != nil && *b.IgnoreClashes)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +114,7 @@ func toAPI(v View) api.Interview {
 		Instructions: c.OrNull(d.Instructions), Status: api.InterviewStatus(d.Status),
 		Interviewers: make([]api.Interviewer, len(v.Interviewers)), Feedback: make([]api.Feedback, len(v.Feedback)),
 		FeedbackHidden: v.FeedbackHidden, MyFeedbackDue: v.MyFeedbackDue, CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt,
-		OutlookChangedAt: c.OrNull(v.OutlookChangedAt),
+		OutlookChangedAt: c.OrNull(v.OutlookChangedAt), Invitation: v.Invitation,
 	}
 	for i, p := range v.Interviewers {
 		out.Interviewers[i] = api.Interviewer{UserId: p.ID, Name: p.Name}

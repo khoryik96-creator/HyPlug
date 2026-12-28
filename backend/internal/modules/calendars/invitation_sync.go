@@ -77,7 +77,7 @@ func (s *Service) reconcileInvitation(ctx context.Context, tx pgx.Tx, tenant str
 	if err != nil {
 		return "", err
 	}
-	before := row.Version
+	before, source := row.Version, row.SourceVersion
 	if meeting.Version == math.MaxInt32 {
 		return "", s.invitationOfDeleted(ctx, tx, tenant, row, meeting)
 	}
@@ -98,7 +98,9 @@ func (s *Service) reconcileInvitation(ctx context.Context, tx pgx.Tx, tenant str
 	}
 	err = nil // A missing connection is handled as a paused invitation.
 	same := inviteCalendar(row, conn)
-	if row.SyncStatus == "pending" && row.Version != before {
+	// Changed just now, or its message was with the interview (ChangeInterviewInvitation).
+	changed := row.Version != before || row.SourceVersion != source && row.Version != row.SentVersion
+	if row.SyncStatus == "pending" && changed {
 		switch {
 		case same && conn.Status != "reconnect":
 			err = s.queuePush(ctx, tx, tenant, row.ID, conn.ID)

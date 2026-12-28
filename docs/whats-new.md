@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.292.3
+
+- Change an interview's message after inviting the candidate and they get it: press Send update. An interview saved without an invitation now offers Send and Save without inviting.
+- Each interview says whether its invitation is in Outlook. "Send again" has an orange outline wherever people are still waiting for an invite.
+
 ## 1.292.2
 
 - Invites: every change you save now reaches Outlook, also text and people added later, on Teams meetings too, and after Outlook touched the invite itself. If Outlook does not have an invite as it is here, the Calendar page says so at the top, with the reason and Send again.

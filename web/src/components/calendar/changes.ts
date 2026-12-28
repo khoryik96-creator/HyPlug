@@ -78,3 +78,6 @@ export function canSendAgain(event: Event, canSendInterviews: boolean): boolean 
   return (event.syncStatus === "failed" || event.syncStatus === "conflict") && event.source !== "outlook"
     && (event.source !== "interview_invitation" || canSendInterviews);
 }
+
+/** Whether people are waiting for it: a reminder or placeholder of your own has none. */
+export const hasPeople = (event: Event): boolean => event.attendees.length > 0 || event.source === "interview_invitation";

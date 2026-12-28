@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { type Schemas } from "../../api/client";
 import { ErrorMessage } from "../ErrorMessage";
-import { canSendAgain, sendAgain } from "./changes";
+import { canSendAgain, hasPeople, sendAgain } from "./changes";
 import { dateLabel, timeLabel } from "./dates";
 
 type Event = Schemas["CalendarEvent"];
@@ -75,7 +75,7 @@ export function UnsentInvites({ events, reconnect, canSendInterviews, onOpen }: 
         {refused.has(event.id) ? <ErrorMessage error={refused.get(event.id)} />
           : <span className="calendar-unsent-why">{event.syncError ?? (event.syncStatus === "pending" ? "Waiting for Outlook. It goes out by itself." : "It is not in Outlook yet.")}</span>}
       </div>
-      {!reconnect && canSendAgain(event, canSendInterviews) && <button type="button" className="small-button" aria-label={`Send again: ${event.title}`} disabled={send.isPending}
+      {!reconnect && canSendAgain(event, canSendInterviews) && <button type="button" className={`small-button${hasPeople(event) ? " send-again" : ""}`} aria-label={`Send again: ${event.title}`} disabled={send.isPending}
         onClick={() => { send.mutate([event]); }}>{busy(event) ? "Sending…" : "Send again"}</button>}
     </li>)}</ul>
     {events.length > SHOWN && <button type="button" className="link small" aria-expanded={all} onClick={() => { setAll(!all); }}>{all ? "Show fewer" : `Show all ${String(events.length)}`}</button>}

@@ -22,6 +22,7 @@ type candidateFollowUp struct {
 	iv                             api.Interview
 	path                           string
 	managerID                      string // the hiring manager on the panel, when asked for
+	users                          map[api.Role]testutil.User
 }
 
 // outlookInvite is how a test's interview invitation is sent.
@@ -47,7 +48,7 @@ func startCandidateFollowUp(t *testing.T) candidateFollowUp {
 func startOutlookInvitation(t *testing.T, o outlookInvite) candidateFollowUp {
 	t.Helper()
 	a := newTestApp(t)
-	roles := []api.Role{api.RoleRecruiter}
+	roles := []api.Role{api.RoleRecruiter, api.RoleOwner}
 	if o.panel {
 		roles = append(roles, api.RoleHiringManager)
 	}
@@ -81,7 +82,7 @@ func startOutlookInvitation(t *testing.T, o outlookInvite) candidateFollowUp {
 	runCoreJobsUntilIdle(t, a, tenant.ID)
 	var name string
 	require.NoError(t, testutil.Current.Admin.QueryRow(t.Context(), "SELECT name FROM app_user WHERE id=$1", user.ID).Scan(&name))
-	return candidateFollowUp{a, t, f, tenant.ID, user.Token, email, candidate, user.ID, name, iv, path, manager}
+	return candidateFollowUp{a, t, f, tenant.ID, user.Token, email, candidate, user.ID, name, iv, path, manager, tenant.Users}
 }
 
 func (c candidateFollowUp) reply(status string) api.InterviewInvitation {

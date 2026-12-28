@@ -741,6 +741,42 @@ func (q *Queries) CancelManagedFromOutlook(ctx context.Context, id string) error
 	return err
 }
 
+const changeInvitationMessage = `-- name: ChangeInvitationMessage :exec
+UPDATE calendar_event SET notes= $1,notes_html=$2,outlook_body= $3,teams= $4,
+ body_dirty=body_dirty OR $5::boolean,
+ remote_snapshot=CASE WHEN $5::boolean THEN remote_snapshot || '{"hyplugTextChanged":true}'::jsonb ELSE remote_snapshot END,
+ version=version+1,updated_at=now(),
+ -- One not sent goes with it, as in SyncInterviewInvitation.
+ sync_status=CASE WHEN sync_status IN ('failed','conflict') AND NOT $6::boolean THEN sync_status ELSE 'pending' END,
+ sync_error=CASE WHEN sync_status IN ('failed','conflict') AND NOT $6::boolean THEN sync_error END
+WHERE id= $7 AND source='interview_invitation' AND status='active'
+`
+
+type ChangeInvitationMessageParams struct {
+	Notes       string
+	NotesHtml   *string
+	OutlookBody bool
+	Teams       bool
+	TextChanged bool
+	SendAgain   bool
+	ID          string
+}
+
+// What was changed in HyPlug in an invitation itself: its message (which marks
+// the receipt, see clash in push_change.go), or a Teams meeting asked for.
+func (q *Queries) ChangeInvitationMessage(ctx context.Context, arg ChangeInvitationMessageParams) error {
+	_, err := q.db.Exec(ctx, changeInvitationMessage,
+		arg.Notes,
+		arg.NotesHtml,
+		arg.OutlookBody,
+		arg.Teams,
+		arg.TextChanged,
+		arg.SendAgain,
+		arg.ID,
+	)
+	return err
+}
+
 const claimCalendarCode = `-- name: ClaimCalendarCode :execrows
 DELETE FROM calendar_oauth_state WHERE state_hash= $1 AND consumed AND expires_at>now()
 `
@@ -1314,6 +1350,77 @@ func (q *Queries) InterviewInvitation(ctx context.Context, interviewID *string) 
 		&i.Forgotten,
 	)
 	return i, err
+}
+
+const interviewInvitations = `-- name: InterviewInvitations :many
+SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten FROM calendar_event WHERE source='interview_invitation' AND source_id=ANY($1::text[])
+`
+
+func (q *Queries) InterviewInvitations(ctx context.Context, interviewIds []string) ([]CalendarEvent, error) {
+	rows, err := q.db.Query(ctx, interviewInvitations, interviewIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CalendarEvent
+	for rows.Next() {
+		var i CalendarEvent
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.UserID,
+			&i.Version,
+			&i.Title,
+			&i.Notes,
+			&i.Location,
+			&i.StartsAt,
+			&i.EndsAt,
+			&i.TimeZone,
+			&i.AllDay,
+			&i.Teams,
+			&i.Attendees,
+			&i.Source,
+			&i.SourceID,
+			&i.SourceVersion,
+			&i.Status,
+			&i.SyncStatus,
+			&i.SyncError,
+			&i.RemoteGeneration,
+			&i.RemoteID,
+			&i.RemoteKey,
+			&i.RemoteConnection,
+			&i.SentVersion,
+			&i.WebUrl,
+			&i.JoinUrl,
+			&i.RemoteSnapshot,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.InvitationCalendar,
+			&i.InvitationSubject,
+			&i.ReminderMinutes,
+			&i.CandidateResponse,
+			&i.CandidateReminder,
+			&i.CandidateReminderVersion,
+			&i.CandidateReminderQueuedFor,
+			&i.CandidateReminderSentFor,
+			&i.NotesHtml,
+			&i.BodyDirty,
+			&i.CandidateEmail,
+			&i.OutlookBody,
+			&i.OutlookChangedAt,
+			&i.Free,
+			&i.OfferKey,
+			&i.NoteID,
+			&i.Forgotten,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listCalendarEvents = `-- name: ListCalendarEvents :many
@@ -2088,7 +2195,9 @@ const saveCalendarReceipt = `-- name: SaveCalendarReceipt :execrows
 UPDATE calendar_event SET remote_id=$1,remote_key=$2,remote_connection= $3,sent_version= $4,
  body_dirty=CASE WHEN version= $4 THEN false ELSE body_dirty END,web_url=$5,join_url=$6,
  -- Forgotten while it was being sent: what Outlook has is not kept (it is deleted there next).
- remote_snapshot=CASE WHEN forgotten THEN NULL ELSE $7::jsonb END,
+ -- A message changed while it was being sent is still to go (ChangeInvitationMessage's mark).
+ remote_snapshot=CASE WHEN forgotten THEN NULL WHEN version<> $4 AND remote_snapshot->>'hyplugTextChanged'='true'
+  THEN $7::jsonb || '{"hyplugTextChanged":true}'::jsonb ELSE $7::jsonb END,
  sync_status=CASE WHEN version= $4 THEN 'synced' ELSE 'pending' END,sync_error=NULL
 WHERE calendar_event.id= $8 AND EXISTS(SELECT 1 FROM calendar_connection WHERE calendar_connection.id= $3 AND user_id=calendar_event.user_id AND calendar_connection.status<>'disconnected')
 `

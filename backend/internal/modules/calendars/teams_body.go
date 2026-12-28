@@ -243,16 +243,22 @@ func linksTo(p htmlPiece, join string) bool {
 	return false
 }
 
-// joinSpan is where the join details stand in a message, in bytes: from the
-// start of the outermost element that holds none of the text before them to the
-// end of the outermost that holds none of the text after them. atStart and
-// atEnd are the elements still open there.
+// joinSpan is where the join details stand in a message (see spanOf).
 func joinSpan(message, join string) (start, end int, atStart, atEnd []*htmlElement, ok bool) {
 	pieces, from, to := piecesOf(message, join)
 	first, last, ok := joinPieces(pieces, join)
 	if !ok {
 		return 0, 0, nil, nil, false
 	}
+	start, end, atStart, atEnd = spanOf(pieces, first, last, from, to)
+	return start, end, atStart, atEnd, true
+}
+
+// spanOf is where the pieces first to last stand in a message whose body is
+// from to to, in bytes: from the start of the outermost element that holds none
+// of the text before them to the end of the outermost that holds none of the
+// text after them. atStart and atEnd are the elements still open there.
+func spanOf(pieces []htmlPiece, first, last, from, to int) (start, end int, atStart, atEnd []*htmlElement) {
 	before, after := from, to
 	if first > 0 {
 		before = pieces[first-1].end
@@ -275,7 +281,7 @@ func joinSpan(message, join string) (start, end int, atStart, atEnd []*htmlEleme
 		}
 		atEnd = append(atEnd, e)
 	}
-	return start, end, atStart, atEnd, true
+	return start, end, atStart, atEnd
 }
 
 func startTags(open []*htmlElement) string {

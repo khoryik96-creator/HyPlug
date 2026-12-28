@@ -59,6 +59,9 @@ type graphEvent struct {
 	// TextSent is HyPlug's own mark on a receipt it keeps: its text of the
 	// event has reached Outlook (see invite_check.go).
 	TextSent bool `json:"hyplugTextSent,omitempty"`
+	// TextChanged is its mark on the receipt of an invitation whose message
+	// was changed in HyPlug since: it is to go, not only its fields filled again.
+	TextChanged bool `json:"hyplugTextChanged,omitempty"`
 }
 
 // moment is how long an appointment of no minutes (a reminder, say) is kept
