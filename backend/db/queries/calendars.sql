@@ -158,9 +158,11 @@ UPDATE calendar_event SET sync_error= @sync_error,body_dirty=body_dirty OR @send
 -- name: ClearCalendarRemark :exec
 UPDATE calendar_event SET sync_error=NULL,body_dirty=false WHERE id= @id AND sync_status='synced';
 -- name: UnsentCalendarEvents :many
--- Your invites and appointments to come that did not reach Outlook, or not in full.
+-- Your invites and appointments to come that did not reach Outlook, or not in
+-- full (one waiting for Outlook counts after ten minutes).
 SELECT * FROM calendar_event WHERE user_id=app_current_user() AND source IN ('local','interview_invitation') AND (status='active' OR remote_id IS NOT NULL)
- AND ends_at>now() AND (sync_status IN ('failed','conflict') OR sync_status='synced' AND status='active' AND sync_error IS NOT NULL) ORDER BY starts_at,id LIMIT 50;
+ AND ends_at>now() AND (sync_status IN ('failed','conflict') OR sync_status='synced' AND status='active' AND sync_error IS NOT NULL
+  OR sync_status='pending' AND updated_at<now()-interval '10 minutes') ORDER BY starts_at,id LIMIT 50;
 -- name: RemoteCalendarEvent :one
 SELECT * FROM calendar_event WHERE user_id= @user_id AND remote_connection= @connection_id AND remote_id= @remote_id;
 -- name: ImportOutlookEvent :exec
@@ -206,7 +208,8 @@ SELECT app_current_tenant()::text;
 -- name: RebindCalendarTargets :exec
 UPDATE calendar_event SET remote_connection= @connection_id WHERE user_id=app_current_user() AND source<>'outlook' AND remote_connection= @previous_connection;
 -- name: BlockReroutedCalendarInvites :exec
-UPDATE calendar_event SET sync_status='failed',sync_error=CASE WHEN source='interview_invitation'
+-- An own appointment waits for its person (it may be in the other account too); an invitation goes from its own account only.
+UPDATE calendar_event SET sync_status=CASE WHEN source='interview_invitation' THEN 'failed' ELSE 'conflict' END,sync_error=CASE WHEN source='interview_invitation'
  THEN 'Reconnect the original Outlook calendar to manage this interview invitation.'
  ELSE 'Calendar account changed. Review this appointment before sending invitations from the new account.' END
  WHERE user_id=app_current_user() AND source IN ('local','interview_invitation') AND jsonb_array_length(attendees)>0;

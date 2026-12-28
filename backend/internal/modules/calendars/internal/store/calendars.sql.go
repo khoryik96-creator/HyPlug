@@ -403,12 +403,13 @@ func (q *Queries) AttendeeSuggestions(ctx context.Context, arg AttendeeSuggestio
 }
 
 const blockReroutedCalendarInvites = `-- name: BlockReroutedCalendarInvites :exec
-UPDATE calendar_event SET sync_status='failed',sync_error=CASE WHEN source='interview_invitation'
+UPDATE calendar_event SET sync_status=CASE WHEN source='interview_invitation' THEN 'failed' ELSE 'conflict' END,sync_error=CASE WHEN source='interview_invitation'
  THEN 'Reconnect the original Outlook calendar to manage this interview invitation.'
  ELSE 'Calendar account changed. Review this appointment before sending invitations from the new account.' END
  WHERE user_id=app_current_user() AND source IN ('local','interview_invitation') AND jsonb_array_length(attendees)>0
 `
 
+// An own appointment waits for its person (it may be in the other account too); an invitation goes from its own account only.
 func (q *Queries) BlockReroutedCalendarInvites(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, blockReroutedCalendarInvites)
 	return err
@@ -2673,10 +2674,12 @@ func (q *Queries) UnreceiptedCalendarEvents(ctx context.Context, arg Unreceipted
 
 const unsentCalendarEvents = `-- name: UnsentCalendarEvents :many
 SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at, free, offer_key, note_id, forgotten FROM calendar_event WHERE user_id=app_current_user() AND source IN ('local','interview_invitation') AND (status='active' OR remote_id IS NOT NULL)
- AND ends_at>now() AND (sync_status IN ('failed','conflict') OR sync_status='synced' AND status='active' AND sync_error IS NOT NULL) ORDER BY starts_at,id LIMIT 50
+ AND ends_at>now() AND (sync_status IN ('failed','conflict') OR sync_status='synced' AND status='active' AND sync_error IS NOT NULL
+  OR sync_status='pending' AND updated_at<now()-interval '10 minutes') ORDER BY starts_at,id LIMIT 50
 `
 
-// Your invites and appointments to come that did not reach Outlook, or not in full.
+// Your invites and appointments to come that did not reach Outlook, or not in
+// full (one waiting for Outlook counts after ten minutes).
 func (q *Queries) UnsentCalendarEvents(ctx context.Context) ([]CalendarEvent, error) {
 	rows, err := q.db.Query(ctx, unsentCalendarEvents)
 	if err != nil {

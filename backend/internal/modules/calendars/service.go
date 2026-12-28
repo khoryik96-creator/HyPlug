@@ -75,7 +75,7 @@ func (s *Service) status(ctx context.Context, p authz.Principal) (api.OutlookCon
 	return out, err
 }
 func (s *Service) list(ctx context.Context, p authz.Principal, from, to time.Time) (api.CalendarEventList, error) {
-	out := api.CalendarEventList{Items: []api.CalendarEvent{}}
+	out := api.CalendarEventList{Items: []api.CalendarEvent{}, Unsent: []api.CalendarEvent{}}
 	if err := checkRange(from, to); err != nil {
 		return out, err
 	}
@@ -90,8 +90,38 @@ func (s *Service) list(ctx context.Context, p authz.Principal, from, to time.Tim
 		if out.Items, err = s.shown(ctx, tx, rows); err != nil {
 			return err
 		}
-		out.Connection, err = s.statusIn(ctx, tx, p)
+		if out.Connection, err = s.statusIn(ctx, tx, p); err != nil || !out.Connection.Connected {
+			return err
+		}
+		if rows, err = store.New(tx).UnsentCalendarEvents(ctx); err != nil {
+			return err
+		}
+		out.Unsent, err = s.shown(ctx, tx, rows)
 		return err
+	})
+	return out, err
+}
+
+// event is one event of p's calendar as it is now.
+func (s *Service) event(ctx context.Context, p authz.Principal, id string) (api.CalendarEvent, error) {
+	var out api.CalendarEvent
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		row, err := store.New(tx).CalendarEvent(ctx, id)
+		if database.IsNoRows(err) {
+			return apperr.NotFound("calendar event")
+		}
+		if err != nil {
+			return err
+		}
+		shown, err := s.shown(ctx, tx, []store.CalendarEvent{row})
+		if err != nil {
+			return err
+		}
+		if len(shown) == 0 {
+			return apperr.NotFound("calendar event")
+		}
+		out = shown[0]
+		return nil
 	})
 	return out, err
 }
@@ -148,7 +178,14 @@ func eventAPI(row store.CalendarEvent) (api.CalendarEvent, error) {
 	if err := json.Unmarshal(row.Attendees, &people); err != nil {
 		return api.CalendarEvent{}, err
 	}
-	return api.CalendarEvent{Id: row.ID, Version: int(row.Version), Title: row.Title, Notes: row.Notes, NotesHtml: c.OrNull(row.NotesHtml), Location: row.Location, StartsAt: row.StartsAt, EndsAt: row.EndsAt, TimeZone: row.TimeZone, AllDay: row.AllDay, Teams: row.Teams, Attendees: people, Source: api.CalendarEventSource(row.Source), SourceId: c.OrNull(row.SourceID), Status: api.CalendarEventStatus(row.Status), SyncStatus: api.CalendarEventSyncStatus(row.SyncStatus), SyncError: c.OrNull(row.SyncError), WebUrl: c.OrNull(row.WebUrl), JoinUrl: c.OrNull(row.JoinUrl), Editable: row.Source == "local" && row.Status == "active", OutlookChangedAt: c.OrNull(row.OutlookChangedAt)}, nil
+	sync, notes := row.SyncStatus, row.Notes
+	if notInOutlook(row) && sync == "synced" {
+		sync = "failed" // not all of it is there: sent again as one that never went
+	}
+	if row.JoinUrl != nil { // details of Outlook's once taken into the notes are not the person's text
+		notes = withoutJoinDetails(notes, *row.JoinUrl)
+	}
+	return api.CalendarEvent{Id: row.ID, Version: int(row.Version), Title: row.Title, Notes: notes, NotesHtml: c.OrNull(row.NotesHtml), Location: row.Location, StartsAt: row.StartsAt, EndsAt: row.EndsAt, TimeZone: row.TimeZone, AllDay: row.AllDay, Teams: row.Teams, Attendees: people, Source: api.CalendarEventSource(row.Source), SourceId: c.OrNull(row.SourceID), Status: api.CalendarEventStatus(row.Status), SyncStatus: api.CalendarEventSyncStatus(sync), SyncError: c.OrNull(row.SyncError), WebUrl: c.OrNull(row.WebUrl), JoinUrl: c.OrNull(row.JoinUrl), Editable: row.Source == "local" && row.Status == "active", OutlookChangedAt: c.OrNull(row.OutlookChangedAt)}, nil
 }
 func (s *Service) save(ctx context.Context, p authz.Principal, id string, version int, in Input) (api.CalendarEvent, error) {
 	var out api.CalendarEvent

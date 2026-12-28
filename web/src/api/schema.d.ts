@@ -776,7 +776,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** One event of your calendar as it is now */
+        get: operations["getCalendarEvent"];
         /** Change your appointment; Outlook notifies its attendees */
         put: operations["updateCalendarEvent"];
         post?: never;
@@ -10522,6 +10523,8 @@ export interface components {
         };
         CalendarEventList: {
             items: components["schemas"]["CalendarEvent"][];
+            /** @description Your own appointments and interview invitations to come, whatever the days asked for, that are not in Outlook as they are here - not sent, held back, a part of them missing there, or waiting for Outlook for more than ten minutes. The soonest first, at most 50. */
+            unsent: components["schemas"]["CalendarEvent"][];
             connection: components["schemas"]["OutlookConnection"];
         };
         CalendarAuthorize: {
@@ -22796,6 +22799,31 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getCalendarEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: components["schemas"]["CalendarEventId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarEvent"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     updateCalendarEvent: {

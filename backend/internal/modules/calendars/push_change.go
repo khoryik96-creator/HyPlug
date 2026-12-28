@@ -231,6 +231,9 @@ func changeFor(row store.CalendarEvent, known *graphEvent, latest graphEvent) (p
 	if !row.Free && !row.AllDay && latest.IsAllDay && latest.ShowAs == showFree {
 		patch["showAs"] = "busy"
 	}
+	if len(patch) == 0 && latest.IsDraft && hasPeople(row) {
+		patch["subject"] = latest.Subject // any change makes Outlook send its people what they have not got yet
+	}
 	return patch, sent, nil
 }
 

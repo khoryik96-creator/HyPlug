@@ -89,6 +89,14 @@ func (h *HTTP) CreateCalendarEvent(ctx context.Context, r api.CreateCalendarEven
 	v, err := h.svc.save(ctx, p, "", 0, inputOf(*r.Body))
 	return api.CreateCalendarEvent201JSONResponse(v), err
 }
+func (h *HTTP) GetCalendarEvent(ctx context.Context, r api.GetCalendarEventRequestObject) (api.GetCalendarEventResponseObject, error) {
+	p, err := personal(ctx)
+	if err != nil {
+		return nil, err
+	}
+	v, err := h.svc.event(ctx, p, r.EventId)
+	return api.GetCalendarEvent200JSONResponse(v), err
+}
 func (h *HTTP) UpdateCalendarEvent(ctx context.Context, r api.UpdateCalendarEventRequestObject) (api.UpdateCalendarEventResponseObject, error) {
 	p, err := personal(ctx)
 	if err != nil {

@@ -51,6 +51,7 @@ type outlookFixture struct {
 	endsMidRead, signInEnded    bool            // the first sign-in ends after the first page of a calendar
 	joinDetails                 bool            // as Outlook does, a Teams meeting's join details are written under its text, and it is no Teams meeting any more once they are gone
 	dropsText, dropsPeople      bool            // a write is taken without its text, or without its people
+	refusesRenewal              bool            // the sign-in has ended: it is not renewed until the person connects again
 	config                      calendars.Config
 }
 
@@ -63,6 +64,10 @@ func (f *outlookFixture) serve(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 		expires, access := max(f.signInLasts, 1), "synthetic-access"
 		if r.Form.Get("grant_type") == "refresh_token" {
+			if f.refusesRenewal {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
 			f.refreshes++
 			expires, access = 3600, "synthetic-access-renewed"
 		}
@@ -175,6 +180,9 @@ func (f *outlookFixture) serve(w http.ResponseWriter, r *http.Request) {
 				f.makeOnline(e)
 			}
 			f.loseParts(e)
+			if e["isDraft"] == true { // a change is sent to the people, with what was waiting there
+				e["isDraft"] = false
+			}
 			e["changeKey"] = fmt.Sprintf("v%d", f.patches+1)
 		}
 		_ = json.NewEncoder(w).Encode(answered(r, e))

@@ -22,13 +22,14 @@ type savedInvite struct {
 	a                 *testApp
 	f                 *outlookFixture
 	token, tenant, id string
+	colleague         string // another user's token
 	start             time.Time
 }
 
 func saveInvite(t *testing.T, fields map[string]any) savedInvite {
 	t.Helper()
 	a := newTestApp(t)
-	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleAdmin)
 	token := tenant.Users[api.RoleRecruiter].Token
 	f := setupOutlook(t, a)
 	f.mu.Lock()
@@ -36,7 +37,7 @@ func saveInvite(t *testing.T, fields map[string]any) savedInvite {
 	f.mu.Unlock()
 	connectOutlook(t, a, token)
 	runCoreJobsUntilIdle(t, a, tenant.ID)
-	s := savedInvite{t: t, a: a, f: f, token: token, tenant: tenant.ID, start: time.Now().UTC().Add(48 * time.Hour).Truncate(time.Hour)}
+	s := savedInvite{t: t, a: a, f: f, token: token, tenant: tenant.ID, colleague: tenant.Users[api.RoleAdmin].Token, start: time.Now().UTC().Add(48 * time.Hour).Truncate(time.Hour)}
 	body := map[string]any{"title": "Catch-up with Maju Foods", "notes": "", "startsAt": s.start, "endsAt": s.start.Add(time.Hour)}
 	for k, v := range fields {
 		body[k] = v

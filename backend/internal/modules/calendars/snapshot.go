@@ -41,7 +41,7 @@ func (s *Service) applySnapshot(ctx context.Context, tx pgx.Tx, c store.Calendar
 				return err
 			}
 		}
-		if mine, ok := ours[e.TransactionID]; ok && e.TransactionID != "" && (unknown || row.Source == "outlook") {
+		if mine, ok := ours[e.TransactionID]; ok && !e.IsCancelled && e.TransactionID != "" && (unknown || row.Source == "outlook") {
 			// Our create reached Outlook but its answer was lost: the event is
 			// this row's. Take it back from the import and push the row as it
 			// is now (a change, or the delete of a cancelled appointment).

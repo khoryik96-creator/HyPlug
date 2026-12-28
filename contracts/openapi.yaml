@@ -1747,6 +1747,31 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
   /v1/calendar/events/{eventId}:
+    get:
+      operationId: getCalendarEvent
+      tags:
+        - calendars
+      summary: One event of your calendar as it is now
+      x-permission: calendars:use
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarEvent'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/CalendarEventId'
     put:
       operationId: updateCalendarEvent
       tags:
@@ -16514,10 +16539,16 @@ components:
       type: object
       required:
         - items
+        - unsent
         - connection
       properties:
         items:
           type: array
+          items:
+            $ref: '#/components/schemas/CalendarEvent'
+        unsent:
+          type: array
+          description: Your own appointments and interview invitations to come, whatever the days asked for, that are not in Outlook as they are here - not sent, held back, a part of them missing there, or waiting for Outlook for more than ten minutes. The soonest first, at most 50.
           items:
             $ref: '#/components/schemas/CalendarEvent'
         connection:
