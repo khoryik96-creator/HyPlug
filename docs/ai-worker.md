@@ -916,7 +916,12 @@ another SHA-256 never.
 
 Before its first use each reads a known clip in a process of its own
 (`check.py`, `parakeet_check.py`): a processor one goes wrong on is found before
-anyone's words are. A check of the fast readers that did not finish in two
+anyone's words are. On Intel's and AMD's without VNNI (made before 2019 and
+2022, or hidden by the virtual machine: `parakeet_models.overflows`) the sums
+of 8-bit models overflow, and until 1.294.0 the English one heard nothing
+there: Whisper read every call. They are done in 16 bits on those now, in the
+same words: 20 seconds of speech take 3.4 seconds there, 0.9 to 1.7 on the
+others. A check of the fast readers that did not finish in two
 minutes (a busy server) says nothing about them: Whisper reads meanwhile and
 they are checked again after 1, 5 and then every 30 minutes, with more time
 (`Parakeet.check_again`); one that read wrong or stopped is off until the
@@ -1027,7 +1032,9 @@ in its place. So how fast calls are read is checked in three places:
   each started several times, as one start of a program is quicker than the
   next by chance; the quickest reading of each counts. The new version fails
   when it is slower (`SLOWER`: more than chance explains), leaves a piece to
-  Whisper, reads it wrong, or costs more than its limit (`KINDS`). The limits
+  Whisper, reads it wrong, or costs more than its limit (`KINDS`); where the
+  version before leaves every call to Whisper on that machine, the limits hold
+  alone. The limits
   are counted in the time the English model's own sums take on that machine
   just then, so that they mean the same on a slow machine, and so that small
   steps do not add up. They are lowered when calls get faster, never raised.

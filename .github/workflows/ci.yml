@@ -201,7 +201,7 @@ jobs:
   calls:
     name: Recorded calls stay fast
     runs-on: ubuntu-latest
-    timeout-minutes: 25 # ~6 min; up to ~15 where it looks slower and is read more often
+    timeout-minutes: 45 # 4 to 12 min, by the machine; up to ~30 where it looks slower and is read more often
     services:
       postgres:
         image: pgvector/pgvector:pg16

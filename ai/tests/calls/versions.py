@@ -23,6 +23,7 @@ from psycopg.types.json import Jsonb
 
 from hiringplug_ai.dictation.audio import SAMPLE_RATE, decode, wav
 from hiringplug_ai.dictation.check import CLIP
+from hiringplug_ai.dictation.parakeet_models import overflows
 
 # The program, with its file that says "ready" where two versions do not share one.
 START = (
@@ -93,10 +94,11 @@ class Version:
                 stderr=log,
             )
 
-    def who_reads(self) -> str:
-        """Waits until it reads, and says who does: what a server's update waits for."""
+    def reads_itself(self) -> bool:
+        """Waits until it takes calls: whether its fast readers read them on
+        this machine, or it leaves them all to Whisper."""
         self._until(self._ready.exists, READY_SECONDS)
-        return self._ready.read_text(encoding="utf-8")
+        return self._ready.read_text(encoding="utf-8") == "parakeet"
 
     def reads(self, *languages: str) -> Read:
         """A piece of a call set to each of these, all sent at the same moment."""
@@ -140,8 +142,11 @@ class Version:
             if got := true():
                 return got
             time.sleep(0.005)
-        said = self._log.read_text(encoding="utf-8", errors="replace")
-        raise AssertionError(f"the program in {self._log.parent.name} did not answer:\n{said[-6000:]}")
+        raise AssertionError(f"the program in {self._log.parent.name} did not answer:\n{self.said()}")
+
+    def said(self) -> str:
+        """The end of its log: never what was said in a call."""
+        return self._log.read_text(encoding="utf-8", errors="replace")[-6000:]
 
     def end(self) -> None:
         self._run.terminate()
@@ -180,6 +185,8 @@ def english_sums(models: Path) -> Callable[[], float]:
 
     alone = onnxruntime.SessionOptions()
     alone.intra_op_num_threads = alone.inter_op_num_threads = 1
+    if overflows():  # as the reader has them done there
+        alone.add_session_config_entry("session.x64quantprecision", "1")
     model = onnxruntime.InferenceSession(
         str(models / "encoder-model.int8.onnx"), alone, providers=["CPUExecutionProvider"]
     )
