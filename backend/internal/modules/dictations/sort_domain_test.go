@@ -160,3 +160,23 @@ func TestASalaryRangeOrDecimalSaidInWordsIsHiddenWhole(t *testing.T) {
 		assert.Equal(t, kept, masked, "not amounts: stay to read")
 	}
 }
+
+// What the AI has written so far (1.291.0): parts in any order, each section's
+// longest text kept, its numbers back; one with a number the notes did not have
+// is left out, never shown with a gap.
+func TestTheNotesSoFarGrowInWhateverOrderTheirPartsCome(t *testing.T) {
+	_, amounts := Mask("now 8,500, asking 9.5k, notice 2 months")
+	asked := []Section{{Key: "rfl", Label: "RFL"}, {Key: "cs", Label: "CS"}, {Key: "es", Label: "ES"}}
+	so := SoFar(asked, Sorted{}, []SortedText{{"cs", "- Basic: RM ⟨1⟩\n- No bonus"}, {"rfl", "- No growth"}}, "", amounts)
+	assert.Equal(t, []SortedText{{"rfl", "- No growth"}, {"cs", "- Basic: RM 8,500\n- No bonus"}}, so.Sections, "in the order asked")
+	assert.Empty(t, so.Other)
+
+	so = SoFar(asked, so, []SortedText{{"cs", "- Basic: RM ⟨1⟩"}, {"es", "- Asks ⟨2⟩k"}, {"made_up", "- Ignored"}}, "- Notice: ⟨3⟩ months", amounts)
+	assert.Equal(t, []SortedText{{"rfl", "- No growth"}, {"cs", "- Basic: RM 8,500\n- No bonus"}, {"es", "- Asks 9.5k"}}, so.Sections,
+		"an earlier part that comes late takes nothing away")
+	assert.Equal(t, "- Notice: 2 months", so.Other)
+
+	so = SoFar(asked, so, []SortedText{{"es", "- Asks ⟨2⟩k\n- At least ⟨7⟩k"}}, "- Notice: ⟨3⟩ months\n- Leads ⟨0⟩ people", amounts)
+	assert.Equal(t, "- Asks 9.5k", so.Sections[2].Text, "a number nobody said is not shown")
+	assert.Equal(t, "- Notice: 2 months", so.Other)
+}

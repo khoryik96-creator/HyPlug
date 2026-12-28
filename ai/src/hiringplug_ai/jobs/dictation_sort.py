@@ -14,7 +14,9 @@ record, or a call recorded into one (kind note), has no sections: it comes
 back as notes, one point a line, in "other" (a call's with every specific and
 a short answer with what it answers, 1.215.1).
 
-Every line the AI wrote is kept, wherever it wrote it (dictation_sort_answer.py).
+Every line the AI wrote is kept, wherever it wrote it (dictation_sort_answer.py),
+and shown as soon as it is written, while the AI writes the rest
+(dictation_sort_parts.py, 1.291.0).
 
 With the AI off, its limit used, failing or giving no answer of use (1.195.0),
 a call's notes are sorted roughly instead, on this server and free: each
@@ -29,12 +31,21 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from ..contracts import DictationNotesKind, DictationSortedJob, DictationSortedText, DictationSortJob, JobKind
+from ..contracts import (
+    DictationNotesKind,
+    DictationSortedJob,
+    DictationSortedText,
+    DictationSortJob,
+    DictationSortPartJob,
+    JobKind,
+)
 from ..meaning.rough_sort import rough_sort
 from ..providers import Completion, CutOffError, Provider, ProviderError
+from ..providers.stream import complete_streaming
 from ..queue import FollowUp
 from .dictation_sort_answer import placed, read
 from .dictation_sort_figures import Fit, Hidden
+from .dictation_sort_parts import Parts
 
 if TYPE_CHECKING:
     from . import Deps
@@ -201,9 +212,19 @@ def noted(ai: Provider, payload: DictationSortJob, deps: Deps, spent: Spent) -> 
     asked = payload.model_copy(update={"text": hidden.text})
     own = not (is_call(payload) or is_note(payload))  # a person's own notes: Go wants every number back
 
+    def tell(sections: list[DictationSortedText], other: str | None) -> None:
+        part = DictationSortPartJob(sortId=payload.sortId, sections=sections, other=other)
+        deps.tell(FollowUp(queue=RESULT_QUEUE, kind=JobKind.dictation_sort_part, payload=part))
+
     def answer() -> Notes:
         try:
-            done = ai.complete(*instructions(asked), max_tokens=budget(asked))
+            if is_note(payload):  # no boxes to show it in: it comes back whole
+                done = ai.complete(*instructions(asked), max_tokens=budget(asked))
+            else:
+                parts = Parts(tell, payload.sections, hidden)
+                done = complete_streaming(
+                    ai, *instructions(asked), max_tokens=budget(asked), on_text=parts.add
+                )
         except CutOffError as exc:
             spent.add(exc.done)
             raise

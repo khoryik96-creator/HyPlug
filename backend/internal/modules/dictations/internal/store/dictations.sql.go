@@ -398,3 +398,18 @@ func (q *Queries) RetryDictation(ctx context.Context, id string) (Dictation, err
 	)
 	return i, err
 }
+
+const saveSortPart = `-- name: SaveSortPart :exec
+UPDATE dictation_sort SET result = $1 WHERE id = $2 AND status = 'sorting'
+`
+
+type SaveSortPartParams struct {
+	Result []byte
+	ID     string
+}
+
+// What the AI has written so far, to show; the whole sort takes its place (FinishSort).
+func (q *Queries) SaveSortPart(ctx context.Context, arg SaveSortPartParams) error {
+	_, err := q.db.Exec(ctx, saveSortPart, arg.Result, arg.ID)
+	return err
+}

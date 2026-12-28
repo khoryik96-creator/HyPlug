@@ -18,6 +18,7 @@
 //	jobs.go        the speech model's answer, and a reading given up
 //	speed.go       how fast recordings are read, for the server's checks and alert emails
 //	sort.go        a call's notes sorted into its sections by the AI (sort_domain.go: numbers hidden from it)
+//	sort_part.go   what the AI has written of a sort so far, shown while it writes the rest
 //	http.go        HTTP handlers: contract types <-> service calls; no business rules
 //	internal/store generated SQL (db/queries/dictations.sql); private to this module
 package dictations
@@ -87,7 +88,8 @@ func (m *Module) ForgetOld(ctx context.Context) (int, error) {
 
 // JobHandlers are the module's jobs on the core queue.
 func (m *Module) JobHandlers() jobqueue.Handlers {
-	return jobqueue.Handlers{api.JobKindDictationTranscribed: m.service.saveTranscribed, api.JobKindDictationSorted: m.service.saveSorted}
+	return jobqueue.Handlers{api.JobKindDictationTranscribed: m.service.saveTranscribed, api.JobKindDictationSorted: m.service.saveSorted,
+		api.JobKindDictationSortPart: m.service.saveSortPart}
 }
 
 // DeadJobHandlers say a recording could not be read when the speech model

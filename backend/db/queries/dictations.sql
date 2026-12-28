@@ -67,6 +67,10 @@ SELECT * FROM dictation_sort WHERE id = @id AND created_by = app_current_user();
 -- name: LockSort :one
 SELECT * FROM dictation_sort WHERE id = @id FOR UPDATE;
 
+-- name: SaveSortPart :exec
+-- What the AI has written so far, to show; the whole sort takes its place (FinishSort).
+UPDATE dictation_sort SET result = @result WHERE id = @id AND status = 'sorting';
+
 -- name: FinishSort :exec
 UPDATE dictation_sort
 SET status = @status, result = sqlc.narg(result), error = sqlc.narg(error),

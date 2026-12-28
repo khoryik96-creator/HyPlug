@@ -102,3 +102,31 @@ func Restore(asked []Section, got []SortedText, other string, amounts []string, 
 	out.Other = rest
 	return out, ""
 }
+
+// SoFar is what the AI has written of a sort until now (1.291.0): one more
+// part of it, its numbers put back, added to those before it. Parts may come
+// in any order and only ever grow, so each section's longest text stands. A
+// text with a number the notes did not have is left out: the page never shows
+// a gap where a figure was, and the whole answer is checked by Restore.
+func SoFar(asked []Section, was Sorted, got []SortedText, other string, amounts []string) Sorted {
+	texts := map[string]string{}
+	for _, t := range was.Sections {
+		texts[t.Key] = t.Text
+	}
+	longer := func(before, part string) string {
+		if text, ok := Unmask(part, amounts, map[int]bool{}); ok && len(text) > len(before) {
+			return text
+		}
+		return before
+	}
+	for _, g := range got {
+		texts[g.Key] = longer(texts[g.Key], g.Text)
+	}
+	out := Sorted{Sections: []SortedText{}, Other: longer(was.Other, other)}
+	for _, s := range asked {
+		if texts[s.Key] != "" {
+			out.Sections = append(out.Sections, SortedText{Key: s.Key, Text: texts[s.Key]})
+		}
+	}
+	return out
+}
