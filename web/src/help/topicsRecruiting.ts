@@ -6,6 +6,7 @@ import { CALL_AGAIN_HELP } from "./topicsCallAgain";
 import { CV_LIST_HELP, TABLE_HELP } from "./topicsCvList";
 import { CALL_HELP } from "./topicsCalls";
 import { CLIENT_LINK_HELP } from "./topicsClientLink";
+import { INTERVIEW_HELP } from "./topicsInterviews";
 import { PROFILE_HELP } from "./topicsProfile";
 
 export const RECRUITING_TOPICS: HelpTopic[] = [
@@ -224,16 +225,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
     needs: ["interviews:read", "calendars:use", "scheduling:use"],
     links: [{ label: "Calendar", href: "#/calendar" }, { label: "Your account", href: "#/account" }],
     sections: [
-      {
-        heading: "Schedule an interview",
-        needs: ["interviews:schedule"],
-        points: [
-          "On the candidate's job choose Interview: the date and time, Teams, Google Meet, Zoom, in person or by phone, the interviewers and instructions.",
-          "An interviewer already busy at that time shows as a clash; \"Schedule anyway\" overrides it.",
-          "Interviewers get an email reminder the day before. The calendar icon on an interview (Add to calendar) gives an .ics file for Outlook, Google or Apple Calendar; the icons beside it edit the interview, email the candidate, and mark it done, did not come or cancelled.",
-          "Changing an interview changes the candidate's Outlook invitation with it, its message too: press Send update. One saved without an invitation offers Send or Save without inviting. The interview says whether its invitation is in Outlook; if it is not, you see why, with Send again.",
-        ],
-      },
+      INTERVIEW_HELP,
       {
         heading: "Feedback",
         needs: ["interviews:feedback"],
