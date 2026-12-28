@@ -58,6 +58,7 @@
 .cv-workspace.reviewing > .panel td { overflow-wrap: anywhere; }
 .cv-workspace.reviewing .candidate-cv { position: sticky; top: 12px; }
 .cv-workspace.reviewing .candidate-cv .cv-frame { height: calc(100vh - 110px); }
+.cv-workspace.reviewing .candidate-cv .cv-pages { height: calc(100vh - 160px); }
 .cv-workspace .candidate-cv > .panel { margin: 0; padding: 12px; }
 .cv-selected-name { font-size: 12px; overflow-wrap: anywhere; flex: 1; }
 .cv-workspace .doc-buttons { flex-wrap: wrap; }

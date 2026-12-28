@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchDocumentFile, fetchFile } from "../../api/files";
 import type { CvPages } from "../../components/cvPages/CvPages";
 import { bySide } from "./useCvFiles";
-import { nextZoom } from "./CvBar";
+import { nextZoom } from "../../components/cvPages/CvTools";
 import { arif, CAN, cvOf, dana, hitOf, openCvs, pdfOf, serve } from "./cvsTestApi";
 
 // jsdom draws nothing: the pages say what they were given, and what a test wants of them.

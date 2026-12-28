@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import { ok, renderWithClient } from "../test-utils";
 import { CandidateCv } from "./CandidateCv";
-import { markedWords } from "./CvPane";
+import { markedWords } from "./cvMarking";
 
 afterEach(() => {
   cleanup();

@@ -1,13 +1,16 @@
 // One CV shown in full: the PDF itself (or its text), with a version picker.
 // Used where a CV is read side by side with something else.
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { api, type Document, unwrap } from "../api/client";
 import { downloadDocument, downloadDocumentPdf, fetchDocumentFile, fetchDocumentPdf, pdfName } from "../api/files";
 import { DownloadIcon, FileIcon, IconButton, PdfDownloadIcon, TextIcon } from "./ActionIcons";
 import { browserShows, notShown } from "../fileShown";
+import { Marked } from "./cvMarking";
+import { ZoomTools } from "./cvPages/CvTools";
+import { SearchedCv } from "./cvPages/SearchedCv";
 import { ErrorMessage } from "./ErrorMessage";
 import { isReferenceFile } from "./referenceFiles";
 
@@ -62,19 +65,22 @@ export function CvPane({ docs, doc, selected, onSelect, title, highlight = "", o
   onSelect: (id: string) => void;
   /** A heading for the pane (on the candidate's page). */
   title?: string;
-  /** A boolean search whose words to mark in the text (shown as text then, until Stop marking: the file itself again). */
+  /** A boolean search whose words to mark on the CV, as it looks, until Stop marking. */
   highlight?: string;
   onStopMarking?: () => void;
 }) {
-  const [marking, setMarking] = useState(highlight.trim());
-  const [view, setView] = useState<"original" | "text">(marking ? "text" : "original");
-  // A PDF or a picture shows itself; a Word, RTF or ODT file shows its PDF copy once made.
-  const isPdf = doc?.contentType === "application/pdf" || isImage(doc) || doc?.pdfStatus === "ready";
-  const showOtherView = () => { setView(view === "original" ? "text" : "original"); };
-  // The text was shown only for its marks: without them the CV is shown as it looks.
+  // Opened from a search, its pages are drawn by HyPlug itself: on the browser's own viewer nothing can be marked.
+  const [searched] = useState(highlight.trim());
+  const [marking, setMarking] = useState(searched);
+  const [view, setView] = useState<"original" | "text">("original");
+  const [zoom, setZoom] = useState<number | null>(null);
+  const [drawn, setDrawn] = useState<{ id: string; zoom: number | null }>(); // the file drawn so, and how large
+  // A PDF or a picture shows itself; a Word, RTF or ODT file shows its PDF copy once made. A picture browsers cannot draw: its text while words are marked.
+  const looks = doc !== undefined && (doc.contentType === "application/pdf" || (isImage(doc) && !(marking && undrawn(doc.contentType))) || doc.pdfStatus === "ready");
+  const asText = !looks || view === "text";
+  // From its text too: without the marks the CV is shown as it looks.
   const stopMarking = () => { setMarking(""); setView("original"); onStopMarking?.(); };
-  const viewLabel = view === "original" ? "Show text" : "Show original";
-  const viewButton = isPdf && <IconButton label={viewLabel} icon={view === "original" ? <TextIcon /> : <FileIcon />} onClick={showOtherView} />;
+  const viewButton = looks && <IconButton label={asText ? "Show original" : "Show text"} icon={asText ? <FileIcon /> : <TextIcon />} onClick={() => { setView(asText ? "original" : "text"); }} />;
   // The file itself, under its own name: a formatted CV is a Word file, and
   // the preview is only a PDF copy of it.
   const downloadButton = doc && (
@@ -98,14 +104,18 @@ export function CvPane({ docs, doc, selected, onSelect, title, highlight = "", o
         {!toolbar && viewButton}
         {!toolbar && downloadButton}
         {!toolbar && pdfButton}
+        {drawn?.zoom && drawn.id === doc?.id && !asText && <ZoomTools zoom={drawn.zoom} onZoom={setZoom} />}
         {actions}
       </div>
-      {doc && marking && view === "text" && <Marked key={doc.id} doc={doc} boolean={marking} onClear={stopMarking} />}
-      {!doc ? <p className="muted">Loading…</p> : isPdf && view === "original" ? <Original key={doc.id} doc={doc} /> : marking ? null : (
+      {!doc ? <p className="muted">Loading…</p> : !asText ? (searched
+        ? <SearchedCv key={doc.id} doc={doc} boolean={marking} onStop={stopMarking} onText={() => { setView("text"); }}
+          zoom={zoom} onShown={(at) => { setDrawn({ id: doc.id, zoom: at }); }} otherwise={<Original doc={doc} />} />
+        : <Original key={doc.id} doc={doc} />) : (
         <>
           {doc.pdfStatus === "queued" && <p className="muted small" role="status">Making a preview of the Word file… its text meanwhile:</p>}
           {doc.pdfStatus === "failed" && isWord(doc) && <p className="muted small">No preview of this Word file could be made, so this is its text. Download the Word file to see it as it looks.</p>}
-          <pre className="extracted">{doc.extractedText ?? doc.errorMessage ?? "No text has been read from this file yet."}</pre>
+          {marking ? <Marked key={doc.id} doc={doc} boolean={marking} onClear={stopMarking} />
+            : <pre className="extracted">{doc.extractedText ?? doc.errorMessage ?? "No text has been read from this file yet."}</pre>}
         </>
       )}
     </section>
@@ -151,99 +161,3 @@ export const isWord = (doc: Document) => /wordprocessingml|msword/.test(doc.cont
 export const isImage = (doc: Document | undefined) => Boolean(doc?.contentType.startsWith("image/"));
 /** A picture browsers cannot draw (HEIC, TIFF): offered to download instead. */
 const undrawn = (contentType: string) => contentType.startsWith("image/") && !browserShows(contentType);
-
-/** What was found of a search's words in a CV: each word to go to its next place, the next place of any, and no more marking. */
-export function MarkingBar({ says, words, order, at, onGo, onStop, children }: {
-  /** How many places there are, and of what. */
-  says: ReactNode;
-  words: readonly { key: string; shown: string; count: number }[];
-  /** The word at each place, in reading order. */
-  order: readonly string[];
-  /** The place last gone to (-1: none yet). */
-  at: number;
-  onGo: (place: number) => void;
-  onStop: () => void;
-  children?: ReactNode;
-}) {
-  // A word's next place after the one shown (round to its first).
-  const jump = (word: string) => {
-    const places = order.flatMap((w, i) => (w === word ? [i] : []));
-    onGo(places.find((i) => i > at) ?? places[0] ?? -1);
-  };
-  return (
-    <div className="marking" role="status">
-      <span>{says}</span>
-      {words.map((w) => (
-        <button key={w.key} type="button" className="kw" title={`Go to the next "${w.shown}"`} onClick={() => { jump(w.key); }}>
-          {w.shown} <i>{String(w.count)}</i>
-        </button>
-      ))}
-      {children}
-      {order.length > 0 && (
-        <button type="button" className="link" onClick={() => { onGo((at + 1) % order.length); }}>
-          {at < 0 ? "Go to the first" : `Next place (${String(at + 1)} of ${String(order.length)})`}
-        </button>
-      )}
-      <button type="button" className="link" onClick={onStop}>Stop marking</button>
-    </div>
-  );
-}
-
-/** Where a CV has the words of a boolean search: its text in parts, those found marked. */
-export function useHighlights(documentId: string | undefined, boolean: string) {
-  return useQuery({
-    queryKey: ["document-highlights", documentId, boolean],
-    enabled: Boolean(documentId) && boolean !== "",
-    queryFn: async () => unwrap(await api.GET("/v1/documents/{documentId}/highlights", { params: { path: { documentId: documentId ?? "" }, query: { boolean } } })),
-  });
-}
-
-/** The CV's text with the search's words marked: how many places, each word to jump to. */
-export function Marked({ doc, boolean, onClear }: { doc: Document; boolean: string; onClear: () => void }) {
-  const hl = useHighlights(doc.id, boolean);
-  const marks = useRef<HTMLElement[]>([]);
-  const [at, setAt] = useState(-1); // the place last jumped to
-  const parts = hl.data?.parts ?? [];
-  const found = markedWords(parts);
-  const go = (i: number) => {
-    const el = marks.current[i];
-    if (!el) return;
-    setAt(i);
-    if (typeof el.scrollIntoView === "function") el.scrollIntoView({ behavior: "smooth", block: "center" });
-  };
-  return (
-    <>
-      <MarkingBar words={found.words} order={found.order} at={at} onGo={go} onStop={onClear} says={<>
-        {hl.data ? (hl.data.matches === 0 ? "None of the words of" : `${String(hl.data.matches)} place${hl.data.matches === 1 ? "" : "s"} for`) : "Marking"}
-        {" "}<code>{boolean}</code>
-      </>} />
-      <ErrorMessage error={hl.error} />
-      <pre className="extracted">
-        {hl.data ? parts.map((p, i) => {
-          if (!p.match) return <span key={i}>{p.text}</span>;
-          const n = found.placeOf[i] ?? -1;
-          return <mark key={i} className={n === at ? "cur" : undefined} ref={(el) => { if (el) marks.current[n] = el; }}>{p.text}</mark>;
-        }) : doc.extractedText}
-      </pre>
-    </>
-  );
-}
-
-/**
- * The marked words of a text: each word once (as first written, with how many
- * places), the word at each place in order, and each marked part's place.
- */
-export function markedWords(parts: { text: string; match: boolean }[]) {
-  const words = new Map<string, { key: string; shown: string; count: number }>();
-  const order: string[] = [];
-  const placeOf: Record<number, number> = {};
-  parts.forEach((p, i) => {
-    if (!p.match) return;
-    const key = p.text.trim().toLowerCase();
-    const word = words.get(key) ?? { key, shown: p.text.trim(), count: 0 };
-    words.set(key, { ...word, count: word.count + 1 });
-    placeOf[i] = order.length;
-    order.push(key);
-  });
-  return { words: [...words.values()], order, placeOf };
-}
