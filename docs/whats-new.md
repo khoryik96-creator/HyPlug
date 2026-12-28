@@ -21,7 +21,7 @@ number is not the top one here.
 
 ## 1.291.1
 
-- Notes of a recorded call are more dependable: a time or an amount said several times is understood as one and the same, and one number the AI is not sure of no longer costs you all the notes. That number shows as (?) instead: look it up in the call's words.
+- Notes of a recorded call are more dependable: a time or an amount said several times is understood as one and the same, and one number the AI is not sure of no longer costs you all the notes. That number shows as (?) instead: look it up in the Full call under the boxes.
 
 ## 1.291.0
 
