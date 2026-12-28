@@ -64,7 +64,7 @@ def with_malay_and_chinese(english: Tokens, malaysian: Tokens, names: Named | No
     said, other = without_rude(said, other), without_rude(other, said)
     if not said:
         return text_of(other)
-    said, odd = as_both_heard(said, other), _not_english(other)
+    said, odd = as_both_heard(said, other), not_english(other)
     if not any(odd):
         return text_of(said)
     # Places and names say nothing of the language: "Jurong, Tuas, not Changi" is English.
@@ -85,7 +85,7 @@ def with_malay_and_chinese(english: Tokens, malaysian: Tokens, names: Named | No
     return text_of(words)
 
 
-def _not_english(words: Sequence[Word]) -> list[bool]:
+def not_english(words: Sequence[Word]) -> list[bool]:
     """Which words are Malay or Chinese: those surely so, and those that may
     be beside one of them or beside each other."""
     n = len(words)

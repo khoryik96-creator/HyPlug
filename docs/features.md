@@ -4956,14 +4956,14 @@ sourcers, hiring managers): speak instead of typing.
   employers and schools, the clients of the jobs they are on, or a client's
   people and the candidates on its latest jobs, and who calls. Where what was
   heard sounds like one of them, and the sound allows it, the name is written,
-  among Malay words too; no Malay or everyday word, amount or "not" is lost
-  for one. On made-up lines with Malay or Mandarin said in between 29 of 30
-  names came out right (21 before), in English alone 53 of 55 (41 before), in
-  real sentences of Singaporean speakers 151 of 197 (67 before); of names not
-  said that sound like those that were, 2 in 146 were written. A name the page
-  does not know is written as it was heard. The names go with the piece for
-  that one reading and are kept nowhere. The mic of a note on a record sends
-  them too; Bola's and the search's do not.
+  among Malay words too; no Malay, Chinese or everyday word, amount or "not" is
+  lost for one. On made-up lines with Malay or Mandarin said in between 29 of
+  30 names came out right (21 before), in English alone 53 of 55 (41 before),
+  in real sentences of Singaporean speakers 150 of 197 (67 before); of names
+  not said that sound like those that were, 2 in 146 were written. A name the
+  page does not know is written as it was heard. The names go with the piece
+  for that one reading and are kept nowhere. The mic of a note on a record
+  sends them too; Bola's and the search's do not.
   **Many calls at the same moment (1.290.0)**: on a server English is read by a
   program of its own, in a container of its own (`speech`), three recordings
   at the same time for every four processors (six on 8), before everything

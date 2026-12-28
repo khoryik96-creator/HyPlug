@@ -25,7 +25,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from .figures import NUMBERS
-from .malay_words import surely
+from .mixed import not_english
 from .mixed_numbers import amount_in
 from .mixed_words import Word, shared, text_of
 from .names_alike import Sounds, alike, plain
@@ -84,14 +84,16 @@ class Names:
         self._alike = np.array([ALIKE_SHORT if name.long <= SHORT else ALIKE for name in self.all])
 
     def among(self, words: Sequence[Word]) -> list[tuple[Name, range, float]]:
-        """The runs of words that sound like a name, and how much."""
+        """The runs of words that sound like a name, and how much. None has a
+        figure in it, nor Chinese: it has no letters to tell it from the name."""
         texts = [_parted(w.text)[0] for w in words]
+        may = [plain(text) != "" and not re.search(r"\d", text) for text in texts]
         longest = int(self._words.max(initial=0)) + WORDS_MORE
         runs = [
             range(i, j)
             for i in range(len(words) if self.all else 0)
             for j in range(i + 1, min(len(words), i + longest) + 1)
-            if not re.search(r"\d", "".join(texts[i:j]))
+            if all(may[i:j])
         ]
         if not runs:
             return []
@@ -174,12 +176,12 @@ def _chosen(judged: Iterable[tuple[_Place, float, float]]) -> list[_Place]:
 def _places(said: Sequence[Word], other: Sequence[Word], names: Names) -> list[_Place]:
     """Where a name may have been said, by the words of either reader: for
     each name the few most like it."""
-    theirs = names.among(other)
+    theirs, odd = names.among(other), not_english(other)
     found = []
     for name, run, much in names.among(said):
         there = _at(other, *_time(said, run), 0.0)
         heard = [(m, r) for n, r, m in theirs if n is name and _meet(r, there)]
-        if not heard and any(surely(other[n].key) for n in there):
+        if not heard and any(odd[there.start : there.stop]):
             continue  # "nak tunang" there, and not Penang for "not too nang"
         too, run_there = max(heard, key=lambda h: h[0], default=(0.0, there))
         found.append(_Place(name, run, run_there, much, too))

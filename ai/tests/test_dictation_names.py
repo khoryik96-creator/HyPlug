@@ -229,6 +229,24 @@ def test_malay_words_are_lost_for_no_name() -> None:
         got, theirs = read(english, malaysian, ["Sarah"], {"Sara's = Sarah's": 9})
         assert got == f"okay {text} good one"
         assert theirs == text_of(words_of(malaysian)), "none of its words is lost"
+    # "yang kat" (that at): each is an English word or a name too, but not both.
+    english = said("I went to Duwanyang@1.2 cat@1.8 block")
+    gains = {"Duwanyang = Nanyang": 9}
+    malaysian = heard("I went to the@1.2 one@1.3 yang@1.4 kat@1.8 belah")
+    got, theirs = read(english, malaysian, ["Nanyang"], gains)
+    assert got == "I went to Duwanyang cat block"
+    assert theirs == "I went to the one yang kat belah"
+    malaysian = heard("I went to the@1.2 one@1.3 young@1.4 cat@1.8 block")
+    assert read(english, malaysian, ["Nanyang"], gains)[0] == "I went to Nanyang cat block"
+
+
+def test_chinese_words_beside_a_name_stay() -> None:
+    # They have no letters, so with them its words are no less like the name.
+    english = said("hiking holy Hana@1.2 is good")
+    malaysian = heard("hiking \u6211@0.5 \u89c9@0.7 \u5f97@0.9 Hana@1.2 is good")
+    got, theirs = read(english, malaysian, ["Hana Aziz"], {})
+    assert got == text_of(words_of(english))
+    assert theirs == text_of(words_of(malaysian))
 
 
 def test_a_name_is_looked_for_in_the_few_places_most_like_it() -> None:
