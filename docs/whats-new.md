@@ -13,20 +13,25 @@ number is not the top one here.
 - A heading with the version number alone, above the newest one.
 - Under it one or two lines, each one line starting with "- ": what changed
   for recruiters, then, if useful, what to check. Plain words as HyPlug's
-  screens say them: no code, file or internal names, no "fixed bug #12". At
-  most 300 characters a line.
+  screens say them: no code, file or internal names, no "fixed bug #12", and
+  no ** marks (the app shows them as they are). At most 300 characters a line.
 - A review that only fixes what the version before it brought in has a line
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.291.0
+
+- A call's notes now show in their boxes while the AI is still writing them: press Sort into the boxes, and the first lines come after about two seconds, in purple, the rest as they are written. You can type in any box meanwhile; your own words stay as they are.
+- The boxes on every call page are now as high as what is in them, so nothing is hidden. To check: record a short call, press Sort into the boxes, and watch the lines come in.
+
 ## 1.290.1
 
-- **Recorded calls, made sturdier.** If the reader of calls ever stops for a moment, the words waiting for it no longer get stuck: they come as soon as it is back. One damaged recording can no longer slow down CVs, Bola or other people's calls.
+- Recorded calls, made sturdier: if the reader of calls ever stops for a moment, the words waiting for it no longer get stuck: they come as soon as it is back. One damaged recording can no longer slow down CVs, Bola or other people's calls.
 - For whoever looks after the server: an update now goes through after the database's password was changed, and it says so when the reader of calls did not start. Settings › System no longer calls that reader stopped when an update has only tried out a new one.
 
 ## 1.290.0
 
-- **Many people can record calls at the same moment.** English calls now have a reader of their own that reads several at a time: your words come a few seconds after they are spoken, also with 20 or more people on the phone, and the last ones a few seconds after End.
+- Many people can record calls at the same moment. English calls now have a reader of their own that reads several at a time: your words come a few seconds after they are spoken, also with 20 or more people on the phone, and the last ones a few seconds after End.
 - An update or a restart of the server during a call no longer costs any words: they come a little later. Malay and Chinese calls are still read more slowly. To check: record a short call and see the words come in as you speak.
 
 ## 1.289.2
@@ -39,7 +44,7 @@ number is not the top one here.
 
 ## 1.289.0
 
-- **Contacts and Companies have a Details look.** Press Details at the top: the list stays on the left, and beside it is everything on the one you press: open jobs and how far each is, people to call or email, last contact, notes and activity.
+- Contacts and Companies have a Details look. Press Details at the top: the list stays on the left, and beside it is everything on the one you press: open jobs and how far each is, people to call or email, last contact, notes and activity.
 - A contact also shows candidates you could send them: those the AI found fitting for an open job at their company.
 
 ## 1.288.0

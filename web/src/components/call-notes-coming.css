@@ -1,0 +1,17 @@
+/* A call's box (CallBox.tsx): its text, and what the AI has written for it so
+   far, lie over each other in one cell, so the box is as high as the longer
+   (in browsers without field-sizing too). They must break their lines alike:
+   the same font, padding and border as every text box (theme.css). */
+.call-box { display: grid; grid-template-columns: minmax(0, 1fr); margin-bottom: 0.4rem; }
+.call-box > textarea, .call-box-coming, .call-box::after {
+  grid-area: 1 / 1; box-sizing: border-box; width: 100%; margin: 0; padding: 0.5rem 0.75rem;
+  font: inherit; line-height: 1.5; letter-spacing: normal; white-space: pre-wrap; overflow-wrap: break-word;
+}
+.call-box > textarea { resize: none; }
+.call-box-coming, .call-box::after { border: 1px solid transparent; pointer-events: none; }
+.call-box::after { content: attr(data-text) " "; visibility: hidden; }
+.call-box-coming { color: var(--accent-dark); }
+.call-box-coming > .own { visibility: hidden; }
+.call-box-coming > span:not(.own) { animation: call-box-coming 0.35s ease-out; }
+@keyframes call-box-coming { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .call-box-coming > span:not(.own) { animation: none; } }

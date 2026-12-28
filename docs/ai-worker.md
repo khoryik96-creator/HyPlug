@@ -1080,6 +1080,20 @@ two halves are all kept, in their box when it is clear and else in Other
 notes. An answer cut off or broken is still an error. Go checks the numbers in
 Other notes as in every box (`Restore`), so nothing made up gets in.
 
+**The notes show while the AI writes them** (`jobs/dictation_sort_parts.py`,
+1.291.0): the sort's answer is streamed, and about once a second, when more of
+it has come, the lines that are whole so far go to Go as `dictation.sort_part`
+(core queue, `Deps.tell`: best effort, in a transaction of its own; a part that
+gets lost costs nothing). A part is the answer's JSON cut after its last whole
+line and closed there, read by the same reader as a whole answer, with Go's
+placeholders in place of the codes; a line with a code nobody gave is left out.
+Go adds it to `dictation_sort.result` while the sort is still under way
+(`SoFar`: parts may come in any order, each section's longest text stands), the
+page's next look shows it, and `dictation.sorted` takes the place of it all:
+that answer is read, checked and saved exactly as before. When the AI has to be
+asked once more, all of the first answer's lines are shown meanwhile. A
+provider that cannot stream, and a note said aloud, come back whole.
+
 **The AI cannot count the hidden numbers** (`jobs/dictation_sort_figures.py`,
 1.261.11): Go hides them as ⟨1⟩, ⟨2⟩, ⟨3⟩ in the order of the text, and in 2 of
 24 answers for a whole call the AI counted them itself instead of copying

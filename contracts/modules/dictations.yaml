@@ -63,6 +63,15 @@ x-module:
         no answer that can be used): each sentence goes, as said, to the section
         nearest in meaning (the meaning model on this server), the rest to
         other; no AI provider is asked.
+    dictation.sort_part:
+      queue: core
+      payload: DictationSortPartJob
+      priority: high
+      description: >
+        Show what the AI has written of a sort so far, whole lines, while it
+        writes the rest (1.291.0), so the boxes fill from the first seconds
+        on. Go worker, which puts the numbers back; the whole sort follows
+        with dictation.sorted and takes its place.
     dictation.sorted:
       queue: core
       payload: DictationSortedJob
@@ -222,7 +231,7 @@ paths:
     get:
       operationId: getDictatedNotesSort
       tags: ["dictations"]
-      summary: One of your sorts, with the sections once sorted
+      summary: One of your sorts, with the sections once sorted (and what the AI has written so far before that)
       x-permission: dictations:create
       parameters:
         - name: sortId
@@ -430,12 +439,15 @@ components:
         status: { $ref: '#/components/schemas/DictationSortStatus' }
         sections:
           type: array
-          description: Each section with what was said about it (done only; sections with nothing left out).
+          description: >
+            Each section with what was said about it (sections with nothing
+            left out). While sorting: what the AI has written so far, to show
+            only: the text once done takes its place.
           items: { $ref: '#/components/schemas/DictationSortedText' }
         other:
           type: string
           nullable: true
-          description: What answers none of the sections (done only).
+          description: What answers none of the sections (while sorting, what the AI has written of it so far, to show only).
         error:
           type: string
           nullable: true
@@ -463,6 +475,20 @@ components:
         rough:
           type: boolean
           description: Sort roughly, by meaning, without asking the AI (it is off or its limit is used).
+    DictationSortPartJob:
+      type: object
+      additionalProperties: false
+      required: [sortId, sections]
+      description: >
+        What the AI has written of a sort so far, in whole lines, its numbers
+        still placeholders (1.291.0). Parts may come in any order: each
+        section's longest text is shown. Dropped once the sort is done.
+      properties:
+        sortId: { $ref: '#/components/schemas/DictationSortId' }
+        sections:
+          type: array
+          items: { $ref: '#/components/schemas/DictationSortedText' }
+        other: { type: string, maxLength: 100000 }
     DictationSortedJob:
       type: object
       additionalProperties: false

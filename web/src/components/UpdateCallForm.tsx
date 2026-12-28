@@ -11,7 +11,7 @@ import { candidateKey } from "../api/keys";
 import { keepSaved } from "../api/keepSaved";
 import { type CallAsks, CallNoteForm } from "./CallNoteForm";
 import { readCallDraft } from "./callDraft";
-import { sortedInto, withOtherTalk } from "./callSorting";
+import { sortedInto, withOtherTalk, withPayTalk } from "./callSorting";
 import { fieldErrors, FormInvalid } from "./forms";
 import { NoticeButtons } from "./ProfileFields";
 import { SALARY_PATHS } from "./salaryFormState";
@@ -51,11 +51,11 @@ function useUpdateAsks(candidate: Candidate, permissions: Permission[]): CallAsk
     sections: (items) => sortedInto(items, salaryShown),
     sorted: (byKey, notes, other) => withOtherTalk(notes, byKey, other),
     payTalk: (byKey) => { if (salaryShown) set.addPayTalk(byKey); },
-    fields: (error) => {
+    fields: (error, coming) => {
       const errors = fieldErrors(error);
       return <>
         <NoticeButtons form={asked.profile} onChange={set.change} label="Notice period" hint={left.notice} error={errors["noticePeriod.value"] ?? errors["noticePeriod.unit"]} />
-        {salaryShown && <ScreeningSalary key={reloads} form={asked.salary} was={asked.base.salary} set={set.set} patch={set.patch} errors={errors} left={left} />}
+        {salaryShown && <ScreeningSalary key={reloads} form={asked.salary} was={asked.base.salary} set={set.set} patch={set.patch} errors={errors} left={left} coming={withPayTalk("", coming)} />}
       </>;
     },
     problem: (error, clear) => (

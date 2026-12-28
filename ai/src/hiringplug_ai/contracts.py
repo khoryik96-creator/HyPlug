@@ -362,6 +362,7 @@ class JobKind(StrEnum):
     cv_reader_fit = "cv_reader.fit"
     cv_reader_fitted = "cv_reader.fitted"
     dictation_sort = "dictation.sort"
+    dictation_sort_part = "dictation.sort_part"
     dictation_sorted = "dictation.sorted"
     dictation_transcribe = "dictation.transcribe"
     dictation_transcribed = "dictation.transcribed"
@@ -4750,10 +4751,15 @@ class DictationSort(BaseModel):
     sections: Annotated[
         list[DictationSortedText],
         Field(
-            description="Each section with what was said about it (done only; sections with nothing left out)."
+            description="Each section with what was said about it (sections with nothing left out). While sorting: what the AI has written so far, to show only: the text once done takes its place.\n"
         ),
     ]
-    other: Annotated[str | None, Field(description="What answers none of the sections (done only).")]
+    other: Annotated[
+        str | None,
+        Field(
+            description="What answers none of the sections (while sorting, what the AI has written of it so far, to show only)."
+        ),
+    ]
     error: Annotated[str | None, Field(description="Why it could not be sorted (failed only).")]
     rough: Annotated[
         bool | None,
@@ -4787,6 +4793,15 @@ class DictationSortJob(BaseModel):
             description="Sort roughly, by meaning, without asking the AI (it is off or its limit is used)."
         ),
     ] = None
+
+
+class DictationSortPartJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    sortId: DictationSortId
+    sections: list[DictationSortedText]
+    other: Annotated[str | None, Field(max_length=100000)] = None
 
 
 class DictationSortedJob(BaseModel):

@@ -29,6 +29,7 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "dictation.transcribed": "Keeping the text read from a recording",
   "dictation.sort": "Sorting a call's notes into its sections (AI, or roughly without it)",
   "dictation.sorted": "Keeping a call's sorted notes",
+  "dictation.sort_part": "Showing a call's notes while the AI writes them",
   "call_outcome.suggest": "Call outcomes: reading a call's note to suggest how it ended",
   "call_outcome.suggested": "Call outcomes: keeping a suggestion",
   "call_outcome.gather": "Call outcomes: gathering the calls saved with one (weekly)",

@@ -4628,7 +4628,13 @@ sourcers, hiring managers): speak instead of typing.
   under what the server sorts at once (1.105.2: *Sorting into the boxes…
   part 2 of 3*); a part that fails stays to sort again, the parts before
   it already in their boxes. Text sorted into a box being typed in is
-  added under it without moving the cursor (1.105.2). Counted in Settings › AI usage as *Call notes
+  added under it without moving the cursor (1.105.2). **The notes show while the
+  AI writes them** (1.291.0): each line it has finished stands in its box at once,
+  in purple, under what the person has there, the first ones after about two
+  seconds. They are only shown until the whole answer is there and its numbers
+  were checked: the boxes stay the person's to type in, a page reloaded or a
+  sort that failed leaves none of them behind, and Save waits as before. Every
+  box of a call is as high as its text. Counted in Settings › AI usage as *Call notes
   sorted* (`call_notes`), within the company's limits.
 - **Speak an email** (1.67.0, 1.67.1): a 🎤 beside *Message* in every email
   window (a candidate's or contact's, the client email about candidates, one

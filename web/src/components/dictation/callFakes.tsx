@@ -6,8 +6,9 @@ import { afterEach, beforeEach, vi } from "vitest";
 
 import { api } from "../../api/client";
 import { ok } from "../../test-utils";
-import { CallTranscript, type SortedCall } from "./CallTranscript";
+import { CallTranscript } from "./CallTranscript";
 import { type KeptCall, KeptCallBox } from "./RecordCall";
+import type { SortedCall } from "./sortedCall";
 
 // A browser that can share a call's sound: each recorder is one part of the
 // call, handed over (as a recording) when it stops.

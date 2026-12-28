@@ -3,7 +3,8 @@
 // section it answers (RFL, LF, current salary...), in the speaker's words;
 // the numbers never reach the AI (the server hides them and puts them back).
 // Sorted text is added to those boxes and leaves this one; what could not be
-// sorted stays here and is saved with the notes.
+// sorted stays here and is saved with the notes. While the AI still writes,
+// what it has written so far shows in the boxes already (onComing, 1.291.0).
 //
 // A call can be recorded too, both sides (onCall): its words come in a few
 // seconds behind the call; on End the whole call is handed back to be kept as
@@ -23,15 +24,14 @@
 // keep it. What stops that is brought into view, wherever Save was pressed.
 import { useEffect, useId, useRef, useState } from "react";
 
-import { api, type Schemas, unwrap } from "../../api/client";
 import { CheckIcon, SparkIcon } from "../ActionIcons";
 import { bringIntoView } from "../CallSaveTop";
-import { askUntil, START_MS, throughTrouble } from "./askAgain";
 import { PART_LIMITS, partsOf } from "./callParts";
 import { partsLost } from "./callRecordingParts";
 import { addSpoken, keptAfter, LEFT_OUT, leavesOut, recordingsOf, waitsAfter, without } from "./callWords";
 import { DictationTextarea } from "./Dictate";
 import { type CallWaits, clock, type KeptCall, minutesOf, RecordCallButton, RecordingBar, useElapsed } from "./RecordCall";
+import { type CallSection, type NotesKind, type SortedCall, sortedCall } from "./sortedCall";
 import { canRecordCall, useCallRecording } from "./useCallRecording";
 import { useHoldPage, usePageHidden } from "../keptPages";
 
@@ -60,43 +60,14 @@ export const NOTHING_HEARD = "Nothing was heard on the call: check that its soun
 /** The same of a recording after another. */
 export const NOTHING_MORE = "Nothing was heard in this recording: check that its sound was shared, and the microphone. What was recorded before it is still here.";
 
-export type CallSection = Schemas["DictationSection"];
-export type SortedCall = { sections: Schemas["DictationSortedText"][]; other: string; rough?: boolean };
 /** Sorted without the AI (1.195.0): it is off, has used its limit or gave nothing to use. */
 export const ROUGH = "Roughly sorted without the AI (it is off, has used its limit or gave no answer that could be used): each sentence, as said, is in the box nearest in meaning. Check each box.";
-type Kind = Schemas["DictationNotesKind"];
 
-const ASK_EVERY_MS = 1000;
-const GIVE_UP_MS: Record<Kind, number> = { notes: 2 * 60 * 1000, call: 6 * 60 * 1000, note: 6 * 60 * 1000 }; // a long call takes the AI minutes
-
-/**
- * Adds text to a box's text, on a new line when it has some. What was typed
- * is left exactly as it is (a space just typed is kept), so a person typing
- * in the box while a sort lands goes on where they were.
- */
-export function addTo(current: string | undefined, text: string): string {
-  const now = current ?? "";
-  if (!now.trim()) return text;
-  return now.endsWith("\n") ? now + text : `${now}\n${text}`;
-}
-
-async function sortedCall(text: string, sections: CallSection[], kind: Kind, gone: () => boolean): Promise<SortedCall | null> {
-  const started = await throughTrouble(async () => unwrap(await api.POST("/v1/dictations/sorts", { body: { text, sections, kind } })), gone, START_MS);
-  const ask = async () => unwrap(await api.GET("/v1/dictations/sorts/{sortId}", { params: { path: { sortId: started.id } } }));
-  const sorted = await askUntil(ask, (s) => {
-    if (s.status === "failed") throw new Error(s.error ?? "The notes could not be sorted: they stay as spoken.");
-    return s.status === "done" ? { sections: s.sections, other: s.other ?? "", rough: s.rough === true } : undefined;
-  }, { every: ASK_EVERY_MS, giveUpMs: GIVE_UP_MS[kind], gone });
-  if (sorted === "gone") return null;
-  if (sorted !== "late") return sorted.got;
-  throw new Error(kind === "call"
-    ? "The AI is not answering: the full call is below; sort it again, or fill the boxes from it."
-    : "The AI is not answering: the notes stay here, and are saved with the other notes.");
-}
-
-export function CallTranscript({ value, onValue, sections, dictate, onSorted, call, onCall, canKeep = false, onBusy, endNow = false, onEndedNow, saving = false, waits = null, onWaits }: {
+export function CallTranscript({ value, onValue, sections, dictate, onSorted, onComing, call, onCall, canKeep = false, onBusy, endNow = false, onEndedNow, saving = false, waits = null, onWaits }: {
   value: string; onValue: (v: string) => void; sections: CallSection[]; dictate: boolean;
   onSorted: (s: SortedCall) => void;
+  /** What the AI has written of a sort so far, while it writes the rest: to show in the boxes, never to put into them (null: nothing is coming). */
+  onComing?: (s: SortedCall | null) => void;
   /** The recorded call, once ended (kept whole, beside the boxes); null before. */
   call?: KeptCall | null;
   /** Calls can be recorded here: the call, once ended. */
@@ -152,14 +123,14 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
    * Sorts text into the boxes, a part at a time when it is long (the server
    * sorts only so much at once); whether all of it was, and what was not.
    */
-  const sort = (text: string, kind: Kind = "notes"): Promise<{ ok: boolean; left: string; rough?: boolean }> => {
+  const sort = (text: string, kind: NotesKind = "notes"): Promise<{ ok: boolean; left: string; rough?: boolean }> => {
     const all = text.trim();
     if (!all || sortingNow.current) return Promise.resolve({ ok: false, left: all });
     const going = sortAll(all, kind);
     sortGoing.current = going;
     return going;
   };
-  const sortAll = async (all: string, kind: Kind): Promise<{ ok: boolean; left: string; rough?: boolean }> => {
+  const sortAll = async (all: string, kind: NotesKind): Promise<{ ok: boolean; left: string; rough?: boolean }> => {
     let roughly = false;
     sortingNow.current = true;
     setSorting(true);
@@ -170,8 +141,9 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
     try {
       for (const part of parts) {
         setPart(parts.length > 1 ? `part ${String(done + 1)} of ${String(parts.length)}` : null);
-        const got = await sortedCall(part, sections, kind, () => gone.current);
+        const got = await sortedCall(part, sections, kind, () => gone.current, onComing);
         if (!got || gone.current) break;
+        onComing?.(null); // now in the boxes themselves
         onSorted(got);
         if (got.rough) { roughly = true; setRough(true); }
         // Sorted: it now reads in its sections. Only what was sent leaves the
@@ -190,7 +162,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
       }
     } finally {
       sortingNow.current = false;
-      if (!gone.current) { setSorting(false); setPart(null); }
+      if (!gone.current) { setSorting(false); setPart(null); onComing?.(null); }
     }
     return { ok: done === parts.length, left: parts.slice(done).join("\n"), rough: roughly };
   };

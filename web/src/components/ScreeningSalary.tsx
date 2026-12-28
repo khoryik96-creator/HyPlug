@@ -9,6 +9,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
+import { CallBox } from "./CallBox";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
@@ -28,7 +29,7 @@ export const AUTO_CALCULATE_MS = 600;
 /** What is said under a part of the salary left empty. */
 export interface SalaryLeft { current?: string; expected?: string; salaryNotes?: string }
 
-export function ScreeningSalary({ form, patch, set, errors, was, left }: {
+export function ScreeningSalary({ form, patch, set, errors, was, left, coming }: {
   form: SalaryFormState;
   patch: (value: Partial<SalaryFormState>) => void;
   set: <K extends keyof SalaryFormState>(key: K, value: SalaryFormState[K]) => void;
@@ -36,6 +37,8 @@ export function ScreeningSalary({ form, patch, set, errors, was, left }: {
   /** An update call's: the salary the profile has, so that only what is typed on the call is worked out. */
   was?: SalaryFormState;
   left?: SalaryLeft;
+  /** What the AI has written for Salary notes so far, while it sorts the call (the talk about pay lands there, 1.212.2). */
+  coming?: string | undefined;
 }) {
   const [checkErrors, setCheckErrors] = useState<Record<string, string>>({});
   const [unusedWording, setUnusedWording] = useState<string[]>([]);
@@ -217,7 +220,7 @@ export function ScreeningSalary({ form, patch, set, errors, was, left }: {
             <input maxLength={2000} value={expected} onChange={(e) => { edit({ expectedDescription: e.target.value }); }} />
           </Field>
           <Field label="Salary notes" error={errors.salaryNotes} hint={left?.salaryNotes}>
-            <textarea rows={notesRows(form.salaryNotes)} maxLength={10000} value={form.salaryNotes ?? ""} onChange={(e) => { set("salaryNotes", e.target.value); }} />
+            <CallBox rows={2} maxLength={10000} value={form.salaryNotes ?? ""} coming={coming} onValue={(v) => { set("salaryNotes", v); }} />
           </Field>
         </div>
         <aside className={waiting ? "salary-receipt working" : "salary-receipt"} aria-label="Salary figures" aria-busy={waiting}>
@@ -252,11 +255,4 @@ function ask(current: string, expected: string, currentCurrency: string, expecte
     ...(CODE.test(currentCurrency) ? { currentCurrency } : {}),
     ...(CODE.test(expectedCurrency) ? { expectedCurrency } : {}),
   };
-}
-
-/** Salary notes grow with their lines (the sorted call's salary talk lands
- * there, 1.212.2): two rows at least, eight at most, a long line as the rows it wraps to. */
-function notesRows(notes: string | undefined): number {
-  const lines = (notes ?? "").split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 45)), 0);
-  return Math.min(8, Math.max(2, lines));
 }

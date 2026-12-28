@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../api/client";
 import { ok, renderWithClient } from "../../test-utils";
-import { addTo, CallTranscript, ROUGH, type SortedCall } from "./CallTranscript";
+import { CallTranscript, ROUGH } from "./CallTranscript";
+import { addTo, type SortedCall } from "./sortedCall";
 
 afterEach(() => {
   cleanup();

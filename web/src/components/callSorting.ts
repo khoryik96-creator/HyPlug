@@ -4,7 +4,7 @@
 // talk), never among the notes, and what was said of the notice period to the
 // other notes as "NP: …". The salary's figures and the notice buttons are
 // left for the recruiter to fill in.
-import { addTo } from "./dictation/CallTranscript";
+import { addTo, type SortedCall } from "./dictation/sortedCall";
 import type { Option } from "./useFieldSettings";
 
 const CS = "current_salary";
@@ -19,6 +19,16 @@ export function sortedInto(items: Option[], salaryShown: boolean): Option[] {
       { key: ES, label: "ES (expected salary, and any other talk about pay: offers, negotiating, benefits)" }] : []),
     { key: NP, label: "NP (notice period)" },
   ].filter((s, i, all) => all.findIndex((t) => t.key === s.key) === i);
+}
+
+/** A sorted call's texts by the key of their section. */
+export const bySection = (got: SortedCall | null) => new Map(got?.sections.map((s) => [s.key, s.text]));
+
+/** The answers with a sorted call's texts under what they had. */
+export function withSorted(answers: Record<string, string>, items: Option[], byKey: Map<string, string>): Record<string, string> {
+  const next = { ...answers };
+  for (const i of items) { const t = byKey.get(i.key); if (t) next[i.key] = addTo(next[i.key], t); }
+  return next;
 }
 
 /** The salary notes with a sorted call's talk about pay under what they had. */

@@ -11,16 +11,17 @@ import { candidateKey } from "../api/keys";
 import { formatDay } from "../labels";
 import { type Availability, WORK_STATUS_CHOICES } from "./candidateLook";
 import { ChoiceButtons } from "./ChoiceButtons";
-import { addTo, CallTranscript, type SortedCall } from "./dictation/CallTranscript";
+import { CallTranscript } from "./dictation/CallTranscript";
 import { LEFT_OUT, leavesOut, NOTHING_YET } from "./dictation/callWords";
 import { type CallWaits, type KeptCall, KeptCallBox } from "./dictation/RecordCall";
+import type { SortedCall } from "./dictation/sortedCall";
+import { CallBox } from "./CallBox";
 import { CallItems, type CallAnswers, callNote, useCallItems } from "./CallItems";
 import { CallSaveTop, SaveWaits, useSaveErrorInView } from "./CallSaveTop";
-import { sortedInto, withOtherTalk } from "./callSorting";
+import { bySection, sortedInto, withOtherTalk, withPayTalk, withSorted } from "./callSorting";
 import { useCallOutcome } from "./CallOutcome";
 import { type CandidateFormState, toUpdateBody } from "./candidateFormState";
 import { Field } from "./Field";
-import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { fieldErrors, FormInvalid, sameBody } from "./forms";
 import { ScreeningSalary } from "./ScreeningSalary";
 import { SALARY_PATHS, salaryProblems, type SalaryFormState, toCompensationBody } from "./salaryFormState";
@@ -88,6 +89,8 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
   const [spoken, setSpoken] = useState(start?.spoken ?? ""); // the call as spoken, until sorted into the boxes
   const [call, setCall] = useState<KeptCall | null>(start?.call ?? null); // a recorded call, once ended
   const waits = useRef<CallWaits | null>(start?.waits ?? null); // its words in the call notes, to sort before saving
+  const [coming, setComing] = useState<SortedCall | null>(null); // what the AI has written of a sort so far: only shown, in the boxes
+  const soon = bySection(coming);
   const items = useCallItems("screening_call");
   const { loaded } = useFieldSettings(); // the company's sections, not the built-in ones shown until they load
   const [sensitive, setSensitive] = useState(start?.sensitive ?? false);
@@ -152,12 +155,8 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
   });
   const errors = fieldErrors(save.error);
   const sorted = (got: SortedCall) => {
-    const byKey = new Map(got.sections.map((s) => [s.key, s.text]));
-    setAnswers((a) => {
-      const next = { ...a };
-      for (const i of items) { const t = byKey.get(i.key); if (t) next[i.key] = addTo(next[i.key], t); }
-      return next;
-    });
+    const byKey = bySection(got);
+    setAnswers((a) => withSorted(a, items, byKey));
     set.addPayTalk(byKey);
     setNotes((n) => withOtherTalk(n, byKey, got.other));
   };
@@ -170,13 +169,13 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       {restored && !empty && <p className="full muted small" role="status">{RESTORED}</p>}
       {canNote && (
         <div className="full">
-          {dictate && <CallTranscript value={spoken} onValue={setSpoken} sections={sortedInto(items, salaryShown)} dictate onSorted={sorted}
+          {dictate && <CallTranscript value={spoken} onValue={setSpoken} sections={sortedInto(items, salaryShown)} dictate onSorted={sorted} onComing={setComing}
             call={call} onCall={setCall} canKeep={canKeep} onBusy={setBusy}
             waits={start?.waits} onWaits={(w) => { waits.current = w; }}
             endNow={save.ending} onEndedNow={save.ended} saving={save.step !== null} />}
-          <CallItems list="screening_call" answers={answers} onChange={setAnswers} />
+          <CallItems list="screening_call" answers={answers} onChange={setAnswers} coming={soon} />
           <Field label="Other notes" error={errors.body ?? errors.notes}>
-            <KeepCaretTextarea rows={4} value={notes} onValue={setNotes} />
+            <CallBox rows={4} value={notes} coming={withOtherTalk("", soon, coming?.other ?? "")} onValue={setNotes} />
           </Field>
           {permissions.includes("notes.sensitive:read") && (
             <label className="row"><input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive note (only roles that see sensitive notes)</label>
@@ -189,7 +188,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
         errors={{ status: errors["workAuthorization.status"], basis: errors["workAuthorization.basis"] }} />
       <ChoiceButtons label="Work status" choices={WORK_STATUS_CHOICES} value={status ?? ""} disabled={!canStatus} error={errors.availability}
         onChange={(k) => { set.setStatus((k || null) as Availability | null); }} />
-      {salaryShown && <ScreeningSalary key={base.salaryVersion} form={salary} set={set.set} patch={set.patch} errors={errors} />}
+      {salaryShown && <ScreeningSalary key={base.salaryVersion} form={salary} set={set.set} patch={set.patch} errors={errors} coming={withPayTalk("", soon)} />}
       {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
       <div className="row full">
         <button type="submit" title={save.tip ?? undefined} disabled={save.off || nothing}>{save.doing ?? "Save the call"}</button>

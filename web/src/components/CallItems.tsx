@@ -2,8 +2,8 @@
 // Business development call or Update call), a box
 // per item, and the note they make: each label before its answer
 // ("RFL: better prospects"), then any other notes.
+import { CallBox } from "./CallBox";
 import { Field } from "./Field";
-import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { type Option, useFieldSettings } from "./useFieldSettings";
 
 export type CallList = "screening_call" | "reference_check" | "contact_bd_call" | "contact_update_call" | "candidate_update_call"
@@ -24,9 +24,12 @@ export function useCallItems(list: CallList) {
   return useFieldSettings().options(list);
 }
 
-/** `items`: the sections to show instead of the list's now (an edit keeps those it opened with). */
-export function CallItems({ list, items: kept, answers, onChange }: {
-  list: CallList; items?: Option[]; answers: CallAnswers; onChange: (a: CallAnswers) => void;
+/**
+ * `items`: the sections to show instead of the list's now (an edit keeps those it opened with).
+ * `coming`: what the AI has written for each so far, while it sorts the call.
+ */
+export function CallItems({ list, items: kept, answers, onChange, coming }: {
+  list: CallList; items?: Option[]; answers: CallAnswers; onChange: (a: CallAnswers) => void; coming?: Map<string, string>;
 }) {
   const now = useCallItems(list);
   const items = kept ?? now;
@@ -34,7 +37,7 @@ export function CallItems({ list, items: kept, answers, onChange }: {
     <div className="call-items full">
       {items.map((i) => (
         <Field key={i.key} label={i.label}>
-          <KeepCaretTextarea rows={2} value={answers[i.key] ?? ""} onValue={(v) => { onChange({ ...answers, [i.key]: v }); }} />
+          <CallBox rows={2} value={answers[i.key] ?? ""} coming={coming?.get(i.key)} onValue={(v) => { onChange({ ...answers, [i.key]: v }); }} />
         </Field>
       ))}
     </div>
