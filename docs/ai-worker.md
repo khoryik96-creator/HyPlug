@@ -933,11 +933,14 @@ process of its own with one thread. On a laptop nothing changes
   once every child asks for work, and says who reads: `parakeet`, `off`
   (turned off, or a lighter Whisper model without it) or `whisper` (it read the known
   clip wrong here). With the last two the children hand every recording on.
-  A check that does not finish, or models that read right but cannot be loaded
-  (no memory just then), end the program: Docker starts it again, and it tries again.
+  A check that does not finish, or a model that read right but cannot be loaded
+  (no memory just then), ends the program: Docker starts it again, and it tries
+  again. The small one alone is asked for again three times (2, 5 and 10 seconds
+  apart), then done without until the next start.
 - **The AI worker beside it** (`HP_AI_SPEECH=apart`) does not load the fast
-  reader and keeps Whisper's slots only. They also read what nobody has
-  taken for 45 seconds (`job_claim_waiting`), should the program be away. While
+  reader and keeps Whisper's slots only. Once Whisper is ready they also read
+  what nobody has taken for 45 seconds (`job_claim_waiting`), should the program
+  be away: not one a child had and gave back, which may be what ended it. While
   Whisper's own check goes on (minutes, after some updates) words already heard
   stand as they are, and Malay or Chinese is put back (`NotYetError`) until it
   is ready, no attempt counted.

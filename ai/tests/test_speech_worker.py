@@ -310,6 +310,7 @@ class Fast:
         self.checks = 0
         self.found = found
         self.memory = True  # to load it into
+        self.small_one_fails = 0  # so many times, before there is memory for it too
         monkeypatch.setattr(parakeet, "installed", lambda _folder: True)
         monkeypatch.setattr(parakeet, "check_alone", self.check)
         real = parakeet.alone
@@ -320,9 +321,15 @@ class Fast:
                 raise MemoryError
             return nothing
 
+        def load_malaysian(folder: Path, threads: int) -> Any:
+            if self.small_one_fails:
+                self.small_one_fails -= 1
+                raise MemoryError
+            return load(folder, threads)
+
         stands: dict[str, Any] = {
             "load": load,
-            "load_malaysian": lambda _f, _t: nothing,
+            "load_malaysian": load_malaysian,
             "find": lambda: nothing,
         }
         monkeypatch.setattr(parakeet, "alone", lambda folder, **kw: real(folder, **{**stands, **kw}))
@@ -363,6 +370,34 @@ def test_who_reads_is_settled_before_anything_is_read(
     with pytest.raises(SystemExit) as ended:
         call_reader.loaded(config(models, **state))
     assert ended.value.code == 1, "the check did not finish: started again, not left without the small one"
+
+
+def test_the_small_model_is_asked_for_again_and_english_never_waits_for_good(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Without it a piece with some Malay in it is Whisper's to read (minutes
+    behind), until the program is next started."""
+    waited: list[float] = []
+    monkeypatch.setattr(time, "sleep", waited.append)
+    here = Fast(monkeypatch, {ENGLISH: True, MALAYSIAN: True})
+    models = tmp_path / "models"
+    models.mkdir()
+    settings = config(models, HP_AI_STATE_DIR=str(tmp_path / "state"))
+
+    def start(small_one_fails: int) -> tuple[bool, str, list[float]]:
+        waited.clear()
+        here.small_one_fails = small_one_fails
+        fast, says = call_reader.loaded(settings)
+        assert isinstance(fast, parakeet.Parakeet)
+        return fast.whole, says, list(waited)
+
+    assert start(0) == (True, "parakeet", [])
+    assert start(2) == (True, "parakeet", [2.0, 5.0]), "there at the third time"
+    assert start(99) == (False, "parakeet", [2.0, 5.0, 10.0]), "English is read without it"
+    assert here.checks == 1, "and none of it is checked again"
+    here.found = {ENGLISH: True, MALAYSIAN: False}
+    (models / "model.onnx").write_bytes(b"another")
+    assert start(99) == (True, "parakeet", []), "one that reads wrong here is not missed"
 
 
 def test_a_setting_it_cannot_use_is_said_and_ends_it(

@@ -115,11 +115,24 @@ trap 'exit 1' INT TERM
 # app). A new one that does not get ready, or that reads wrong on this server
 # where the old one reads right, is taken away again and the update ends here:
 # nothing was restarted. It meets the database as it was before this version's
-# migrations.
+# migrations, and with the passwords it had: a new HP_DB_AI_PASSWORD reaches the
+# database with "up", so then "up" replaces the reader too.
 speech_state() { # "running healthy": it reads
   docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$1" 2>/dev/null || true
 }
 who_reads() { docker exec "$1" cat /tmp/speech-ready 2>/dev/null || true; } # parakeet; whisper: read wrong here, so off
+it_reads() { # waits for it, five minutes at most
+  waited=0
+  while [ "$waited" -lt 300 ] && [ "$(speech_state "$1")" != "running healthy" ]; do
+    sleep 2
+    waited=$((waited + 2))
+  done
+  [ "$(speech_state "$1")" = "running healthy" ]
+}
+# How it signs in to the database (its password is in there: never print this).
+signs_in_with() {
+  docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" 2>/dev/null | sed -n 's/^HP_AI_DATABASE_URL=//p' || true
+}
 # Other settings make a new container too: Compose keeps their fingerprint on it.
 settings_changed() {
   was=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.config-hash"}}' "$1" 2>/dev/null) || return 1
@@ -148,17 +161,22 @@ replaced=no
 if [ -n "$speech" ] && { image_changed "$speech" || settings_changed "$speech"; }; then replaced=yes; fi
 if [ "$replaced" = yes ] && [ "${memory_free:-0}" -lt 3145728 ]; then
   say "Too little memory is free for two readers of recorded calls at once: calls wait while it is replaced."
-elif [ "$replaced" = yes ]; then
+  replaced=no
+fi
+if [ "$replaced" = yes ]; then
   say "Starting the new reader of recorded calls beside the one that reads (HyPlug keeps running)..."
   compose up -d --no-deps --no-recreate --scale speech=2 speech || true
   beside=$(compose ps -a -q speech 2>/dev/null | grep -vxF "$speech" | head -n 1 || true)
-  waited=0
-  while [ -n "$beside" ] && [ "$waited" -lt 300 ] && [ "$(speech_state "$beside")" != "running healthy" ]; do
-    sleep 2
-    waited=$((waited + 2))
-  done
+  if [ -n "$beside" ] && [ "$(signs_in_with "$beside")" != "$(signs_in_with "$speech")" ]; then
+    docker rm -f "$beside" >/dev/null 2>&1 || true
+    beside=""
+    replaced=no
+    say "The database gets its new password as HyPlug restarts: calls wait while their reader is replaced."
+  fi
+fi
+if [ "$replaced" = yes ]; then
   wrong=""
-  if [ -z "$beside" ] || [ "$(speech_state "$beside")" != "running healthy" ]; then
+  if [ -z "$beside" ] || ! it_reads "$beside"; then
     wrong="did not get ready"
   elif [ "$(who_reads "$beside")" = whisper ] && [ "$(who_reads "$speech")" = parakeet ]; then
     wrong="reads wrong on this server"
@@ -208,6 +226,13 @@ i=0
 while [ "$i" -lt 60 ]; do
   if curl -sf -o /dev/null "https://$domain/health/ready"; then
     echo "HyPlug is running at https://$domain"
+    # One that "up" started (the first, or with too little memory for two) has
+    # not been seen reading yet, and nothing else would say that it never does.
+    reader=$(compose ps -a -q speech 2>/dev/null | head -n 1 || true)
+    if [ -n "$reader" ] && ! it_reads "$reader"; then
+      echo "The reader of recorded calls did not get ready: HyPlug runs, but calls are read slowly, by the AI worker. See 'docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml logs speech'." >&2
+      exit 1
+    fi
     exit 0
   fi
   i=$((i + 1))

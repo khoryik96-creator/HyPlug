@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.290.1
+
+- **Recorded calls, made sturdier.** If the reader of calls ever stops for a moment, the words waiting for it no longer get stuck: they come as soon as it is back. One damaged recording can no longer slow down CVs, Bola or other people's calls.
+- For whoever looks after the server: an update now goes through after the database's password was changed, and it says so when the reader of calls did not start. Settings › System no longer calls that reader stopped when an update has only tried out a new one.
+
 ## 1.290.0
 
 - **Many people can record calls at the same moment.** English calls now have a reader of their own that reads several at a time: your words come a few seconds after they are spoken, also with 20 or more people on the phone, and the last ones a few seconds after End.

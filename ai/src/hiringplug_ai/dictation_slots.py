@@ -139,7 +139,7 @@ def dictation_slots(
     read fast. With recordings read in a program of its own (HP_AI_SPEECH)
     all are Whisper's: they take what that one hands on, from the start (words
     it heard stand while Whisper's check goes on: dictation_whisper.py), and a
-    recording it has left for LEFT_SECONDS, where there is a Whisper to read it."""
+    recording it has left for LEFT_SECONDS, once Whisper can read it (run_slot)."""
     left: tuple[JobKind, ...] = ()
     kinds: list[tuple[str, tuple[JobKind, ...], threading.Event | None]]
     if config.speech_apart:

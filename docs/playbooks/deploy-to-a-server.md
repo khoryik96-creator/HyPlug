@@ -209,7 +209,9 @@ sh deploy/update-server.sh
 ```
 
 The first build takes 5–10 minutes. It ends with "HyPlug is running at
-https://app.youragency.com". If a setting is missing or still a practice one,
+https://app.youragency.com". Should it then say that the reader of recorded
+calls did not get ready, HyPlug works but reads calls slowly: the log it names
+says why (too little memory, usually). If a setting is missing or still a practice one,
 the app says which: read it with
 `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml logs api`.
 

@@ -90,7 +90,7 @@ def _read_fast(
             )
             return [_to_whisper(job)]
     took = time.monotonic() - started
-    if heard.sure or not _whisper_reads(deps):
+    if heard.sure or not whisper_reads(deps):
         return read_answer(job.dictationId, DictationReader.parakeet, heard.text, seconds, read_seconds=took)
     log.info(
         "recording to be read again by Whisper",
@@ -99,7 +99,7 @@ def _read_fast(
     return [_to_whisper(_again(job, heard, seconds, took, now()))]
 
 
-def _whisper_reads(deps: Deps) -> bool:
+def whisper_reads(deps: Deps) -> bool:
     """Whether Whisper is there, checked and reading right on this processor
     (in another program: that one sees to it, dictation_whisper.py)."""
     if deps.whisper_elsewhere:

@@ -12,7 +12,7 @@ import (
 const (
 	Running    = "running"
 	Stopped    = "stopped"     // it reported before, but not lately
-	Replaced   = "replaced"    // stopped, and another of its kind started just after (a restart): not a problem
+	Replaced   = "replaced"    // stopped, and another of its kind started just after (a restart) or, for the reader of recorded calls, runs: not a problem
 	OldVersion = "old_version" // running, on another version than the API's
 	NeverSeen  = "never_seen"  // never reported (not set up on this server, or before 1.52.0)
 )
@@ -75,6 +75,12 @@ func (c Checks) Processes(ctx context.Context) ([]ProcessState, error) {
 func stateOf(p heartbeat.Process, kind []heartbeat.Process, now time.Time, version string) string {
 	if now.Sub(p.SeenAt) > heartbeat.Stale {
 		for _, q := range kind {
+			// There is one reader of recorded calls (two while an update starts
+			// the new one first): one that is gone, also a new one that the
+			// update took away again, is no problem while another reads.
+			if p.Name == heartbeat.Speech && now.Sub(q.SeenAt) <= heartbeat.Stale {
+				return Replaced
+			}
 			if q.Instance != p.Instance && q.StartedAt.After(p.StartedAt) && q.StartedAt.After(p.SeenAt.Add(-ReplacedWithin)) &&
 				!q.StartedAt.After(p.SeenAt.Add(ReplacedWithin)) {
 				return Replaced
