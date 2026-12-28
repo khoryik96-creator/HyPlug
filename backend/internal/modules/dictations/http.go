@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
@@ -19,10 +20,7 @@ type HTTP struct{ svc *Service }
 
 // CreateDictation handles POST /v1/dictations.
 func (h *HTTP) CreateDictation(ctx context.Context, r api.CreateDictationRequestObject) (api.CreateDictationResponseObject, error) {
-	var data []byte
-	var language string
-	wait := DefaultWait
-	keep := false
+	sent := Recording{Wait: DefaultWait}
 	var bad apperr.FieldErrors
 	for {
 		part, err := r.Body.NextPart()
@@ -34,11 +32,11 @@ func (h *HTTP) CreateDictation(ctx context.Context, r api.CreateDictationRequest
 		}
 		switch part.FormName() {
 		case "file":
-			data, err = io.ReadAll(io.LimitReader(part, MaxBytes+1))
+			sent.Data, err = io.ReadAll(io.LimitReader(part, MaxBytes+1))
 			if err != nil {
 				return nil, readError(err)
 			}
-			if len(data) > MaxBytes {
+			if len(sent.Data) > MaxBytes {
 				return nil, apperr.New(api.ErrorCodePAYLOADTOOLARGE, fmt.Sprintf("A recording can be at most %d MB: stop and start again for the next part.", MaxBytes>>20))
 			}
 		case "language":
@@ -46,7 +44,7 @@ func (h *HTTP) CreateDictation(ctx context.Context, r api.CreateDictationRequest
 			if err != nil {
 				return nil, readError(err)
 			}
-			language = string(b)
+			sent.Language = string(b)
 		case "waitSeconds":
 			b, err := io.ReadAll(io.LimitReader(part, 16))
 			if err != nil {
@@ -57,7 +55,13 @@ func (h *HTTP) CreateDictation(ctx context.Context, r api.CreateDictationRequest
 				bad.Add("waitSeconds", fmt.Sprintf("must be a whole number of seconds from %d to %d", MinWaitSeconds, MaxWaitSeconds))
 				continue
 			}
-			wait = time.Duration(n) * time.Second
+			sent.Wait = time.Duration(n) * time.Second
+		case "names":
+			b, err := io.ReadAll(io.LimitReader(part, MaxNameLetters*utf8.UTFMax+1))
+			if err != nil {
+				return nil, readError(err)
+			}
+			sent.Names = append(sent.Names, string(b))
 		case "keep":
 			b, err := io.ReadAll(io.LimitReader(part, 8))
 			if err != nil {
@@ -68,18 +72,18 @@ func (h *HTTP) CreateDictation(ctx context.Context, r api.CreateDictationRequest
 				bad.Add("keep", "must be true or false")
 				continue
 			}
-			keep = v
+			sent.Keep = v
 		default:
-			bad.Add(part.FormName(), "unexpected field; send the file and, if not English, the language (and waitSeconds, how long you wait for the words; keep, for a part of a recorded call)")
+			bad.Add(part.FormName(), "unexpected field; send the file and, if not English, the language (and waitSeconds, how long you wait for the words; keep, for a part of a recorded call; names that may be said in it)")
 		}
 	}
-	if len(data) == 0 {
+	if len(sent.Data) == 0 {
 		bad.Add("file", "is required and must not be empty")
 	}
 	if err := bad.Err(); err != nil {
 		return nil, err
 	}
-	d, err := h.svc.Create(ctx, authz.MustFromContext(ctx), data, language, wait, keep)
+	d, err := h.svc.Create(ctx, authz.MustFromContext(ctx), sent)
 	if err != nil {
 		return nil, err
 	}
@@ -98,6 +102,10 @@ func (h *HTTP) GetDictation(ctx context.Context, r api.GetDictationRequestObject
 // RetryDictation handles POST /v1/dictations/{dictationId}/retry.
 func (h *HTTP) RetryDictation(ctx context.Context, r api.RetryDictationRequestObject) (api.RetryDictationResponseObject, error) {
 	wait := DefaultWait
+	var names []string
+	if r.Body != nil && r.Body.Names != nil {
+		names = *r.Body.Names
+	}
 	if r.Body != nil && r.Body.WaitSeconds != nil {
 		n := *r.Body.WaitSeconds
 		if n < MinWaitSeconds || n > MaxWaitSeconds {
@@ -106,7 +114,7 @@ func (h *HTTP) RetryDictation(ctx context.Context, r api.RetryDictationRequestOb
 		}
 		wait = time.Duration(n) * time.Second
 	}
-	d, err := h.svc.Retry(ctx, authz.MustFromContext(ctx), r.DictationId, wait)
+	d, err := h.svc.Retry(ctx, authz.MustFromContext(ctx), r.DictationId, wait, names)
 	if err != nil {
 		return nil, err
 	}

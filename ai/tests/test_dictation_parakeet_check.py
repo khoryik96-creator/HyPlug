@@ -172,6 +172,10 @@ def test_the_reader_by_itself_is_checked_and_loaded_as_it_reads(
     loaded: list[tuple[str, Any]] = []
 
     class Loaded:
+        @property
+        def asr(self) -> Any:
+            return self
+
         def with_timestamps(self) -> Any:
             return self
 
@@ -183,6 +187,7 @@ def test_the_reader_by_itself_is_checked_and_loaded_as_it_reads(
         return Loaded()
 
     monkeypatch.setattr("onnx_asr.load_model", load_model)
+    monkeypatch.setattr(parakeet, "English", lambda model: lambda audio: model.recognize(audio, 16_000))
     malaysian = fetch_parakeet.malaysian_folder(tmp_path)
     small = malaysian / "model"
     small.mkdir(parents=True)

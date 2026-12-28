@@ -29,6 +29,11 @@ class Said:
     logprobs: list[float] | None = None
     tokens: list[str] | None = None
     timestamps: list[float] | None = None
+    # How much likelier each name is than what was written where it is looked for.
+    names: dict[str, float] = dataclasses.field(default_factory=dict)
+
+    def likelier(self, _where: range, words: str) -> float:
+        return self.names.get(words, -99.0)
 
 
 class Model:

@@ -27,6 +27,7 @@ import socket
 import sys
 import threading
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -152,10 +153,10 @@ class Watched:
     def usable(self) -> bool:
         return self._reader.usable
 
-    def read(self, audio: Any, began: Any = lambda: None) -> Heard:
+    def read(self, audio: Any, began: Any = lambda: None, names: Sequence[str] = ()) -> Heard:
         self._line.reads(len(audio) / SAMPLE_RATE)
         try:
-            return self._reader.read(audio, began)
+            return self._reader.read(audio, began, names)
         finally:
             self._line.rests()
 
@@ -170,7 +171,7 @@ class OnlyOpens:
     def __init__(self, why: str) -> None:
         self._why = why
 
-    def read(self, audio: Any, began: Any = lambda: None) -> Heard:
+    def read(self, audio: Any, began: Any = lambda: None, names: Sequence[str] = ()) -> Heard:
         raise LeftToWhisper(self._why)
 
 

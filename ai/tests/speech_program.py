@@ -10,7 +10,7 @@ import os
 import signal
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +39,7 @@ class StandIn:
         # by the library that runs them, whatever that does as it is loaded.
         self._finds = SpeechFinder()
 
-    def read(self, audio: Any, began: Callable[[], None] = lambda: None) -> Heard:
+    def read(self, audio: Any, began: Callable[[], None] = lambda: None, names: Sequence[str] = ()) -> Heard:
         began()
         seconds = round(len(audio) / sound.SAMPLE_RATE)
         if seconds == CRASHES:

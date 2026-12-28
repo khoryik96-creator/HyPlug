@@ -9,6 +9,7 @@ import dataclasses
 import functools
 import logging
 import threading
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -47,9 +48,11 @@ class Fast:
     def __init__(self, heard: Heard | Exception, usable: bool = True) -> None:
         self.heard, self.usable, self.asked = heard, usable, 0
         self.ready = threading.Event()
+        self.names: list[str] = []
 
-    def read(self, audio: np.ndarray, began: Any) -> Heard:
+    def read(self, audio: np.ndarray, began: Any, names: Sequence[str] = ()) -> Heard:
         self.asked += 1
+        self.names = list(names)
         assert len(audio) > 10 * SAMPLE_RATE, "the recording, decoded"
         began()
         if isinstance(self.heard, Exception):
@@ -108,7 +111,7 @@ def sent(language: str = "en", **more: Any) -> DictationTranscribeJob:
 
 
 def handed(**more: Any) -> DictationWhisperJob:
-    return DictationWhisperJob.model_validate({**sent().model_dump(), **more})
+    return DictationWhisperJob.model_validate({**sent().model_dump(exclude={"names"}), **more})
 
 
 def held(**more: Any) -> DictationWhisperJob:

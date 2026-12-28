@@ -22,9 +22,13 @@ const notRetryable = "This recording cannot be read again (it was read, failed f
 // Retry reads again one of the person's own dictations that failed for a
 // passing reason (its recording kept: not read in time while the speech
 // reader was busy or restarting). It is reading once more, with a fresh
-// link and wait, in the same transaction as its job.
-func (s *Service) Retry(ctx context.Context, p authz.Principal, id string, wait time.Duration) (api.Dictation, error) {
+// link and wait and the names sent again, in the same transaction as its job.
+func (s *Service) Retry(ctx context.Context, p authz.Principal, id string, wait time.Duration, sent []string) (api.Dictation, error) {
 	var out api.Dictation
+	names, wrong := Names(sent)
+	if wrong != "" {
+		return out, apperr.Validation(apperr.FieldErrors{{Field: "names", Message: wrong}})
+	}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		row, err := q.RetryDictation(ctx, id)
@@ -46,6 +50,7 @@ func (s *Service) Retry(ctx context.Context, p authz.Principal, id string, wait 
 		if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindDictationTranscribe, api.DictationTranscribeJob{
 			DictationId: row.ID, DownloadUrl: s.files.SignedURL(*row.StorageKey, recordingLinkTTL), ContentType: kind,
 			Language: api.DictationLanguage(row.Language), Hints: Hints, MaxSeconds: MaxSeconds, ReadBy: new(s.now().Add(wait).UTC()),
+			Names: jobNames(names),
 		}); err != nil {
 			return err
 		}

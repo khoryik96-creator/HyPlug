@@ -4,7 +4,8 @@ wrong on English as spoken in Asia, so the words of a call come back as it is
 spoken, several calls at once. It reads English only. The Malay and Chinese
 words said in between come from a small model that hears the same sound beside
 it (Scicom's Tiny Malaysian STT Transducer, under a twentieth of its size):
-mixed.py puts them in. A piece it made hardly anything of, and without that
+mixed.py puts them in. Names the page knows may be said come out as spelt
+there (names.py). A piece it made hardly anything of, and without that
 one (not there, or it broke) any it is unsure of, it says so, and Whisper
 reads that piece again (jobs/dictation_transcribe.py). Numbers written in
 words are made figures (figures.py).
@@ -53,8 +54,10 @@ from .fetch_parakeet import installed, malaysian_folder
 from .figures import figures
 from .folder import parakeet_folder
 from .malay_words import chinese
-from .mixed import with_malay_and_chinese
-from .mixed_words import Tokens
+from .mixed import Named, with_malay_and_chinese
+from .mixed_words import Tokens, text_of, words_of
+from .names import Names, with_names
+from .second_look import English
 from .speech import SpeechFinder, joined
 
 log = logging.getLogger(__name__)
@@ -92,6 +95,16 @@ READ_RIGHT, READ_WRONG = "read the known clip right", "read the known clip WRONG
 
 Model = Callable[[np.ndarray], Tokens]
 Load = Callable[[Path, int], Model]
+
+
+class Wrote(Tokens, Protocol):
+    """What the English one makes of a recording: it can be asked how likely
+    a name is where it wrote its own words (second_look.py)."""
+
+    def likelier(self, where: range, words: str) -> float: ...
+
+
+EnglishModel = Callable[[np.ndarray], Wrote]
 # Which of the two read right on this processor, given their folder and the
 # seconds that may take; one it did not come to its end with is left out.
 Checked = Callable[[Path, float], dict[str, bool]]
@@ -118,7 +131,9 @@ class FastReader(Protocol):
     @property
     def usable(self) -> bool: ...
 
-    def read(self, audio: np.ndarray, began: Callable[[], None] = ...) -> Heard: ...
+    def read(
+        self, audio: np.ndarray, began: Callable[[], None] = ..., names: Sequence[str] = ...
+    ) -> Heard: ...
 
 
 def threads_for(cpus: int) -> int:
@@ -126,7 +141,16 @@ def threads_for(cpus: int) -> int:
     return min(3, max(1, cpus - 1))
 
 
-def _load(folder: Path, threads: int, kind: str = "nemo-conformer-tdt", *, alone: bool = False) -> Model:
+def _load(folder: Path, threads: int, *, alone: bool = False) -> EnglishModel:
+    return English(_loaded(folder, threads, "nemo-conformer-tdt", alone=alone).asr)
+
+
+def _load_malaysian(folder: Path, threads: int, *, alone: bool = False) -> Model:
+    model = _loaded(malaysian_folder(folder), threads, "kaldi-rnnt", alone=alone)
+    return lambda audio: model.recognize(audio, sample_rate=SAMPLE_RATE)
+
+
+def _loaded(folder: Path, threads: int, kind: str, *, alone: bool) -> Any:
     import onnx_asr  # noqa: PLC0415 # loaded only where the reader is installed
     import onnxruntime  # type: ignore[import-untyped]  # noqa: PLC0415
 
@@ -138,18 +162,13 @@ def _load(folder: Path, threads: int, kind: str = "nemo-conformer-tdt", *, alone
         options.enable_cpu_mem_arena = options.enable_mem_pattern = False
         options.add_session_config_entry("session.disable_quant_qdq", "1")
     options.log_severity_level = 3
-    model = onnx_asr.load_model(
+    return onnx_asr.load_model(
         kind,
         str(folder),
         quantization="int8",
         sess_options=options,
         providers=["CPUExecutionProvider"],
     ).with_timestamps()
-    return lambda audio: model.recognize(audio, sample_rate=SAMPLE_RATE)
-
-
-def _load_malaysian(folder: Path, threads: int, *, alone: bool = False) -> Model:
-    return _load(malaysian_folder(folder), threads, "kaldi-rnnt", alone=alone)
 
 
 class Parakeet:
@@ -162,7 +181,7 @@ class Parakeet:
         threads: int | None = None,
         idle_seconds: float = 600.0,
         clock: Callable[[], float] = time.monotonic,
-        load: Load = _load,
+        load: Callable[[Path, int], EnglishModel] = _load,
         load_malaysian: Load | None = _load_malaysian,
         find: Callable[[], Callable[[np.ndarray], list[tuple[int, int]]]] = SpeechFinder,
         checked: Checked | None = None,
@@ -181,7 +200,7 @@ class Parakeet:
         self._known: dict[str, bool] = {}  # what the checks have shown of each: right or wrong
         self._settled = False  # nothing left to check
         self._lock = threading.Lock()  # one recording at a time; guards what follows
-        self._model: Model | None = None
+        self._model: EnglishModel | None = None
         self._malaysian: Model | None = None
         self._speech: Callable[[np.ndarray], list[tuple[int, int]]] | None = None
         self._used = 0.0
@@ -256,7 +275,7 @@ class Parakeet:
         while not self._settled and not stop.wait(next(after)):
             self.warm(CHECK_AGAIN_TIMEOUT_SECONDS)
 
-    def _get_model(self) -> Model:
+    def _get_model(self) -> EnglishModel:
         # Loaded by warm() or a dictation slot, never one of the slots that
         # run lower: their threads keep the priority of the thread that made them.
         if self._speech is None:
@@ -272,13 +291,16 @@ class Parakeet:
         self._used = self._clock()
         return self._model
 
-    def read(self, audio: np.ndarray, began: Callable[[], None] = lambda: None) -> Heard:
+    def read(
+        self, audio: np.ndarray, began: Callable[[], None] = lambda: None, names: Sequence[str] = ()
+    ) -> Heard:
         """What is said in the recording (nothing said: no words, surely).
-        began is called when its turn comes. An exception: it broke."""
+        began is called when its turn comes; names may be said in it. An
+        exception: it broke."""
         with self._lock:
             began()
             try:
-                heard = self._read(audio)
+                heard = self._read(audio, Names(names))
             except Exception:
                 self._broke += 1
                 if self._broke >= FAILURES:
@@ -291,7 +313,7 @@ class Parakeet:
             self._broke = 0
             return heard
 
-    def _read(self, audio: np.ndarray) -> Heard:
+    def _read(self, audio: np.ndarray, names: Names) -> Heard:
         audio = audio.astype(np.float32)
         model = self._get_model()
         assert self._speech is not None  # noqa: S101 # _get_model made it
@@ -301,9 +323,10 @@ class Parakeet:
             speech = np.concatenate([audio[a:b] for a, b in parts])
             seconds = len(speech) / SAMPLE_RATE
             got = model(speech)
-            text = self._mixed(got, speech)
+            named: Named = functools.partial(with_names, names=names, likelier=got.likelier)
+            text = self._mixed(got, speech, named)
             if text is None:
-                text = got.text.strip()
+                text = text_of(named(words_of(got), [])[0]) if names.all else got.text.strip()
                 sure = sure and sure_of(text, got.logprobs or [], seconds)
             else:  # Whisper, asked again, was right no more often, but where hardly anything was made out
                 heard = words_in(got.text) > 0 or seconds < JUDGED_FROM_SECONDS
@@ -314,13 +337,13 @@ class Parakeet:
         text = figures(" ".join(words), cut_start=_loud(audio[:edge]), cut_end=_loud(audio[-edge:]))
         return Heard(text, sure)
 
-    def _mixed(self, english: Tokens, speech: np.ndarray) -> str | None:
-        """Its words with the Malay and Chinese said in between; None: the
-        reader of those is not there, or broke."""
+    def _mixed(self, english: Tokens, speech: np.ndarray, named: Named) -> str | None:
+        """Its words with the names, Malay and Chinese said in between; None:
+        the reader of those languages is not there, or broke."""
         if self._malaysian is None:
             return None
         try:
-            return with_malay_and_chinese(english, self._malaysian(speech))
+            return with_malay_and_chinese(english, self._malaysian(speech), named)
         except Exception:  # its own error, never the words heard
             log.warning("the reader of Malay and Chinese words broke on a recording", exc_info=True)
             return None
