@@ -1,5 +1,5 @@
 """The check of the fast reader (parakeet.py) before its first use: a fresh
-process reads a known clip with each of its two models, so that one whose sums
+process reads a known clip with each of its models, so that one whose sums
 go wrong on this processor, or that stops on it, is left off. A check that did
 not finish (a busy server) says nothing about it.
 
@@ -12,7 +12,6 @@ not finish (a busy server) says nothing about it.
 
 from __future__ import annotations
 
-import functools
 import logging
 import os
 import signal
@@ -29,7 +28,7 @@ from . import check
 from .audio import SAMPLE_RATE, decode
 from .fetch_parakeet import installed
 from .folder import parakeet_folder
-from .parakeet_models import ENGLISH, MALAYSIAN, load_malaysian
+from .parakeet_models import CHINESE, ENGLISH, MALAYSIAN, Model, load_chinese, load_malaysian
 
 log = logging.getLogger(__name__)
 
@@ -42,7 +41,7 @@ READ_RIGHT, READ_WRONG = "read the known clip right", "read the known clip WRONG
 def check_in_fresh_process(
     folder: Path, timeout: float = CHECK_TIMEOUT_SECONDS, how: tuple[str, ...] = ()
 ) -> dict[str, bool]:
-    """Whether each of the two read the known clip right, twice, in a process
+    """Whether each of them read the known clip right, twice, in a process
     of their own: a processor one cannot run on stops that process, not the
     worker. One is left out when the check did not come to its end with it (a
     busy server, no memory): that says nothing about it. how: ALONE or none."""
@@ -73,20 +72,21 @@ def check_in_fresh_process(
     said_of = _said_of_each(done.stdout)
     if done.returncode == -signal.SIGKILL:  # stopped from outside: the server was out of memory
         return said_of
-    return {ENGLISH: False, MALAYSIAN: False} | said_of  # nothing said of one: it stopped there
+    # Nothing said of one: it is not installed, or it stopped there.
+    return dict.fromkeys((ENGLISH, MALAYSIAN, CHINESE), False) | said_of
 
 
 def check_alone(folder: Path, timeout: float = CHECK_TIMEOUT_SECONDS) -> dict[str, bool]:
-    """That check, of the two as alone() reads with them."""
+    """That check, of each as alone() reads with it."""
     return check_in_fresh_process(folder, timeout, (ALONE,))
 
 
 def _said_of_each(said: str) -> dict[str, bool]:
     return {
         name: right
-        for name in (ENGLISH, MALAYSIAN)
+        for name in (ENGLISH, MALAYSIAN, CHINESE)
         for right, words in ((True, READ_RIGHT), (False, READ_WRONG))
-        if f"{name}: {words}" in said
+        if any(line.startswith(f"{name}: {words}") for line in said.splitlines())
     }
 
 
@@ -100,23 +100,32 @@ def main(argv: list[str]) -> int:
         return 2
     clip: Any = decode(check.CLIP)
     by_itself = ALONE in argv[2:]
-    english = (parakeet.alone if by_itself else parakeet.Parakeet)(folder, load_malaysian=None)
-    load_small = functools.partial(load_malaysian, alone=True) if by_itself else load_malaysian
+    english = (parakeet.alone if by_itself else parakeet.Parakeet)(
+        folder, load_malaysian=None, load_chinese=None
+    )
 
     def in_english(audio: np.ndarray) -> str:
         heard = english.read(audio)
         return heard.text if heard.sure else ""
 
     right = _reads_right(ENGLISH, in_english, clip)
-    if not installed(folder, malaysian=True):
-        print(f"{MALAYSIAN}: not installed (run task setup)")
-        return 0 if right else 1
-    malaysian = load_small(folder, english.threads)
-    return 0 if _reads_right(MALAYSIAN, lambda a: malaysian(a).text, clip) and right else 1
+    for name, there, load in (
+        (MALAYSIAN, installed(folder, malaysian=True), load_malaysian),
+        (CHINESE, installed(folder, chinese=True), load_chinese),
+    ):
+        if not there:
+            print(f"{name}: not installed (run task setup)", flush=True)
+            continue
+        right = _reads_right(name, _text_of(load(folder, english.threads, alone=by_itself)), clip) and right
+    return 0 if right else 1
+
+
+def _text_of(model: Model) -> Callable[[np.ndarray], str]:
+    return lambda audio: model(audio).text
 
 
 def _reads_right(name: str, read: Callable[[np.ndarray], str], clip: Any) -> bool:
-    """Said line by line, at once: should the second one stop the process, the first one's word stands."""
+    """Said line by line, at once: should the next one stop the process, what was said of this one stands."""
     read(clip[: SAMPLE_RATE * 2])  # loaded before it is timed
     for _ in range(check.READINGS):
         started = time.monotonic()

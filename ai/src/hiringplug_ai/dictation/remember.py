@@ -14,7 +14,7 @@ nothing reading right, is made again at the next start. A choice that went
 wrong (the engine checks again without whisper.cpp) is forgotten.
 
 For the program that only reads calls (call_reader.py) it is kept beside it
-that the fast reader's two models read right (parakeet.py), so that one
+that the fast reader's models all read right (parakeet.py), so that one
 started again reads after seconds. Nothing else about them is kept: read
 wrong, or not finished, the check is made again at the next start.
 """
@@ -36,7 +36,7 @@ from .check import COMPUTES, Choice
 from .cpp import COMPUTE as CPP_COMPUTE
 from .cpp import Cpp, cpus
 from .parakeet import Checked
-from .parakeet_models import ENGLISH, MALAYSIAN
+from .parakeet_models import CHINESE, ENGLISH, MALAYSIAN
 
 log = logging.getLogger(__name__)
 
@@ -49,9 +49,13 @@ FAST_FILE = "fast-reader-check.json"
 FAST_CHECKED_BY = (
     Path(check.__file__),
     check.CLIP,
-    *(Path(__file__).with_name(f"{name}.py") for name in ("parakeet", "parakeet_check", "parakeet_models")),
+    *(
+        Path(__file__).with_name(f"{name}.py")
+        for name in ("parakeet", "parakeet_check", "parakeet_models", "chinese_reader")
+    ),
 )
 FAST_READS_WITH = ("onnxruntime", "onnx-asr", "numpy")
+READERS = (ENGLISH, MALAYSIAN, CHINESE)
 
 
 def processor(cpuinfo: Path = Path("/proc/cpuinfo")) -> str:
@@ -216,7 +220,7 @@ def _version(package: str) -> str:
 
 
 def fast_check(checked: Checked, state_dir: Path | None, cpuinfo: Path = Path("/proc/cpuinfo")) -> Checked:
-    """checked (the fast reader's check), not made again while both of its
+    """checked (the fast reader's check), not made again while all of its
     models are known to have read right and nothing it depends on has changed."""
     if state_dir is None:
         return checked
@@ -226,9 +230,9 @@ def fast_check(checked: Checked, state_dir: Path | None, cpuinfo: Path = Path("/
         at = fast_key(folder, cpuinfo)
         if _kept(path, at) is not None:
             log.info("the fast English reader read right in an earlier check here")
-            return {ENGLISH: True, MALAYSIAN: True}
+            return dict.fromkeys(READERS, True)
         found = checked(folder, timeout)
-        if found.get(ENGLISH) and found.get(MALAYSIAN):
+        if all(found.get(name) for name in READERS):
             _keep(path, {"key": at})
         return found
 

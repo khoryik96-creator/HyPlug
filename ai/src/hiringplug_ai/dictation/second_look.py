@@ -82,7 +82,7 @@ class English:
         a silence moves on by 0 to 4 codes, a silence by one at least."""
         (heard,) = self._run(["outputs"], codes.T[None], [last, *parts], memory)
         size = self.model._vocab_size
-        words, moves = _log_softmax(heard[0][..., :size]), _log_softmax(heard[0][..., size:])
+        words, moves = log_softmax(heard[0][..., :size]), log_softmax(heard[0][..., size:])
         many, steps = len(parts), moves.shape[-1]
         said = np.stack([words[:, n, part] for n, part in enumerate(parts)], axis=1)
         silent = words[..., self.model._blank_idx][..., None] + np.concatenate(
@@ -183,6 +183,6 @@ class _There:
     as_written: float = 0.0
 
 
-def _log_softmax(x: np.ndarray) -> np.ndarray:
+def log_softmax(x: np.ndarray) -> np.ndarray:
     x = x - x.max(axis=-1, keepdims=True)
     return np.asarray(x - np.log(np.exp(x).sum(axis=-1, keepdims=True)))

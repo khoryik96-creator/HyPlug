@@ -9,12 +9,16 @@ from typing import Any, Protocol
 import numpy as np
 
 from .audio import SAMPLE_RATE
-from .fetch_parakeet import malaysian_folder
+from .chinese_reader import Chinese, parts_in
+from .fetch_parakeet import chinese_folder, malaysian_folder
 from .mixed_words import Tokens
 from .second_look import English
 
-# As the check names them (parakeet_check.py).
-ENGLISH, MALAYSIAN = "English", "Malay and Chinese"
+# As the check names them (parakeet_check.py): Parakeet; the Malaysian one,
+# which knows Malay, and Chinese said among other words; the one for Chinese.
+ENGLISH, MALAYSIAN, CHINESE = "English", "Malay and Chinese", "Mandarin and Cantonese"
+
+PROCESSOR = "CPUExecutionProvider"
 
 Model = Callable[[np.ndarray], Tokens]
 Load = Callable[[Path, int], Model]
@@ -39,9 +43,29 @@ def load_malaysian(folder: Path, threads: int, *, alone: bool = False) -> Model:
     return lambda audio: model.recognize(audio, sample_rate=SAMPLE_RATE)
 
 
+def load_chinese(folder: Path, threads: int, *, alone: bool = False) -> Model:
+    import onnxruntime  # type: ignore[import-untyped]  # noqa: PLC0415 # loaded only where the reader is installed
+
+    there = chinese_folder(folder)
+    model = str(there / "model.int8.onnx")
+    session = onnxruntime.InferenceSession(model, _options(threads, alone=alone), providers=[PROCESSOR])
+    return Chinese(session, parts_in(there / "tokens.txt"))
+
+
 def _loaded(folder: Path, threads: int, kind: str, *, alone: bool) -> Any:
     import onnx_asr  # noqa: PLC0415 # loaded only where the reader is installed
-    import onnxruntime  # type: ignore[import-untyped]  # noqa: PLC0415
+
+    return onnx_asr.load_model(
+        kind,
+        str(folder),
+        quantization="int8",
+        sess_options=_options(threads, alone=alone),
+        providers=[PROCESSOR],
+    ).with_timestamps()
+
+
+def _options(threads: int, *, alone: bool) -> Any:
+    import onnxruntime  # noqa: PLC0415
 
     options = onnxruntime.SessionOptions()
     options.intra_op_num_threads, options.inter_op_num_threads = threads, 1
@@ -51,10 +75,4 @@ def _loaded(folder: Path, threads: int, kind: str, *, alone: bool) -> Any:
         options.enable_cpu_mem_arena = options.enable_mem_pattern = False
         options.add_session_config_entry("session.disable_quant_qdq", "1")
     options.log_severity_level = 3
-    return onnx_asr.load_model(
-        kind,
-        str(folder),
-        quantization="int8",
-        sess_options=options,
-        providers=["CPUExecutionProvider"],
-    ).with_timestamps()
+    return options

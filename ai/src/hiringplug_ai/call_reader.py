@@ -5,8 +5,8 @@ The parent (readers.Family) checks and loads the fast reader
 the same time (readers.readings). Each child claims dictation.transcribe jobs,
 fetches the recording, reads it and hands the words in, by the same code the
 AI worker does it with (worker.process, jobs/dictation_transcribe.py). What it
-is unsure of, Malay and Chinese go on to Whisper, in the AI worker. One child
-more says every half minute that the program runs (Settings > System).
+is unsure of goes on to Whisper, in the AI worker. One child more says every
+half minute that the program runs (Settings > System).
 
 Nobody waits long for what goes wrong. A child that crashes or hangs costs the
 one recording it reads: the next child of its name gives that back at once and
@@ -60,9 +60,9 @@ AWAY_SECONDS = 60.0
 FETCH_TIMEOUT_SECONDS = 10.0
 # From this attempt on a recording is only opened here, and read by Whisper.
 OPENED_ONLY_FROM = 3
-# The small model could not be loaded (no memory just then): asked for again so
+# A small model could not be loaded (no memory just then): asked for again so
 # long after each time. Nothing is read meanwhile.
-SMALL_ONE_AGAIN_SECONDS = (2.0, 5.0, 10.0)
+SMALL_ONES_AGAIN_SECONDS = (2.0, 5.0, 10.0)
 
 # What the file that says "ready" holds: who reads the calls. The fast reader;
 # Whisper for all, as the setting says (or the image has no other); Whisper, as
@@ -153,10 +153,15 @@ class Watched:
     def usable(self) -> bool:
         return self._reader.usable
 
-    def read(self, audio: Any, began: Any = lambda: None, names: Sequence[str] = ()) -> Heard:
+    def reads(self, language: str) -> bool:
+        return self._reader.reads(language)
+
+    def read(
+        self, audio: Any, began: Any = lambda: None, names: Sequence[str] = (), language: str = "en"
+    ) -> Heard:
         self._line.reads(len(audio) / SAMPLE_RATE)
         try:
-            return self._reader.read(audio, began, names)
+            return self._reader.read(audio, began, names, language)
         finally:
             self._line.rests()
 
@@ -171,7 +176,12 @@ class OnlyOpens:
     def __init__(self, why: str) -> None:
         self._why = why
 
-    def read(self, audio: Any, began: Any = lambda: None, names: Sequence[str] = ()) -> Heard:
+    def reads(self, language: str) -> bool:
+        return True
+
+    def read(
+        self, audio: Any, began: Any = lambda: None, names: Sequence[str] = (), language: str = "en"
+    ) -> Heard:
         raise LeftToWhisper(self._why)
 
 
@@ -247,15 +257,15 @@ def loaded(config: Config) -> tuple[FastReader, str]:
     file says of it. Exits when the check did not finish (a busy server), or
     the English model read right but could not be loaded (no memory just then):
     it is started again, and tries again, where else Whisper would read all
-    from now on. The small one, which reads the Malay and Chinese in between,
-    is asked for again a few times, then done without: English comes first."""
+    from now on. The small ones, which read Malay and Chinese, are asked for
+    again a few times, then done without: English comes first."""
     folder = config.dictation_parakeet_dir
     if not config.dictation_parakeet or not parakeet.installed(folder):
         log.info("the fast reader is off or not installed (%s): Whisper reads all", folder)
         return OnlyOpens("the fast reader is off"), OFF
     fast = parakeet.alone(folder, checked=remember.fast_check(parakeet_check.check_alone, config.state_dir))
     fast.warm()
-    for seconds in SMALL_ONE_AGAIN_SECONDS:
+    for seconds in SMALL_ONES_AGAIN_SECONDS:
         if not fast.usable or fast.whole:
             break
         time.sleep(seconds)

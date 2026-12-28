@@ -14,6 +14,7 @@ from .malay_words import chinese
 
 # A word part's length at most, and the last one's: a reader says only when each began.
 WORD_SECONDS, LAST_SECONDS = 0.4, 0.24
+COMMA = "\uff0c"  # the Chinese one, as wide as a character
 _LETTER = re.compile(r"\w")
 # The Malaysian reader's thousands: "RM8, 500" in two words, "RM10, 00" and
 # "45,00" short of a zero.
@@ -105,7 +106,7 @@ def text_of(words: Sequence[Word]) -> str:
     """The words written out, Chinese without spaces."""
     said = ""
     for w in words:
-        together = said and chinese(w.text) and chinese(said[-1])
+        together = said[-1:] == COMMA or (said and chinese(w.text) and chinese(said[-1]))
         said += w.text if together or not said else f" {w.text}"
     return said
 

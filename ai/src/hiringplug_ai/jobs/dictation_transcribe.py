@@ -1,14 +1,13 @@
 """dictation.transcribe: read a recording into text on the server, and send
-the text (or why not) back to Go. English is read by the fast reader
-(dictation/parakeet.py), in about a second a piece, the Malay and Chinese
-words in between too, and names the sender's page knows as it spells them;
-the rest goes on to Whisper's own line
-(dictation.whisper, dictation_whisper.py): Malay and Chinese recordings, what
-the fast reader broke on or made hardly anything of and, when the small model
-for those words is not there, what it is unsure of, with the words it heard,
-which stand when Whisper does not begin on them in time. So several calls at
-once are read as they are spoken. On a server the fast reader is a program of
-its own (call_reader.py), which runs this too. Without the fast reader (off,
+the text (or why not) back to Go. The fast reader (dictation/parakeet.py)
+reads it, English, Malay or Chinese, in about a second a piece, and writes the
+names the sender's page knows as it spells them. The rest goes on to Whisper's
+own line (dictation.whisper, dictation_whisper.py): what the fast reader broke
+on or made hardly anything of; where a small model of its is not there, what
+it is unsure of and calls set to that model's language. The words it heard go
+along, and stand when Whisper does not begin on them in time. So several calls
+at once are read as they are spoken. On a server the fast reader is a program
+of its own (call_reader.py), which runs this too. Without the fast reader (off,
 not installed, or that program away) Whisper reads the recording here. What
 was said is never logged."""
 
@@ -21,7 +20,6 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from ..contracts import (
-    DictationLanguage,
     DictationReader,
     DictationTranscribeJob,
     DictationWhisperJob,
@@ -53,11 +51,11 @@ def run(
         return dictation_whisper.run(for_whisper, deps, now)
     if payload.readBy is not None and now() > payload.readBy:
         return passed_over(payload.dictationId)
-    if payload.language != DictationLanguage.en:
-        # One step less urgent than English read again: that waits a minute at most.
-        return [_to_whisper(for_whisper, later=1)]
     if not fast.usable:
         return [_to_whisper(for_whisper)]
+    if not fast.reads(payload.language.value):
+        # One step less urgent than what is read again: that waits a minute at most.
+        return [_to_whisper(for_whisper, later=1)]
     names = [name.root for name in payload.names or []]
     return _read_fast(fast, for_whisper, names, deps, now)
 
@@ -83,7 +81,7 @@ def _read_fast(
         if why is not None:
             return [answer(job.dictationId, seconds=seconds, error=why)]
         try:
-            heard = fast.read(audio, began, names)
+            heard = fast.read(audio, began, names, job.language.value)
         except TooLate:  # waited for its turn past its sender's wait
             return passed_over(job.dictationId)
         except LeftToWhisper as why:
