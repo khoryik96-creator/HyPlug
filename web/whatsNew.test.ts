@@ -46,6 +46,7 @@ describe("What's new in each version", () => {
     expect(wrong("## 1.190.0\n- One.\n- Two.\n- Three.\n")).toThrow(/line 4: 1\.190\.0 has more than 2 lines/);
     expect(wrong("## 1.190.0\n- One that goes on\n  onto a second line.\n")).toThrow(/line 3: each line under 1\.190\.0 starts with "- "/);
     expect(wrong(`## 1.190.0\n- ${"x".repeat(301)}\n`)).toThrow(/line 2: a line is at most 300 characters \(this one has 301\)/);
+    expect(wrong("## 1.190.0\n- **Calls.** One.\n")).toThrow(/line 2: no \*\* marks/);
     expect(parseWhatsNew(`# What's new\r\n\r\n## 1.190.0\r\n- ${"x".repeat(300)}\r\n`)).toHaveLength(1);
   });
 

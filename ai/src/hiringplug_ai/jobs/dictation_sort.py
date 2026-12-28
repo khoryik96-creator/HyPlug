@@ -216,12 +216,13 @@ def noted(ai: Provider, payload: DictationSortJob, deps: Deps, spent: Spent) -> 
         part = DictationSortPartJob(sortId=payload.sortId, sections=sections, other=other)
         deps.tell(FollowUp(queue=RESULT_QUEUE, kind=JobKind.dictation_sort_part, payload=part))
 
+    parts = Parts(tell, payload.sections, hidden)
+
     def answer() -> Notes:
         try:
             if is_note(payload):  # no boxes to show it in: it comes back whole
                 done = ai.complete(*instructions(asked), max_tokens=budget(asked))
             else:
-                parts = Parts(tell, payload.sections, hidden)
                 done = complete_streaming(
                     ai, *instructions(asked), max_tokens=budget(asked), on_text=parts.add
                 )
@@ -242,6 +243,7 @@ def noted(ai: Provider, payload: DictationSortJob, deps: Deps, spent: Spent) -> 
     in_time = not deps.within or time.monotonic() - began <= deps.within / 2
     if not (first.fit.wrong and in_time):
         return first
+    parts.again()
     deps.keep_alive()  # a second answer may take its whole time: the job is still this worker's
     try:
         second = answer()

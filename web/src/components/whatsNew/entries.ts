@@ -53,6 +53,7 @@ export function parseWhatsNew(text: string, file = "docs/whats-new.md"): WhatsNe
     if (!entry || line.trim() === "") return;
     if (!line.startsWith("- ") || line.slice(2).trim() === "") throw new Error(`${at}: each line under ${entry.version} starts with "- " and says something (no wrapped lines)`);
     const said = line.slice(2).trim();
+    if (said.includes("**")) throw new Error(`${at}: no ** marks; the app shows a line's words as they are`);
     if (said.length > MAX_LINE) throw new Error(`${at}: a line is at most ${String(MAX_LINE)} characters (this one has ${String(said.length)}); say less, or use the second line`);
     entry.lines.push(said);
     if (entry.lines.length > MAX_LINES) throw new Error(`${at}: ${entry.version} has more than ${String(MAX_LINES)} lines`);

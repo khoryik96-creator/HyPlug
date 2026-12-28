@@ -128,10 +128,10 @@ REPLY = (
 
 
 def told(
-    ai: Writing, monkeypatch: pytest.MonkeyPatch, kind: str = "call"
+    ai: Writing, monkeypatch: pytest.MonkeyPatch, kind: str = "call", every: float = 0.0
 ) -> tuple[list[DictationSortPartJob], DictationSortedJob]:
-    """Every part a sort told Go of (none waited for), and its whole answer."""
-    monkeypatch.setattr("hiringplug_ai.jobs.dictation_sort_parts.PART_EVERY_SECONDS", 0.0)
+    """Every part a sort told Go of (`every` so many seconds), and its whole answer."""
+    monkeypatch.setattr("hiringplug_ai.jobs.dictation_sort_parts.PART_EVERY_SECONDS", every)
     monkeypatch.setattr("hiringplug_ai.jobs.dictation_sort_parts.FIRST_EVERY_SECONDS", 0.0)
     follow_ups: list[FollowUp] = []
     with_tell = deps(None)
@@ -190,6 +190,20 @@ def test_a_line_whose_figure_the_ai_mixed_up_is_never_shown(monkeypatch: pytest.
     assert "Asks" not in shown
     assert whole.error == dictation_sort.LOST
     assert len(ai.streamed) == 2, "asked once more, as before"
+
+
+def test_an_answer_asked_for_again_shows_all_its_lines_meanwhile(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The second answer takes as long as the first: what the first one wrote last is not held back till then.
+    ai = Writing(REPLY, spoil=lambda text: text.replace("Asks ⟨", "Asks ⟨9"))
+    parts, _ = told(ai, monkeypatch, every=3600.0)
+    assert [({s.key: s.text for s in p.sections}, p.other) for p in parts] == [
+        ({"rfl": "- No growth"}, None),
+        (
+            {"rfl": "- No growth\n- Boss left", "current_salary": "- Basic: RM ⟨1⟩\n- No bonus"},
+            "- Has a cat\n- Notice: ⟨3⟩ month",
+        ),
+        ({"rfl": "- No growth"}, None),
+    ], "the first answer's first line, all of it, then the second answer from its start"
 
 
 def test_a_note_and_a_provider_that_cannot_stream_come_back_whole(monkeypatch: pytest.MonkeyPatch) -> None:

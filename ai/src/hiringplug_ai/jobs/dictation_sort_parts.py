@@ -81,14 +81,22 @@ class Parts:
     def add(self, piece: str) -> None:
         self._text.append(piece)
         now = self._clock()
-        if now < self._next:
-            return
+        if now >= self._next:
+            self._tell()
+            self._next = now + (PART_EVERY_SECONDS if self._sent else FIRST_EVERY_SECONDS)
+
+    def again(self) -> None:
+        """The answer is all there, but the AI is asked once more: its lines
+        are all shown meanwhile, and the next answer is read from its start."""
+        self._tell()
+        self._text, self._sent, self._next = [], 0, 0.0
+
+    def _tell(self) -> None:
         boxes, other = self._so_far()
         length = sum(len(box.text) for box in boxes) + len(other or "")
         if length > self._sent:
             self._sent = length
             self._send(boxes, other)
-        self._next = now + (PART_EVERY_SECONDS if self._sent else FIRST_EVERY_SECONDS)
 
     def _so_far(self) -> tuple[list[DictationSortedText], str | None]:
         try:
