@@ -7355,7 +7355,7 @@ class InterviewInvitationInput(BaseModel):
     bodyHtml: Annotated[
         str | None,
         Field(
-            description="The invitation's message, formatted, as the candidate sees it in Outlook (else the interview's instructions). Interview fields a template filled in (<span data-field=\"interview.when\">, .length, .how, .where) are filled again when the interview changes; other text stays as written. Outlook keeps a Teams meeting's message as it was first sent (its join details are in it). Only for a first invitation.\n",
+            description="The invitation's message, formatted, as the candidate sees it in Outlook (else the interview's instructions). Interview fields a template filled in (<span data-field=\"interview.when\">, .length, .how, .where) are filled again when the interview changes; other text stays as written. Only for a first invitation: one that is made is changed with its interview (InterviewUpdate's invitation).\n",
             max_length=30000,
         ),
     ] = None
@@ -7373,7 +7373,14 @@ class InterviewOutlookReminderInput(BaseModel):
     enabled: bool
 
 
-class Status11(StrEnum):
+class CandidateResponse(StrEnum):
+    not_responded = "not_responded"
+    accepted = "accepted"
+    tentative = "tentative"
+    declined = "declined"
+
+
+class InterviewInvitationStatus(StrEnum):
     none = "none"
     pending = "pending"
     sent = "sent"
@@ -7382,25 +7389,9 @@ class Status11(StrEnum):
     cancelled = "cancelled"
 
 
-class CandidateResponse(StrEnum):
-    not_responded = "not_responded"
-    accepted = "accepted"
-    tentative = "tentative"
-    declined = "declined"
-
-
-class InterviewInvitation(BaseModel):
-    status: Status11
-    canSend: bool
-    teamsAvailable: bool
-    teams: bool
-    reminderMinutes: int
-    recipient: Annotated[str | None, Field(...)]
-    joinUrl: Annotated[str | None, Field(...)]
-    issue: Annotated[str | None, Field(...)]
-    candidateResponse: CandidateResponse | None = None
-    candidateReminder: bool | None = None
-    canManageReminder: bool | None = None
+class InterviewInvitationState(BaseModel):
+    status: InterviewInvitationStatus
+    issue: Annotated[str | None, Field(description="Why the candidate does not have it, or not all of it.")]
 
 
 class InterviewId(RootModel[str]):
@@ -7458,20 +7449,23 @@ class InterviewCreate(BaseModel):
     ] = None
 
 
-class InterviewUpdate(BaseModel):
+class InterviewInvitationChange(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    version: Annotated[int, Field(ge=1)]
-    title: Annotated[str | None, Field(max_length=100, min_length=1)] = None
-    startsAt: AwareDatetime | None = None
-    durationMinutes: Annotated[int | None, Field(ge=5, le=480)] = None
-    mode: InterviewMode | None = None
-    location: Annotated[str | None, Field(max_length=500)] = None
-    instructions: Annotated[str | None, Field(max_length=2000)] = None
-    interviewerIds: Annotated[list[UserId] | None, Field(max_length=10, min_length=1)] = None
-    status: InterviewStatus | None = None
-    ignoreClashes: bool | None = None
+    bodyHtml: Annotated[
+        str | None,
+        Field(
+            description="The whole message to the candidate, formatted (signature included), in place of the one they have. Without it, changed instructions take the place of the old ones in the message, or stand above it. Outlook's join details of a Teams meeting stay under it.\n",
+            max_length=30000,
+        ),
+    ] = None
+    teams: Annotated[
+        bool | None,
+        Field(
+            description="True has the organizer's Outlook make a Teams meeting of a video interview that has none."
+        ),
+    ] = None
 
 
 class FeedbackInput(BaseModel):
@@ -7716,7 +7710,7 @@ class JobadderBringResult(BaseModel):
     message: Annotated[str | None, Field(description="Why they were refused.")]
 
 
-class Status12(StrEnum):
+class Status11(StrEnum):
     queued = "queued"
     running = "running"
     done = "done"
@@ -7725,7 +7719,7 @@ class Status12(StrEnum):
 
 class JobadderBringBatch(BaseModel):
     id: str
-    status: Status12
+    status: Status11
     total: int
     made: int
     joined: int
@@ -8566,7 +8560,7 @@ class BlindRewriteInput(BaseModel):
     ] = None
 
 
-class Status13(StrEnum):
+class Status12(StrEnum):
     queued = "queued"
     done = "done"
     failed = "failed"
@@ -9532,7 +9526,7 @@ class LeadTitleSuggestionInput(BaseModel):
     countries: Annotated[list[Country] | None, Field(max_length=12)] = None
 
 
-class Status14(StrEnum):
+class Status13(StrEnum):
     asking = "asking"
     done = "done"
     failed = "failed"
@@ -9540,7 +9534,7 @@ class Status14(StrEnum):
 
 class LeadTitleSuggestion(BaseModel):
     id: LeadTitleSuggestionId
-    status: Status14
+    status: Status13
     titles: Annotated[list[str], Field(description="Related job titles to look for too.")]
     keywords: Annotated[list[str], Field(description="Words an ad for the candidate would have.")]
     error: Annotated[str | None, Field(...)]
@@ -10282,7 +10276,7 @@ class MeaningStatus(BaseModel):
     ]
 
 
-class Status15(StrEnum):
+class Status14(StrEnum):
     ready = "ready"
     reading = "reading"
     unavailable = "unavailable"
@@ -12533,7 +12527,7 @@ class WeeklyHours(BaseModel):
     ]
 
 
-class Status16(StrEnum):
+class Status15(StrEnum):
     pending = "pending"
     ok = "ok"
     failed = "failed"
@@ -12546,7 +12540,7 @@ class CalendarFeed(BaseModel):
             description="The address's host only, e.g. calendar.google.com (the address itself is private)."
         ),
     ]
-    status: Status16
+    status: Status15
     error: Annotated[str | None, Field(...)]
     checkedAt: Annotated[AwareDatetime | None, Field(...)]
     busyCount: Annotated[int, Field(description="Busy times found in the next weeks.")]
@@ -12803,7 +12797,7 @@ class OffsiteStatus(StrEnum):
     off = "off"
 
 
-class Status17(StrEnum):
+class Status16(StrEnum):
     running = "running"
     done = "done"
     failed = "failed"
@@ -12823,7 +12817,7 @@ class BackupStatus(BaseModel):
     name: Annotated[str, Field(description="The backup's folder, e.g. hiringplug-20261107-020000.")]
     startedAt: AwareDatetime
     finishedAt: Annotated[AwareDatetime | None, Field(...)]
-    status: Status17
+    status: Status16
     sizeBytes: Annotated[int | None, Field(...)]
     error: Annotated[str | None, Field(...)]
 
@@ -15884,6 +15878,26 @@ class InterviewPrepList(BaseModel):
     items: list[InterviewPrep]
 
 
+class InterviewInvitation(BaseModel):
+    status: InterviewInvitationStatus
+    canSend: bool
+    teamsAvailable: bool
+    teams: bool
+    reminderMinutes: int
+    recipient: Annotated[str | None, Field(...)]
+    joinUrl: Annotated[str | None, Field(...)]
+    issue: Annotated[str | None, Field(...)]
+    bodyHtml: Annotated[
+        str | None,
+        Field(
+            description="The message as the candidate has it, formatted, for who may change the interview (null when it says nothing)."
+        ),
+    ] = None
+    candidateResponse: CandidateResponse | None = None
+    candidateReminder: bool | None = None
+    canManageReminder: bool | None = None
+
+
 class Interview(BaseModel):
     id: InterviewId
     version: int
@@ -15913,10 +15927,33 @@ class Interview(BaseModel):
         AwareDatetime | None,
         Field(description="When HyPlug last took a change its organizer made in Outlook to this interview."),
     ]
+    invitation: Annotated[
+        InterviewInvitationState | None,
+        Field(
+            description="Where its Outlook invitation to the candidate stands. Left out when there is none, except for an upcoming interview you could invite the candidate to from your calendar (none).\n"
+        ),
+    ] = None
 
 
 class InterviewList(BaseModel):
     items: list[Interview]
+
+
+class InterviewUpdate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    version: Annotated[int, Field(ge=1)]
+    title: Annotated[str | None, Field(max_length=100, min_length=1)] = None
+    startsAt: AwareDatetime | None = None
+    durationMinutes: Annotated[int | None, Field(ge=5, le=480)] = None
+    mode: InterviewMode | None = None
+    location: Annotated[str | None, Field(max_length=500)] = None
+    instructions: Annotated[str | None, Field(max_length=2000)] = None
+    interviewerIds: Annotated[list[UserId] | None, Field(max_length=10, min_length=1)] = None
+    status: InterviewStatus | None = None
+    ignoreClashes: bool | None = None
+    invitation: InterviewInvitationChange | None = None
 
 
 class JobadderBringRun(BaseModel):
@@ -16172,7 +16209,7 @@ class JobadderMakeLiveChosen(BaseModel):
 class BlindRewrite(BaseModel):
     id: BlindRewriteId
     adId: JobAdId
-    status: Annotated[Status13, Field(description="done: it is now the ad's blind version.")]
+    status: Annotated[Status12, Field(description="done: it is now the ad's blind version.")]
     tone: BlindRewriteTone
     strength: BlindRewriteStrength
     error: Annotated[str | None, Field(description="Why there is no rewrite.")]
@@ -16760,7 +16797,7 @@ class MatchAutoCheck(BaseModel):
 
 class MeaningOutcome(BaseModel):
     status: Annotated[
-        Status15,
+        Status14,
         Field(
             description="reading: the words are being read (ask again in a moment); unavailable: no meaning model on this server."
         ),

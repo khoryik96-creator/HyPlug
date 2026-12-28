@@ -44,6 +44,8 @@ type View struct {
 	UpdatedAt      time.Time
 	// OutlookChangedAt is when a change its organizer made in Outlook was last taken in.
 	OutlookChangedAt *time.Time
+	// Invitation is where its Outlook invitation stands, when it has or could get one.
+	Invitation *api.InterviewInvitationState
 }
 
 // Schedule adds an interview to an application, and moves the application to
@@ -230,8 +232,9 @@ func (s *Service) Get(ctx context.Context, p authz.Principal, id string) (View, 
 	return out, err
 }
 
-// Update reschedules, changes, cancels or completes an interview.
-func (s *Service) Update(ctx context.Context, p authz.Principal, id string, expectedVersion int, patch Patch, ignoreClashes bool) (View, error) {
+// Update reschedules, changes, cancels or completes an interview; invited is
+// what changes in its Outlook invitation beside it.
+func (s *Service) Update(ctx context.Context, p authz.Principal, id string, expectedVersion int, patch Patch, invited api.InterviewInvitationChange, ignoreClashes bool) (View, error) {
 	var out View
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		if s.calendar != nil {
@@ -252,12 +255,24 @@ func (s *Service) Update(ctx context.Context, p authz.Principal, id string, expe
 		if err := errs.Err(); err != nil {
 			return err
 		}
-		changes := audit.Diff(fields(before), fields(after))
+		changes := changesOf(before, after)
+		if s.calendar != nil {
+			changed, err := s.calendar.ChangeInterviewInvitation(ctx, tx, p.TenantID, id, text(before.Instructions), text(after.Instructions), invited)
+			if err != nil {
+				return err
+			}
+			if changed {
+				changes["invitation"] = map[string]any{"changed": true} // never what it says
+			}
+		}
 		if len(changes) == 0 {
 			out, err = s.one(ctx, tx, p, row)
 			return err
 		}
-		if err := s.check(ctx, tx, q, id, after, ignoreClashes); err != nil {
+		// Clashes were asked about when it got this time and these people.
+		asked := after.Status == before.Status && after.StartsAt.Equal(before.StartsAt) && after.Duration == before.Duration &&
+			len(Added(before.Interviewers, after.Interviewers)) == 0
+		if err := s.check(ctx, tx, q, id, after, ignoreClashes || asked); err != nil {
 			return err
 		}
 		updated, err := q.UpdateInterview(ctx, store.UpdateInterviewParams{
@@ -372,6 +387,12 @@ func (s *Service) views(ctx context.Context, tx pgx.Tx, p authz.Principal, rows 
 	if err != nil {
 		return nil, err
 	}
+	invitations := map[string]api.InterviewInvitationState{}
+	if s.calendar != nil {
+		if invitations, err = s.calendar.InvitationStates(ctx, tx, p, ids); err != nil {
+			return nil, err
+		}
+	}
 	seesAll := p.Can(api.Permission("interviews:schedule"))
 	now := time.Now()
 	out := make([]View, len(rows))
@@ -387,6 +408,9 @@ func (s *Service) views(ctx context.Context, tx pgx.Tx, p authz.Principal, rows 
 			ID: r.ID, Version: int(r.Version), App: apps[r.ApplicationID], Details: d, Interviewers: people,
 			Feedback: visible, Names: names, FeedbackHidden: hidden, MyFeedbackDue: FeedbackDue(p.UserID, d, all, now),
 			CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, OutlookChangedAt: r.OutlookChangedAt,
+		}
+		if state, ok := invitations[r.ID]; ok && (state.Status != "none" || d.Status == "scheduled" && d.StartsAt.After(now)) {
+			out[i].Invitation = &state
 		}
 	}
 	return out, nil
@@ -405,6 +429,16 @@ func detailsOf(r store.Interview) Details {
 		Title: r.Title, StartsAt: r.StartsAt, Duration: int(r.DurationMinutes), Mode: r.Mode, Location: r.Location,
 		Instructions: r.Instructions, Interviewers: r.InterviewerIds, Status: r.Status,
 	}
+}
+
+// changesOf is what differs, as audited: instructions of the same length are
+// marked changed, too.
+func changesOf(before, after Details) map[string]any {
+	changes := audit.Diff(fields(before), fields(after))
+	if _, ok := changes["instructionsLength"]; !ok && text(before.Instructions) != text(after.Instructions) {
+		changes["instructionsLength"] = map[string]any{"from": len(text(before.Instructions)), "to": len(text(after.Instructions)), "changed": true}
+	}
+	return changes
 }
 
 // fields are the audited fields; instructions only by length.

@@ -100,6 +100,8 @@ SELECT pg_try_advisory_lock(hashtextextended(@tenant_id::text || ':calendar-sour
 SELECT pg_advisory_unlock(hashtextextended(@tenant_id::text || ':calendar-source:interview:' || @source_id::text,0));
 -- name: InterviewInvitation :one
 SELECT * FROM calendar_event WHERE source='interview_invitation' AND source_id= @interview_id;
+-- name: InterviewInvitations :many
+SELECT * FROM calendar_event WHERE source='interview_invitation' AND source_id=ANY(@interview_ids::text[]);
 -- name: InsertInterviewInvitation :one
 INSERT INTO calendar_event(tenant_id,user_id,title,notes,notes_html,location,starts_at,ends_at,source,source_id,source_version,status,sync_status,teams,attendees,invitation_calendar,invitation_subject,reminder_minutes,candidate_reminder,candidate_email)
 VALUES(app_current_tenant(),app_current_user(),@title,@notes,sqlc.narg(notes_html),@location,@starts_at,@ends_at,'interview_invitation',@interview_id,@source_version,'active','pending',@teams,@attendees,@invitation_calendar,@invitation_subject,@reminder_minutes,@candidate_reminder,@candidate_email)
@@ -133,6 +135,17 @@ UPDATE calendar_event SET source_version= @source_version,title= @title,notes= @
  sync_error=CASE WHEN sync_status IN ('failed','conflict') AND NOT @send_again::boolean THEN sync_error END
 WHERE id= @id AND source_version< @source_version
 RETURNING *;
+-- name: ChangeInvitationMessage :exec
+-- What was changed in HyPlug in an invitation itself: its message (which marks
+-- the receipt, see clash in push_change.go), or a Teams meeting asked for.
+UPDATE calendar_event SET notes= @notes,notes_html=sqlc.narg(notes_html),outlook_body= @outlook_body,teams= @teams,
+ body_dirty=body_dirty OR @text_changed::boolean,
+ remote_snapshot=CASE WHEN @text_changed::boolean THEN remote_snapshot || '{"hyplugTextChanged":true}'::jsonb ELSE remote_snapshot END,
+ version=version+1,updated_at=now(),
+ -- One not sent goes with it, as in SyncInterviewInvitation.
+ sync_status=CASE WHEN sync_status IN ('failed','conflict') AND NOT @send_again::boolean THEN sync_status ELSE 'pending' END,
+ sync_error=CASE WHEN sync_status IN ('failed','conflict') AND NOT @send_again::boolean THEN sync_error END
+WHERE id= @id AND source='interview_invitation' AND status='active';
 -- name: AdvanceInterviewInvitationSource :one
 UPDATE calendar_event SET source_version= @source_version
 WHERE id= @id AND source_version< @source_version RETURNING *;

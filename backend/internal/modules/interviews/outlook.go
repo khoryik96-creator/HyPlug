@@ -22,6 +22,12 @@ type OutlookCalendar interface {
 	SendInterviewInvitation(context.Context, pgx.Tx, authz.Principal, string, api.InterviewInvitationInput) (api.InterviewInvitation, error)
 	SetInterviewReminder(context.Context, pgx.Tx, authz.Principal, string, api.InterviewOutlookReminderInput) (api.InterviewInvitation, error)
 	InterviewJoinLink(context.Context, pgx.Tx, string, string) (string, error)
+	// ChangeInterviewInvitation takes the interview's text, changed from before
+	// to after, and what else was asked for, into its invitation; changed is
+	// whether that changed it.
+	ChangeInterviewInvitation(ctx context.Context, tx pgx.Tx, tenant, id, before, after string, in api.InterviewInvitationChange) (changed bool, err error)
+	// InvitationStates are where the interviews' invitations stand, for this person.
+	InvitationStates(ctx context.Context, tx pgx.Tx, p authz.Principal, ids []string) (map[string]api.InterviewInvitationState, error)
 	// Conflicts: interviewers busy by their calendars then (the interviews in
 	// named aside) and those whose Outlook has stopped syncing.
 	Conflicts(ctx context.Context, tx pgx.Tx, users []string, from, to time.Time, exceptInterview string, named []string) (busy, stale []string, err error)
@@ -99,10 +105,7 @@ func (m *Module) ChangeFromOutlook(ctx context.Context, tx pgx.Tx, tenant, id, o
 	if err := errs.Err(); err != nil {
 		return calendarMeeting(row), err
 	}
-	changes := audit.Diff(fields(before), fields(after))
-	if _, ok := changes["instructionsLength"]; !ok && text(before.Instructions) != text(after.Instructions) {
-		changes["instructionsLength"] = map[string]any{"from": len(text(before.Instructions)), "to": len(text(after.Instructions)), "changed": true}
-	}
+	changes := changesOf(before, after)
 	if len(changes) == 0 {
 		return calendarMeeting(row), nil
 	}

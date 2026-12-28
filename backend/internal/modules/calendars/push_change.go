@@ -319,8 +319,8 @@ func textGoes(row store.CalendarEvent, known *graphEvent, latest graphEvent) boo
 	if !row.BodyDirty {
 		return !row.OutlookBody && there == "" && ownText(row) != "" && (known == nil || outlookText(*known) == "")
 	}
-	if row.Source == invitationSource && known != nil && !sameText(outlookText(*known), there) {
-		return false // rewritten in Outlook since, and taken in with the receipt
+	if row.Source == invitationSource && known != nil && !known.TextChanged && !sameText(outlookText(*known), there) {
+		return false // only its fields were filled again, and it was rewritten in Outlook since: taken in with the receipt
 	}
 	return formatted(row) || !sameText(there, ownText(row))
 }
@@ -391,11 +391,8 @@ func clash(row store.CalendarEvent, known *graphEvent, latest graphEvent) string
 		return ""
 	}
 	moved := !sameTimes(row, *known) && !sameTimes(row, latest) && !sameEventTimes(*known, latest)
-	if row.Source != "local" { // an interview's or a booking's: others follow its time
-		if moved {
-			return movedInBoth
-		}
-		return ""
+	if moved && row.Source != "local" { // an interview's or a booking's: others follow its time
+		return movedInBoth
 	}
 	if later, err := time.Parse(time.RFC3339Nano, latest.LastModifiedDateTime); err != nil || !later.After(row.UpdatedAt) {
 		return "" // what was saved in HyPlug last goes
@@ -403,7 +400,8 @@ func clash(row store.CalendarEvent, known *graphEvent, latest graphEvent) string
 	if moved {
 		return movedInBoth
 	}
-	if there := outlookText(latest); row.BodyDirty && !sameText(outlookText(*known), there) && !sameText(ownText(row), there) {
+	reworded := row.BodyDirty && (row.Source == "local" || known.TextChanged)
+	if there := outlookText(latest); reworded && !sameText(outlookText(*known), there) && !sameText(ownText(row), there) {
 		return textInBoth
 	}
 	return ""
@@ -420,6 +418,7 @@ func sameEventTimes(a, b graphEvent) bool {
 // HyPlug last saw it. mergeRemote then finds what is new, as at a refresh.
 func unseenReceipt(row store.CalendarEvent, known, now graphEvent, sent outlookDiff) graphEvent {
 	out := known
+	out.TextChanged = false
 	if sent.Title {
 		out.Subject = now.Subject
 	}

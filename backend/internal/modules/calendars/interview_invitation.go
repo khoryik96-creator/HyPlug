@@ -48,6 +48,9 @@ func (m *Module) InterviewInvitation(ctx context.Context, tx pgx.Tx, p authz.Pri
 	if meeting.Cancelled {
 		out.JoinUrl = c.OrNull[string](nil)
 	}
+	if row.Status == "active" && p.Can(api.PermissionInterviewsSchedule) {
+		out.BodyHtml = c.OrNull(messageHTML(row))
+	}
 	if !p.Can(api.PermissionInterviewsSchedule) || !p.Can(api.PermissionCalendarsUse) || row.ID != "" && row.UserID != p.UserID {
 		return out, nil
 	}
@@ -123,8 +126,8 @@ func (m *Module) SendInterviewInvitation(ctx context.Context, tx pgx.Tx, p authz
 			return out, nil // already made: the same request again is answered, not refused
 		}
 		if in.BodyHtml != nil || in.Optional != nil {
-			// A retry sends the invitation as it was made: its message and attendees are changed in Outlook.
-			return out, apperr.Validation(apperr.FieldErrors{{Field: "bodyHtml", Message: "an invitation already made keeps its message and attendees: change them in Outlook"}})
+			// A retry sends the invitation as it is.
+			return out, apperr.Validation(apperr.FieldErrors{{Field: "bodyHtml", Message: "the invitation is made already: change its message with the interview, its attendees in Outlook"}})
 		}
 	}
 	if !s.canManageInvitation(meeting, row) {
