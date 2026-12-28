@@ -72,7 +72,8 @@ WHERE id= @id AND version= @expected_version AND source='local' AND status='acti
 -- name: CancelCalendarEvent :one
 UPDATE calendar_event SET status='cancelled',version=version+1,sync_status= @sync_status,sync_error=NULL,updated_at=now() WHERE id= @id AND version= @expected_version AND source='local' RETURNING *;
 -- name: RetryCalendarEvent :one
-UPDATE calendar_event SET sync_status='pending',sync_error=NULL,version=version+1,updated_at=now(),remote_generation=remote_generation+CASE WHEN remote_snapshot->>'deleted'='true' THEN 1 ELSE 0 END,remote_id=CASE WHEN remote_snapshot->>'deleted'='true' THEN NULL ELSE remote_id END,remote_key=CASE WHEN remote_snapshot->>'deleted'='true' THEN NULL ELSE remote_key END,remote_snapshot=CASE WHEN remote_snapshot->>'deleted'='true' THEN NULL ELSE remote_snapshot END WHERE id= @id AND version= @expected_version AND source<>'outlook' RETURNING *;
+-- Sent again; send_text sends the text too, whatever Outlook has.
+UPDATE calendar_event SET sync_status='pending',sync_error=NULL,body_dirty=body_dirty OR @send_text::boolean,version=version+1,updated_at=now(),remote_generation=remote_generation+CASE WHEN remote_snapshot->>'deleted'='true' THEN 1 ELSE 0 END,remote_id=CASE WHEN remote_snapshot->>'deleted'='true' THEN NULL ELSE remote_id END,remote_key=CASE WHEN remote_snapshot->>'deleted'='true' THEN NULL ELSE remote_key END,remote_snapshot=CASE WHEN remote_snapshot->>'deleted'='true' THEN NULL ELSE remote_snapshot END WHERE id= @id AND version= @expected_version AND source<>'outlook' RETURNING *;
 -- name: PendingCalendarEvents :many
 SELECT id FROM calendar_event WHERE user_id= @user_id AND source<>'outlook' AND (status='active' OR remote_id IS NOT NULL) AND sync_status='pending' ORDER BY id;
 -- name: SourceCalendarEvents :many
@@ -127,7 +128,9 @@ UPDATE calendar_event SET source_version= @source_version,title= @title,notes= @
  notes_html=sqlc.narg(notes_html),
  location= @location,
  starts_at= @starts_at,ends_at= @ends_at,status= @status,version=version+1,updated_at=now(),
- sync_status=CASE WHEN sync_status IN ('failed','conflict') THEN sync_status ELSE 'pending' END
+ -- One not sent, or waiting for review, goes with this change unless it needs its own Send again.
+ sync_status=CASE WHEN sync_status IN ('failed','conflict') AND NOT @send_again::boolean THEN sync_status ELSE 'pending' END,
+ sync_error=CASE WHEN sync_status IN ('failed','conflict') AND NOT @send_again::boolean THEN sync_error END
 WHERE id= @id AND source_version< @source_version
 RETURNING *;
 -- name: AdvanceInterviewInvitationSource :one
@@ -147,16 +150,34 @@ UPDATE calendar_event SET remote_id=sqlc.narg(remote_id),remote_key=sqlc.narg(re
 WHERE calendar_event.id= @id AND EXISTS(SELECT 1 FROM calendar_connection WHERE calendar_connection.id= @connection_id AND user_id=calendar_event.user_id AND calendar_connection.status<>'disconnected');
 -- name: CalendarPushFailed :exec
 UPDATE calendar_event SET sync_status='failed',sync_error= @sync_error WHERE id= @id AND version= @expected_version;
+-- An invite is in Outlook, but not all of it (or not sent on from there): said
+-- on it (its owner sees it as not sent, see eventAPI). send_text sends its
+-- text with its next change.
+-- name: RemarkCalendarEvent :exec
+UPDATE calendar_event SET sync_error= @sync_error,body_dirty=body_dirty OR @send_text::boolean WHERE id= @id AND version= @expected_version AND sync_status='synced';
+-- name: ClearCalendarRemark :exec
+UPDATE calendar_event SET sync_error=NULL,body_dirty=false WHERE id= @id AND sync_status='synced';
+-- name: UnsentCalendarEvents :many
+-- Your invites and appointments to come that did not reach Outlook, or not in
+-- full (one waiting for Outlook counts after ten minutes).
+SELECT * FROM calendar_event WHERE user_id=app_current_user() AND source IN ('local','interview_invitation') AND (status='active' OR remote_id IS NOT NULL)
+ AND ends_at>now() AND (sync_status IN ('failed','conflict') OR sync_status='synced' AND status='active' AND sync_error IS NOT NULL
+  OR sync_status='pending' AND updated_at<now()-interval '10 minutes') ORDER BY starts_at,id LIMIT 50;
 -- name: RemoteCalendarEvent :one
 SELECT * FROM calendar_event WHERE user_id= @user_id AND remote_connection= @connection_id AND remote_id= @remote_id;
 -- name: ImportOutlookEvent :exec
 INSERT INTO calendar_event(tenant_id,user_id,title,notes,location,starts_at,ends_at,time_zone,all_day,attendees,source,source_id,status,sync_status,remote_id,remote_connection,remote_key,web_url,join_url)
 VALUES(app_current_tenant(),@user_id,@title,@notes,@location,@starts_at,@ends_at,'UTC',@all_day,@attendees,'outlook',@source_id,'active','synced',@remote_id,@connection_id,sqlc.narg(remote_key),sqlc.narg(web_url),sqlc.narg(join_url))
 ON CONFLICT(tenant_id,user_id,source,source_id) DO UPDATE SET title=excluded.title,notes=excluded.notes,location=excluded.location,starts_at=excluded.starts_at,ends_at=excluded.ends_at,all_day=excluded.all_day,attendees=excluded.attendees,status='active',remote_key=excluded.remote_key,web_url=excluded.web_url,join_url=excluded.join_url,version=calendar_event.version+1,updated_at=now();
+-- Outlook has an own appointment in a new version with nothing in it changed
+-- (a reply, its Teams details filled in): an open form still saves.
+-- name: AcceptLocalReceipt :exec
+UPDATE calendar_event SET remote_key=sqlc.narg(remote_key),remote_snapshot= @remote_snapshot,web_url=sqlc.narg(web_url),join_url=sqlc.narg(join_url) WHERE id= @id AND version=sent_version;
 -- name: UpdateManagedFromOutlook :exec
-UPDATE calendar_event SET title= @title,notes= @notes,notes_html=CASE WHEN @plain_body::boolean THEN NULL ELSE notes_html END,location= @location,starts_at= @starts_at,ends_at= @ends_at,all_day= @all_day,free= @free,attendees= @attendees,status= @status,remote_key=sqlc.narg(remote_key),web_url=sqlc.narg(web_url),join_url=sqlc.narg(join_url),version=version+1,sent_version=version+1,remote_snapshot= @remote_snapshot,sync_status='synced',sync_error=NULL WHERE id= @id AND version=sent_version;
+UPDATE calendar_event SET title= @title,notes= @notes,notes_html=CASE WHEN @plain_body::boolean THEN NULL ELSE notes_html END,
+ body_dirty=body_dirty AND NOT @plain_body::boolean,teams=teams AND NOT @teams_off::boolean,location= @location,starts_at= @starts_at,ends_at= @ends_at,all_day= @all_day,free= @free,attendees= @attendees,status= @status,remote_key=sqlc.narg(remote_key),web_url=sqlc.narg(web_url),join_url=sqlc.narg(join_url),version=version+1,sent_version=version+1,remote_snapshot= @remote_snapshot,sync_status='synced',sync_error=NULL WHERE id= @id AND version=sent_version;
 -- name: MarkCalendarConflict :exec
-UPDATE calendar_event SET sync_status='conflict',sync_error='Outlook changed this meeting. Manage its schedule in HyPlug, or explicitly keep the HyPlug schedule.',remote_key=sqlc.narg(remote_key),remote_snapshot= @remote_snapshot WHERE id= @id AND NOT forgotten;
+UPDATE calendar_event SET sync_status='conflict',sync_error= @sync_error,remote_key=sqlc.narg(remote_key),remote_snapshot= @remote_snapshot WHERE id= @id AND NOT forgotten;
 -- name: RemoteEventsInWindow :many
 SELECT * FROM calendar_event WHERE user_id= @user_id AND remote_connection= @connection_id AND remote_id IS NOT NULL AND starts_at< @to_time::timestamptz AND ends_at> @from_time::timestamptz;
 -- name: RemoveImportedCalendarEvent :exec
@@ -187,9 +208,9 @@ SELECT app_current_tenant()::text;
 -- name: RebindCalendarTargets :exec
 UPDATE calendar_event SET remote_connection= @connection_id WHERE user_id=app_current_user() AND source<>'outlook' AND remote_connection= @previous_connection;
 -- name: BlockReroutedCalendarInvites :exec
-UPDATE calendar_event SET sync_status='failed',sync_error=CASE WHEN source='interview_invitation'
- THEN 'Reconnect the original Outlook calendar to manage this interview invitation.'
- ELSE 'Calendar account changed. Review this appointment before sending invitations from the new account.' END
+-- An own appointment waits for its person (it may be in the other account too); an invitation goes from its own account only.
+UPDATE calendar_event SET sync_status=CASE WHEN source='interview_invitation' THEN 'failed' ELSE 'conflict' END,
+ sync_error=CASE WHEN source='interview_invitation' THEN @original_calendar::text ELSE @another_account::text END
  WHERE user_id=app_current_user() AND source IN ('local','interview_invitation') AND jsonb_array_length(attendees)>0;
 -- Network locks live on an isolated worker connection, not a user request.
 -- name: LockCalendarNetwork :exec
@@ -210,7 +231,9 @@ SELECT * FROM calendar_connection WHERE user_id= @user_id;
 
 -- A forgotten reminder Outlook could not delete is tried again once it is reconnected.
 -- name: PrepareCalendarTargets :exec
-UPDATE calendar_event SET sync_status='pending' WHERE user_id=app_current_user() AND source<>'outlook' AND (sync_status='local' OR forgotten AND sync_status='failed');
+-- Also those not sent for want of the sign-in just given (for_access: how that is said), unless they are over.
+UPDATE calendar_event SET sync_status='pending',sync_error=NULL WHERE user_id=app_current_user() AND source<>'outlook'
+ AND (sync_status='local' OR sync_status='failed' AND (forgotten OR sync_error=ANY(@for_access::text[]) AND (ends_at>now() OR status='cancelled')));
 
 -- An Outlook event imported before its HyPlug receipt arrived (the create
 -- succeeded but its answer was lost) gives its identity back to the managed row.

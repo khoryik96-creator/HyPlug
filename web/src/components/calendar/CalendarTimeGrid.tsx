@@ -2,6 +2,7 @@ import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } fr
 import type { Schemas } from "../../api/client";
 import { movable, movedTimes, STEP_MINUTES, stepsFor, whyFixed } from "./blockMove";
 import { addDays, dateLabel, sameDay, startDay, timeLabel } from "./dates";
+import { UnsentMark } from "./UnsentInvites";
 
 type Event = Schemas["CalendarEvent"];
 const hour = 3600000;
@@ -142,7 +143,7 @@ export function CalendarTimeGrid({ days, events, onOpen, onCreate, onMove, canMo
         </div>}
         {allDay.some((day) => day.length > 0) && <div className="calendar-day-all" style={{ gridTemplateColumns }}>
           <span className="small muted">All day</span>
-          {allDay.map((day, index) => <div key={columns[index]?.from}>{day.map((event) => <button key={event.id} type="button" className={eventClass(event)} onClick={() => { onOpen(event); }}>{event.title}</button>)}</div>)}
+          {allDay.map((day, index) => <div key={columns[index]?.from}>{day.map((event) => <button key={event.id} type="button" className={eventClass(event)} onClick={() => { onOpen(event); }}>{event.title}<UnsentMark event={event} /></button>)}</div>)}
         </div>}
         <div className="calendar-time-body" style={{ gridTemplateColumns }}>
           <div className="calendar-time-labels">
@@ -180,6 +181,7 @@ export function CalendarTimeGrid({ days, events, onOpen, onCreate, onMove, canMo
                   title={`${timeLabel(event.startsAt)}–${timeLabel(event.endsAt)} · ${event.title}${can ? " · Drag to move, or its bottom edge to change its length (Alt+arrows with keys)" : fixed ? ` · ${fixed}` : ""}`}>
                   <span className="calendar-event-title">{event.title}</span>
                   <span className="calendar-event-time">{shown ? clockRange(shown.start.toISOString(), shown.end.toISOString()) : clockRange(event.startsAt, event.endsAt)}</span>
+                  <UnsentMark event={event} />
                   {can && <span className="calendar-event-stretch" aria-hidden="true" onPointerDown={(e) => { e.stopPropagation(); begin(e, event, true); }} />}
                 </button>;
               })}

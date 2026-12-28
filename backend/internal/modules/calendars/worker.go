@@ -97,25 +97,25 @@ func (s *Service) access(ctx context.Context, conn *pgx.Conn, expected store.Cal
 			return err
 		}
 		if row.ID != expected.ID {
-			return &reconnectError{"Your Outlook connection was changed meanwhile. Check it on the Calendar page."}
+			return &reconnectError{connectionChanged}
 		}
 		active, err := s.deps.Users.CalendarUserActive(ctx, tx, row.UserID)
 		if err != nil {
 			return err
 		}
 		if !active {
-			return &reconnectError{"Your HyPlug account may no longer use the calendar. Ask your HyPlug admin."}
+			return &reconnectError{accountMayNot}
 		}
 		app, err := s.deps.Apps.MicrosoftApp(ctx, tx, row.TenantID)
 		if err != nil {
 			return err
 		}
 		if app.ClientID != row.AppClientID || app.ClientSecret == "" {
-			return &reconnectError{"Your company's Microsoft connection was changed. Press Reconnect on the Calendar page."}
+			return &reconnectError{companyChanged}
 		}
 		var secret tokens
 		if err := s.open(row.TenantID, row.UserID, "tokens", row.SealedTokens, &secret); err != nil {
-			return &reconnectError{"HyPlug can no longer open your saved Outlook sign-in. Press Reconnect on the Calendar page."}
+			return &reconnectError{signInUnreadable}
 		}
 		if secret.ExpiresAt.Sub(s.now()) > signInLeft {
 			token = secret.AccessToken
@@ -123,13 +123,13 @@ func (s *Service) access(ctx context.Context, conn *pgx.Conn, expected store.Cal
 			return nil
 		}
 		if secret.RefreshToken == "" {
-			return &reconnectError{"Your Outlook sign-in has ended. Press Reconnect on the Calendar page."}
+			return &reconnectError{signInEnded}
 		}
 		next, err := s.exchange(ctx, app, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {secret.RefreshToken}})
 		if err != nil {
 			var provider *providerError
 			if errors.As(err, &provider) && provider.Status == 400 {
-				return &reconnectError{"Your Outlook sign-in has ended. Press Reconnect on the Calendar page."}
+				return &reconnectError{signInEnded}
 			}
 			return err
 		}

@@ -41,7 +41,8 @@ func diffOutlook(row store.CalendarEvent, known *graphEvent, e graphEvent, start
 	if known != nil {
 		d.Title = known.Subject != e.Subject
 		d.Location = strings.TrimSpace(known.Location.DisplayName) != strings.TrimSpace(e.Location.DisplayName)
-		d.Body = strings.TrimSpace(known.Body.Content) != body
+		// Outlook may write the join details of a Teams meeting anew.
+		d.Body = strings.TrimSpace(known.Body.Content) != body && (known.OnlineMeeting == nil || e.OnlineMeeting == nil || !sameText(outlookText(*known), outlookText(e)))
 		d.Attendees = !sameGraphAttendees(known.Attendees, e.Attendees)
 		return d
 	}
@@ -70,13 +71,7 @@ const teamsPlace = "Microsoft Teams Meeting"
 // changed meanwhile is the organizer's and stays.
 func withoutTeamsArrival(d outlookDiff, known, e graphEvent) outlookDiff {
 	place := strings.TrimSpace(e.Location.DisplayName)
-	kept := []string{}
-	for _, part := range strings.Split(place, ";") {
-		if part = strings.TrimSpace(part); part != "" && !strings.EqualFold(part, teamsPlace) {
-			kept = append(kept, part)
-		}
-	}
-	if strings.EqualFold(place, teamsPlace) || strings.Join(kept, "; ") == strings.TrimSpace(known.Location.DisplayName) {
+	if strings.EqualFold(place, teamsPlace) || withoutTeamsPlace(place) == strings.TrimSpace(known.Location.DisplayName) {
 		d.Location = false
 	}
 	if added, ok := strings.CutPrefix(strings.TrimSpace(e.Body.Content), strings.TrimSpace(known.Body.Content)); ok && joinDetails(added, e) {

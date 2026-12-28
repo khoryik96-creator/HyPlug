@@ -142,3 +142,25 @@
 .calendar-toolbar .calendar-jump-pop .calendar-jump-days > button.chosen { background:var(--accent); border-color:var(--accent); color:#fff; }
 .calendar-toolbar .calendar-jump-pop .calendar-jump-days > button:focus-visible { outline:2px solid var(--accent-dark); outline-offset:1px; }
 .calendar-toolbar .calendar-jump-pop .calendar-jump-today { width:100%; min-height:2.1rem; }
+/* What Outlook does not have as it is in HyPlug (1.292.2): above the calendar, until it does. */
+.calendar-unsent { margin-bottom:1rem; padding:.75rem 1rem .6rem; }
+.calendar-unsent-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.4rem .75rem; min-height:2rem; }
+.calendar-unsent > p { margin:.25rem 0 0; }
+.calendar-unsent ul { list-style:none; margin:.4rem 0 0; padding:0; }
+.calendar-unsent li { position:relative; display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.5rem .35rem; border-top:1px solid #f5e3b0; }
+.calendar-unsent li:hover { background:#fff3cf; }
+.calendar-unsent li > div { display:flex; flex-wrap:wrap; align-items:baseline; gap:.05rem .6rem; min-width:0; }
+.calendar-unsent-open { all:unset; cursor:pointer; font-weight:600; overflow-wrap:anywhere; }
+.calendar-unsent-open::after { content:""; position:absolute; inset:0; } /* the whole row opens the invite */
+.calendar-unsent-open:focus-visible::after { outline:2px solid var(--accent); outline-offset:-2px; border-radius:6px; }
+.calendar-unsent-when { color:var(--muted); font-size:.85rem; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.calendar-unsent-why { flex-basis:100%; color:#92400e; font-size:.85rem; overflow-wrap:anywhere; }
+.calendar-unsent li > div > .error { flex-basis:100%; font-size:.85rem; }
+.calendar-unsent li > div > .error p { margin:0; }
+.calendar-unsent li > button { position:relative; z-index:1; flex-shrink:0; }
+.calendar-event-unsent { flex:none; margin-left:auto; width:1rem; height:1rem; border-radius:50%; background:#d97706; color:#fff; font-size:.68rem; font-weight:700; line-height:1rem; text-align:center; }
+.calendar-day-timed .calendar-event-unsent { position:absolute; top:3px; right:4px; }
+.calendar-day-timed .calendar-event:has(.calendar-event-unsent) { padding-right:1.4rem; }
+.calendar-dock .calendar-unsent { padding:.6rem .7rem .5rem; }
+.calendar-detail > .row { gap:.4rem; }
+.calendar-detail > .row > :is(button, .button) { padding-inline:.85rem; } /* all of them in one row */

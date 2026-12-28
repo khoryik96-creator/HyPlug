@@ -60,7 +60,7 @@ func (m *Module) InterviewInvitation(ctx context.Context, tx pgx.Tx, p authz.Pri
 		if row.ID == "" {
 			out.Issue = c.OrNull(ptr("Connect Outlook Calendar to send a native invitation."))
 		} else if out.Status != "cancelled" {
-			out.Issue = c.OrNull(ptr("Reconnect the original Outlook calendar to manage this invitation."))
+			out.Issue = c.OrNull(ptr(originalCalendar))
 		}
 		return out, nil
 	}
@@ -117,9 +117,9 @@ func (m *Module) SendInterviewInvitation(ctx context.Context, tx pgx.Tx, p authz
 	}
 	if row.ID != "" {
 		if !inviteCalendar(row, conn) {
-			return out, invitationDenied("Reconnect the original Outlook calendar to manage this invitation.")
+			return out, invitationDenied(originalCalendar)
 		}
-		if row.SyncStatus != "failed" && row.SyncStatus != "conflict" {
+		if !notInOutlook(row) {
 			return out, nil // already made: the same request again is answered, not refused
 		}
 		if in.BodyHtml != nil || in.Optional != nil {
@@ -212,6 +212,8 @@ func invitationAPI(row store.CalendarEvent) api.InterviewInvitation {
 			status = "sent"
 			if row.Status == "cancelled" {
 				status = "cancelled"
+			} else if notInOutlook(row) { // not all of it: it can be sent again
+				status = "failed"
 			}
 		}
 	}

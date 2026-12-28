@@ -54,13 +54,16 @@ it("requires valid intervals before sending and uses local midnight for all-day 
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   expect(sentBody(post)).toMatchObject({ allDay: true, attendees: [], startsAt: wallTime("2026-11-18T00:00", zone).toISOString(), endsAt: wallTime("2026-11-20T00:00", zone).toISOString() });
 });
-it("says that a Teams meeting's changed notes stay in HyPlug", () => {
-  const event = { id: "cev_1", version: 1, title: "Interview", notes: "", location: "", startsAt: "2026-11-18T01:00:00Z", endsAt: "2026-11-18T02:00:00Z", timeZone: "Asia/Kuala_Lumpur", allDay: false, attendees: [], teams: true } as unknown as Schemas["CalendarEvent"];
-  renderWithClient(<EventForm event={event} date={new Date(2026, 10, 18, 9)} connection={connection} onClose={vi.fn()} onSaved={vi.fn()}/>);
-  expect(screen.getByText(/Changed notes stay in HyPlug/)).toBeTruthy();
-  cleanup();
-  renderWithClient(<EventForm event={{ ...event, teams: false }} date={new Date(2026, 10, 18, 9)} connection={connection} onClose={vi.fn()} onSaved={vi.fn()}/>);
-  expect(screen.queryByText(/Changed notes stay in HyPlug/)).toBeNull();
+it("sends a Teams meeting's changed notes like any other's", async () => {
+  const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({})); const onSaved = vi.fn();
+  const event = { id: "cev_1", version: 1, title: "Catch-up", notes: "Agenda", notesHtml: null, location: "", startsAt: "2026-11-18T01:00:00Z", endsAt: "2026-11-18T02:00:00Z", timeZone: "Asia/Kuala_Lumpur", allDay: false, attendees: [], teams: true } as unknown as Schemas["CalendarEvent"];
+  renderWithClient(<EventForm event={event} date={new Date(2026, 10, 18, 9)} connection={connection} onClose={vi.fn()} onSaved={onSaved}/>);
+  expect(screen.queryByText(/stay in HyPlug/)).toBeNull();
+  const notes = document.querySelector<HTMLElement>(".composer-notes [contenteditable]");
+  if (!notes) throw new Error("no notes");
+  notes.innerHTML = "<p>Agenda: <b>open roles</b></p>"; fireEvent.input(notes);
+  fireEvent.click(screen.getByRole("button", { name: "Save" })); await waitFor(() => { expect(onSaved).toHaveBeenCalled(); });
+  expect(sentBody(put)).toMatchObject({ notes: "Agenda: open roles", notesHtml: "<p>Agenda: <b>open roles</b></p>", teams: true });
 });
 it("builds Monday-first grids that cover the whole month", () => {
   const days = daysFor(new Date(2026, 10, 18), "month"); expect(days).toHaveLength(42); expect(days[0]?.getDay()).toBe(1); expect(days.some((day) => sameDay(day, new Date(2026, 10, 30)))).toBe(true);

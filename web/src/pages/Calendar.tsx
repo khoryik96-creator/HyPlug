@@ -12,13 +12,14 @@ import { CalendarSearchBox, CalendarSearchResults, SEARCH_FROM } from "../compon
 import { addDays, daysFor, dateLabel, fullDateLabel, sameDay, type CalendarView } from "../components/calendar/dates";
 import { JumpToDate } from "../components/calendar/JumpToDate";
 import { useMoveEvent } from "../components/calendar/useMoveEvent";
+import { UnsentInvites, UnsentMark } from "../components/calendar/UnsentInvites";
 import "./calendar-workspace.css";
 
 type Event = Schemas["CalendarEvent"];
 const views = ["month", "week", "day", "agenda"] as const;
 /** Meetings a month day shows before "+2 more" (which opens the day), as Outlook does. */
 const MONTH_SHOWN = 3;
-/** canMoveInterviews: interviews can be dragged to another time (interviews:schedule). */
+/** canMoveInterviews: interviews can be dragged to another time, their invitations sent again (interviews:schedule). */
 export function Calendar({ docked = false, userId, canMoveInterviews = false }: { docked?: boolean; userId?: string; canMoveInterviews?: boolean }) {
   const client = useQueryClient();
   const [date, setDate] = useState(() => new Date());
@@ -86,6 +87,7 @@ export function Calendar({ docked = false, userId, canMoveInterviews = false }: 
       {connection && <details className="calendar-dock-connection"><summary>Outlook connection</summary>{connection}</details>}
       <IconButton label="New appointment" icon={<PlusIcon />} disabled={!status} onClick={() => { newAppointment(); }} />
     </div> : connection}
+    {status?.connected && <UnsentInvites events={query.data?.unsent ?? []} reconnect={status.status === "reconnect"} canSendInterviews={canMoveInterviews} onOpen={setSelected}/>}
     <section className="panel calendar-workspace"><div className="calendar-heading calendar-toolbar"><div className="row"><button aria-label="Previous period" onClick={() => { move(-1); }}>‹</button><JumpToDate shown={date} onPick={(day) => { setSearch(""); setDate(day); }} /><button aria-label="Next period" onClick={() => { move(1); }}>›</button><h3>{title}</h3></div><CalendarSearchBox value={search} onChange={setSearch} /><div className="row" aria-label="Calendar view">{views.map((view) => <button key={view} aria-pressed={mode === view} onClick={() => { chooseView(view); }}>{view.charAt(0).toUpperCase() + view.slice(1)}</button>)}</div></div>
       <p className="muted small">{Intl.DateTimeFormat().resolvedOptions().timeZone}{status?.connected ? " · Outlook shows the past 31 days and next 94 days. Refreshes every 5 minutes." : ""}</p>
       {outsideOutlookWindow && <p role="status" className="warning small">This period extends beyond the synced Outlook window. Appointments outside it may be missing.</p>}
@@ -98,7 +100,7 @@ export function Calendar({ docked = false, userId, canMoveInterviews = false }: 
           {onDay(day).length > MONTH_SHOWN && <button type="button" className="calendar-more" onClick={() => { setDate(day); chooseView("day"); }}>+{onDay(day).length - MONTH_SHOWN} more</button>}</div>)}</div>
       </div>}
     </section>
-    {(form || selected) && createPortal(<div className="calendar-overlay" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setForm(false); setSelected(null); } }}>{form && status ? <EventForm key={editing?.id ?? "new"} event={editing} date={slot ?? date} startAtSlot={slot !== undefined} connection={status} onClose={() => { setForm(false); }} onSaved={changed}/> : selected && <EventDetails event={selected} onClose={() => { setSelected(null); }} onEdit={() => { setEditing(selected); setForm(true); }} onChanged={changed}/>}</div>, document.body)}
+    {(form || selected) && createPortal(<div className="calendar-overlay" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setForm(false); setSelected(null); } }}>{form && status ? <EventForm key={editing?.id ?? "new"} event={editing} date={slot ?? date} startAtSlot={slot !== undefined} connection={status} onClose={() => { setForm(false); }} onSaved={changed}/> : selected && <EventDetails event={selected} onClose={() => { setSelected(null); }} onEdit={() => { setEditing(selected); setForm(true); }} onChanged={changed} canSendInterviews={canMoveInterviews}/>}</div>, document.body)}
   </Container>;
 }
-function EventButton({ event, onClick }: { event: Event; onClick: () => void }) { return <button className={`calendar-event calendar-source-${event.source} ${event.status === "cancelled" ? "calendar-cancelled" : ""}`} onClick={onClick}><span className="calendar-event-time">{event.allDay ? "All day" : new Date(event.startsAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span><span>{event.title}</span>{(event.syncStatus === "failed" || event.syncStatus === "conflict") && <span aria-label="Sync needs attention">!</span>}</button>; }
+function EventButton({ event, onClick }: { event: Event; onClick: () => void }) { return <button className={`calendar-event calendar-source-${event.source} ${event.status === "cancelled" ? "calendar-cancelled" : ""}`} onClick={onClick}><span className="calendar-event-time">{event.allDay ? "All day" : new Date(event.startsAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span><span>{event.title}</span><UnsentMark event={event} /></button>; }

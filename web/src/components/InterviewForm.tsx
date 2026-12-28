@@ -55,13 +55,6 @@ export function InterviewForm({ applicationId, interview, onDone, permissions = 
   const usesCalendar = permissions.includes("calendars:use");
   const outlook = useQuery({ queryKey: connectionKey, queryFn: async () => unwrap(await api.GET("/v1/calendar/connection")), enabled: usesCalendar, staleTime: 60_000 });
   const conn = outlook.data;
-  // A sent Teams invitation: Outlook moves the meeting but keeps its message (its join details are in it).
-  const sentInvite = useQuery({
-    queryKey: ["interview-outlook-invitation", interview?.id ?? "", interview?.version ?? 0],
-    queryFn: async () => unwrap(await api.GET("/v1/interviews/{interviewId}/outlook-invitation", { params: { path: { interviewId: interview?.id ?? "" } } })),
-    enabled: Boolean(interview) && usesCalendar,
-  });
-  const teamsInviteSent = Boolean(sentInvite.data?.teams) && ["sent", "pending"].includes(sentInvite.data?.status ?? "");
   const canInvite = !interview && usesCalendar && permissions.includes("interviews:schedule") && Boolean(conn?.connected) && conn?.status !== "reconnect";
   const [opened] = useState(() => ({ version: interview?.version ?? 0 }));
   const [begin] = useState(() => localInput(interview ? new Date(interview.startsAt) : nextWorkingDay()));
@@ -218,9 +211,6 @@ export function InterviewForm({ applicationId, interview, onDone, permissions = 
             <EndTime start={form.time} minutes={form.durationMinutes} choices={LENGTHS} onChange={(m) => { set({ durationMinutes: m }); }} />
           </div>
           {errors.startsAt && <small className="error">{errors.startsAt}</small>}
-          {teamsInviteSent && interview && start && (start.getTime() !== Date.parse(interview.startsAt) || form.durationMinutes !== interview.durationMinutes) && (
-            <small className="composer-hint" role="note">Outlook moves the Teams meeting and tells the candidate; the invitation&apos;s message stays as it was first sent.</small>
-          )}
         </Row>
         <Row icon={<VideoIcon />} label="Where">
           <MeetingPicker online={where} link={form.link} teamsAuto={teamsAuto && (Boolean(interview) || sending)}
