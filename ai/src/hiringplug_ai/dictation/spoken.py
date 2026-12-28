@@ -103,6 +103,17 @@ def spoken(
     return Spoken(put_in, foreign=True) if put_in else malay or Spoken(words)
 
 
+def may_be_chinese(malaysian: Tokens, seconds: float) -> bool:
+    """Whether the Chinese reader may be asked, by what the Malaysian one
+    wrote alone: it can begin then, before the English one is done."""
+    other = words_of(malaysian)
+    return bool(
+        _sure(malaysian) < LOST_TOO
+        or _passages(other, CHARACTERS_IN_A_ROW)
+        or _unknown([], other, seconds) >= SECONDS_UNKNOWN
+    )
+
+
 def _in_malay(said: Sequence[Word], other: Sequence[Word], english: Tokens) -> Spoken | None:
     """The Malaysian reader's words, where the stretch is Malay; the English
     one's only where that one wrote none and it was sure of its own."""

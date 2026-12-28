@@ -25,13 +25,14 @@ readings in a row that broke, too. What was said is never logged.
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import itertools
 import logging
 import math
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -48,6 +49,7 @@ from .figures import figures
 from .mixed import Named
 from .mixed_words import Tokens, text_of, words_of
 from .names import Names, with_names
+from .once import Once, Stopped
 from .parakeet_check import CHECK_TIMEOUT_SECONDS, check_alone, check_in_fresh_process
 from .parakeet_models import (
     CHINESE,
@@ -56,12 +58,13 @@ from .parakeet_models import (
     EnglishModel,
     Load,
     Model,
+    Stoppable,
     load_chinese,
     load_english,
     load_malaysian,
 )
 from .speech import SpeechFinder, joined
-from .spoken import Spoken, spoken
+from .spoken import Spoken, may_be_chinese, spoken
 from .sure import JUDGED_FROM_SECONDS, enough, sure_of, words_in
 
 log = logging.getLogger(__name__)
@@ -140,6 +143,7 @@ class Parakeet:
         load_chinese: Load | None = load_chinese,
         find: Callable[[], Callable[[np.ndarray], list[tuple[int, int]]]] = SpeechFinder,
         checked: Checked | None = None,
+        spare: Callable[[], int] = lambda: 0,
     ) -> None:
         self.folder = folder
         self.threads = threads or threads_for(cpus())
@@ -149,6 +153,7 @@ class Parakeet:
         # taken for it only then.
         self.ready = threading.Event()
         self._clock, self._load, self._find = clock, load, find
+        self._spare = spare  # how many processors are free, for threads beside the one that reads
         given = {MALAYSIAN: load_malaysian, CHINESE: load_chinese}
         self._given = {name: load for name, load in given.items() if load is not None}  # the small ones
         self._loads = dict(self._given)  # but those not there, or not known to work here
@@ -305,12 +310,21 @@ class Parakeet:
         self, speech: np.ndarray, model: EnglishModel, names: Names, language: str
     ) -> tuple[str, bool]:
         """What was said in up to LONGEST_SECONDS of speech, and whether that stands."""
-        seconds = len(speech) / SAMPLE_RATE
-        in_chinese = language == IN_CHINESE
-        ask = self._beside(CHINESE, speech) if in_chinese else lambda: self._heard_by(CHINESE, speech)
-        got = model(speech)
-        named: Named = functools.partial(with_names, names=names, likelier=got.likelier)
-        said = self._put_together(got, speech, named, ask, always=in_chinese)
+        seconds, in_chinese = len(speech) / SAMPLE_RATE, language == IN_CHINESE
+        small = Once(lambda: self._heard_by(MALAYSIAN, speech))
+        ask = Once(lambda: self._heard_by(CHINESE, speech))
+
+        def small_first() -> None:
+            heard = small()
+            if in_chinese or (heard and may_be_chinese(heard, seconds)):
+                ask.begin()
+            else:
+                self._stop_early()
+
+        with self._beside(small_first, ask.begin):
+            got = model(speech)
+            named: Named = functools.partial(with_names, names=names, likelier=got.likelier)
+            said = self._put_together(got, small(), seconds, named, ask, always=in_chinese)
         if said is None:
             text = text_of(named(words_of(got), [])[0]) if names.all else got.text.strip()
             return text, language == IN_ENGLISH and sure_of(text, got.logprobs or [], seconds)
@@ -324,19 +338,18 @@ class Parakeet:
     def _put_together(
         self,
         english: Tokens,
-        speech: np.ndarray,
+        malaysian: Tokens | None,
+        seconds: float,
         named: Named,
         ask: Callable[[], Tokens | None],
         *,
         always: bool,
     ) -> Spoken | None:
         """What they all made of the speech; None: the English reader is by itself."""
-        malaysian = self._heard_by(MALAYSIAN, speech)
         if malaysian is None:
             if not always:
                 return None
-            malaysian = Read([], [], [])
-        seconds = len(speech) / SAMPLE_RATE
+            malaysian = Read()
         try:
             return spoken(english, malaysian, seconds, names=named, ask=ask, always=always)
         except Exception:  # its own error, never the words heard
@@ -350,21 +363,41 @@ class Parakeet:
             return None
         try:
             return reader(speech)
+        except Stopped:
+            raise
         except Exception:  # its own error, never the words heard
             log.warning("the reader of %s broke on a recording", name, exc_info=True)
             return None
 
-    def _beside(self, name: str, speech: np.ndarray) -> Callable[[], Tokens | None]:
-        """Has it read while the others do. The answer waits for it to end."""
-        found: list[Tokens | None] = []
-        thread = threading.Thread(target=lambda: found.append(self._heard_by(name, speech)), daemon=True)
-        thread.start()
+    @contextlib.contextmanager
+    def _beside(self, *work: Callable[[], None]) -> Iterator[None]:
+        """While the English one reads, a thread for each processor that is
+        free begins with what the small ones will be asked for: the same
+        words, a quarter sooner. One processor: the Malaysian one, which shows
+        early whether the Chinese one is needed. Two: that one from the start
+        too, stopped as soon as it is not."""
 
-        def answer() -> Tokens | None:
-            thread.join()
-            return found[0] if found else None
+        def quietly(one: Callable[[], None]) -> None:
+            with contextlib.suppress(Exception):  # said where it is asked for
+                one()
 
-        return answer
+        helpers = [
+            threading.Thread(target=quietly, args=(one,), daemon=True) for one in work[: self._spare()]
+        ]
+        for helper in helpers:
+            helper.start()
+        try:
+            yield
+        finally:
+            for helper in helpers:
+                while helper.is_alive():  # with what nobody asked for
+                    self._stop_early()
+                    helper.join(0.02)
+
+    def _stop_early(self) -> None:
+        reader = self._small.get(CHINESE)
+        if isinstance(reader, Stoppable):
+            reader.stop()
 
     def _forget(self) -> None:
         self._model = None

@@ -5,12 +5,8 @@ test_dictation_spoken.py."""
 
 from __future__ import annotations
 
-import threading
-
-import numpy as np
 import pytest
 
-from hiringplug_ai.dictation.audio import SAMPLE_RATE
 from hiringplug_ai.dictation.parakeet import Heard, Parakeet
 from hiringplug_ai.dictation.parakeet_models import CHINESE, MALAYSIAN
 
@@ -73,21 +69,12 @@ def test_a_chinese_number_cut_in_two_stays_in_words() -> None:
     assert fast.read(sound(3, loud=0.1), language="zh").text == "薪水是一万两千"
 
 
-def test_in_a_call_set_to_chinese_its_reader_hears_everything_beside_the_others() -> None:
-    together, threads = threading.Barrier(2, timeout=5), []
-
-    class Beside(Model):
-        def __call__(self, audio: np.ndarray) -> Said:
-            threads.append(threading.current_thread())
-            together.wait()  # each waits for the other to have begun
-            return super().__call__(audio)
-
+def test_in_a_call_set_to_chinese_its_reader_hears_everything() -> None:
     clear = spoken("I can start next month okay", -0.01)
-    english, small, zh = Beside(clear), Model(clear), Beside(chinese("I can star nex mon okay"))
+    english, small, zh = Model(clear), Model(clear), Model(chinese("I can star nex mon okay"))
     fast = reader(english, malaysian=small, chinese=zh)
     assert fast.read(sound(2), language="zh") == Heard("I can start next month okay", sure=True)
     assert (english.seconds, small.seconds, zh.seconds) == ([2], [2], [2])
-    assert len(set(threads)) == 2
     # In an English call only where the others leave a doubt.
     quiet = Model(chinese("我 不 知道"))
     fast = reader(Model(clear), malaysian=Model(clear), chinese=quiet)
@@ -138,5 +125,5 @@ def test_silence_reaches_none_of_them() -> None:
     models = [Model(NOISE), Model(MALAY), Model(chinese("我"))]
     fast = reader(models[0], [], models[1], models[2])
     for language in ("en", "ms", "zh"):
-        assert fast.read(np.zeros(SAMPLE_RATE, np.float32), language=language) == Heard("", sure=True)
+        assert fast.read(sound(1), language=language) == Heard("", sure=True)
     assert [m.seconds for m in models] == [[], [], []]

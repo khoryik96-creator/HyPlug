@@ -8,6 +8,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -169,6 +170,21 @@ def test_how_many_read_at_the_same_time() -> None:
     assert [readers.readings(n) for n in (1, 2, 3, 4, 6, 8, 12, 64)] == [1, 1, 2, 3, 4, 6, 8, 8]
 
 
+def test_how_many_threads_more_each_may_read_with() -> None:
+    """The server's 8 processors, 6 readings: up to two recordings with three
+    threads each, up to four with two, more of them with one."""
+    for readings, may in ((1, [0]), (2, [1, 0]), (3, [2, 1, 0]), (6, [2, 2, 1, 1, 0, 0])):
+        lines = readers.board(readings + 1)  # the last is the clerk's, who reads nothing
+        got = []
+        for line in lines[:readings]:
+            line.reads()  # it asks with its own recording in hand
+            got.append(readers.spare(lines, readings))
+        assert got == may
+        for line in lines[1:readings]:
+            line.rests()
+        assert readers.spare(lines, readings) == may[0]
+
+
 def test_the_board_says_what_is_in_hand() -> None:
     line = readers.board(2)[1]
     assert (line.ready, line.since, line.speech) == (0, 0, 0)
@@ -205,16 +221,29 @@ def test_a_hang_is_told_by_the_work_done_not_by_the_clock(monkeypatch: pytest.Mo
     # The work of the recording before does not count, nor how long that one stood.
     child.line.rests()
     child.line.reads(60)
-    assert hangs(child, now + 20) == ""
-    used[0] += 34.9
-    assert hangs(child, now + 21) == ""
+    now += 20
+    assert hangs(child, now) == ""
+    used[0] += 64.9
+    assert hangs(child, now + 1) == ""
     used[0] += 0.2
-    assert hangs(child, now + 22) == "35 processor seconds"
+    assert hangs(child, now + 2) == "65 processor seconds"
+    # That its lease goes on being renewed is no reading.
+    child.line.rests()
+    child.line.reads(60)
+    for second in range(11):
+        assert hangs(child, now + 3 + second) == ""
+        used[0] += 0.004
+    assert hangs(child, now + 14) == "no work for 10 seconds"
 
 
-def test_the_work_a_process_has_done_is_read_from_the_system() -> None:
+def test_the_work_a_process_has_done_is_that_of_all_its_threads() -> None:
+    def busy() -> None:
+        until = time.thread_time() + 0.1
+        while time.thread_time() < until:
+            pass
+
     before = readers.work(os.getpid())
-    until = time.process_time() + 0.1
-    while time.process_time() < until:
-        pass
-    assert 0.05 <= readers.work(os.getpid()) - before < 5
+    helper = threading.Thread(target=busy)
+    helper.start()
+    helper.join()
+    assert 0.08 <= readers.work(os.getpid()) - before < 5

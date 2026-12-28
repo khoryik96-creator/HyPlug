@@ -54,8 +54,8 @@ def still(folder: Path, line: readers.Line) -> None:
 
     def beside() -> None:
         while True:
-            busy(0.02)
-            time.sleep(0.1)
+            busy(0.001)
+            time.sleep(0.3)
 
     if once(folder, "stood"):
         threading.Thread(target=beside, daemon=True).start()

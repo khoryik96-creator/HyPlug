@@ -17,6 +17,7 @@ from typing import Any
 
 import numpy as np
 
+from .once import Stopped
 from .second_look import log_softmax
 
 SHORTEST = 2000  # samples: less is no word
@@ -47,24 +48,36 @@ class Chinese:
     """The model: calling it reads a recording (16,000 samples a second)."""
 
     def __init__(self, session: Any, parts: Sequence[bytes]) -> None:
-        from onnx_asr.preprocessors.numpy_preprocessor import (  # noqa: PLC0415 # only where it is installed
-            KaldiPreprocessorNumpy,
-        )
+        import onnxruntime  # type: ignore[import-untyped]  # noqa: PLC0415 # both only where it is installed
+        from onnx_asr.preprocessors.numpy_preprocessor import KaldiPreprocessorNumpy  # noqa: PLC0415
 
         self._session, self._parts = session, parts  # the last part: nothing said
+        self._run_options = onnxruntime.RunOptions
+        self._now: Any = None  # the options of the reading under way: it can be stopped by them
         self._bands = KaldiPreprocessorNumpy("wespeaker")
 
     def __call__(self, audio: np.ndarray) -> Read:
         if len(audio) < SHORTEST:
             return Read()
+        now = self._now = self._run_options()
         sound = audio.astype(np.float32)[None] * np.float32(LOUD)
         bands, _ = self._bands(sound, np.array([len(audio)], np.int64))
-        ((heard,),) = self._session.run(None, {"x": side_by_side(bands[0])[None]})
+        try:
+            ((heard,),) = self._session.run(None, {"x": side_by_side(bands[0])[None]}, now)
+        except Exception:
+            if now.terminate:
+                raise Stopped from None
+            raise
         best = heard.argmax(axis=-1)
         # The same part in a row is one; to be there twice, nothing is between.
         new = np.flatnonzero((best != len(self._parts) - 1) & (best != np.r_[-1, best[:-1]]))
         likely = log_softmax(heard[new].astype(np.float64))[np.arange(len(new)), best[new]]
         return written((self._parts[part] for part in best[new]), new * STEP_SECONDS, likely)
+
+    def stop(self) -> None:
+        """Nobody needs what another thread has it read: it ends at once (Stopped)."""
+        if self._now is not None:
+            self._now.terminate = True
 
 
 def parts_in(file: Path) -> list[bytes]:

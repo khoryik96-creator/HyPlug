@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
@@ -22,6 +22,13 @@ PROCESSOR = "CPUExecutionProvider"
 
 Model = Callable[[np.ndarray], Tokens]
 Load = Callable[[Path, int], Model]
+
+
+@runtime_checkable
+class Stoppable(Protocol):
+    """A model that can be told, as it reads, that nobody waits for it."""
+
+    def stop(self) -> None: ...
 
 
 class Wrote(Tokens, Protocol):

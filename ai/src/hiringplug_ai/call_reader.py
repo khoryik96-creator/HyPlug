@@ -27,7 +27,8 @@ import socket
 import sys
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from ctypes import Array
 from pathlib import Path
 from typing import Any
 
@@ -252,18 +253,20 @@ def clerk(config: Config, host: str, line: readers.Line, stop: threading.Event) 
     beat.run(stop)
 
 
-def loaded(config: Config) -> tuple[FastReader, str]:
+def loaded(config: Config, spare: Callable[[], int] = lambda: 0) -> tuple[FastReader, str]:
     """What the children read with, checked and loaded, and what the ready
-    file says of it. Exits when the check did not finish (a busy server), or
-    the English model read right but could not be loaded (no memory just then):
-    it is started again, and tries again, where else Whisper would read all
-    from now on. The small ones, which read Malay and Chinese, are asked for
-    again a few times, then done without: English comes first."""
+    file says of it. spare: how many threads more the one that asks may read
+    with. Exits when the check did not finish (a busy server), or the English
+    model read right but could not be loaded (no memory just then): it is
+    started again, and tries again, where else Whisper would read all from now
+    on. The small ones, which read Malay and Chinese, are asked for again a
+    few times, then done without: English comes first."""
     folder = config.dictation_parakeet_dir
     if not config.dictation_parakeet or not parakeet.installed(folder):
         log.info("the fast reader is off or not installed (%s): Whisper reads all", folder)
         return OnlyOpens("the fast reader is off"), OFF
-    fast = parakeet.alone(folder, checked=remember.fast_check(parakeet_check.check_alone, config.state_dir))
+    checked = remember.fast_check(parakeet_check.check_alone, config.state_dir)
+    fast = parakeet.alone(folder, checked=checked, spare=spare)
     fast.warm()
     for seconds in SMALL_ONES_AGAIN_SECONDS:
         if not fast.usable or fast.whole:
@@ -278,11 +281,12 @@ def loaded(config: Config) -> tuple[FastReader, str]:
     return (fast, FAST) if fast.usable else (OnlyOpens("the fast reader reads wrong here"), WRONG)
 
 
-def serve(config: Config, fast: FastReader, says: str, ready_file: Path, readings: int) -> None:
-    """Reads calls until told to stop: that many children, and the clerk.
-    ready_file says who reads, from when each has begun to ask for work."""
+def serve(config: Config, fast: FastReader, says: str, ready_file: Path, lines: Array[readers.Line]) -> None:
+    """Reads calls until told to stop: a child for each line of the board, the
+    last of them the clerk. ready_file says who reads, from when each has
+    begun to ask for work."""
     host = socket.gethostname()
-    lines = readers.board(readings + 1)
+    readings = len(lines) - 1
     children = [
         readers.Child(name, lines[i], functools.partial(child, fast, config, f"py:{host}:{name}"))
         for i, name in enumerate(f"speech-{n + 1}" for n in range(readings))
@@ -308,5 +312,7 @@ def run(ready_file: Path) -> None:
         print(f"speech: {exc}", file=sys.stderr)  # logging is not configured yet
         sys.exit(1)
     logs.configure(config.log_level, "speech")
-    fast, says = loaded(config)
-    serve(config, fast, says, ready_file, readers.readings(cpus()))
+    readings = readers.readings(cpus())
+    lines = readers.board(readings + 1)
+    fast, says = loaded(config, functools.partial(readers.spare, lines, readings))
+    serve(config, fast, says, ready_file, lines)

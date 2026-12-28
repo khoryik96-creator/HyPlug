@@ -85,7 +85,7 @@ def main(folder: Path, readings: int, says: str) -> None:
     config = load_config(os.environ)
     logs.configure(config.log_level, "speech")
     fast = StandIn(folder) if says == call_reader.FAST else call_reader.OnlyOpens("it is off")
-    call_reader.serve(config, fast, says, folder / "ready", readings)
+    call_reader.serve(config, fast, says, folder / "ready", readers.board(readings + 1))
 
 
 if __name__ == "__main__":

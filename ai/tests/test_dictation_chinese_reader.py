@@ -6,6 +6,8 @@ hiringplug_ai.dictation.parakeet_check`."""
 from __future__ import annotations
 
 import base64
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +17,7 @@ import pytest
 from hiringplug_ai.dictation import chinese_reader
 from hiringplug_ai.dictation.audio import SAMPLE_RATE
 from hiringplug_ai.dictation.chinese_reader import STEP_SECONDS, Chinese, parts_in, side_by_side, written
+from hiringplug_ai.dictation.once import Stopped
 
 FIRM = "公司".encode()
 PARTS = [FIRM[:2], FIRM[2:3], FIRM[3:], b" bo", b"ss", b"<|yue|>", b""]  # the last: nothing said
@@ -28,7 +31,7 @@ class Session:
         self.best = best
         self.given: list[tuple[int, ...]] = []
 
-    def run(self, _outputs: None, given: dict[str, np.ndarray]) -> Any:
+    def run(self, _outputs: None, given: dict[str, np.ndarray], _options: Any) -> Any:
         self.given.append(given["x"].shape)
         heard = np.zeros((given["x"].shape[1], len(PARTS)), np.float32)
         heard[:, NOTHING] = 9
@@ -58,6 +61,48 @@ def test_nothing_said_or_too_short_for_a_word_is_no_words() -> None:
     assert chinese(np.zeros(SAMPLE_RATE, np.float32)).tokens == []
     assert chinese(np.zeros(chinese_reader.SHORTEST - 1, np.float32)).text == ""
     assert len(session.given) == 1
+
+
+def test_a_reading_nobody_waits_for_ends_at_once_and_the_next_is_read() -> None:
+    begun = threading.Event()
+
+    class Busy(Session):
+        """As the model's library: told to stop as it works, it fails."""
+
+        def run(self, outputs: None, given: dict[str, np.ndarray], options: Any) -> Any:
+            begun.set()
+            until = time.monotonic() + 5
+            while not options.terminate and not self.given:
+                assert time.monotonic() < until, "nobody told it"
+                time.sleep(0.001)
+            if options.terminate:
+                self.given.append(())
+                raise RuntimeError("Exiting due to terminate flag being set to true.")
+            return super().run(outputs, given, options)
+
+    chinese = Chinese(Busy(0, 1, 2), PARTS)
+    chinese.stop()  # nothing under way: nothing to stop
+    stopped = threading.Event()
+
+    def read() -> None:
+        with pytest.raises(Stopped):
+            chinese(np.zeros(SAMPLE_RATE, np.float32))
+        stopped.set()
+
+    reading = threading.Thread(target=read)
+    reading.start()
+    assert begun.wait(5)
+    chinese.stop()
+    reading.join()
+    assert stopped.is_set()
+    assert chinese(np.zeros(SAMPLE_RATE, np.float32)).text == "公司", "the next is read"
+
+    class Broken(Session):
+        def run(self, _outputs: None, _given: dict[str, np.ndarray], _options: Any) -> Any:
+            raise RuntimeError("onnxruntime")
+
+    with pytest.raises(RuntimeError, match="onnxruntime"):
+        Chinese(Broken(), PARTS)(np.zeros(SAMPLE_RATE, np.float32))
 
 
 def test_a_character_is_as_likely_as_its_bytes_and_bytes_that_make_none_are_thrown_away() -> None:
