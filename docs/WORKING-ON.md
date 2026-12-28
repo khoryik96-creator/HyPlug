@@ -20,10 +20,3 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Recorded calls: nine faults found by the review (1.292.1)
-- Who: Claude (account A)
-- Branch: claude/call-review-1292
-- Touches: ai/src/hiringplug_ai/dictation (names, second look), dictation_backup.py
-- Started: 28 Dec 2026    Last update: 28 Dec 2026
-- State: in progress
-- Next: fixed with tests and pushed; merge once CI is green
