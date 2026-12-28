@@ -851,6 +851,9 @@ fieldset.invoicing .check { display: block; }
 .app-card-body .interviews { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
 .app-card-body .interview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
 .interview-with { gap: 0.2rem 0.75rem; }
+.interview-unsent { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; }
+.interview-unsent .warning { margin: 0; overflow-wrap: anywhere; }
+.interview-with .warning { margin: 0; }
 @media (pointer: fine) and (min-width: 641px) { .interview-with .doc-btn { min-height: 0; } } /* a finger keeps its 40 px */
 /* The offer (an article: a stage badge is also ".offer"): one flowing line. Its last words, status and buttons keep together and go to the next line together; the terms after them if there is room. */
 .offers { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
@@ -993,6 +996,9 @@ article.offer { font-size: 0.93rem; min-width: 0; }
 .menu-list button:hover, .menu-list button:focus-visible { background: var(--soft); }
 .menu-list button:disabled { color: var(--muted); cursor: default; }
 .small-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* Send again, on an invite people are waiting for that Outlook does not have as it is here. */
+button.send-again { border-color: #ea580c; box-shadow: 0 0 0 1px #ea580c; background: var(--surface); color: #9a3412; }
+button.send-again:hover:not(:disabled) { border-color: #c2410c; background: #fff7ed; }
 
 /* A company's card: like a candidate's, coloured by its category. */
 .company-banner .banner-facts a { color: inherit; }

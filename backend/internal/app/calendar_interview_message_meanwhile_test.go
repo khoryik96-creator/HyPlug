@@ -147,6 +147,9 @@ func TestAnInterviewSaysWhereItsInvitationStands(t *testing.T) {
 	assert.EqualValues(t, "failed", state.Status)
 	assert.True(t, state.CanSend)
 	assert.NotEmpty(t, orEmpty(state.Issue))
+	_, err = testutil.Current.Admin.Exec(t.Context(), `UPDATE calendar_event SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE source = 'interview_invitation' AND source_id = $1`, c.iv.Id)
+	require.NoError(t, err)
+	assert.False(t, list(c.user)["Second talk"].CanSend, "it is over")
 	for _, token := range []string{colleague, manager} {
 		state := list(token)["Second talk"]
 		assert.EqualValues(t, "failed", state.Status)

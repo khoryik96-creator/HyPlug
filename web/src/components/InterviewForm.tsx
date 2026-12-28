@@ -1,8 +1,9 @@
 // Schedule or change an interview, composed as an Outlook meeting: Send (with
 // the Outlook invitation, when the user's Outlook is connected), the title,
 // the candidate and interviewers, the time, where it happens (Teams, Google
-// Meet, Zoom, another link, in person or by phone), the candidate's
-// instructions, and the user's day beside it.
+// Meet, Zoom, another link, in person or by phone), the message to the
+// candidate, and the user's day beside it. A changed interview opens with the
+// message the candidate has: what is changed here reaches them through Outlook.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -18,6 +19,7 @@ import { localInput } from "./calendar/dates";
 import { DayPeek } from "./calendar/DayPeek";
 import { joinLocation, linkProblem, type Service, splitLocation, TEAMS_LOCATION } from "./calendar/meeting";
 import { FormInvalid, fieldErrors } from "./forms";
+import { asInstructions, instructionsAfter, type Invitation, stands } from "./interviewMessage";
 import { SaveError } from "./SaveError";
 
 type Interview = Schemas["Interview"];
@@ -47,15 +49,29 @@ function nextWorkingDay(): Date {
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
 
-export function InterviewForm({ applicationId, interview, onDone, permissions = [], candidateName, candidateId }: {
-  applicationId: string; interview?: Interview; onDone: () => void; permissions?: Permission[]; candidateName?: string; candidateId?: string;
-}) {
+type Props = { applicationId: string; interview?: Interview; onDone: () => void; permissions?: Permission[]; candidateName?: string; candidateId?: string };
+
+export function InterviewForm(props: Props) {
+  const { interview } = props;
+  // Its invitation, read once as the form opens: the message as the candidate has it.
+  const invitation = useQuery({
+    queryKey: ["interview-invitation-opened", interview?.id],
+    queryFn: async () => unwrap(await api.GET("/v1/interviews/{interviewId}/outlook-invitation", { params: { path: { interviewId: interview?.id ?? "" } } })),
+    enabled: Boolean(interview?.invitation), gcTime: 0, staleTime: Infinity,
+  });
+  if (interview?.invitation && invitation.isPending) return <section className="panel composer-panel interview-compose"><p className="composer-body muted">Loading…</p></section>;
+  return <InterviewComposer {...props} invitation={invitation.data} />;
+}
+
+function InterviewComposer({ applicationId, interview, invitation, onDone, permissions = [], candidateName, candidateId }: Props & { invitation?: Invitation }) {
   const queryClient = useQueryClient();
   const users = useQuery({ queryKey: usersKey, queryFn: async () => unwrap(await api.GET("/v1/users")).items, staleTime: 60_000 });
   const usesCalendar = permissions.includes("calendars:use");
   const outlook = useQuery({ queryKey: connectionKey, queryFn: async () => unwrap(await api.GET("/v1/calendar/connection")), enabled: usesCalendar, staleTime: 60_000 });
   const conn = outlook.data;
-  const canInvite = !interview && usesCalendar && permissions.includes("interviews:schedule") && Boolean(conn?.connected) && conn?.status !== "reconnect";
+  const invited = stands(invitation); // what is changed here goes to the candidate as an update
+  const uninvited = invitation?.status === "none";
+  const canInvite = (!interview || uninvited && invitation.canSend) && usesCalendar && permissions.includes("interviews:schedule") && Boolean(conn?.connected) && conn?.status !== "reconnect";
   const [opened] = useState(() => ({ version: interview?.version ?? 0 }));
   const [begin] = useState(() => localInput(interview ? new Date(interview.startsAt) : nextWorkingDay()));
   const initial = whereOf(interview);
@@ -68,7 +84,8 @@ export function InterviewForm({ applicationId, interview, onDone, permissions = 
   // The message to the candidate, formatted: the invitation's body, and (as text) the interview's instructions.
   const [templated, setTemplated] = useState(false); // a template wrote the message: sent as the invitation, not kept as the instructions
   const [unfilled, setUnfilled] = useState<string[]>([]); // the template's fields still to fill in
-  const { message, signature, toggleSignature, replace, write } = useMessage(interview?.instructions ? plainToHtml(interview.instructions) : "", !interview, usesCalendar);
+  const [opening] = useState(() => (invited ? invitation?.bodyHtml ?? "" : plainToHtml(interview?.instructions ?? "")));
+  const { message, signature, toggleSignature, replace, write, edited } = useMessage(opening, !interview || uninvited && invitation.canSend, usesCalendar);
   const who = candidateId ?? interview?.candidateId;
   const [notSent, setNotSent] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
@@ -81,16 +98,16 @@ export function InterviewForm({ applicationId, interview, onDone, permissions = 
   const end = start && !Number.isNaN(start.getTime()) ? new Date(start.getTime() + form.durationMinutes * 60000) : null;
 
   const save = useMutation({
-    mutationFn: async (ignoreClashes: boolean) => {
+    mutationFn: async ({ ignoreClashes = false, sending }: { ignoreClashes?: boolean; sending: boolean }) => {
       if (!start || Number.isNaN(start.getTime())) throw new FormInvalid({ startsAt: "Choose the date." });
       if (form.interviewerIds.length === 0) throw new FormInvalid({ interviewerIds: "Add at least one interviewer." });
       const left = unfilled.filter((t) => message.html.includes(escapeHtml(t)));
       if (left.length) throw new FormInvalid({ message: `Fill in ${left.join(", ")} first: the candidate would see it as written.` });
       const problem = service ? linkProblem(service, form.link) : "";
       if (problem) throw new FormInvalid({ location: problem });
-      // A Teams meeting with no link needs Outlook to make it (this invitation), or already had one made.
-      const outlookMakesTeams = sending && teamsAuto;
-      if ((form.where !== null || !interview) && where === "teams" && !form.link.trim() && !outlookMakesTeams && interview?.location !== TEAMS_LOCATION) {
+      // A Teams meeting with no link needs Outlook to make it (the invitation), or already had one made.
+      const byOutlook = (form.where !== null || !interview) && where === "teams" && !form.link.trim();
+      if (byOutlook && !(sending && teamsAuto) && !invited && interview?.location !== TEAMS_LOCATION) {
         throw new FormInvalid({ location: "Paste the Teams meeting link, or send the Outlook invitation to make one." });
       }
       const room = form.place.trim();
@@ -101,11 +118,16 @@ export function InterviewForm({ applicationId, interview, onDone, permissions = 
       const mode: Schemas["InterviewMode"] = where === "in_person" || where === "phone" ? where : "video";
       const body = {
         title: form.title, startsAt: start.toISOString(), durationMinutes: form.durationMinutes,
-        mode,
-        location: location || null, instructions: templated && sending ? null : bodyText(message.html).slice(0, 2000) || null, interviewerIds: form.interviewerIds, ignoreClashes,
+        mode, location: location || null, interviewerIds: form.interviewerIds, ignoreClashes,
+        ...(interview && !edited ? {} : { instructions: invited ? instructionsAfter(interview?.instructions ?? null, opening, message.html)
+          : templated && sending ? null : asInstructions(bodyText(message.html)) }),
       };
+      // The invitation the candidate has: the message as changed here, and a Teams meeting where it had none.
+      const teams = invited && !invitation?.teams && byOutlook && (interview?.location !== TEAMS_LOCATION || invitation?.teamsAvailable);
+      const change = { ...(invited && edited ? { bodyHtml: message.html } : {}), ...(teams ? { teams } : {}) };
       const saved = interview
-        ? unwrap(await api.PATCH("/v1/interviews/{interviewId}", { params: { path: { interviewId: interview.id } }, body: { version: opened.version, ...body } }))
+        ? unwrap(await api.PATCH("/v1/interviews/{interviewId}", { params: { path: { interviewId: interview.id } },
+          body: { version: opened.version, ...body, ...(Object.keys(change).length ? { invitation: change } : {}) } }))
         : unwrap(await api.POST("/v1/applications/{applicationId}/interviews", { params: { path: { applicationId } }, body }));
       if (!sending) return null;
       try { // The interview stands either way: only the invitation can fail here.
@@ -135,6 +157,7 @@ export function InterviewForm({ applicationId, interview, onDone, permissions = 
   const calendarBusy = (clash?.calendarBusy as string[] | undefined) ?? [];
   const calendarStale = (clash?.calendarStale as string[] | undefined) ?? [];
   const errors = fieldErrors(save.error);
+  const wrongMessage = errors.message ?? errors["invitation.bodyHtml"], wrongPlace = errors.location ?? errors["invitation.teams"];
   const people = users.data ?? [];
   const nameOf = (id: string) => people.find((u) => u.id === id)?.name ?? interview?.interviewers.find((i) => i.userId === id)?.name ?? "…";
   const chosen = form.interviewerIds.map((id) => ({ id, name: nameOf(id) }));
@@ -145,7 +168,7 @@ export function InterviewForm({ applicationId, interview, onDone, permissions = 
     return (
       <section className="panel composer-panel interview-compose" aria-label="Interview scheduled">
         <div className="composer-body">
-          <p className="composer-saved" role="status">The interview is scheduled.</p>
+          <p className="composer-saved" role="status">The interview is {interview ? "saved" : "scheduled"}.</p>
           <p className="warning" role="alert">The Outlook invitation was not sent: {notSent} You can send it from the interview.</p>
           <div className="row"><button type="button" className="primary" onClick={onDone}>Close</button></div>
         </div>
@@ -154,16 +177,18 @@ export function InterviewForm({ applicationId, interview, onDone, permissions = 
   }
   return (
     <section className="panel composer-panel interview-compose">
-      <Composer label={interview ? "Change interview" : "Schedule interview"} onClose={onDone} closing={save.isPending} onSubmit={() => { save.mutate(false); }}
+      <Composer label={interview ? "Change interview" : "Schedule interview"} onClose={onDone} closing={save.isPending} onSubmit={() => { save.mutate({ sending }); }}
         toolbar={<>
           <button type="submit" className="primary composer-send" disabled={save.isPending}>
-            {sending && <SendIcon />}{save.isPending ? "Saving…" : interview ? "Save" : sending ? "Send" : "Schedule"}
+            {(sending || invited) && <SendIcon />}{save.isPending ? "Saving…" : sending ? "Send" : invited ? "Send update" : interview ? "Save" : "Schedule"}
           </button>
+          {interview && canInvite && <button type="button" disabled={save.isPending} title="The candidate gets no Outlook invitation"
+            onClick={(e) => { if (e.currentTarget.form?.reportValidity()) save.mutate({ sending: false }); }}>Save without inviting</button>}
           <IconButton label="Discard" icon={<TrashIcon />} disabled={save.isPending} onClick={onDone} />
           {canInvite && <>
             <span className="composer-sep" aria-hidden="true" />
-            <IconButton label="Outlook invitation" tip={invite.send ? "Sending the Outlook invitation (click to schedule without it)" : "Send the Outlook invitation too"}
-              icon={<OutlookIcon />} pressed={invite.send} onClick={() => { setInvite({ ...invite, send: !invite.send }); }} />
+            {!interview && <IconButton label="Outlook invitation" tip={invite.send ? "Sending the Outlook invitation (click to schedule without it)" : "Send the Outlook invitation too"}
+              icon={<OutlookIcon />} pressed={invite.send} onClick={() => { setInvite({ ...invite, send: !invite.send }); }} />}
             {invite.send && <label className="composer-tool"><BellIcon />
               <select aria-label="Reminder" value={invite.reminderMinutes} onChange={(e) => { setInvite({ ...invite, reminderMinutes: Number(e.target.value) }); }}>
                 <option value={0}>No reminder</option><option value={15}>15 minutes before</option><option value={30}>30 minutes before</option>
@@ -185,7 +210,7 @@ export function InterviewForm({ applicationId, interview, onDone, permissions = 
         <input className="composer-title" aria-label="Title" placeholder="Add a title" required maxLength={100} value={form.title} onChange={(e) => { set({ title: e.target.value }); }} />
         <Row icon={<PeopleIcon />} label="People">
           <div className="chips-input">
-            <span className="person-chip required" title="The candidate (invited)"><span className="avatar">{initials(candidateName ?? interview?.candidateName ?? "C")}</span>
+            <span className="person-chip required" title={sending || invited ? "The candidate (invited)" : "The candidate"}><span className="avatar">{initials(candidateName ?? interview?.candidateName ?? "C")}</span>
               {candidateName ?? interview?.candidateName ?? "The candidate"} <small>candidate</small></span>
             {chosen.map((u) => (
               <span key={u.id} className="person-chip"><span className="avatar">{initials(u.name)}</span>{u.name}
@@ -201,6 +226,7 @@ export function InterviewForm({ applicationId, interview, onDone, permissions = 
           </div>
           {sending && <EmailChips emails={invite.optional} optional label="Optional attendees" placeholder="Optional (Cc), e.g. the hiring manager"
             onChange={(optional) => { setInvite({ ...invite, optional }); }} />}
+          {uninvited && !invitation.canSend && invitation.issue && <small className="composer-hint">The candidate has no Outlook invitation: {invitation.issue}</small>}
           {errors.interviewerIds && <small className="error" role="alert">{errors.interviewerIds}</small>}
         </Row>
         <Row icon={<TimeIcon />} label="Time">
@@ -213,7 +239,7 @@ export function InterviewForm({ applicationId, interview, onDone, permissions = 
           {errors.startsAt && <small className="error">{errors.startsAt}</small>}
         </Row>
         <Row icon={<VideoIcon />} label="Where">
-          <MeetingPicker online={where} link={form.link} teamsAuto={teamsAuto && (Boolean(interview) || sending)}
+          <MeetingPicker online={where} link={form.link} teamsAuto={teamsAuto && (invited || sending)}
             onChange={(online, link) => { set({ where: online as Where, link }); }}
             extra={[{ value: "other", label: "Other link" }, { value: "in_person", label: "In person", icon: <PinIcon /> }, { value: "phone", label: "Phone", icon: <PhoneIcon /> }]} />
           {where === "other" && <input type="url" aria-label="Meeting link" placeholder="Paste the meeting link" maxLength={500} value={form.link} onChange={(e) => { set({ link: e.target.value }); }} />}
@@ -221,11 +247,11 @@ export function InterviewForm({ applicationId, interview, onDone, permissions = 
             <input aria-label={where === "phone" ? "Phone number or note" : "Address"} placeholder={where === "phone" ? "Phone number or note" : "Add the address"}
               maxLength={500} value={form.place} onChange={(e) => { set({ place: e.target.value }); }} />
           )}
-          {errors.location && <small className="error" role="alert">{errors.location}</small>}
+          {wrongPlace && <small className="error" role="alert">{wrongPlace}</small>}
         </Row>
         <Row icon={<NotesIcon />} label="Details" className="composer-notes">
           <ComposeBody html={message.html} resetKey={message.reset} onChange={write} />
-          {errors.message && <small className="error" role="alert">{errors.message}</small>}
+          {wrongMessage && <small className="error" role="alert">{wrongMessage}</small>}
         </Row>
         {clashes ? (
           <div className="warning" role="alert">
@@ -235,10 +261,11 @@ export function InterviewForm({ applicationId, interview, onDone, permissions = 
               {calendarBusy.map((name) => <li key={`busy-${name}`}>{name}: an appointment in their calendar</li>)}
               {calendarStale.map((name) => <li key={`stale-${name}`}>{name}: their Outlook has not synced lately, so they may be busy</li>)}
             </ul>
-            <button type="button" onClick={(e) => { if (e.currentTarget.form?.reportValidity()) save.mutate(true); }}>{sending ? "Send anyway" : "Schedule anyway"}</button>
+            <button type="button" onClick={(e) => { if (e.currentTarget.form?.reportValidity()) save.mutate({ ignoreClashes: true, sending: save.variables?.sending ?? sending }); }}>
+              {save.variables?.sending || invited ? "Send anyway" : interview ? "Save anyway" : "Schedule anyway"}</button>
           </div>
         ) : (
-          <SaveError error={save.error} shown={["interviewerIds", "location", "startsAt", "message"]} onReload={onDone} />
+          <SaveError error={save.error} shown={["interviewerIds", "location", "startsAt", "message", "invitation.teams", "invitation.bodyHtml"]} onReload={onDone} />
         )}
       </Composer>
     </section>

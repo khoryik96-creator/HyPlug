@@ -43,7 +43,8 @@ func (m *Module) InvitationStates(ctx context.Context, tx pgx.Tx, p authz.Princi
 		for _, row := range rows {
 			state := invitationFor(row, p.UserID)
 			out[text(row.SourceID)] = api.InterviewInvitationState{Status: state.Status, Issue: state.Issue,
-				CanSend: sends && notInOutlook(row) && row.UserID == p.UserID && inviteCalendar(row, conn) && (row.Status == "active" || row.RemoteID != nil)}
+				CanSend: sends && notInOutlook(row) && row.UserID == p.UserID && inviteCalendar(row, conn) &&
+					(row.Status == "active" && row.StartsAt.After(m.service.now()) || row.Status != "active" && row.RemoteID != nil)}
 		}
 		return err
 	})

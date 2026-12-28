@@ -36,16 +36,20 @@ const rows = (box: HTMLElement) => within(box).getAllByRole("listitem").map((li)
 
 describe("invites not in Outlook", () => {
   it("names each with its reason, and a click on its row opens it", async () => {
-    server.unsent = [catchUp, interview, deleted, slow];
+    server.unsent = [catchUp, interview, deleted, slow, invite("cev_6", "Call Dana Lim", { attendees: [] })];
     renderWithClient(<Calendar canMoveInterviews />);
     const box = await list();
-    expect(box.textContent).toContain("4 upcoming invites are not in Outlook as they are here");
+    expect(box.textContent).toContain("5 upcoming invites are not in Outlook as they are here");
     expect(rows(box), "three, until all are asked for").toEqual(["Catch-up with Maju Foods", "Interview: Dana Lim", "Fees with Bluewater"]);
-    fireEvent.click(within(box).getByRole("button", { name: "Show all 4" }));
-    expect(rows(box)).toHaveLength(4);
+    fireEvent.click(within(box).getByRole("button", { name: "Show all 5" }));
+    expect(rows(box)).toHaveLength(5);
     expect(box.textContent).toContain(TEXT);
     expect(box.textContent).toContain("Waiting for Outlook. It goes out by itself.");
     expect(within(box).queryByRole("button", { name: "Send again: Site visit" }), "nothing to press for one on its way").toBeNull();
+    const again = (title: string) => within(box).getByRole("button", { name: `Send again: ${title}` }).className;
+    expect(again("Catch-up with Maju Foods"), "people wait for it").toBe("small-button send-again");
+    expect(again("Interview: Dana Lim")).toBe("small-button send-again");
+    expect(again("Call Dana Lim"), "a reminder of your own").toBe("small-button");
     fireEvent.click(within(box).getByRole("button", { name: "Fees with Bluewater" }));
     const details = screen.getByRole("dialog", { name: "Appointment details" });
     expect(within(details).getByRole("alert").textContent).toBe(DELETED);

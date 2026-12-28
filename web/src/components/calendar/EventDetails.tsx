@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { type Schemas } from "../../api/client";
 import { ErrorMessage } from "../ErrorMessage";
-import { act, canSendAgain, sendAgain } from "./changes";
+import { act, canSendAgain, hasPeople, sendAgain } from "./changes";
 import { ServiceMark } from "./Composer";
 import { dateLabel, timeLabel } from "./dates";
 import { joinOf, SHORT_LABEL } from "./meeting";
@@ -38,7 +38,7 @@ export function EventDetails({ event, onClose, onEdit, onChanged, canSendIntervi
       {event.editable && <button onClick={onEdit}>Edit</button>}
       {event.joinUrl && <a className="button primary" href={event.joinUrl} target="_blank" rel="noreferrer">Join meeting</a>}
       {event.webUrl && <a className="button" href={event.webUrl} target="_blank" rel="noreferrer">Open in Outlook</a>}
-      {canSendAgain(event, canSendInterviews) && <button disabled={action.isPending} title="Outlook gets it as it is in HyPlug, and so do its people" onClick={() => { action.mutate("send"); }}>Send again</button>}
+      {canSendAgain(event, canSendInterviews) && <button className={hasPeople(event) ? "send-again" : undefined} disabled={action.isPending} title="Outlook gets it as it is in HyPlug, and so do its people" onClick={() => { action.mutate("send"); }}>Send again</button>}
       {event.editable && <button disabled={action.isPending} onClick={() => { if (window.confirm(event.attendees.length ? "Cancel this appointment and send cancellations to its attendees?" : "Cancel this appointment?")) action.mutate("cancel"); }}>Cancel appointment</button>}
     </div>
     {event.source === "interview_invitation" && <p className="small muted">Changes made in Outlook are taken into the interview on the next refresh. Cancel it in HyPlug.</p>}
