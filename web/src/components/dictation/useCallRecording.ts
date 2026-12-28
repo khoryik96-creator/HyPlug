@@ -22,6 +22,7 @@ import { CANNOT_MIX, noSoundShared, NOTHING_SHARED, SHARE_CALL, sharedSurface, s
 import { callSoundMissing, openCallSound, savedCallSound } from "./callSound";
 import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
 import { CALL_PIECES, loudness, type Recording, recordPieces } from "./pieces";
+import { type AskNames, useNamesSaid } from "./callNames";
 import { fresh, leftToRead, type Parts, stopAll } from "./callRecordingParts";
 import { NotReadYet, readPiece, recorderType, savedLanguage } from "./useDictation";
 
@@ -62,10 +63,10 @@ export function canRecordCall(): boolean {
  * onText gets each minute's words, in the call's order (true back: the call
  * is as long as it may be, end it); onDone the call's length in seconds, and
  * how many pieces could not be read, once the last minute is written in. shortcut: whether the companion's shortcut
- * may record here now (where Record call is offered), and what to do first.
+ * may record here now (where Record call is offered), and what to do first. askNames: those that may be said on it.
  */
 export function useCallRecording(onText: (text: string) => boolean | undefined, onDone: (seconds: number, lost: number) => void,
-  shortcut?: { offered: boolean; before?: () => void }) {
+  shortcut?: { offered: boolean; before?: () => void }, askNames?: AskNames) {
   const [state, setState] = useState<CallRecordingState>("idle");
   const [error, setError] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
@@ -82,6 +83,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
   const gone = useRef(false);
   const starting = useRef(false); // asking for the call's sound and the microphone
   const stopAsked = useRef(false); // ended while starting
+  const names = useNamesSaid(askNames);
 
   // The pieces read so far, in order: one read early waits for the one
   // before it, for LATE_MS at most (then that one goes in when it comes).
@@ -155,7 +157,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     const shown = () => !gone.current && p === parts.current && !p.abandoned;
     try {
       if (blob.size === 0) throw new Error("empty");
-      p.texts.set(index, (await readPiece(blob, language, givenUp, GIVE_UP_MS, again?.kept ?? null)) ?? "");
+      p.texts.set(index, (await readPiece(blob, language, givenUp, GIVE_UP_MS, { kept: again?.kept ?? null, names: names.now() })) ?? "");
       p.unread.delete(index);
     } catch (e) {
       if (e instanceof NotReadYet && !again && !givenUp()) {
@@ -293,7 +295,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     const recording = recordPieces(out.stream, {
       type, bitsPerSecond: 32000, level: loudness(audio, out.stream), lengths: CALL_PIECES,
       busy: () => parts.current.pending > 0, // the last piece not read yet: the next one grows
-      onStart: () => { parts.current.sent += 1; }, // counted as it starts: End waits for it
+      onStart: () => { parts.current.sent += 1; names.ask(); }, // counted as it starts: End waits for it
       onPiece: (blob, index, ms) => {
         if (gone.current || parts.current.abandoned) return;
         parts.current.pending += 1;

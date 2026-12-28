@@ -26,6 +26,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { CheckIcon, SparkIcon } from "../ActionIcons";
 import { bringIntoView } from "../CallSaveTop";
+import type { AskNames } from "./callNames";
 import { PART_LIMITS, partsOf } from "./callParts";
 import { partsLost } from "./callRecordingParts";
 import { addSpoken, keptAfter, LEFT_OUT, leavesOut, recordingsOf, waitsAfter, without } from "./callWords";
@@ -63,8 +64,10 @@ export const NOTHING_MORE = "Nothing was heard in this recording: check that its
 /** Sorted without the AI (1.195.0): it is off, has used its limit or gave nothing to use. */
 export const ROUGH = "Roughly sorted without the AI (it is off, has used its limit or gave no answer that could be used): each sentence, as said, is in the box nearest in meaning. Check each box.";
 
-export function CallTranscript({ value, onValue, sections, dictate, onSorted, onComing, call, onCall, canKeep = false, onBusy, endNow = false, onEndedNow, saving = false, waits = null, onWaits }: {
+export function CallTranscript({ value, onValue, sections, dictate, names, onSorted, onComing, call, onCall, canKeep = false, onBusy, endNow = false, onEndedNow, saving = false, waits = null, onWaits }: {
   value: string; onValue: (v: string) => void; sections: CallSection[]; dictate: boolean;
+  /** The names that may be said on the call (callNames.ts), to be written as they are spelt. */
+  names?: AskNames;
   onSorted: (s: SortedCall) => void;
   /** What the AI has written of a sort so far, while it writes the rest: to show in the boxes, never to put into them (null: nothing is coming). */
   onComing?: (s: SortedCall | null) => void;
@@ -269,7 +272,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, on
     if (saveAsked) void sortNext(total).then(saveOrSay);
     callWaits.current = waitsAfter(waited, seconds, whole);
     setCallToSort(latest.current.trim() ? total : null); // the box emptied meanwhile: nothing waits (until its words come back)
-  }, { offered: Boolean(onCall) && room && !saving && canRecordCall() }); // the companion's shortcut records here too, again after End
+  }, { offered: Boolean(onCall) && room && !saving && canRecordCall() }, names); // the companion's shortcut records here too, again after End
   // Save pressed: the call ends as with End (once: a recording ended already is left as it is).
   useEffect(() => {
     if (endNow && rec.state === "recording") rec.end();
@@ -319,7 +322,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, on
             else if (waits && callToSort === null && back) setCallToSort(waits.seconds);
             onValue(v);
           }}
-          dictate={dictate && !recording} what="the call notes" />
+          dictate={dictate && !recording} what="the call notes" names={names} />
         {offerRecording && dictate && ( // the mic never records the call with a Call sound device unasked (it once recorded only you)
           <p className="muted small call-mic-hint">The mic writes down only you. To record you and the other person, use <b>Record call</b>.</p>
         )}

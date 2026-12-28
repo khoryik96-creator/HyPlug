@@ -9,6 +9,7 @@ import { api, type Schemas, unwrap } from "../../api/client";
 import { uploadDictation } from "../../api/files";
 import { useHoldPage } from "../keptPages";
 import { askUntil, NotReadYet, throughTrouble } from "./askAgain";
+import { type AskNames, useNamesSaid } from "./callNames";
 import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
 import { loudness, type Recording, recordPieces } from "./pieces";
 
@@ -68,21 +69,22 @@ export const PASSING_MS = 3 * 60 * 1000;
 
 /**
  * A piece sent to be read, sent again after a moment's trouble (for
- * passingMs: a server restarting in an update answers again within it;
+ * PASSING_MS: a server restarting in an update answers again within it;
  * then NotReadYet). giveUpMs: how long its words are waited for (the server
  * does not read it after that). keep: a part of a recorded call, kept by the
- * server to read again should it not be read in time (retryPiece).
+ * server to read again should it not be read in time (retryPiece). names:
+ * those that may be said in it.
  */
 export async function uploadPiece(blob: Blob, language: DictationLanguage, cancelled: () => boolean, giveUpMs = GIVE_UP_MS,
-  passingMs = PASSING_MS, keep = false): Promise<Schemas["Dictation"]> {
-  return throughTrouble(() => uploadDictation(blob, language, giveUpMs / 1000, keep), cancelled, passingMs, null);
+  sent: { keep?: boolean; names?: readonly string[] } = {}): Promise<Schemas["Dictation"]> {
+  return throughTrouble(() => uploadDictation(blob, language, giveUpMs / 1000, sent), cancelled, PASSING_MS, null);
 }
 
-/** A piece the server kept (not read for a passing reason), asked to be read again. */
-export async function retryPiece(id: string, cancelled: () => boolean, giveUpMs = GIVE_UP_MS, passingMs = PASSING_MS): Promise<Schemas["Dictation"]> {
+/** A piece the server kept (not read for a passing reason), asked to be read again; the names are not kept with it. */
+export async function retryPiece(id: string, cancelled: () => boolean, giveUpMs = GIVE_UP_MS, names: readonly string[] = []): Promise<Schemas["Dictation"]> {
   return throughTrouble(async () => unwrap(await api.POST("/v1/dictations/{dictationId}/retry", {
-    params: { path: { dictationId: id } }, body: { waitSeconds: Math.round(giveUpMs / 1000) },
-  })), cancelled, passingMs, id);
+    params: { path: { dictationId: id } }, body: { waitSeconds: Math.round(giveUpMs / 1000), ...(names.length > 0 && { names: [...names] }) },
+  })), cancelled, PASSING_MS, id);
 }
 
 /** Asks for the dictation until it is read; its text, or throws why not (NotReadYet: it can be sent again). */
@@ -102,21 +104,22 @@ export async function readText(id: string, cancelled: () => boolean, giveUpMs = 
 
 /**
  * A piece's words: sent and read (or, kept: the id of one the server kept,
- * read again; sent afresh when it no longer can be). Throws why not
- * (NotReadYet: a passing reason, it can be sent again).
+ * read again; sent afresh when it no longer can be). names: those that may be
+ * said in it. Throws why not (NotReadYet: a passing reason, it can be sent
+ * again).
  */
 export async function readPiece(blob: Blob, language: DictationLanguage, cancelled: () => boolean, giveUpMs = GIVE_UP_MS,
-  kept: string | null = null): Promise<string | null> {
+  { kept = null, names = [] }: { kept?: string | null; names?: readonly string[] } = {}): Promise<string | null> {
   let id: string | null = null;
   if (kept) {
     try {
-      id = (await retryPiece(kept, cancelled, giveUpMs)).id;
+      id = (await retryPiece(kept, cancelled, giveUpMs, names)).id;
     } catch (e) {
       if (e instanceof NotReadYet || cancelled()) throw e; // still trouble: not sent twice
       // no longer kept (deleted within the hour, or being read after all): sent afresh
     }
   }
-  id ??= (await uploadPiece(blob, language, cancelled, giveUpMs, PASSING_MS, true)).id; // a call's part: kept to read again
+  id ??= (await uploadPiece(blob, language, cancelled, giveUpMs, { keep: true, names })).id; // a call's part: kept to read again
   return readText(id, cancelled, giveUpMs);
 }
 
@@ -144,9 +147,9 @@ type Run = { sent: number; next: number; texts: Map<number, string>; said: strin
 /**
  * onText gets the whole of what was said once it is all read; onPiece, when
  * given, gets the words as they are read (each call the next words, in
- * order), while the person still speaks.
+ * order), while the person still speaks. askNames: those that may be said.
  */
-export function useDictation(onText: (text: string) => void, onPiece?: (text: string) => void) {
+export function useDictation(onText: (text: string) => void, onPiece?: (text: string) => void, askNames?: AskNames) {
   const [state, setState] = useState<DictationState>("idle");
   // Going elsewhere keeps the page while the words are recorded or read (kept until looked at).
   useHoldPage(state === "recording" ? WORDS_SPOKEN : state === "reading" ? WORDS_READ : null);
@@ -156,6 +159,7 @@ export function useDictation(onText: (text: string) => void, onPiece?: (text: st
   const live = useRef<{ stream: MediaStream; audio: AudioContext | null; recording: Recording } | null>(null);
   const run = useRef<Run | null>(null);
   const gone = useRef(false);
+  const names = useNamesSaid(askNames);
   const handler = useRef({ onText, onPiece });
   useEffect(() => { handler.current = { onText, onPiece }; }, [onText, onPiece]);
 
@@ -207,7 +211,7 @@ export function useDictation(onText: (text: string) => void, onPiece?: (text: st
     try {
       r.bytes += blob.size;
       if (blob.size === 0) { r.texts.set(index, ""); return; }
-      const d = await uploadPiece(blob, lang, () => gone.current || run.current !== r);
+      const d = await uploadPiece(blob, lang, () => gone.current || run.current !== r, GIVE_UP_MS, { names: names.now() });
       r.texts.set(index, (await readText(d.id, () => gone.current || run.current !== r)) ?? "");
     } catch (e) {
       r.texts.set(index, ""); // the rest still comes in
@@ -266,7 +270,7 @@ export function useDictation(onText: (text: string) => void, onPiece?: (text: st
     const recording = recordPieces(stream, {
       type: recorderType(), level: loudness(audio, stream),
       busy: () => r.reading > 0, // the last piece not read yet: the next one grows
-      onStart: () => { r.sent += 1; },
+      onStart: () => { r.sent += 1; names.ask(); },
       onPiece: (blob, index) => { if (!gone.current) void send(r, blob, index, lang); },
       onEnded: () => { if (run.current === r) stop(); }, // the microphone taken away: what was said is written in
     });

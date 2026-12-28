@@ -1,7 +1,8 @@
 """dictation.transcribe: read a recording into text on the server, and send
 the text (or why not) back to Go. English is read by the fast reader
 (dictation/parakeet.py), in about a second a piece, the Malay and Chinese
-words in between too; the rest goes on to Whisper's own line
+words in between too, and names the sender's page knows as it spells them;
+the rest goes on to Whisper's own line
 (dictation.whisper, dictation_whisper.py): Malay and Chinese recordings, what
 the fast reader broke on or made hardly anything of and, when the small model
 for those words is not there, what it is unsure of, with the words it heard,
@@ -15,7 +16,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -46,7 +47,7 @@ READ_AGAIN_SECONDS = 60
 def run(
     payload: DictationTranscribeJob, deps: Deps, now: Callable[[], datetime] = lambda: datetime.now(UTC)
 ) -> list[FollowUp]:
-    for_whisper = DictationWhisperJob.model_validate(payload.model_dump())
+    for_whisper = DictationWhisperJob.model_validate(payload.model_dump(exclude={"names"}))
     fast = deps.parakeet()
     if fast is None:
         return dictation_whisper.run(for_whisper, deps, now)
@@ -57,11 +58,16 @@ def run(
         return [_to_whisper(for_whisper, later=1)]
     if not fast.usable:
         return [_to_whisper(for_whisper)]
-    return _read_fast(fast, for_whisper, deps, now)
+    names = [name.root for name in payload.names or []]
+    return _read_fast(fast, for_whisper, names, deps, now)
 
 
 def _read_fast(
-    fast: FastReader, job: DictationWhisperJob, deps: Deps, now: Callable[[], datetime]
+    fast: FastReader,
+    job: DictationWhisperJob,
+    names: Sequence[str],
+    deps: Deps,
+    now: Callable[[], datetime],
 ) -> list[FollowUp]:
     started = time.monotonic()
 
@@ -77,7 +83,7 @@ def _read_fast(
         if why is not None:
             return [answer(job.dictationId, seconds=seconds, error=why)]
         try:
-            heard = fast.read(audio, began)
+            heard = fast.read(audio, began, names)
         except TooLate:  # waited for its turn past its sender's wait
             return passed_over(job.dictationId)
         except LeftToWhisper as why:

@@ -2,8 +2,11 @@ package dictations
 
 import (
 	"bytes"
+	"fmt"
+	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -19,6 +22,9 @@ const (
 	// DefaultWait is how long a sender waits for the words when it does not
 	// say (the mic's: it gives up after three minutes).
 	DefaultWait = 3 * time.Minute
+	// MaxNames and MaxNameLetters bound the names sent with a recording.
+	MaxNames       = 60
+	MaxNameLetters = 80
 	// maxText is the most text kept from one recording.
 	maxText = 20000
 )
@@ -62,6 +68,24 @@ func Language(s string) (string, bool) {
 		return l, true
 	}
 	return "", false
+}
+
+// Names are those that may be said in a recording, as its sender's page
+// knows them: tidied, each once. wrong says what is wrong with them.
+func Names(sent []string) (names []string, wrong string) {
+	if len(sent) > MaxNames {
+		return nil, fmt.Sprintf("must be at most %d names", MaxNames)
+	}
+	for _, name := range sent {
+		name = strings.Join(strings.Fields(name), " ")
+		if utf8.RuneCountInString(name) > MaxNameLetters {
+			return nil, fmt.Sprintf("must each be at most %d characters", MaxNameLetters)
+		}
+		if name != "" && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return names, ""
 }
 
 // Tidy is the text kept from a reading: trimmed, at most maxText characters

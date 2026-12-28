@@ -4572,6 +4572,10 @@ class Dictation(BaseModel):
     createdAt: AwareDatetime
 
 
+class Name(RootModel[str]):
+    root: Annotated[str, Field(max_length=80)]
+
+
 class DictationTranscribeJob(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -4594,6 +4598,13 @@ class DictationTranscribeJob(BaseModel):
         AwareDatetime | None,
         Field(
             description="When the sender stops waiting for the words: a recording reached after this is not read (it fails at once, without being fetched), so a backlog nobody waits for never holds up new recordings.\n"
+        ),
+    ] = None
+    names: Annotated[
+        list[Name] | None,
+        Field(
+            description="Names that may be said in it, for the fast English reader to write as they are spelt here. Never logged.",
+            max_length=60,
         ),
     ] = None
 
@@ -4667,6 +4678,13 @@ class DictationRetryRequest(BaseModel):
             description="How long the sender waits for the words this time (180 when not given), as when it was sent.",
             ge=30,
             le=3600,
+        ),
+    ] = None
+    names: Annotated[
+        list[Name] | None,
+        Field(
+            description="Names that may be said in it, sent again (they are not kept), as when it was sent.",
+            max_length=60,
         ),
     ] = None
 
@@ -12641,7 +12659,7 @@ class SpeechSpeed(BaseModel):
     ]
 
 
-class Name(StrEnum):
+class Name2(StrEnum):
     worker = "worker"
     ai_worker = "ai-worker"
     speech = "speech"
@@ -12656,7 +12674,7 @@ class State3(StrEnum):
 
 
 class ServerProcess(BaseModel):
-    name: Name
+    name: Name2
     instance: Annotated[
         str | None,
         Field(

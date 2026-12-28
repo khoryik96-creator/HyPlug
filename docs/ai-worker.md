@@ -862,6 +862,19 @@ work (`worker.py`: `dictation_slots`, `NICE_*`). What it does for people is in
    what may have been "can't" (`mixed_rude.py`). What the two read together is taken as
    sure, so Whisper is not asked, unless they made hardly anything of the
    speech, or the English one nothing at all.
+   **Names** (1.292.0): the job may hold up to 60 that the call's page knows
+   may be said (`names`). `names_list.py` makes of them what people say:
+   without "Sdn Bhd" or a title, a first name alone too, no everyday word.
+   `names.py` looks through the words of both readers for what sounds like one
+   (`names_alike.py`) and asks the English model, for that very moment, how
+   likely the name is against what it wrote (`second_look.py`: its small
+   decoder once more on the sound it took in already, 2 % more work with 60
+   names). The name is written unless it is much less likely, the shorter the
+   surer. Where the English reader wrote nothing at all, as in many a sentence
+   that is mostly Malay, the small model's words say it alone when nearly the
+   name. All of it was measured: the limits in `names.py` say on what. A fault
+   in it leaves the words as heard. The names are only in the job: not on the
+   recording's row, nor in the audit log or a log line.
 2. **`dictation.whisper`** is Whisper's own line: Malay and Chinese, handed on
    unread, English the fast reader broke on or made hardly anything of and,
    only where the small model is missing or failed, English it was unsure of,

@@ -13419,6 +13419,8 @@ export interface components {
              * @description When the sender stops waiting for the words: a recording reached after this is not read (it fails at once, without being fetched), so a backlog nobody waits for never holds up new recordings.
              */
             readBy?: string;
+            /** @description Names that may be said in it, for the fast English reader to write as they are spelt here. Never logged. */
+            names?: string[];
         };
         DictationWhisperJob: {
             dictationId: components["schemas"]["DictationId"];
@@ -13464,6 +13466,8 @@ export interface components {
         DictationRetryRequest: {
             /** @description How long the sender waits for the words this time (180 when not given), as when it was sent. */
             waitSeconds?: number;
+            /** @description Names that may be said in it, sent again (they are not kept), as when it was sent. */
+            names?: string[];
         };
         DictationSortId: string;
         DictationSection: {
@@ -26662,6 +26666,8 @@ export interface operations {
                     waitSeconds?: number;
                     /** @description A part of a recorded call, sent again should it fail: if it is not read for a passing reason (not in time, the speech reader busy or restarting), its recording is kept (an hour at most) to be read again with POST /v1/dictations/{dictationId}/retry. Otherwise (not given, or false) it is deleted once read or given up. */
                     keep?: boolean;
+                    /** @description Names that may be said in it, each a field of its own (the candidate, their employers and schools, the client; no job titles): in English, what sounds like one is written as it is spelt here. Only what reads the recording is told them; they are not kept. */
+                    names?: string[];
                 };
             };
         };

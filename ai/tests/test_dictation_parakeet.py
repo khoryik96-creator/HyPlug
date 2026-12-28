@@ -29,6 +29,11 @@ class Said:
     logprobs: list[float] | None = None
     tokens: list[str] | None = None
     timestamps: list[float] | None = None
+    # How much likelier each name is than what was written where it is looked for.
+    names: dict[str, float] = dataclasses.field(default_factory=dict)
+
+    def likelier(self, _where: range, words: str) -> float:
+        return self.names.get(words, -99.0)
 
 
 class Model:
@@ -133,6 +138,23 @@ def test_malay_words_are_put_in_and_whisper_is_not_asked() -> None:
     for wrote in ("!" * 30, "yes" + "!" * 30):
         marks = Said(wrote, [-0.1], [f" {wrote}"], [0.0])
         assert not reader(Model(marks), malaysian=Model(spoken("yes"))).read(sound(2)).sure
+
+
+def test_a_name_on_the_page_comes_out_as_it_is_spelt_there_also_beside_malay_words() -> None:
+    names = ["Nurul Ain binti Hassan", "Contoh Logistik Sdn Bhd"]
+    wrote = spoken("I am new rule ain and I took a peak country jaw now.", -0.4)
+    wrote.names = {"Nurul Ain": -5.0}
+    small = spoken("I am nurul in and I tak pergi kerja now.")
+    small.timestamps = [0.1, 0.4, 0.7, 1.2, 1.6, 1.9, 2.2, 2.6, 3.1, 3.7]
+    fast = reader(Model(wrote), malaysian=Model(small))
+    assert fast.read(sound(5), names=names) == Heard("I am Nurul Ain and I tak pergi kerja now.", sure=True)
+    assert fast.read(sound(5)) == Heard("I am new rule ain and I tak pergi kerja now.", sure=True), (
+        "names are of one recording: the next was sent without"
+    )
+    # The small reader not there: the English one's names all the same.
+    alone = reader(Model(wrote))
+    assert alone.read(sound(5), names=names).text == "I am Nurul Ain and I took a peak country jaw now."
+    assert alone.read(sound(5)).text == wrote.text
 
 
 @pytest.mark.parametrize(

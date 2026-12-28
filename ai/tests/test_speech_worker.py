@@ -455,13 +455,15 @@ def test_a_child_says_what_it_reads_whatever_becomes_of_it() -> None:
     class Breaks:
         usable = True
 
-        def read(self, audio: Any, began: Any = None) -> parakeet.Heard:
-            told.append("read")
+        def read(self, audio: Any, began: Any = None, names: Any = ()) -> parakeet.Heard:
+            told.append(["read", *names])
             raise RuntimeError("onnxruntime")
 
     with pytest.raises(RuntimeError, match="onnxruntime"):
-        call_reader.Watched(Breaks(), line).read(np.zeros(SAMPLE_RATE * 2, dtype=np.float32))
-    assert told == [2.0, "read", "rests"]
+        call_reader.Watched(Breaks(), line).read(
+            np.zeros(SAMPLE_RATE * 2, dtype=np.float32), names=["Dana Lim"]
+        )
+    assert told == [2.0, ["read", "Dana Lim"], "rests"]
 
 
 def test_the_program_says_where_it_is_ready() -> None:

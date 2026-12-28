@@ -119,6 +119,16 @@ paths:
                     (an hour at most) to be read again with
                     POST /v1/dictations/{dictationId}/retry. Otherwise (not
                     given, or false) it is deleted once read or given up.
+                names:
+                  type: array
+                  maxItems: 60
+                  items: { type: string, maxLength: 80 }
+                  description: >
+                    Names that may be said in it, each a field of its own (the
+                    candidate, their employers and schools, the client; no job
+                    titles): in English, what sounds like one is written as it
+                    is spelt here. Only what reads the recording is told them;
+                    they are not kept.
       responses:
         '202':
           description: Accepted (being read)
@@ -317,6 +327,11 @@ components:
             When the sender stops waiting for the words: a recording reached
             after this is not read (it fails at once, without being fetched),
             so a backlog nobody waits for never holds up new recordings.
+        names:
+          type: array
+          maxItems: 60
+          items: { type: string, maxLength: 80 }
+          description: Names that may be said in it, for the fast English reader to write as they are spelt here. Never logged.
     DictationWhisperJob:
       type: object
       additionalProperties: false
@@ -387,6 +402,11 @@ components:
           minimum: 30
           maximum: 3600
           description: How long the sender waits for the words this time (180 when not given), as when it was sent.
+        names:
+          type: array
+          maxItems: 60
+          items: { type: string, maxLength: 80 }
+          description: Names that may be said in it, sent again (they are not kept), as when it was sent.
     DictationSortId:
       type: string
       pattern: '^dso_[0-9a-hjkmnp-tv-z]{26}$'

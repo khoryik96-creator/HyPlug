@@ -26,18 +26,21 @@ export async function uploadClaimReceipt(file: Blob, fileName: string): Promise<
   return await res.json() as Schemas["Claim"];
 }
 
-/** Sends a recording to be read into text (dictation); ask for it until done or failed. */
 /**
- * Sends a recording to be read. waitSeconds: how long the sender waits for
- * the words; one the server reaches later is not read (nobody waits for it),
- * so a backlog never holds up new recordings.
+ * Sends a recording to be read into text (dictation); ask for it until done
+ * or failed. waitSeconds: how long the sender waits for the words; one the
+ * server reaches later is not read (nobody waits for it), so a backlog never
+ * holds up new recordings. keep: a part of a recorded call, whose recording
+ * the server keeps to read again should it not be read in time. names: those
+ * that may be said in it, for this reading only (dictation/callNames.ts).
  */
-/** keep: a part of a recorded call, whose recording the server keeps to read again should it not be read in time. */
-export async function uploadDictation(file: Blob, language: Schemas["DictationLanguage"], waitSeconds: number, keep = false): Promise<Schemas["Dictation"]> {
+export async function uploadDictation(file: Blob, language: Schemas["DictationLanguage"], waitSeconds: number,
+  { keep = false, names = [] }: { keep?: boolean; names?: readonly string[] } = {}): Promise<Schemas["Dictation"]> {
   const body = new FormData();
   body.append("language", language);
   body.append("waitSeconds", String(Math.round(waitSeconds)));
   if (keep) body.append("keep", "true");
+  for (const name of names) body.append("names", name);
   body.append("file", file, file.type.includes("mp4") ? "speech.m4a" : "speech.webm");
   const res = await fetch("/v1/dictations", { method: "POST", body, headers: { Authorization: `Bearer ${getToken() ?? ""}` } });
   if (!res.ok) await throwFor(res);

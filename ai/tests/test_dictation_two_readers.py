@@ -9,6 +9,7 @@ import dataclasses
 import functools
 import logging
 import threading
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -47,9 +48,11 @@ class Fast:
     def __init__(self, heard: Heard | Exception, usable: bool = True) -> None:
         self.heard, self.usable, self.asked = heard, usable, 0
         self.ready = threading.Event()
+        self.names: list[str] = []
 
-    def read(self, audio: np.ndarray, began: Any) -> Heard:
+    def read(self, audio: np.ndarray, began: Any, names: Sequence[str] = ()) -> Heard:
         self.asked += 1
+        self.names = list(names)
         assert len(audio) > 10 * SAMPLE_RATE, "the recording, decoded"
         began()
         if isinstance(self.heard, Exception):
@@ -108,7 +111,7 @@ def sent(language: str = "en", **more: Any) -> DictationTranscribeJob:
 
 
 def handed(**more: Any) -> DictationWhisperJob:
-    return DictationWhisperJob.model_validate({**sent().model_dump(), **more})
+    return DictationWhisperJob.model_validate({**sent().model_dump(exclude={"names"}), **more})
 
 
 def held(**more: Any) -> DictationWhisperJob:
@@ -148,6 +151,21 @@ def test_sure_english_is_answered_by_the_fast_reader_alone() -> None:
     assert got.readSeconds is not None
     assert got.readSeconds < 5
     assert whisper.asked == []
+
+
+def test_the_names_of_a_call_go_to_the_fast_reader_and_never_to_whisper() -> None:
+    fast, whisper = Fast(Heard(WORDS, sure=True)), Whisper()
+    answered(transcribe(sent(names=["Dana Lim", "Contoh Logistik"]), deps(fast, whisper)))
+    assert fast.names == ["Dana Lim", "Contoh Logistik"]
+    answered(transcribe(sent(), deps(fast, whisper)))
+    assert fast.names == [], "the next recording was sent without"
+    # Whisper writes whole sentences of its own around names it is given.
+    unsure = Fast(Heard(WORDS, sure=False))
+    for there, language in ((unsure, "en"), (fast, "ms"), (None, "en")):
+        job = sent(language, names=["Dana Lim"])
+        for one in dictation_transcribe.run(job, deps(there, whisper), now=lambda: NOW):
+            assert "Dana" not in one.payload.model_dump_json(), language
+    assert whisper.asked == [("en", "notice period")]
 
 
 def test_malay_words_in_an_english_call_are_answered_at_once_or_whisper_is_asked() -> None:

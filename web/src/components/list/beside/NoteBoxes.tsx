@@ -32,7 +32,7 @@ export function NoteBoxes({ kind, open, drafts, listed, onDraft, permissions }: 
         return (
           <div key={id} hidden={id !== open?.id && !lost}>
             {lost && <p className="cvs-more">Not saved yet, for <a href={pageOf(kind, id)}>{name}</a>:</p>}
-            <NoteForm subjectType={kind} subjectId={id} compact canSensitive={permissions.includes("notes.sensitive:read")} canSpeak={permissions.includes("dictations:create")}
+            <NoteForm subjectType={kind} subjectId={id} name={name} compact canSensitive={permissions.includes("notes.sensitive:read")} canSpeak={permissions.includes("dictations:create")}
               onDraft={(typed) => { onDraft(id, name, typed); }} />
           </div>
         );

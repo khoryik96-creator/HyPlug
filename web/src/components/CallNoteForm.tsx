@@ -10,6 +10,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, notesKey } from "../api/keys";
 import { AttendeePicker, JOINABLE } from "./AttendeePicker";
+import { callNames } from "./dictation/callNames";
 import { CallTranscript } from "./dictation/CallTranscript";
 import { LEFT_OUT, leavesOut, NOTHING_YET } from "./dictation/callWords";
 import { type CallWaits, type KeptCall, KeptCallBox } from "./dictation/RecordCall";
@@ -171,6 +172,7 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
       {joinable && <AttendeePicker subjectType={subjectType} subjectId={subjectId} value={attendees} onChange={setAttendees} sensitive={sensitive} />}
       {dictate && (
         <CallTranscript value={spoken} onValue={setSpoken} dictate onSorted={sorted} onComing={setComing}
+          names={() => callNames(queryClient, { type: subjectType, id: subjectId })}
           sections={asks ? asks.sections(items) : items.map((i) => ({ key: i.key, label: i.label }))}
           call={call} onCall={setCall} canKeep={canKeep} onBusy={setBusy} waits={start?.waits} onWaits={(w) => { waits.current = w; }}
           endNow={save.ending} onEndedNow={save.ended} saving={save.step !== null} />

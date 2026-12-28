@@ -7,6 +7,7 @@ import dataclasses
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Protocol
 
 from .malay_words import chinese
@@ -41,11 +42,15 @@ class Word:
     start: float
     end: float
     likely: float  # the mean log probability of its parts
+    parts: range = range(0)  # which of the reader's parts it is made of, its marks too
+    name: bool = False  # of a name on the list, written as it is spelt there (names.py)
 
     @property
     def key(self) -> str:
-        """The word itself, without its marks and capitals."""
-        return re.sub(r"[^\w']", "", self.text.lower().replace("\u2019", "'"))
+        """The word itself, without its marks and capitals. A name's is in no
+        list of words: neither Malay, nor rude, a number or a town."""
+        key = re.sub(r"[^\w']", "", self.text.lower().replace("\u2019", "'"))
+        return f"={key}" if self.name else key
 
     @property
     def middle(self) -> float:
@@ -58,6 +63,7 @@ def words_of(read: Tokens, late: float = 0.0) -> list[Word]:
     the word before them."""
     tokens, times, likely = read.tokens or [], read.timestamps or [], read.logprobs or []
     parts: list[tuple[str, float, float, list[float]]] = []
+    first: list[int] = []  # where each begins
     for n, (token, at, p) in enumerate(zip(tokens, times, likely, strict=True)):
         end = min(times[n + 1] if n + 1 < len(times) else at + LAST_SECONDS, at + WORD_SECONDS)
         letter = _LETTER.search(token) is not None
@@ -68,15 +74,17 @@ def words_of(read: Tokens, late: float = 0.0) -> list[Word]:
             or (letter and chinese(parts[-1][0][-1:]))
         ):
             parts.append((token.strip(" \u2581"), at, end, [p]))
+            first.append(n)
         else:
             text, start, ended, ps = parts[-1]
             parts[-1] = (text + token, start, end if letter else ended, [*ps, p] if letter else ps)
     words: list[Word] = []
-    for text, start, end, ps in parts:
+    for (text, start, end, ps), (a, b) in zip(parts, pairwise([*first, len(tokens)]), strict=True):
         if _LETTER.search(text):
-            words.append(Word(text, start - late, end - late, sum(ps) / len(ps)))
+            words.append(Word(text, start - late, end - late, sum(ps) / len(ps), range(a, b)))
         elif words:
-            words[-1] = dataclasses.replace(words[-1], text=words[-1].text + text)
+            last = words[-1]
+            words[-1] = dataclasses.replace(last, text=last.text + text, parts=range(last.parts.start, b))
     return words
 
 
