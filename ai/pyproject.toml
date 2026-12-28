@@ -24,7 +24,7 @@ dependencies = [
   "tokenizers>=0.21,<1",
   "numpy>=2,<3",
   "faster-whisper>=1.2,<2",
-  "av>=15,<19",
+  "av>=15,<20",
   "pillow-heif>=1.8,<2",
   "beautifulsoup4>=4.13,<5",  # its soupsieve checks a LinkedIn fix's selectors against a page sample (companion_fix.py)
 ]
