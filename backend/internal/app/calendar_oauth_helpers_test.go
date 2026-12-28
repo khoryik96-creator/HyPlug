@@ -334,7 +334,7 @@ func answered(r *http.Request, e map[string]any) map[string]any {
 	}
 	// A link's address is written after it in angle brackets.
 	content := anchorRe.ReplaceAllString(bodyOf(e), "$2\x01$1\x02")
-	text := tagRe.ReplaceAllString(strings.NewReplacer("</p>", "\n", "<br>", "\n", "</li>", "\n", "</div>", "\n").Replace(content), "")
+	text := tagRe.ReplaceAllString(strings.NewReplacer("</p>", "\n", "<br>", "\n", "</li>", "\n", "</div>", "\n", "<div", "\n<div").Replace(content), "")
 	text = html.UnescapeString(strings.NewReplacer("\x01", "<", "\x02", ">").Replace(text))
 	out["body"] = map[string]any{"contentType": "text", "content": strings.TrimSpace(text)}
 	return out

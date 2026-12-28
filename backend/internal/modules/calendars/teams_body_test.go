@@ -54,6 +54,7 @@ func wellFormed(message string) bool {
 				return false
 			}
 			open = open[:len(open)-1]
+		case html.TextToken, html.SelfClosingTagToken, html.CommentToken, html.DoctypeToken:
 		}
 	}
 }

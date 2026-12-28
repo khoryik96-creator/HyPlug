@@ -87,6 +87,7 @@ func piecesOf(message, join string) (pieces []htmlPiece, from, to int) {
 				p.marked, p.link = p.marked || e.marked, p.link || e.link
 			}
 			pieces = append(pieces, p)
+		case html.SelfClosingTagToken, html.CommentToken, html.DoctypeToken: // no text
 		}
 	}
 }
