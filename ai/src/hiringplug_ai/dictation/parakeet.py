@@ -202,6 +202,11 @@ class Parakeet:
         not usable all the same could not be loaded (no memory just then)."""
         return bool(self._known.get(ENGLISH))
 
+    @property
+    def whole(self) -> bool:
+        """Whether the small one, where it read right in its check, is loaded too."""
+        return self._malaysian is not None or not self._known.get(MALAYSIAN)
+
     def warm(self, timeout: float = CHECK_TIMEOUT_SECONDS) -> None:
         """Checks both on this processor, then loads them (the worker's
         start). Where a check did not finish, Whisper reads for the English

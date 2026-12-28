@@ -27,7 +27,8 @@ SCRIPTS = ("update-server.sh", "update-from-github.sh", "github-update-setup.sh"
 # it (the worker finishing the call it reads). The reader of recorded calls,
 # old_1, runs when SPEECH_RUNNING names its image; asked for two, new_1 is
 # there too (LEFT_OVER: another from an update cut off). Each says how it is
-# (OLD_STATE, NEW_STATE) and who reads in it (OLD_READS, NEW_READS).
+# (OLD_STATE, NEW_STATE; UP_STATE after the restart), who reads in it
+# (OLD_READS, NEW_READS) and its database password (OLD_LOGIN, NEW_LOGIN).
 FAKE_DOCKER = """#!/bin/sh
 echo "docker $*" >>"$CALLS"
 gone() { grep -qE "^docker rm (-f )?$1\\$" "$CALLS"; }
@@ -37,9 +38,15 @@ case " $* " in
     [ -z "${SPEECH_RUNNING:-}" ] || gone old_1 || echo old_1
     if grep -q -e "--scale speech=2" "$CALLS" && [ -z "${NOT_MADE:-}" ]; then gone new_1 || echo new_1; fi
     exit 0 ;;
+  *" inspect -f {{.State.Status}} "*)
+    if grep -q -e "up -d --remove-orphans" "$CALLS"; then echo "${UP_STATE-running healthy}"; exit 0; fi ;;
+esac
+case " $* " in
   *" inspect -f {{.State.Status}} "*" old_1 "*) echo "${OLD_STATE-running healthy}"; exit 0 ;;
   *" inspect -f {{.State.Status}} "*" new_1 "*) echo "${NEW_STATE-running healthy}"; exit 0 ;;
   *" inspect -f {{.State.Status}} "*" left_1 "*) echo "$LEFT_OVER"; exit 0 ;;
+  *" inspect -f {{range .Config.Env}}"*" old_1 "*) printf 'PATH=/bin\nHP_AI_DATABASE_URL=%s\n' "${OLD_LOGIN:-}"; exit 0 ;;
+  *" inspect -f {{range .Config.Env}}"*" new_1 "*) printf 'PATH=/bin\nHP_AI_DATABASE_URL=%s\n' "${NEW_LOGIN:-}"; exit 0 ;;
   *" exec old_1 cat /tmp/speech-ready "*) echo "${OLD_READS:-parakeet}"; exit 0 ;;
   *" exec new_1 cat /tmp/speech-ready "*) echo "${NEW_READS:-parakeet}"; exit 0 ;;
   *" inspect -f {{.Image}} old_1 "*) echo "$SPEECH_RUNNING"; exit 0 ;;
@@ -191,7 +198,7 @@ class UpdateToACommit(Server):
         self.assertLess(out.index("Building"), out.index("Getting the newest database and HTTPS front images"))
         self.assertLess(out.index("Getting the newest database"), out.index("Restarting"))
         # The images it replaced are removed once it restarted, so updates do not fill the disk.
-        self.assertEqual(self.docker_calls().splitlines()[-1], PRUNE)
+        self.assertEqual([c for c in self.docker_calls().splitlines() if not c.startswith(QUERIES)][-1], PRUNE)
 
     def update(self, *args: str, **env: str) -> list[str]:
         """Runs an update by hand; the compose steps it took."""
@@ -257,13 +264,11 @@ class UpdateToACommit(Server):
 
     def test_a_new_reader_of_calls_that_does_not_read_right_restarts_nothing(self):
         self.update()
-        (self.bin / "sleep").write_text('#!/bin/sh\necho "$1" >>"$CALLS.slept"\n', encoding="utf-8")
-        (self.bin / "sleep").chmod(0o755)
+        self.slept()
         self.assertIn("did not get ready", self.refused(**self.READER, **self.CHANGED, NEW_STATE="running starting"))
         self.assertEqual(self.compose_steps(), ["build", BESIDE, "rm -f new_1"], "taken away again, the old one left reading")
         self.assertIn("docker logs --tail 15 new_1", self.docker_calls(), "why, in the run's output")
-        slept = Path(f"{self.calls}.slept").read_text(encoding="utf-8").split()
-        self.assertEqual(sum(map(int, slept)), 300, "five minutes to get ready")
+        self.assertEqual(self.slept(), 300, "five minutes to get ready")
         self.assertIn("reads wrong on this server", self.refused(**self.READER, NEW_READS="whisper"))
         self.assertEqual(self.compose_steps(), ["build", BESIDE, "rm -f new_1"])
         self.assertIn("did not get ready", self.refused(**self.READER, NOT_MADE="1", DOCKER_FAILS="--scale"))
@@ -277,6 +282,41 @@ class UpdateToACommit(Server):
         self.assertEqual(self.update(**self.READER), ["build", *self.SWAP, "up -d --remove-orphans"])
         (self.dir / "meminfo").unlink()
         self.assertEqual(self.update(**self.READER), ROUTINE_STEPS, "Linux says nothing: up as before")
+
+    def test_a_new_database_password_comes_with_the_restart_as_before(self):
+        # The database gets it from "up": a new reader beside the old one
+        # could not sign in, and no update went on any more.
+        self.update()
+        got = self.update(**self.READER, OLD_LOGIN="old-pw", NEW_LOGIN="new-pw", NEW_STATE="running starting")
+        self.assertEqual(got, ["build", BESIDE, "rm -f new_1", "up -d --remove-orphans"], "up replaces it")
+        self.assertIn("The database gets its new password", self.out)
+        self.assertNotIn("-pw", self.out, "the run's output is public")
+        self.assertEqual(self.update(**self.READER, OLD_LOGIN="pw", NEW_LOGIN="pw"), ["build", *self.SWAP, "up -d --remove-orphans"])
+
+    def test_a_reader_of_calls_that_never_reads_after_the_restart_is_said(self):
+        # The first one, or one "up" replaced: it has reported nowhere yet, so
+        # Settings > System knows nothing of it.
+        self.update()
+        self.slept()
+        running = {"SPEECH_RUNNING": "sha256:same", "SPEECH_BUILT": "sha256:same", "OLD_STATE": "exited unhealthy"}
+        self.calls.unlink()
+        done = subprocess.run(["sh", "deploy/update-server.sh"], cwd=self.server, capture_output=True, text=True,
+                              env={**self.env, **running, "UP_STATE": "restarting unhealthy"})
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn(f"HyPlug is running at https://{DOMAIN}", done.stdout)
+        self.assertIn("The reader of recorded calls did not get ready: HyPlug runs", done.stderr)
+        self.assertEqual(self.slept(), 300, "five minutes to get ready")
+        self.assertEqual(self.update(**running), ROUTINE_STEPS)
+        self.assertEqual(self.slept(), 0, "it reads: nothing to wait for")
+
+    def slept(self) -> int:
+        """The seconds an update has waited since last asked; from the first time on it does so in no time."""
+        (self.bin / "sleep").write_text('#!/bin/sh\necho "$1" >>"$CALLS.slept"\n', encoding="utf-8")
+        (self.bin / "sleep").chmod(0o755)
+        log = Path(f"{self.calls}.slept")
+        seconds = sum(map(int, log.read_text(encoding="utf-8").split())) if log.exists() else 0
+        log.unlink(missing_ok=True)
+        return seconds
 
     def test_readers_of_calls_left_by_an_update_cut_off_are_taken_away(self):
         # The first that reads stays: here the one before was never ready.

@@ -59,6 +59,9 @@ AWAY_SECONDS = 60.0
 FETCH_TIMEOUT_SECONDS = 10.0
 # From this attempt on a recording is only opened here, and read by Whisper.
 OPENED_ONLY_FROM = 3
+# The small model could not be loaded (no memory just then): asked for again so
+# long after each time. Nothing is read meanwhile.
+SMALL_ONE_AGAIN_SECONDS = (2.0, 5.0, 10.0)
 
 # What the file that says "ready" holds: who reads the calls. The fast reader;
 # Whisper for all, as the setting says (or the image has no other); Whisper, as
@@ -248,14 +251,21 @@ def clerk(config: Config, host: str, line: readers.Line, stop: threading.Event) 
 def loaded(config: Config) -> tuple[FastReader, str]:
     """What the children read with, checked and loaded, and what the ready
     file says of it. Exits when the check did not finish (a busy server), or
-    what read right could not be loaded (no memory just then): it is started
-    again, and tries again, where else Whisper would read all from now on."""
+    the English model read right but could not be loaded (no memory just then):
+    it is started again, and tries again, where else Whisper would read all
+    from now on. The small one, which reads the Malay and Chinese in between,
+    is asked for again a few times, then done without: English comes first."""
     folder = config.dictation_parakeet_dir
     if not config.dictation_parakeet or not parakeet.installed(folder):
         log.info("the fast reader is off or not installed (%s): Whisper reads all", folder)
         return OnlyOpens("the fast reader is off"), OFF
     fast = parakeet.alone(folder, checked=remember.fast_check(parakeet.check_alone, config.state_dir))
     fast.warm()
+    for seconds in SMALL_ONE_AGAIN_SECONDS:
+        if not fast.usable or fast.whole:
+            break
+        time.sleep(seconds)
+        fast.warm()  # loads what is missing
     if not fast.settled or (fast.reads_right and not fast.usable):
         log.error(
             "the fast reader's check did not finish, or it could not be loaded: tried again from the start"

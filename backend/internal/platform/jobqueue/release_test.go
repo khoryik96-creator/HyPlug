@@ -68,7 +68,8 @@ func TestWhatAStoppedWorkerHeldIsTakenAgainAtOnceInItsPlace(t *testing.T) {
 
 // The AI worker reads a piece only when no reader of recorded calls has taken
 // it for a while (45 seconds): one just sent is left alone, and so is one
-// being read.
+// being read, and one given back after its reader ended (1.290.1): that may
+// be what ended it, and would end the AI worker with all it has in hand.
 func TestOnlyWhatHasWaitedIsTakenForAMissingReader(t *testing.T) {
 	ctx := context.Background()
 	tenant := testutil.Current.NewTenant(t)
@@ -86,6 +87,11 @@ func TestOnlyWhatHasWaitedIsTakenForAMissingReader(t *testing.T) {
 	piece("pending", "document.parse_cv", 100, "0")
 	late := piece("pending", "dictation.transcribe", 46, "0")
 	left := piece("running", "dictation.transcribe", 50, "-1 seconds")
+	ended := piece("running", "dictation.transcribe", 200, "10 seconds")
+	_, err := tx.Exec(ctx, `UPDATE job SET locked_by = 'py:host:speech-1' WHERE id = $1`, ended)
+	require.NoError(t, err)
+	_, err = tx.Exec(ctx, `SELECT job_release_worker('ai', 'py:host:speech-1')`)
+	require.NoError(t, err)
 	claim := func() (id string) {
 		t.Helper()
 		err := tx.QueryRow(ctx, `SELECT id FROM job_claim_waiting('ai', 'w', 120, ARRAY['dictation.transcribe'], 45)`).Scan(&id)
@@ -96,7 +102,7 @@ func TestOnlyWhatHasWaitedIsTakenForAMissingReader(t *testing.T) {
 	}
 	assert.Equal(t, left, claim(), "its reader died, and it waited longest")
 	assert.Equal(t, late, claim())
-	assert.Empty(t, claim(), "44 seconds old, or being read, or another kind")
+	assert.Empty(t, claim(), "44 seconds old, or being read, or may have ended its reader, or another kind")
 }
 
 // A worker started again under the name it had (its container killed and

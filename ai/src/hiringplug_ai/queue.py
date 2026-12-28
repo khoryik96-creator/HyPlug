@@ -130,7 +130,9 @@ class Queue:
         self, lease_seconds: int, kinds: list[str], seconds: int, queue: str = AI_QUEUE
     ) -> ClaimedJob | None:
         """Claim the next job of these kinds that was queued at least so many
-        seconds ago: what those it belongs to are not there to take."""
+        seconds ago and that nobody has taken, or whose reader is gone: what
+        those it belongs to are not there to take. One of a reader that ended
+        stays theirs: it may be what ended it."""
         row = (
             self._connection()
             .execute(

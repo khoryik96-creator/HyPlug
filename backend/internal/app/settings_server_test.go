@@ -92,6 +92,14 @@ func TestTheAgencyRunningTheServerSeesItsChecks(t *testing.T) {
 	sc = status(owner).Server.MustGet()
 	assert.Equal(t, api.ServerProcessStateStopped, sc.Processes[2].State)
 	require.Len(t, problemsAbout(sc.Problems, "reader of recorded calls"), 1)
+	// An update takes a new one away again when it does not read right on this
+	// server: no problem while the one before it goes on reading (1.290.1).
+	require.NoError(t, heartbeat.Beat(ctx, testutil.Current.App, heartbeat.Speech, "speech-before", buildinfo.Version(), time.Now().Add(-time.Hour)))
+	sc = status(owner).Server.MustGet()
+	require.Len(t, sc.Processes, 4)
+	assert.Equal(t, api.ServerProcessStateRunning, sc.Processes[2].State)
+	assert.Equal(t, api.ServerProcessStateReplaced, sc.Processes[3].State)
+	assert.Empty(t, problemsAbout(sc.Problems, "reader of recorded calls"))
 
 	// Another company's owner sees none of it.
 	assert.True(t, status(other.Users[api.RoleOwner].Token).Server.IsNull())

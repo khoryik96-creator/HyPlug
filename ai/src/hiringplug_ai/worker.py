@@ -49,6 +49,7 @@ from .jobs import (
     ProviderLog,
     ReportGate,
 )
+from .jobs.dictation_transcribe import whisper_reads
 from .meaning import model as meaning_model
 from .paid_switch import PaidSwitch
 from .providers import OpenAICompatible, connect
@@ -367,8 +368,9 @@ def run_slot(
     others all but the kinds those and the lane take. lease_seconds: this slot's
     lease, when not the usual one; nice: how much lower its work runs;
     lowest: the least urgent work it takes (all of it, unless said); left:
-    another program's kinds, taken when there is nothing else and that one
-    has left them for LEFT_SECONDS."""
+    recordings, which another program reads, taken when there is nothing else
+    and that one has left them for LEFT_SECONDS: only once Whisper can read
+    them, or taking them would keep them from that program."""
     if nice:
         lower_priority(nice)
     lease = lease_seconds or config.lease_seconds
@@ -383,7 +385,7 @@ def run_slot(
             job = (
                 queue.claim_kinds(lease, kinds) if only else queue.claim_except(lease, others, lowest=lowest)
             )
-            if job is None and left:
+            if job is None and left and whisper_reads(deps):
                 job = queue.claim_waiting(lease, [k.value for k in left], LEFT_SECONDS)
             if job is None:
                 queue.wait_for_work(config.poll_seconds)

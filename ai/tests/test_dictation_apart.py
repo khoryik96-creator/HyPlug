@@ -110,13 +110,23 @@ def test_a_recording_nobody_has_taken_for_a_while_is_read_here(monkeypatch: pyte
     monkeypatch.setattr(worker, "process", process)
     run: Any = worker.run_slot
     kw = {"only": WHISPER_KINDS, "lease_seconds": dictation_slots.LEASE_SECONDS}
-    run(Q(), None, load_config(APART), stop, left=(JobKind.dictation_transcribe,), **kw)
+    whisper = Whisper()
+    reads = deps(None, whisper)
+    run(Q(), reads, load_config(APART), stop, left=(JobKind.dictation_transcribe,), **kw)
     assert asked == [["dictation.whisper"], (120, ["dictation.transcribe"], 45)], "its own work first"
     assert done == [left]
     asked.clear()
     stop.clear()
-    run(Q(), None, load_config(APART), stop, **kw)
+    run(Q(), reads, load_config(APART), stop, **kw)
     assert asked == [["dictation.whisper"], "waits"], "only where it is told to"
+    # While Whisper's check goes on (minutes), or where it reads wrong, taking
+    # one would hide it from the program that reads them, and put it back.
+    whisper.ready.clear()
+    for cannot in (whisper, Whisper(usable=False)):
+        asked.clear()
+        stop.clear()
+        run(Q(), deps(None, cannot), load_config(APART), stop, left=(JobKind.dictation_transcribe,), **kw)
+        assert asked == [["dictation.whisper"], "waits"]
 
 
 def test_words_heard_stand_while_whisper_is_not_ready() -> None:
