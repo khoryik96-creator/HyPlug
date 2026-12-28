@@ -20,10 +20,3 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### The searched words marked on the CV itself on a candidate's page (1.293.0)
-- Who: Claude (account A)
-- Branch: claude/stop-marking
-- Touches: web/src/components/CvPane.tsx, CandidateCv, Documents, components/cvPages, web/src/pages/candidates/CvDesk
-- Started: 28 Dec 2026    Last update: 28 Dec 2026
-- State: waits for the interview messages above
-- Next: the pages drawn beside the Candidates list on the candidate's page too; Stop marking takes the marks off
