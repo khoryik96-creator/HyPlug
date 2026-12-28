@@ -20,3 +20,10 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Recorded calls, step 4: Malay and Chinese calls as fast as English ones
+- Who: Claude (account A), the owner's session "HyPlug"
+- Branch: claude/calls-malay-chinese
+- Touches: ai/src/hiringplug_ai/dictation (parakeet, mixed, a third model), jobs/dictation_transcribe.py, call_reader.py, the speech container's memory (deploy), docs/ai-worker.md
+- Started: 2026-12-28    Last update: 2026-12-28
+- State: in progress
+- Next: calls set to Malay or Chinese are read by the fast readers too, with a small Chinese reader (Fun-ASR-Nano's CTC half, Apache 2.0) beside them; Whisper stays as the way back. English calls must come out as before.
