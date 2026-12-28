@@ -911,7 +911,12 @@ process of its own with one thread. On a laptop nothing changes
   above, with one thread; an answer that both models read right is kept for
   this processor and these files) and loads it once, then forks the children, who
   share that copy: 2.4 GB in all with six. It never has a thread, a
-  connection or a recording, so a child can be forked at any time. What each
+  connection or a recording, so a child can be forked at any time. (ONNX
+  Runtime starts a thread as it is loaded, to report to its maker how it is
+  used, unless `ORT_DISABLE_TELEMETRY` is set: the package sets it for every
+  program of ours, `__init__.py`, so nothing is reported either. Before 1.291.2
+  the reader ended at every start on a server for that thread, and calls waited
+  for Whisper.) What each
   child does right now stands in a line of shared memory (`Line`), and a child
   that has made no progress for 10 seconds with a recording in hand, or worked on
   one far longer than it can take, is ended.

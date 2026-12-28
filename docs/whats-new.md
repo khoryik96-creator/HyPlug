@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.291.2
+
+- Recorded calls are read within seconds again. Since 1.290.0 the new reader for calls did not start on the server, so each piece of a call waited about a minute for the slower one. To check: record a short call and watch the words follow a few seconds behind you.
+
 ## 1.291.1
 
 - Notes of a recorded call are more dependable: a time or an amount said several times is understood as one and the same, and one number the AI is not sure of no longer costs you all the notes. That number shows as (?) instead: look it up in the Full call under the boxes.
