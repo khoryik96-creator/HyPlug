@@ -138,6 +138,61 @@ def test_twice_as_much_is_allowed_where_the_other_reader_heard_the_name_itself()
         assert got == f"I met {text} here", wrote
 
 
+def test_an_everyday_word_or_place_both_readers_wrote_stays() -> None:
+    # Two readers do not both write "Hong Kong" for a Hong Keong: he must be nearly as likely.
+    english = said("we were in Hong@1.2 Kong@1.6 last year")
+    for wrote, less, text in (
+        ("Hong@1.2 Kong@1.6", 8, "Hong Kong"),
+        ("Hong@1.2 Kong@1.6", 2.9, "Hong Keong"),
+        ("Hong@1.2 Keong@1.6", 27, "Hong Keong"),
+        ("home@1.2 comb@1.6", 13, "Hong Keong"),
+    ):
+        malaysian = heard(f"we were in {wrote} last@2.0 year")
+        got, _ = read(english, malaysian, ["Lim Hong Keong"], {"Hong Kong = Hong Keong": -less})
+        assert got == f"we were in {text} last year", (wrote, less)
+    # Nor is the half of it a name with the word before.
+    english = said("a Holy@0.4 Hong@0.8 Kong@1.2 day")
+    malaysian = heard("\u6211 Hong@0.8 Kong@1.2 day")
+    got, _ = read(english, malaysian, ["Wong Hong Leong"], {"Holy Hong = Hong Leong": -8.5})
+    assert got == "a Holy Hong Kong day"
+    # But a name of two everyday words written as one is that name.
+    english = said("I left Blue@0.8 Water@1.2 in May")
+    malaysian = heard("I left blue@0.8 water@1.2 in@1.6 May")
+    got, _ = read(english, malaysian, ["Bluewater Logistics"], {"Blue Water = Bluewater": -27})
+    assert got == "I left Bluewater in May"
+
+
+def test_one_everyday_word_is_a_short_name_only_if_nearly_as_likely() -> None:
+    for wrote, text in (("sing", "sing"), ("sink", "sink"), ("sinh", "Singh")):
+        english = said(f"twenty {wrote} dollars")
+        got, _ = read(english, NOTHING, ["Ravi Singh"], {f"{wrote} = Singh": -4.8})
+        assert got == f"twenty {text} dollars"
+    got, _ = read(said("ask sing about it"), NOTHING, ["Ravi Singh"], {"sing = Singh": -2.9})
+    assert got == "ask Singh about it"
+
+
+def test_the_words_beside_a_name_stay() -> None:
+    # The moment the other reader heard it at takes in the "or" before it.
+    english = said("in Klang or@1.1 Suba.@1.3 Yes")
+    malaysian = heard("in Klang@0.4 or@0.8 Subang.@1.1 Yes@1.8")
+    gains = {"or Suba. = Subang.": -6, "Suba. = Subang.": -2}
+    assert read(english, malaysian, ["Subang"], gains)[0] == "in Klang or Subang. Yes"
+    # Where no part of them is like it, they were all written for the name.
+    english = said("in Klang or@1.1 sofa@1.3 Yes")
+    gains = {"or sofa = Subang": -6, "sofa = Subang": -2}
+    assert read(english, malaysian, ["Subang"], gains)[0] == "in Klang Subang Yes"
+
+
+def test_of_two_names_for_one_word_the_likelier_wins() -> None:
+    english = said("thank you ahmad then")
+    names = ["Muhammad Faiz", "Ahmed Faiz"]
+    gains = {"ahmad = Muhammad": -12.7, "ahmad = Ahmed": -0.1}
+    assert read(english, NOTHING, names, gains)[0] == "thank you Ahmed then"
+    # For what is written as one of them no other is put.
+    gains = {"ahmad = Muhammad": 4.0, "ahmad = Ahmed": 4.0}
+    assert read(english, NOTHING, [*names, "Ahmad"], gains)[0] == "thank you Ahmad then"
+
+
 def test_malay_words_are_lost_for_no_name() -> None:
     # "saya rasa" (I feel), which the English reader wrote as it could.
     english = said("okay Sara's a@0.9 good one")

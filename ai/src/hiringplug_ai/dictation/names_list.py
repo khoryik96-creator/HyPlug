@@ -37,7 +37,16 @@ agensi akademi asia bank digital elektrik elektronik farmasi global harmoni indu
 kumpulan logistik malaysia maktab pekerjaan perkhidmatan perunding politeknik restoran singapura singapore
 syarikat teknik teknologi universiti
 """
-_COMMON = frozenset(_FIRMS.split())
+# Lands, their people and what they speak: said on many a call, and written as
+# they are by both readers. "Malay" is not the "Malaya" of a university.
+_LANDS = """
+africa african america american arab arabic asian australia australian bangladesh belgium brazil britain
+british brunei cambodia canada cantonese chinese dubai dutch england english europe european filipino france
+german germany hokkien india indian indonesia indonesian italian italy japanese korea korean london malay
+malaya malaysian myanmar nepal netherlands pakistan philippines qatar russia russian saudi singaporean spain
+spanish swiss switzerland taiwan tamil thai thailand vietnam vietnamese
+"""
+_COMMON = frozenset((_FIRMS + _LANDS).split())
 
 
 def listened_for(names: Iterable[str]) -> list[str]:
@@ -50,6 +59,13 @@ def listened_for(names: Iterable[str]) -> list[str]:
                 for said in _ways(_TITLES.sub("", one.strip()).split()):
                     found.setdefault(plain(said), said)
     return list(found.values())[:MOST]
+
+
+def known(text: str) -> bool:
+    """Whether all of it are everyday words or places: what a reader writes so, it heard so."""
+    text = plain(text)
+    words = re.sub(r"\bhong kong\b", "", text).split()  # neither of the two is a word by itself
+    return bool(text) and all(w in PLACES or _everyday(w) for w in words)
 
 
 def _ways(words: Sequence[str]) -> Iterator[str]:

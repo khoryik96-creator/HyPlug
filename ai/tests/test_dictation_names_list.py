@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from hiringplug_ai.dictation.names_list import MOST, listened_for
+from hiringplug_ai.dictation.names_list import MOST, known, listened_for
 
 
 @pytest.mark.parametrize(
@@ -33,6 +33,9 @@ from hiringplug_ai.dictation.names_list import MOST, listened_for
         ("Harmoni Health", ["Harmoni Health"]),
         ("Maju Foods Bhd", ["Maju Foods"]),
         ("Universiti Contoh", ["Universiti Contoh"]),
+        # Nor is a land, or the people of it: "Malay" is said on every other call.
+        ("Universiti Malaya", ["Universiti Malaya"]),
+        ("Northwind Europe Sdn Bhd", ["Northwind Europe", "Northwind"]),
         # A town is a name: the page gives where someone lives.
         ("Batu Pahat, Johor", ["Batu Pahat", "Pahat", "Johor"]),
         # Written as they are said without any help: words, letters, figures.
@@ -54,3 +57,10 @@ def test_each_is_listened_for_once_and_no_more_than_there_is_time_for() -> None:
     letters = "bcdfghjklmnprstvwz"
     many = [f"{a}a{b}u{c}a Zulkifli" for a in letters for b in letters for c in "nrs"]
     assert len(listened_for(many)) == MOST
+
+
+def test_everyday_words_and_places_are_known_and_a_name_is_not() -> None:
+    for words in ("Malay", "in Hong Kong,", "Petaling Jaya", "blue water", "saya rasa", "sing", "Europe."):
+        assert known(words), words
+    for words in ("Dana Lim", "Hong", "Keong", "new rule Aisyah", "Northwind", "", "\u6211"):
+        assert not known(words), words
