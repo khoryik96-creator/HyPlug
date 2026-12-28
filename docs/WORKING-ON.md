@@ -20,3 +20,11 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Code review of recorded calls, step 2 (1.290.0)
+- Who: Claude (account A), session "HyPlug updates"
+- Branch: claude/calls-many-review
+- Touches: ai/src/hiringplug_ai (the reader of recorded calls, queue.py, worker.py), jobqueue, deploy/update-server.sh, docker-compose.prod.yml
+- Started: 28 Dec 2026    Last update: 28 Dec 2026
+- State: in progress
+- Next: fix what the review finds, with tests; then 1.290.1
+
