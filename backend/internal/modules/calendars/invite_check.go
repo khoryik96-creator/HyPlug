@@ -24,7 +24,7 @@ const (
 	textNotSent = "Some of this invite's text is not in Outlook. Send it again so that everyone gets it."
 	peopleLost  = "Outlook did not take the people of this invite, so nobody was invited. Send it again."
 	teamsLost   = "Outlook dropped the Teams link of this meeting. Send it again to get a new one."
-	keptAsDraft = "Outlook has changes to this invite that were not sent to its people. Open it in Outlook and press Send."
+	keptAsDraft = "Outlook has changes to this invite that were not sent to its people. Send it again, or open it in Outlook and press Send there."
 )
 
 // outcome is what a write left in Outlook.

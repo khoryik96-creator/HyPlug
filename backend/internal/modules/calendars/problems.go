@@ -104,7 +104,7 @@ func pushWords(cause error) string {
 	case accessRefused(cause):
 		return accessWords
 	case errors.As(cause, &provider) && provider.Status == http.StatusPreconditionFailed:
-		return "This appointment was changed in Outlook. Check it there before you keep HyPlug's details."
+		return changedInOutlook
 	case what == "":
 		return "HyPlug could not send this appointment to Outlook. Check it, then send it again."
 	default:

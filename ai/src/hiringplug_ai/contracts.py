@@ -1839,6 +1839,12 @@ class CalendarEventSearch(BaseModel):
 
 class CalendarEventList(BaseModel):
     items: list[CalendarEvent]
+    unsent: Annotated[
+        list[CalendarEvent],
+        Field(
+            description="Your own appointments and interview invitations to come, whatever the days asked for, that are not in Outlook as they are here - not sent, held back, a part of them missing there, or waiting for Outlook for more than ten minutes. The soonest first, at most 50."
+        ),
+    ]
     connection: OutlookConnection
 
 

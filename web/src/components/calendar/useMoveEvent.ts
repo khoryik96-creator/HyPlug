@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 
 import { api, ApiError, type Schemas, unwrap } from "../../api/client";
 import { movable } from "./blockMove";
+import { saveChange } from "./changes";
 
 type Event = Schemas["CalendarEvent"];
 type Move = { event: Event; start: Date; end: Date };
@@ -19,16 +20,13 @@ async function moveAppointment({ event, start, end }: Move, ask: (question: stri
   if (invited > 0 && !ask(`Send the new time to ${invited === 1 ? "its attendee" : `its ${String(invited)} attendees`}? Outlook sends them an update.`)) {
     throw new NotMoved();
   }
-  return unwrap(await api.PUT("/v1/calendar/events/{eventId}", {
-    params: { path: { eventId: event.id } },
-    // As it was, at its new time: notes left out of notesHtml keep Outlook's body as it is.
-    body: {
-      title: event.title, notes: event.notes, location: event.location, startsAt: start.toISOString(), endsAt: end.toISOString(),
-      timeZone: event.timeZone, allDay: false, teams: event.teams, version: event.version,
-      // As they were, their names too.
-      attendees: event.attendees.map((a) => ({ email: a.email, ...(a.name ? { name: a.name } : {}), ...(a.optional ? { optional: true } : {}) })),
-    },
-  }));
+  // As it was, at its new time: notes left out of notesHtml keep Outlook's body as it is.
+  return saveChange(event, {
+    title: event.title, notes: event.notes, location: event.location, startsAt: start.toISOString(), endsAt: end.toISOString(),
+    timeZone: event.timeZone, allDay: false, teams: event.teams,
+    // As they were, their names too.
+    attendees: event.attendees.map((a) => ({ email: a.email, ...(a.name ? { name: a.name } : {}), ...(a.optional ? { optional: true } : {}) })),
+  });
 }
 
 async function moveInterview({ event, start, end }: Move, ask: (question: string) => boolean) {
