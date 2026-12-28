@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.292.0
+
+- Names in recorded calls come out as HyPlug spells them: the person you call, their employers, your client and its people, also with Malay words around them. The call page tells the reader who may be named; those names are kept nowhere.
+- To check: record a short call on a candidate's page, say their name and one of their employers, and look at the words. A name HyPlug does not know for that call is still written as it sounds.
+
 ## 1.291.3
 
 - Recorded calls: should the part of HyPlug that reads your calls ever stop, another part now takes over by itself within seconds. Words keep appearing as you speak, instead of about a minute later.
