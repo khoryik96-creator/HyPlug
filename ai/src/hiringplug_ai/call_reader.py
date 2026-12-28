@@ -40,7 +40,7 @@ from .dictation import parakeet, remember
 from .dictation.audio import SAMPLE_RATE
 from .dictation.cpp import cpus
 from .dictation.parakeet import FastReader, Heard, LeftToWhisper
-from .download import DownloadError, GiveUpError, download
+from .download import download, once_there
 from .extraction import DEFAULT_LIMITS
 from .jobs import Deps
 from .queue import AI_QUEUE, ClaimedJob, FollowUp, Queue
@@ -84,6 +84,7 @@ class CallQueue(Queue):
         conn = super()._connection()
         if new:
             conn.execute(f"LISTEN job_{AI_QUEUE}")  # a constant, never user input
+            self.reads_calls()  # or the AI worker would (dictation_backup.py)
         return conn
 
     def wait_for_work(self, timeout: float) -> None:
@@ -135,18 +136,10 @@ class Fetch:
         self._client = httpx.Client()
 
     def __call__(self, url: str, max_bytes: int) -> bytes:
-        until = time.monotonic() + AWAY_SECONDS
-        while True:
-            try:
-                data = download(url, max_bytes, FETCH_TIMEOUT_SECONDS, self._client)
-            except GiveUpError:
-                raise
-            except DownloadError:
-                if time.monotonic() >= until or self._stop.wait(FETCH_AGAIN_SECONDS):
-                    raise
-            else:
-                self._line.reads()  # watched from here on: opening a damaged one may hang too
-                return data
+        fetch = functools.partial(download, url, max_bytes, FETCH_TIMEOUT_SECONDS, self._client)
+        data = once_there(fetch, AWAY_SECONDS, self._stop, FETCH_AGAIN_SECONDS)
+        self._line.reads()  # watched from here on: opening a damaged one may hang too
+        return data
 
 
 class Watched:

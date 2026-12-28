@@ -230,7 +230,9 @@ while [ "$i" -lt 60 ]; do
     # not been seen reading yet, and nothing else would say that it never does.
     reader=$(compose ps -a -q speech 2>/dev/null | head -n 1 || true)
     if [ -n "$reader" ] && ! it_reads "$reader"; then
-      echo "The reader of recorded calls did not get ready: HyPlug runs, but calls are read slowly, by the AI worker. See 'docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml logs speech'." >&2
+      docker inspect -f 'Started again {{.RestartCount}} times, last exit code {{.State.ExitCode}}, out of memory: {{.State.OOMKilled}}' "$reader" >&2 || true
+      docker logs --tail 15 "$reader" 2>&1 | grep -v '_id"' >&2 || true # why; nothing of the calls it read before
+      echo "The reader of recorded calls did not get ready: HyPlug runs, and the AI worker reads calls until it does. See 'docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml logs speech'." >&2
       exit 1
     fi
     exit 0

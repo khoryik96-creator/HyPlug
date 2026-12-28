@@ -18,6 +18,7 @@ from hiringplug_ai import call_reader, logs, readers
 from hiringplug_ai.config import load_config
 from hiringplug_ai.dictation import audio as sound
 from hiringplug_ai.dictation.parakeet import Heard
+from hiringplug_ai.dictation.speech import SpeechFinder
 from hiringplug_ai.jobs import dictation_transcribe as transcribing
 
 # What happens with a recording of so many seconds.
@@ -34,6 +35,9 @@ class StandIn:
     def __init__(self, folder: Path) -> None:
         self._folder = folder
         self.usable = True
+        # Loaded before the children are forked, as the real one's models are:
+        # by the library that runs them, whatever that does as it is loaded.
+        self._finds = SpeechFinder()
 
     def read(self, audio: Any, began: Callable[[], None] = lambda: None) -> Heard:
         began()

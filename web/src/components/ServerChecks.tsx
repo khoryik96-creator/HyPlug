@@ -19,7 +19,7 @@ const NAMES: Record<Process["name"], string> = { worker: "Background worker", "a
 const WORK: Record<Process["name"], string> = {
   worker: "emails, calendar updates, reminders and automations wait",
   "ai-worker": "CVs and job descriptions are not read, and AI work waits",
-  speech: "recorded calls turn into words much later",
+  speech: "the AI worker reads recorded calls meanwhile, fewer at the same time",
 };
 
 type Look = "ok" | "warn" | "bad";

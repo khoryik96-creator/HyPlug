@@ -78,6 +78,7 @@ func TestTheAgencyRunningTheServerSeesItsChecks(t *testing.T) {
 	about := problemsAbout(sc.Problems, "worker")
 	require.Len(t, about, 1)
 	assert.Contains(t, about[0], "The AI worker has not checked in since")
+	assert.Contains(t, about[0], ": the work it does waits (if ")
 
 	// The reader of recorded calls has a line of its own once it has reported
 	// (on a laptop there is none: the AI worker reads them).
@@ -91,7 +92,9 @@ func TestTheAgencyRunningTheServerSeesItsChecks(t *testing.T) {
 	require.NoError(t, err)
 	sc = status(owner).Server.MustGet()
 	assert.Equal(t, api.ServerProcessStateStopped, sc.Processes[2].State)
-	require.Len(t, problemsAbout(sc.Problems, "reader of recorded calls"), 1)
+	about = problemsAbout(sc.Problems, "reader of recorded calls")
+	require.Len(t, about, 1)
+	assert.Contains(t, about[0], ": the AI worker reads the calls meanwhile, fewer at the same time (if ")
 	// An update takes a new one away again when it does not read right on this
 	// server: no problem while the one before it goes on reading (1.290.1).
 	require.NoError(t, heartbeat.Beat(ctx, testutil.Current.App, heartbeat.Speech, "speech-before", buildinfo.Version(), time.Now().Add(-time.Hour)))

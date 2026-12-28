@@ -3,7 +3,8 @@ checked and loaded ahead, let go when idle) and the slots that read
 recordings into words. On a server the fast one is not here but in a program
 of its own (HP_AI_SPEECH=apart: speech_worker.py), which reads many
 recordings at once, whatever else the AI worker does; what it hands on,
-Whisper reads here, and what it has not taken for a while (it is away)."""
+Whisper reads here. Is it away, the fast one is loaded here after all
+(dictation_backup.py), and Whisper takes what is left for a while."""
 
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ from .dictation import check, remember
 from .dictation import engine as whisper
 from .dictation import parakeet as fast_english
 from .dictation.cpp import Cpp
+from .dictation_backup import Backup
 from .jobs import DICTATION_KINDS, WHISPER_KINDS, Deps
 from .queue import Queue
 
@@ -127,6 +129,7 @@ def dictation_slots(
     *,
     ready: threading.Event | None = None,
     fast: threading.Event | None = None,
+    backup: Backup | None = None,
 ) -> list[tuple[Queue, threading.Thread]]:
     """One slot per speech reader (HP_AI_DICTATION_READERS): that many
     recordings are read at the same time, whoever sent them, so people who
@@ -139,7 +142,9 @@ def dictation_slots(
     read fast. With recordings read in a program of its own (HP_AI_SPEECH)
     all are Whisper's: they take what that one hands on, from the start (words
     it heard stand while Whisper's check goes on: dictation_whisper.py), and a
-    recording it has left for LEFT_SECONDS, once Whisper can read it (run_slot)."""
+    recording it has left for LEFT_SECONDS, once Whisper can read it (run_slot).
+    As many are its backup's: they read what nobody has taken with the fast
+    reader, while that program is away."""
     left: tuple[JobKind, ...] = ()
     kinds: list[tuple[str, tuple[JobKind, ...], threading.Event | None]]
     if config.speech_apart:
@@ -158,6 +163,21 @@ def dictation_slots(
                 args=(q, deps, config, stop),
                 kwargs={"only": only, "lease_seconds": LEASE_SECONDS, "ready": when, "left": left},
                 name=f"slot-{name}-{i + 1}",
+            )
+            out.append((q, slot))
+    if backup is not None:
+        for i in range(config.dictation_readers):
+            q = queue(config.database_url, f"{config.worker_id}/dictation-{i + 1}")
+            slot = threading.Thread(
+                target=run,
+                args=(q, backup.deps(deps), config, stop),
+                kwargs={
+                    "only": (JobKind.dictation_transcribe,),
+                    "untaken": True,
+                    "lease_seconds": LEASE_SECONDS,
+                    "ready": backup.needed,
+                },
+                name=f"slot-dictation-{i + 1}",
             )
             out.append((q, slot))
     return out

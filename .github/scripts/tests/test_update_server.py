@@ -48,6 +48,7 @@ case " $* " in
   *" inspect -f {{range .Config.Env}}"*" old_1 "*) printf 'PATH=/bin\nHP_AI_DATABASE_URL=%s\n' "${OLD_LOGIN:-}"; exit 0 ;;
   *" inspect -f {{range .Config.Env}}"*" new_1 "*) printf 'PATH=/bin\nHP_AI_DATABASE_URL=%s\n' "${NEW_LOGIN:-}"; exit 0 ;;
   *" exec old_1 cat /tmp/speech-ready "*) echo "${OLD_READS:-parakeet}"; exit 0 ;;
+  *" logs --tail 15 old_1 "*) printf '{"msg": "why it ends"}\n{"msg": "recording read", "dictation_id": "dic_1"}\n'; exit 0 ;;
   *" exec new_1 cat /tmp/speech-ready "*) echo "${NEW_READS:-parakeet}"; exit 0 ;;
   *" inspect -f {{.Image}} old_1 "*) echo "$SPEECH_RUNNING"; exit 0 ;;
   *" inspect -f {{.Config.Image}} old_1 "*) echo deploy-speech; exit 0 ;;
@@ -305,6 +306,9 @@ class UpdateToACommit(Server):
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
         self.assertIn(f"HyPlug is running at https://{DOMAIN}", done.stdout)
         self.assertIn("The reader of recorded calls did not get ready: HyPlug runs", done.stderr)
+        self.assertIn("docker inspect -f Started again {{.RestartCount}} times", self.docker_calls())
+        self.assertIn('{"msg": "why it ends"}', done.stderr)
+        self.assertNotIn("dic_1", done.stderr, "nothing of a call: the run's output is public")
         self.assertEqual(self.slept(), 300, "five minutes to get ready")
         self.assertEqual(self.update(**running), ROUTINE_STEPS)
         self.assertEqual(self.slept(), 0, "it reads: nothing to wait for")

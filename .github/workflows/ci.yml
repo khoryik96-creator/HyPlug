@@ -340,6 +340,19 @@ jobs:
           docker logs speech
           docker logs speech 2>&1 | grep -q '"reader started"'
           test "$(docker inspect -f '{{.State.ExitCode}}' speech)" = 0
+      # It forks its readers with the models loaded, which only a program with no
+      # thread besides its own may do. This image has no fast model to load, so what
+      # runs the models is looked at by itself, with nothing set but what the image
+      # and the reader (speech_worker.py) set: with a thread of its own, the reader
+      # never started on a server (1.290.0).
+      - name: What runs the speech models starts no thread in the AI worker's image
+        run: |
+          docker run --rm --network none -e OPENBLAS_NUM_THREADS=1 hiringplug-ai /app/.venv/bin/python -c "
+          from hiringplug_ai import readers
+          from hiringplug_ai.dictation.speech import SpeechFinder
+          finds = SpeechFinder()
+          assert readers.threads() == 1, f'{readers.threads()} threads'
+          print('one thread')"
       # A CV's PDF is drawn in look-alikes of its Word fonts, not DejaVu, and its bullets are not blank.
       - name: The AI worker's image draws a CV's PDF in its Word fonts' look-alikes
         run: docker run --rm hiringplug-ai /app/.venv/bin/python -m hiringplug_ai.fonts

@@ -64,7 +64,7 @@ describe("System › server checks", () => {
   });
 
   // 1.290.0: on a server the recorded calls are read by a program of their own.
-  it("shows the reader of recorded calls once it runs, and what waits when it stopped", async () => {
+  it("shows the reader of recorded calls once it runs, and who reads them when it stopped", async () => {
     const reader = running("speech", "1.52.0", "speech-host");
     vi.spyOn(api, "GET").mockResolvedValue(ok(status({ heldEveryCompany: true, server: server({ processes: [running("worker"), running("ai-worker"), reader] }) })));
     renderWithClient(<System />);
@@ -76,7 +76,7 @@ describe("System › server checks", () => {
       heldEveryCompany: true, server: server({ processes: [running("worker"), running("ai-worker"), { ...reader, state: "stopped" }] }),
     })));
     renderWithClient(<System />);
-    expect(await row()).toContain("recorded calls turn into words much later. If it was removed for good, forget it.");
+    expect(await row()).toContain("the AI worker reads recorded calls meanwhile, fewer at the same time. If it was removed for good, forget it.");
   });
 
   // From the review of 1.62.0: each replica shows on its own, a restarted one
