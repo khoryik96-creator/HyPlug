@@ -21,10 +21,3 @@ How to write an entry (newest at the top, one per task):
 ## In progress
 
 
-### Names heard right in recorded calls (step 5)
-- Who: Claude (account A), session "recorded calls"
-- Branch: claude/call-names
-- Touches: ai/src/hiringplug_ai/dictation/ (the reader's second look at names), call_reader.py, jobs/dictation_transcribe.py; contracts/modules/dictations.yaml (names sent with a recording), backend/internal/modules/dictations/; web/src/components/dictation/ and the pages a call is recorded on (screening, update, reference, contact calls, notes)
-- Started: 2026-12-28    Last update: 2026-12-28
-- State: in progress
-- Next: the reader's part first (names given with a call are looked for in the sound, also beside Malay words), then the names sent along by the pages; to be 1.292.0
