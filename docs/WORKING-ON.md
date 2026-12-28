@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Recorded calls, step 3, second part: a call's notes asked in four parts at the same moment
+- Who: Claude (account A), session "HyPlug updates"
+- Branch: claude/call-notes-four
+- Touches: ai/src/hiringplug_ai/jobs/dictation_sort*.py, modules/dictations (the AI limit's estimate), docs/ai-worker.md
+- Started: 28 Dec 2026    Last update: 28 Dec 2026
+- State: in progress
+- Next: kept only if a test on made-up calls shows the notes as good as one answer's; then 1.292.0
+
 ### Recorded calls, step 3: the notes are in their boxes sooner after End
 - Who: Claude (account A), session "HyPlug updates"
 - Branch: claude/call-notes-sooner
