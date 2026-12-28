@@ -7391,6 +7391,7 @@ class InterviewInvitationStatus(StrEnum):
 
 class InterviewInvitationState(BaseModel):
     status: InterviewInvitationStatus
+    canSend: Annotated[bool, Field(description="You can send it (again) from your Outlook calendar.")]
     issue: Annotated[str | None, Field(description="Why the candidate does not have it, or not all of it.")]
 
 

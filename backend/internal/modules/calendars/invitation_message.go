@@ -16,7 +16,6 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/calendars/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
@@ -159,39 +158,4 @@ func messageHTML(row store.CalendarEvent) *string {
 		return ptr(withoutJoinBlock(*row.NotesHtml, text(row.JoinUrl)))
 	}
 	return htmlOrNil(ptr(textHTML(ownText(row))))
-}
-
-// InvitationStates are where the Outlook invitations of these interviews
-// stand, by interview. One without an invitation is "none" for a person who
-// could send it from their calendar, and left out for others.
-func (m *Module) InvitationStates(ctx context.Context, tx pgx.Tx, p authz.Principal, ids []string) (map[string]api.InterviewInvitationState, error) {
-	out := make(map[string]api.InterviewInvitationState, len(ids))
-	if len(ids) == 0 {
-		return out, nil
-	}
-	q := store.New(tx)
-	if p.Can(api.PermissionInterviewsSchedule) && p.Can(api.PermissionCalendarsUse) {
-		conn, err := q.CalendarConnection(ctx, p.UserID)
-		if err != nil && !database.IsNoRows(err) {
-			return nil, err
-		}
-		if err == nil && conn.Status != "reconnect" {
-			for _, id := range ids {
-				out[id] = stateOf(store.CalendarEvent{})
-			}
-		}
-	}
-	err := database.AsSystem(ctx, tx, p.TenantID, func() error {
-		rows, err := q.InterviewInvitations(ctx, ids)
-		for _, row := range rows {
-			out[text(row.SourceID)] = stateOf(row)
-		}
-		return err
-	})
-	return out, err
-}
-
-func stateOf(row store.CalendarEvent) api.InterviewInvitationState {
-	full := invitationAPI(row)
-	return api.InterviewInvitationState{Status: full.Status, Issue: full.Issue}
 }

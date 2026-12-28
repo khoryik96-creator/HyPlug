@@ -2195,7 +2195,9 @@ const saveCalendarReceipt = `-- name: SaveCalendarReceipt :execrows
 UPDATE calendar_event SET remote_id=$1,remote_key=$2,remote_connection= $3,sent_version= $4,
  body_dirty=CASE WHEN version= $4 THEN false ELSE body_dirty END,web_url=$5,join_url=$6,
  -- Forgotten while it was being sent: what Outlook has is not kept (it is deleted there next).
- remote_snapshot=CASE WHEN forgotten THEN NULL ELSE $7::jsonb END,
+ -- A message changed while it was being sent is still to go (ChangeInvitationMessage's mark).
+ remote_snapshot=CASE WHEN forgotten THEN NULL WHEN version<> $4 AND remote_snapshot->>'hyplugTextChanged'='true'
+  THEN $7::jsonb || '{"hyplugTextChanged":true}'::jsonb ELSE $7::jsonb END,
  sync_status=CASE WHEN version= $4 THEN 'synced' ELSE 'pending' END,sync_error=NULL
 WHERE calendar_event.id= $8 AND EXISTS(SELECT 1 FROM calendar_connection WHERE calendar_connection.id= $3 AND user_id=calendar_event.user_id AND calendar_connection.status<>'disconnected')
 `

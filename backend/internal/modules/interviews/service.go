@@ -256,6 +256,9 @@ func (s *Service) Update(ctx context.Context, p authz.Principal, id string, expe
 			return err
 		}
 		changes := changesOf(before, after)
+		if invited.Teams != nil && *invited.Teams && after.Mode != "video" {
+			return apperr.Validation(apperr.FieldErrors{{Field: "invitation.teams", Message: "goes with a video interview"}})
+		}
 		if s.calendar != nil {
 			changed, err := s.calendar.ChangeInterviewInvitation(ctx, tx, p.TenantID, id, text(before.Instructions), text(after.Instructions), invited)
 			if err != nil {

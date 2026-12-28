@@ -15619,6 +15619,8 @@ export interface components {
         InterviewInvitationStatus: "none" | "pending" | "sent" | "failed" | "conflict" | "cancelled";
         InterviewInvitationState: {
             status: components["schemas"]["InterviewInvitationStatus"];
+            /** @description You can send it (again) from your Outlook calendar. */
+            canSend: boolean;
             /** @description Why the candidate does not have it, or not all of it. */
             issue: string | null;
         };

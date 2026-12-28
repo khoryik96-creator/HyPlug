@@ -37,7 +37,7 @@ func (m *Module) InterviewJoinLink(ctx context.Context, tx pgx.Tx, tenant, id st
 func (m *Module) InterviewInvitation(ctx context.Context, tx pgx.Tx, p authz.Principal, id string) (api.InterviewInvitation, error) {
 	s := m.service
 	row, err := readInterviewInvitation(ctx, tx, p.TenantID, id)
-	out := invitationAPI(row)
+	out := invitationFor(row, p.UserID)
 	if err != nil {
 		return out, err
 	}

@@ -158,7 +158,9 @@ WHERE id= @id AND source='interview_invitation' AND version= @expected_version A
 UPDATE calendar_event SET remote_id=sqlc.narg(remote_id),remote_key=sqlc.narg(remote_key),remote_connection= @connection_id,sent_version= @sent_version,
  body_dirty=CASE WHEN version= @sent_version THEN false ELSE body_dirty END,web_url=sqlc.narg(web_url),join_url=sqlc.narg(join_url),
  -- Forgotten while it was being sent: what Outlook has is not kept (it is deleted there next).
- remote_snapshot=CASE WHEN forgotten THEN NULL ELSE @remote_snapshot::jsonb END,
+ -- A message changed while it was being sent is still to go (ChangeInvitationMessage's mark).
+ remote_snapshot=CASE WHEN forgotten THEN NULL WHEN version<> @sent_version AND remote_snapshot->>'hyplugTextChanged'='true'
+  THEN @remote_snapshot::jsonb || '{"hyplugTextChanged":true}'::jsonb ELSE @remote_snapshot::jsonb END,
  sync_status=CASE WHEN version= @sent_version THEN 'synced' ELSE 'pending' END,sync_error=NULL
 WHERE calendar_event.id= @id AND EXISTS(SELECT 1 FROM calendar_connection WHERE calendar_connection.id= @connection_id AND user_id=calendar_event.user_id AND calendar_connection.status<>'disconnected');
 -- name: CalendarPushFailed :exec

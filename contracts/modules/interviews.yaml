@@ -312,9 +312,10 @@ components:
       enum: [none, pending, sent, failed, conflict, cancelled]
     InterviewInvitationState:
       type: object
-      required: [status, issue]
+      required: [status, canSend, issue]
       properties:
         status: { $ref: '#/components/schemas/InterviewInvitationStatus' }
+        canSend: { type: boolean, description: You can send it (again) from your Outlook calendar. }
         issue: { type: string, nullable: true, description: 'Why the candidate does not have it, or not all of it.' }
     InterviewId:
       type: string
