@@ -21,14 +21,6 @@ How to write an entry (newest at the top, one per task):
 ## In progress
 
 
-### Recorded calls: a backup for their reader (1.291.3)
-- Who: Claude (account A), session "recorded calls"
-- Branch: claude/call-reader-backup
-- Touches: ai/src/hiringplug_ai/ (dictation_backup.py, dictation_slots.py, worker.py, call_reader.py, queue.py, download.py), deploy/update-server.sh, the reader's sentence in Settings > System and the alert email, docs/ai-worker.md
-- Started: 2026-12-28    Last update: 2026-12-28
-- State: in review (PR 289, stands on PR 288)
-- Next: merge when green, after PR 288
-
 ### Names heard right in recorded calls (step 5)
 - Who: Claude (account A), session "recorded calls"
 - Branch: claude/call-names
