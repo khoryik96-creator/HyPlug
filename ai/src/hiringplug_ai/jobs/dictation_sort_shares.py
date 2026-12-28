@@ -52,6 +52,27 @@ OTHER, SAID_OF_OTHER = "other", 8
 OTHER_IS = "what matters and answers none of the sections above"
 BESIDE = {"rfl": "their_jobs", "lf": "their_life"}
 ALL_ELSE = "all_else"
+# The app's own forms, their sections said more fully than on the page: one person who writes all the
+# notes puts a point somewhere, several each took it for another's (how many rounds of interviews), and
+# the interview for the job of an update call itself was noted under "interviews", with those elsewhere.
+NEXT = "what either side is to do, by when; days and times that suit or do not; how to keep in touch"
+CLIENT = {
+    "needs": "for each role how many, why it is open, where, the level, what they must have or need not "
+    "have, its pay, hours and team",
+    "how_they_hire": "who looks for people now, what came of it and what it costs",
+    "challenges": "what makes it hard to find or keep people, and how they manage meanwhile",
+    "terms": "the fee, the guarantee, invoices, what is exclusive, whom to leave alone",
+    "decision": "who decides on what, who signs, the rounds of interviews and who is in them",
+    "timing": "when each must start, what hurries or holds it up, how long their steps take, closed days",
+    "next_steps": NEXT,
+}
+UPDATE = {
+    "interest": "in the job this call is about: how much, what draws them and what holds them back",
+    "interviews": "at other companies only",
+    "feedback": "on the interview for the job this call is about: who was there, what was asked and "
+    "answered, what they liked or worry about, what the client said of them",
+    "next_steps": NEXT,
+}
 PIECES = {
     "their_jobs": "the job they have and those before it: what the companies do, the team and who reports "
     "to whom, scope, hours, systems and tools, products, clients, targets and what they achieved; their "
@@ -66,8 +87,10 @@ SAID_OF_PIECE = {"their_jobs": 25, "their_life": 18, ALL_ELSE: 20}
 
 HOW = (
     "Several people write the notes of this call at the same moment, each for some of the sections, and "
-    "the notes are put together. You know the whole call: something corrected or changed later in it is "
-    "noted once, with what holds in the end. A plan, an offer or a wish is noted as one, never as done. "
+    "the notes are put together. You know the whole call: before you note a name, a number, a day or a "
+    "condition, look whether it is corrected or changed later in it, and note what holds in the end, in "
+    "every reason, plan and thing to do that rests on it too. A plan, an offer or a wish is noted as one, "
+    "never as done. "
     "When it is not certain who said something, leave out who. A point goes by what it is about, not by "
     "where in the call it came up."
 )
@@ -127,7 +150,9 @@ def _other_apart(keys: Sequence[str]) -> bool:
 def question(text: str, sections: Sequence[DictationSection], share: Share, room: int) -> str:
     """What is asked for one share; the same for all of them up to its last lines."""
     apart = _other_apart([s.key for s in sections])
-    named = [*((s.key, s.label) for s in sections), *(PIECES.items() if apart else [(OTHER, OTHER_IS)])]
+    more = next((form for form in (CLIENT, UPDATE) if form.keys() <= {s.key for s in sections}), {})
+    labels = [(s.key, f"{s.label} ({more[s.key]})" if s.key in more else s.label) for s in sections]
+    named = [*labels, *(PIECES.items() if apart else [(OTHER, OTHER_IS)])]
     names = [*share.sections, *share.other]
     # A section of the company's own may be called "other" too: it stands among the sections.
     boxes = [*share.sections, *(name for name in share.other if name != OTHER)]
@@ -139,11 +164,12 @@ def question(text: str, sections: Sequence[DictationSection], share: Share, room
         "Sections (key: what it is about):",
         *(f"- {name}: {what}" for name, what in named),
         "",
-        HOW,
+        HOW + (" The other person is the client's, not a candidate." if more is CLIENT else ""),
         "",
         f"You write for {' and '.join(f'"{name}"' for name in names)} only: everything the call has on that, "
         "however small. Leave out what belongs to another section, even when it was said in the same "
-        "breath or is told again: it is noted there. No section's name in a line.",
+        "breath or is told again: it is noted there, which you need not say. When you are not sure that it "
+        "does, note it: twice does no harm, not at all does. No section's name in a line.",
     ]
     if not {OTHER, ALL_ELSE}.isdisjoint(share.other):
         lines.append(

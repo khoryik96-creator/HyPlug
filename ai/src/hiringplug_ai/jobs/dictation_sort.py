@@ -73,9 +73,11 @@ ANSWER = (
 )
 # What the AI is told of the hidden figures; the codes in the examples are ones no text gets.
 CODES = (
-    "Codes such as ⟨a0⟩ stand for numbers (salaries, fees, dates, times, notice): copy each code you use "
-    "exactly, every letter and digit, with the words it was said with. The codes have no order and their "
-    "digits say nothing about the numbers; never write a figure yourself.\n"
+    "Codes such as ⟨q74⟩ stand for numbers (salaries, fees, dates, times, notice): copy each code you use "
+    "exactly, every letter and digit, with the words it was said with. The same code is the same number. "
+    "The codes have no order and their digits say nothing about the numbers. A number said in words (six "
+    "people, two months) has no code and stays in words: never make up a code, never write a figure "
+    "yourself.\n"
 )
 
 SYSTEM = (
@@ -84,7 +86,7 @@ SYSTEM = (
     "sections. The notes were spoken in any order, as the call went; they may be the recruiter's own words "
     "or the call itself (both sides written down, without names). Move each part of the notes to the "
     "section it answers, in the recruiter's own words: never add, summarise, reword or translate, and "
-    'leave nothing out. A part that answers no section goes to "other". Codes such as ⟨a0⟩ stand for '
+    'leave nothing out. A part that answers no section goes to "other". Codes such as ⟨q74⟩ stand for '
     "numbers: keep every code exactly as written, every letter and digit, with the words it was said with. "
     "The codes have no order and their digits say nothing about the numbers.\n" + SHORTHAND + ANSWER
 )
@@ -105,7 +107,7 @@ SYSTEM_CALL = (
     'starting with "- ". Keep every specific they gave: companies, roles and titles, team size and who '
     "they report to, scope, products, clients, tools and systems, dates and how long, reasons and what "
     "lies behind them, other interviews and offers, conditions, and who decides. A short answer is noted "
-    'with what it answers ("- Managed a team: yes, ⟨a0⟩ people for ⟨a9⟩ years"), never the question alone. '
+    'with what it answers ("- Managed a team: yes, ⟨q74⟩ people for ⟨q29⟩ years"), never the question alone. '
     "Do not merge separate points, shorten a reason to a word, or leave a detail out because it seems "
     "small; the recruiter decides what matters (within the room given with the notes, the fullest notes "
     "it holds). Keep the language spoken (never translate). Leave out "
@@ -125,7 +127,7 @@ SYSTEM_NOTE = (
     'a line, each starting with "- ", correct grammar and punctuation, in the order it matters. Keep every '
     "fact, name, date and commitment said, and the recruiter's own open questions and things to do; on a "
     "call, keep every specific the other person gave and note a short answer with what it answers "
-    '("- Managed a team: yes, ⟨a0⟩ people"), never the question alone; always leave out filler, greetings '
+    '("- Managed a team: yes, ⟨q74⟩ people"), never the question alone; always leave out filler, greetings '
     "and small talk; never "
     "add, guess or translate (keep the language spoken). "
     + CODES
@@ -213,6 +215,7 @@ class Notes:
     sections: Sequence[DictationSortedText]
     other: str | None
     fit: Fit
+    refused: bool  # its figures cannot be trusted: asked once more, and failing that not used
 
 
 def noted(ai: Provider, payload: DictationSortJob, deps: Deps, spent: Spent) -> Notes:
@@ -226,7 +229,7 @@ def noted(ai: Provider, payload: DictationSortJob, deps: Deps, spent: Spent) -> 
         deps.tell(FollowUp(queue=RESULT_QUEUE, kind=JobKind.dictation_sort_part, payload=part))
 
     parts = Parts(tell, payload.sections, hidden, answers=max(1, len(ours)))
-    ask = _Asking(ai, asked, hidden, deps, spent, parts, began=time.monotonic())
+    ask = _Asking(ai, asked, hidden, deps, spent, parts, began=time.monotonic(), shares=len(ours))
     if len(ours) < 2:
         return ask.for_notes(*instructions(asked))
     room = CALL_ROOM // len(ours)
@@ -242,9 +245,10 @@ def noted(ai: Provider, payload: DictationSortJob, deps: Deps, spent: Spent) -> 
 
 
 def _one_of(answers: list[tuple[Share, Notes]], asked: DictationSortJob) -> Notes:
-    """The shares' notes as one; one share's figures wrong are the whole's."""
+    """The shares' notes as one: refused when one of them is, as the others do not have what it was for."""
     sections, other = together([(share, (n.sections, n.other)) for share, n in answers], asked.sections)
-    return Notes(sections, other, Fit.of([notes.fit for _, notes in answers]))
+    notes = [notes for _, notes in answers]
+    return Notes(sections, other, Fit.of([n.fit for n in notes]), any(n.refused for n in notes))
 
 
 @dataclass(frozen=True)
@@ -258,9 +262,12 @@ class _Asking:
     spent: Spent
     parts: Parts
     began: float
+    shares: int = 1
 
     def _answer(self, system: str, user: str, number: int) -> Notes:
         most = budget(self.asked)
+        if self.shares > 1:  # each writes a part of the notes
+            most = max(2000, most // 2)
         try:
             if is_note(self.asked):  # no boxes to show it in: it comes back whole
                 done = self.ai.complete(system, user, max_tokens=most)
@@ -272,11 +279,22 @@ class _Asking:
             raise
         self.spent.add(done)
         boxes, rest = placed(answer_of(done.text), self.asked.sections)
-        sections = [DictationSortedText(key=box.key, text=self.hidden.back(box.text)) for box in boxes]
-        other = self.hidden.back(rest) if rest is not None else None
-        notes = "\n".join([*(s.text for s in sections), other or ""])
-        own = not (is_call(self.asked) or is_note(self.asked))  # a person's own notes: Go wants every number
-        return Notes(sections, other, self.hidden.fit(notes, every=own))
+        texts = [
+            *((box.key, self.hidden.back(box.text)) for box in boxes),
+            ("", self.hidden.back(rest or "")),
+        ]
+        call = is_call(self.asked)
+        own = not (call or is_note(self.asked))  # a person's own notes: Go wants every number
+        fit = self.hidden.fit("\n".join(text for _, text in texts), every=own)
+        if call:  # kept whole: a number the AI made up can be looked up in it
+            texts = [(key, self.hidden.marked(text)) for key, text in texts]
+        *sections, (_, other) = texts
+        return Notes(
+            [DictationSortedText(key=key, text=text) for key, text in sections],
+            other if rest is not None else None,
+            fit,
+            refused=fit.useless if call else fit.wrong,
+        )
 
     def _again(self, number: int) -> bool:
         """Whether the AI may be asked once more: only while half of the job's time is left (lane.within:
@@ -289,9 +307,9 @@ class _Asking:
         return True
 
     def for_notes(self, system: str, user: str, number: int = 0) -> Notes:
-        """An answer: asked once more when its figures do not fit what was said, the better one kept."""
+        """An answer: asked once more when its figures cannot be trusted, the better one kept."""
         first = self._answer(system, user, number)
-        if not first.fit.wrong or not self._again(number):
+        if not first.refused or not self._again(number):
             return first
         try:
             second = self._answer(system, user, number)
@@ -323,7 +341,7 @@ def run(payload: DictationSortJob, deps: Deps) -> list[FollowUp]:
         else:
             notes = noted(ai, payload, deps, spent)
             fit = notes.fit
-            if fit.wrong:
+            if notes.refused:
                 error = LOST
             else:
                 sections, other = [*notes.sections], notes.other
@@ -349,6 +367,7 @@ def run(payload: DictationSortJob, deps: Deps) -> list[FollowUp]:
             # How many figures the AI's notes had and the share beside their words: never which.
             "answers": spent.answers,
             "figures": fit.figures if fit else None,
+            "figures_lost": fit.lost if fit else None,
             "figures_fit": round(fit.share, 2) if fit and fit.compared else None,
         },
     )
