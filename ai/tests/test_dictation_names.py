@@ -8,11 +8,12 @@ from __future__ import annotations
 import math
 import random
 from collections.abc import Mapping
+from functools import partial
 
 import numpy as np
 import pytest
 
-from hiringplug_ai.dictation.mixed import LATE_SECONDS
+from hiringplug_ai.dictation.mixed import LATE_SECONDS, with_malay_and_chinese
 from hiringplug_ai.dictation.mixed_words import text_of, words_of
 from hiringplug_ai.dictation.names import PLACES, Names, with_names
 from hiringplug_ai.dictation.names_alike import BY_SOUND, Sounds, _both, alike
@@ -306,3 +307,88 @@ def test_how_alike_two_texts_are_is_their_letters_and_their_sounds() -> None:
     near = {(n, m): p for n, m, p in Sounds(texts).near(Sounds(texts), least)}
     assert near == {(int(n), int(m)): much[n, m] for n, m in zip(*np.nonzero(much >= least), strict=True)}
     assert any(n != m for n, m in near)
+
+
+@pytest.mark.parametrize(
+    ("wrote", "asked", "malaysian", "gain", "text"),
+    [
+        # "Lim" was not said: neither reader has a word for it.
+        ("Dana is based in Ipoh", "Dana is", "dana is based in ipoh", -12.0, None),
+        ("Dana is based in Ipoh", "Dana", "dana is based in ipoh", -12.0, None),
+        ("Dana is based in Ipoh", "Dana", "", -12.0, None),
+        ("this is Dana, hello", "is Dana,", "this is dana hello", -12.0, None),
+        # Or hardly less likely than what was written.
+        ("Dana is based in Ipoh", "Dana is", "dana is based in ipoh", -2.9, "Dana Lim based in Ipoh"),
+        # It was: one of the two has a word like it, or the English one no word there is.
+        (
+            "Dana limb is based in Ipoh",
+            "Dana limb",
+            "dana is based in ipoh",
+            -12.0,
+            "Dana Lim is based in Ipoh",
+        ),
+        ("Dana in is based in Ipoh", "Dana in", "dana lim is based", -12.0, "Dana Lim is based in Ipoh"),
+        ("Dana lerm is based in Ipoh", "Dana lerm", "dana is based", -12.0, "Dana Lim is based in Ipoh"),
+    ],
+)
+def test_a_name_said_in_part_does_not_get_the_rest(
+    wrote: str, asked: str, malaysian: str, gain: float, text: str | None
+) -> None:
+    gains = {f"{asked} = Dana Lim{',' if asked.endswith(',') else ''}": gain}
+    assert read(said(wrote), heard(malaysian), ["Dana Lim"], gains)[0] == (text or wrote)
+
+
+@pytest.mark.parametrize("own", ["'s", "\u2019s"])
+def test_a_name_that_ends_in_s_of_its_own_has_it_once(own: str) -> None:
+    name = f"Nakula{own}"
+    twice = {f"Nakula's{end} = {name}'s{end}": -1.0 for end in ("", ",")}
+    for wrote in ("I was at Nakula's for two years", "I was at Nakula's, yes"):
+        assert read(said(wrote), heard(wrote), [name], twice) == (wrote.replace("Nakula's", name),) * 2
+    english = said("I was at Nacula's, yes")
+    assert read(english, NOTHING, [name], {f"Nacula's, = {name},": -1.0})[0] == f"I was at {name}, yes"
+    # A name that only ends in an s is not one of them.
+    english = said("it was Nakula's, yes")
+    assert read(english, NOTHING, ["Nakulas"], {})[0] == "it was Nakula's, yes"
+
+
+def test_a_name_with_an_and_is_looked_for_as_it_is_said() -> None:
+    english = said("he left blue water and north wind, last year")
+    name, gains = "Bluewater & Northwind", {"blue water and north wind, = Bluewater and Northwind,": -9.0}
+    for spelt in (name, name.replace("&", "+")):
+        assert read(english, NOTHING, [spelt], gains)[0] == f"he left {spelt}, last year"
+    english = said("he left Bluewater and Northwind, last year")
+    assert read(english, NOTHING, [name], {})[0] == f"he left {name}, last year"
+
+
+@pytest.mark.parametrize(
+    ("wrote", "malaysian", "text"),
+    [
+        # The one that only the English reader heard lies inside the other, by its time.
+        (
+            "okay@0.0 mera@1.0 Nurul@1.5 Ain@1.9 Hassan@2.3 yes@3.0",
+            "okay@0.0 nurul@0.6 ain@1.6 hassan@2.3 yes@3.0",
+            "okay Mira Nurul Ain Hassan yes",
+        ),
+        (
+            "okay@0.0 Nurul@0.5 Ain@0.9 Hassan@1.3 mera@1.8 yes@3.0",
+            "okay@0.0 nurul@0.5 ain@1.2 hassan@2.4 yes@3.0",
+            "okay Nurul Ain Hassan Mira yes",
+        ),
+    ],
+)
+def test_of_two_names_close_together_neither_is_written_over_the_other(
+    wrote: str, malaysian: str, text: str
+) -> None:
+    names, gains = ["Mira", "Nurul Ain Hassan"], {"mera = Mira": -1.0}
+    assert read(said(wrote), heard(malaysian), names, gains) == (text, text)
+
+
+def test_no_word_comes_inside_a_name() -> None:
+    # The English reader heard it over a longer moment than the words beside it were said in.
+    malaysian = heard("dia@0.0 kerja@0.4 contoh@0.8 logistik@1.2 datang@1.8 ya@2.6 esok@3.4 pagi@4.0")
+    names, gains = Names(["Contoh Logistik"]), {"contour logistic = Contoh Logistik": -1.0}
+    for ends in (2.4, 3.2):
+        english = said(f"she@0.0 contour@1.0 logistic@{ends} yes@4.0")
+        named = partial(with_names, names=names, likelier=Sound(english, gains))
+        got = with_malay_and_chinese(english, malaysian, named)
+        assert got == "dia kerja Contoh Logistik datang ya esok pagi"

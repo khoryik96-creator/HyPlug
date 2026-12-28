@@ -69,7 +69,9 @@ def known(text: str) -> bool:
 
 
 def _ways(words: Sequence[str]) -> Iterator[str]:
-    while words and _LEGAL.fullmatch(words[-1].lower()):
+    # Without what the English reader never writes: "Mei Tan \u9648\u7f8e".
+    words = [w for w in words if plain(w) or any(c.isdigit() for c in w)]
+    while words and (_LEGAL.fullmatch(words[-1].lower()) or plain(words[-1]) == "and"):  # "Bluewater & Co"
         words = words[:-1]
     # How a figure is said is not told by how it is written: "7-Eleven", "3M".
     figure = any(c.isdigit() for word in words for c in word)

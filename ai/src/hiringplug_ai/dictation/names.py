@@ -28,7 +28,7 @@ from .figures import NUMBERS
 from .mixed import not_english
 from .mixed_numbers import amount_in
 from .mixed_words import Word, shared, text_of
-from .names_alike import Sounds, alike, plain
+from .names_alike import Sounds, alike, aloud, plain
 from .names_list import known, listened_for
 
 log = logging.getLogger(__name__)
@@ -46,12 +46,14 @@ ALLOWED_LONGER = 20.0
 # two readers do not mishear one name the same way by chance.
 TOO, HEARD_TOO = 2.0, 0.9
 # And no more than this where both wrote the same everyday words or place,
-# "Malay" or "Hong Kong", and for one such word that may be a short name: "sing".
+# "Malay" or "Hong Kong", for one such word that may be a short name, "sing",
+# and for the rest of a name of which only a part was written.
 NEARLY = 3.0
 CLOSE = 0.6  # so like the name, some of a moment's words are all of it: "Suba" of "or Suba"
 PLACES = 4  # looked at for one name in a stretch of speech: those most like it
 WORDS_MORE = 2  # so many words more than it has, a name is written as: "new rule ain"
 EDGE_SECONDS = 0.05  # a word whose middle is this far outside a moment is still of it
+_OWN = re.compile(r"^['\u2019]s")
 _NOT = re.compile(r"not|never|cannot|[a-z]+n't")
 
 Likelier = Callable[[range, str], float]
@@ -68,6 +70,11 @@ class Name:
     @property
     def long(self) -> int:
         return len(_joined(self.letters))
+
+    @property
+    def own_s(self) -> bool:
+        """Whether its last "'s" is its own: McDonald's."""
+        return _OWN.fullmatch(self.text[-2:]) is not None
 
     @property
     def allowed(self) -> float:
@@ -131,16 +138,42 @@ def with_names(
         where = traceback.extract_tb(error.__traceback__)[-1]
         log.warning("names not looked for: %s in %s, %s", type(error).__name__, where.name, where.lineno)
         chosen = []
-    mine, theirs = list(said), list(other)
+    mine = list(said)
     for place in sorted(chosen, key=lambda place: -place.said.start):
         if place.said:
             when = _time(said, place.said)
             mine[place.said.start : place.said.stop] = _written(place.name, when, said[place.said.stop - 1])
-    for place in sorted(chosen, key=lambda place: (-place.other.start, -place.said.start)):
-        when = _time(said, place.said) if place.said else _time(other, place.other)
-        last = other[place.other.stop - 1] if place.other else None
-        theirs[place.other.start : place.other.stop] = _written(place.name, when, last)
-    return mine, theirs
+    return mine, _with_theirs(said, other, chosen)
+
+
+def _with_theirs(said: Sequence[Word], other: Sequence[Word], chosen: Sequence[_Place]) -> list[Word]:
+    """The Malaysian reader's words with the names in them. Each has the time
+    the English one heard it at, but between the words beside it here: mixed.py
+    puts what both wrote in the order of its times, and no word is to come
+    inside a name."""
+    runs = [(_beside(place, chosen), place) for place in chosen]
+    words: list[Word] = []
+    done = 0
+    for run, place in sorted(runs, key=lambda r: (r[0].start, r[0].stop, r[1].said.start)):
+        words += other[done : run.start]
+        done = run.stop
+        begins, ends = _time(said, place.said) if place.said else _time(other, run)
+        after = words[-1].middle if words else -np.inf
+        before = other[done].middle if done < len(other) else np.inf
+        when = min(max(begins, after), before), max(min(ends, before), after)
+        words += _written(place.name, when, other[done - 1] if run else None)
+    return [*words, *other[done:]]
+
+
+def _beside(place: _Place, chosen: Iterable[_Place]) -> range:
+    """The Malaysian reader's words a name stands for. It has none where that
+    one was silent: then where it goes, on its side of the names beside it."""
+    run = place.other
+    for name in chosen:
+        if not run and name.other and name.other.start <= run.start <= name.other.stop:
+            side = name.other.start if place.said.start < name.said.start else name.other.stop
+            run = range(side, side)
+    return run
 
 
 def _found(said: Sequence[Word], other: Sequence[Word], names: Names, likelier: Likelier) -> list[_Place]:
@@ -235,7 +268,7 @@ def _gain(place: _Place, said: Sequence[Word], likelier: Likelier) -> float:
     if all(w.key in NUMBERS for w in run):
         return -np.inf
     parts = range(run[0].parts.start, run[-1].parts.stop)
-    return likelier(parts, place.name.text + _parted(run[-1].text)[1])
+    return likelier(parts, aloud(place.name.text) + _end(place.name, run[-1]))
 
 
 def _allowed(place: _Place, said: Sequence[Word], other: Sequence[Word]) -> float:
@@ -248,16 +281,38 @@ def _allowed(place: _Place, said: Sequence[Word], other: Sequence[Word]) -> floa
         return name.allowed * place.too
     if any(_NOT.fullmatch(w.key) for w in run) or amount_in([*run, *said[place.said.stop :][:1]]):
         return 0.0
+    in_part = _in_part(name, run, heard)
     as_known = place.too > 0 and _another(name, heard)
-    if place.too >= HEARD_TOO and not as_known:
+    if place.too >= HEARD_TOO and not (in_part or as_known):
         return name.allowed * TOO
     if as_known:  # "Hong Leong" for "Holy Hong" of "Holy Hong Kong", where the other wrote "Hong Kong"
         there = _at(said, *_time(other, place.other), EDGE_SECONDS)
         both = said[min(place.said.start, there.start) : max(place.said.stop, there.stop)]
         as_known = set(plain(text_of(heard)).split()) <= set(plain(text_of(both)).split())
-    if as_known or (len(run) == 1 and name.long <= SHORT and known(plain(text_of(run)))):
+    if in_part or as_known or (len(run) == 1 and name.long <= SHORT and known(plain(text_of(run)))):
         return min(name.allowed, NEARLY)
     return name.allowed
+
+
+def _in_part(name: Name, run: Sequence[Word], heard: Sequence[Word]) -> bool:
+    """Whether a part of the name is written there letter for letter, with
+    nothing or everyday words for the rest of it, and neither reader wrote what
+    sounds like that: "Dana is based in Ipoh" does not say Dana Lim."""
+    rest, there = _rest(name, run)
+    if rest == name.letters or (there and not known(there)) or alike(rest, there) >= ALIKE:
+        return False
+    rest, there = _rest(name, heard)
+    return rest == name.letters or (rest != "" and alike(rest, there) < ALIKE)
+
+
+def _rest(name: Name, words: Sequence[Word]) -> tuple[str, str]:
+    """What the name and the words have but for those both begin or end with."""
+    mine, theirs = name.letters.split(), plain(_parted(text_of(words))[0]).split()
+    for _ in range(2):  # from the front, then from the back
+        while mine and theirs and mine[0] == theirs[0]:
+            mine, theirs = mine[1:], theirs[1:]
+        mine, theirs = mine[::-1], theirs[::-1]
+    return " ".join(mine), " ".join(theirs)
 
 
 def _another(name: Name, words: Sequence[Word]) -> bool:
@@ -268,7 +323,7 @@ def _another(name: Name, words: Sequence[Word]) -> bool:
 
 def _written(name: Name, when: tuple[float, float], last: Word | None) -> list[Word]:
     """The name as words of that moment, with the marks of the last word it stands for."""
-    end = _parted(last.text)[1] if last else ""
+    end = _end(name, last) if last else ""
     texts, (begins, ends) = name.text.split(), when
     share = (ends - begins) / sum(map(len, texts))
     words = []
@@ -289,9 +344,16 @@ def _parted(word: str) -> tuple[str, str]:
     return bare, word[len(bare) :]
 
 
+def _end(name: Name, last: Word) -> str:
+    """What the name keeps of the last word it stands for: no second "'s"."""
+    end = _parted(last.text)[1]
+    return _OWN.sub("", end) if name.own_s else end
+
+
 def _is(name: Name, words: Sequence[Word]) -> bool:
     """Whether words are the name itself, letter for letter."""
-    return plain(_parted(text_of(words))[0]) == name.letters
+    text = text_of(words)
+    return plain(text if name.own_s else _parted(text)[0]) == name.letters
 
 
 def _at(words: Sequence[Word], begins: float, ends: float, edge: float) -> range:

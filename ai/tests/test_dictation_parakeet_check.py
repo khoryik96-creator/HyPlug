@@ -80,6 +80,31 @@ def test_one_that_broke_meanwhile_stays_off_when_the_small_one_is_checked_again(
     assert not fast.usable
 
 
+def test_one_that_only_could_not_be_loaded_is_worth_loading_again() -> None:
+    known = {ENGLISH: True, MALAYSIAN: False}
+    memory = [MemoryError()]
+
+    def load(_folder: Path, _threads: int) -> Any:
+        if memory:
+            raise memory.pop()
+        return Model(*[RuntimeError("onnxruntime")] * parakeet.FAILURES)
+
+    fast = reader(Model(), checked=lambda _f, _t: known, load=load)
+    assert not fast.could_not_load, "not tried yet"
+    fast.warm()
+    assert (fast.usable, fast.settled, fast.could_not_load) == (False, True, True)
+    fast.warm()
+    assert (fast.usable, fast.could_not_load) == (True, False)
+    for _ in range(parakeet.FAILURES):
+        with pytest.raises(RuntimeError, match="onnxruntime"):
+            fast.read(sound(2))
+    assert (fast.usable, fast.could_not_load) == (False, False), "it was loaded, and broke"
+    known[ENGLISH] = False
+    fast = reader(Model(), checked=lambda _f, _t: known)
+    fast.warm()
+    assert (fast.usable, fast.could_not_load) == (False, False), "it reads wrong here"
+
+
 def test_the_check_runs_in_a_process_of_its_own_without_the_workers_settings(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

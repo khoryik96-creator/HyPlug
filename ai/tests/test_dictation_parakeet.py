@@ -80,8 +80,8 @@ def reader(
         )
 
     beside = None if malaysian is None else lambda _f, _t: malaysian
-    kw = {"checked": lambda _folder, _timeout: BOTH, "load_malaysian": beside, **kw}
-    return Parakeet(Path("/p"), load=lambda _f, _t: model, find=find, **kw)
+    here = {"checked": lambda _folder, _timeout: BOTH, "load_malaysian": beside, "load": lambda _f, _t: model}
+    return Parakeet(Path("/p"), find=find, **{**here, **kw})
 
 
 def test_nothing_said_is_no_words_surely_and_never_reaches_the_model() -> None:

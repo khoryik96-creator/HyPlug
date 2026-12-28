@@ -84,6 +84,9 @@ def test_words_are_cut_into_the_parts_the_model_writes_with() -> None:
     assert [PARTS[n] for n in cut("nurul ain") or []] == [" nu", "ru", "l", " a", "i", "n"]
     assert cut("nu zain") is None, "it has no such letter"
     assert cut("") == []
+    # What it does not write is left out, and an accent it does not know with its letter kept.
+    for name in ("nur\u00fal ain", "nurul (ain)", "nurul \u9648 ain", "nurul\u2019 ain", "nurul & ain"):
+        assert cut(name) == cut("nurul ain"), name
 
 
 def shares(x: np.ndarray) -> np.ndarray:

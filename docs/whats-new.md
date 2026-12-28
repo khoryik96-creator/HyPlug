@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.292.1
+
+- Names in recorded calls, better still: someone called by first name alone does not get a surname nobody said, names with "&" or an "'s" of their own come out right, and two names said close together are both kept. If the program that reads calls stops, its backup takes over more reliably.
+
 ## 1.292.0
 
 - Names in recorded calls come out as HyPlug spells them: the person you call, their employers, your client and its people, also with Malay words around them. The call page tells the reader who may be named; those names are kept nowhere.
