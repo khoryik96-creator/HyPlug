@@ -20,7 +20,7 @@ SHORTEST = 4
 LONGEST_WORDS = 6  # nobody says a longer name in full
 MOST = 250  # of what 60 names come to
 
-_BRACKETS = re.compile(r"\([^)]*\)?|\[[^\]]*\]?")
+_BRACKETS = re.compile(r"[(\[]([^)\]]*)[)\]]?")
 _FATHERS = re.compile(r"(?<!\S)(?:[ad]/[lp]|[sd]/o|bt|bte)\.?(?!\S)", re.IGNORECASE)  # written, not said
 _NEXT_NAME = re.compile(r"[,;|/]|\s[-\u2013\u2014]\s|\s@\s")  # "Tan Ah Kow @ Jason Tan"
 _TITLES = re.compile(
@@ -44,9 +44,11 @@ def listened_for(names: Iterable[str]) -> list[str]:
     """Every way the names may be said, each once, as it is spelt."""
     found: dict[str, str] = {}
     for name in names:
-        for one in _NEXT_NAME.split(_FATHERS.sub(" ", _BRACKETS.sub(" ", name))):
-            for said in _ways(_TITLES.sub("", one.strip()).split()):
-                found.setdefault(plain(said), said)
+        # "Lim Mei Ling (Dana)": by either. "Bluewater (M) Sdn Bhd": without it.
+        for whole in (_BRACKETS.sub(" ", name), *_BRACKETS.findall(name)):
+            for one in _NEXT_NAME.split(_FATHERS.sub(" ", whole)):
+                for said in _ways(_TITLES.sub("", one.strip()).split()):
+                    found.setdefault(plain(said), said)
     return list(found.values())[:MOST]
 
 

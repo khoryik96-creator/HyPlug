@@ -1,7 +1,7 @@
 """The names said on a call, written as HyPlug spells them. The page a call is
 recorded on knows who may be spoken of: the candidate, their employers, the
 client (names_list.py). A reader of sound writes a name it has never seen as
-words that look right, "new rule line" for Nurul Ain. Where its words sound
+words that look right, "new rule ain" for Nurul Ain. Where its words sound
 like a name (names_alike.py), the English model is asked how likely each of
 the two is for that very moment of sound (second_look.py), and the name is
 written unless it is much less likely.
@@ -40,7 +40,7 @@ ALLOWED_LONGER = 20.0
 # two readers do not mishear one name the same way by chance.
 TOO, HEARD_TOO = 2.0, 0.9
 PLACES = 4  # looked at for one name in a stretch of speech: those most like it
-WORDS_MORE = 2  # so many words more than it has, a name is written as: "new rule line"
+WORDS_MORE = 2  # so many words more than it has, a name is written as: "new rule ain"
 EDGE_SECONDS = 0.05  # a word whose middle is this far outside a moment is still of it
 _NOT = re.compile(r"not|never|cannot|[a-z]+n't")
 
@@ -143,14 +143,17 @@ def _places(said: Sequence[Word], other: Sequence[Word], names: Names) -> list[_
     for name, run, much in theirs:
         if there := _at(said, *_time(other, run), EDGE_SECONDS):
             found.append(_Place(name, there, run, much, much))
-    found = list(dict.fromkeys(sorted(found, key=lambda place: -place.alike)))
-    seen: dict[str, int] = {}
-    few = []
-    for place in found:
-        seen[place.name.text] = seen.get(place.name.text, 0) + 1
-        if seen[place.name.text] <= PLACES:
-            few.append(place)
-    return few
+    few: dict[_Place, None] = {}
+    asked: dict[str, int] = {}
+    for place in sorted(found, key=lambda place: -place.alike):
+        if place in few:
+            continue
+        if not _is(place.name, said[place.said.start : place.said.stop]):
+            asked[place.name.text] = asked.get(place.name.text, 0) + 1
+            if asked[place.name.text] > PLACES:
+                continue
+        few[place] = None
+    return list(few)
 
 
 def _gain(place: _Place, said: Sequence[Word], likelier: Likelier) -> float:

@@ -153,6 +153,21 @@ def test_sure_english_is_answered_by_the_fast_reader_alone() -> None:
     assert whisper.asked == []
 
 
+def test_the_names_of_a_call_go_to_the_fast_reader_and_never_to_whisper() -> None:
+    fast, whisper = Fast(Heard(WORDS, sure=True)), Whisper()
+    answered(transcribe(sent(names=["Dana Lim", "Contoh Logistik"]), deps(fast, whisper)))
+    assert fast.names == ["Dana Lim", "Contoh Logistik"]
+    answered(transcribe(sent(), deps(fast, whisper)))
+    assert fast.names == [], "the next recording was sent without"
+    # Whisper writes whole sentences of its own around names it is given.
+    unsure = Fast(Heard(WORDS, sure=False))
+    for there, language in ((unsure, "en"), (fast, "ms"), (None, "en")):
+        job = sent(language, names=["Dana Lim"])
+        for one in dictation_transcribe.run(job, deps(there, whisper), now=lambda: NOW):
+            assert "Dana" not in one.payload.model_dump_json(), language
+    assert whisper.asked == [("en", "notice period")]
+
+
 def test_malay_words_in_an_english_call_are_answered_at_once_or_whisper_is_asked() -> None:
     took, tak = spoken("I want to took a peak then", -0.9), spoken("I want to tak pergi kerja then")
     fast = reader(Speech(took), malaysian=Speech(tak))

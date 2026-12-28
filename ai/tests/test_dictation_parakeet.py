@@ -140,6 +140,23 @@ def test_malay_words_are_put_in_and_whisper_is_not_asked() -> None:
         assert not reader(Model(marks), malaysian=Model(spoken("yes"))).read(sound(2)).sure
 
 
+def test_a_name_on_the_page_comes_out_as_it_is_spelt_there_also_beside_malay_words() -> None:
+    names = ["Nurul Ain binti Hassan", "Contoh Logistik Sdn Bhd"]
+    wrote = spoken("I am new rule ain and I took a peak country jaw now.", -0.4)
+    wrote.names = {"Nurul Ain": -5.0}
+    small = spoken("I am nurul in and I tak pergi kerja now.")
+    small.timestamps = [0.1, 0.4, 0.7, 1.2, 1.6, 1.9, 2.2, 2.6, 3.1, 3.7]
+    fast = reader(Model(wrote), malaysian=Model(small))
+    assert fast.read(sound(5), names=names) == Heard("I am Nurul Ain and I tak pergi kerja now.", sure=True)
+    assert fast.read(sound(5)) == Heard("I am new rule ain and I tak pergi kerja now.", sure=True), (
+        "names are of one recording: the next was sent without"
+    )
+    # The small reader not there: the English one's names all the same.
+    alone = reader(Model(wrote))
+    assert alone.read(sound(5), names=names).text == "I am Nurul Ain and I took a peak country jaw now."
+    assert alone.read(sound(5)).text == wrote.text
+
+
 @pytest.mark.parametrize(
     ("english", "malaysian", "seconds", "sure"),
     [

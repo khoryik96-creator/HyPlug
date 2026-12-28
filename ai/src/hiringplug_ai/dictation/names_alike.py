@@ -1,5 +1,5 @@
 """How alike a name sounds to the words a reader of calls wrote, for names.py:
-Nurul Ain, and "new rule line". Rough on purpose: consonants that voices and
+Nurul Ain, and "new rule ain". Rough on purpose: consonants that voices and
 spellings mix up are one, and a vowel says only that there is one. What is
 alike enough is then judged on the sound itself (second_look.py). Pure."""
 
