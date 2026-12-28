@@ -21,14 +21,6 @@ How to write an entry (newest at the top, one per task):
 ## In progress
 
 
-### Recorded calls: the reader starts on a server again (1.291.2, urgent)
-- Who: Claude (account A), session "recorded calls"
-- Branch: claude/call-reader-ready
-- Touches: ai/src/hiringplug_ai/__init__.py, tests of the reader of recorded calls, one step of the Docker job in ci.yml, docs/ai-worker.md
-- Started: 2026-12-28    Last update: 2026-12-28
-- State: in review (PR 288)
-- Next: merge when green, then the server update on the owner's word
-
 ### Recorded calls: a backup for their reader (1.291.3)
 - Who: Claude (account A), session "recorded calls"
 - Branch: claude/call-reader-backup
