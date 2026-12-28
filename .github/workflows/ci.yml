@@ -2,7 +2,8 @@ name: CI
 
 # Every push and pull request runs the same checks as `task verify`, split by
 # language so failures point at the right place, plus the search for known
-# security holes in the dependencies and images (`task audit`, audit:images).
+# security holes in the dependencies and images (`task audit`, audit:images)
+# and the test that recorded calls stay fast (`task test:calls`).
 # Merging is blocked until all jobs pass (set this up in GitHub: Settings >
 # Branches > branch protection).
 #
@@ -192,6 +193,42 @@ jobs:
         run: task gen:py && git diff --exit-code -- src/hiringplug_ai/contracts.py
       - run: task lint:py
       - run: task test:py
+
+  # Recorded calls stay fast (AGENTS.md, rule 15): the program that reads them,
+  # with its real models, reads the same recording turn about with the version
+  # on main (for a push to main: with what main held before it). A version that
+  # is slower, leaves calls to Whisper or costs more than its limit fails.
+  calls:
+    name: Recorded calls stay fast
+    runs-on: ubuntu-latest
+    timeout-minutes: 45 # 4 to 12 min, by the machine; up to ~30 where it looks slower and is read more often
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: arduino/setup-task@b91d5d2c96a56797b48ac1e0e89220bf64044611 # v2.0.0
+        with: { version: 3.x, repo-token: "${{ secrets.GITHUB_TOKEN }}" }
+      - run: uv sync --frozen
+        working-directory: ai
+      # 0.9 GB, pinned and checked by fetch_parakeet.py, kept between runs.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ai/.models/parakeet-v2
+          key: calls-models-${{ hashFiles('ai/src/hiringplug_ai/dictation/fetch_parakeet.py') }}
+      - name: The models that read recorded calls
+        run: uv run python -m hiringplug_ai.dictation.fetch_parakeet
+        working-directory: ai
+      - name: Read beside the version before
+        env:
+          CALLS_BASE: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event.before || '' }}
+        run: task test:calls
 
   web:
     name: Web app

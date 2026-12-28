@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.294.0
+
+- Recorded calls in Malay, Mandarin or Cantonese are written within seconds too, as English ones are. Set EN, BM or 中 beside the microphone in the Call notes to what is mostly spoken: words in the other languages are kept as they were said.
+- English calls come back about a quarter sooner, and every update of HyPlug is now checked to read calls no slower than the one before. To check: record one short call in Malay or Chinese.
+
 ## 1.293.0
 
 - A CV opened from a search shows the file as it looks, such as the PDF's own pages, with the words you searched for marked on it. Press a word to go to its next place. Stop marking takes the marks off and leaves the page as it was.

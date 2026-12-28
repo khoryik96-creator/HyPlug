@@ -19,7 +19,7 @@ dependencies = [
   # Search by meaning: a small sentence model run on the CPU (meaning/model.py).
   # No package for Intel Macs: the worker runs there without search by meaning.
   "onnxruntime>=1.20,<2; sys_platform != 'darwin' or platform_machine == 'arm64'",
-  # Runs the fast English speech reader, Parakeet, on onnxruntime (dictation/parakeet.py).
+  # Runs the fast readers of English and Malay speech on onnxruntime (dictation/parakeet_models.py).
   "onnx-asr==0.13.0; sys_platform != 'darwin' or platform_machine == 'arm64'",
   "tokenizers>=0.21,<1",
   "numpy>=2,<3",
@@ -91,9 +91,10 @@ ignore_errors = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers -m 'not e2e'"
+addopts = "-ra --strict-markers -m 'not e2e and not calls'"
 markers = [
   "db: needs PostgreSQL (HP_TEST_ADMIN_URL); set HP_SKIP_DB_TESTS=1 to skip",
   "ocr: needs the Tesseract binary; set HP_SKIP_OCR_TESTS=1 to skip",
   "e2e: needs the running API and workers; run with `task e2e`",
+  "calls: needs the models that read recorded calls, and minutes; run with `task test:calls`",
 ]

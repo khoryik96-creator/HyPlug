@@ -156,39 +156,40 @@ Notes:
   times as fast as 5-bit on a processor with AVX-512) and uses
   about 2 GB of memory while people dictate (freed after
   `HP_AI_DICTATION_IDLE_MINUTES`, a day, without use).
-  With it comes the fast English reader (1.261.0: NVIDIA's Parakeet, and a
-  small model for Malay and Chinese words said in between): 0.7 GB more in the
-  image, and about 1.5 GB of memory while it is in use. Nothing is to be set or
-  installed: an update brings it. An update that changes the worker's packages
+  With it come the fast readers (1.261.0: NVIDIA's Parakeet for English, and
+  small models for Malay and, since 1.294.0, Chinese): 0.9 GB more in the
+  image, and about 1.5 GB of memory (more while they read, below). Nothing is to
+  be set or installed: an update brings it. An update that changes the worker's packages
   downloads all its models again (about 3 GB, while the app goes on serving),
   and waits a few minutes when the site they come from is busy or the
   connection breaks. `HP_AI_DICTATION_PARAKEET=off` in
   `deploy/.env` leaves it off (Whisper then reads everything, more slowly).
-  English is read in a container of its own, `speech` (1.290.0): three
-  recordings at the same time for every four CPUs, with about 2.4 GB of
-  memory, before everything else for the processor. All of HyPlug then uses
-  about 8 GB at rest and 10 GB for a moment in an update: a server needs
-  12 GB. On one with less put `HP_AI_DICTATION_MODEL=small` in `deploy/.env`:
+  Recordings are read in a container of its own, `speech` (1.290.0): three
+  at the same time for every four CPUs, with up to 3.3 GB of memory when six
+  are read at once, before everything else for the processor. All of HyPlug
+  then uses about 8 GB at rest, and 10 GB with many calls at once or for a
+  moment in an update: a server needs 12 GB. On one with less put `HP_AI_DICTATION_MODEL=small` in `deploy/.env`:
   Whisper then reads everything, with about 0.5 GB (slower, and weaker with
   accents); the next update builds the image with it.
   Browsers allow the microphone only over https (step 2), or on localhost.
-  A recorded call is read as it goes on, in pieces of 12 to 28 seconds.
-  English ones take about a second each, several at the same time: 40 calls
-  at once keep up on 8 CPUs, 20 on 4. Malay and Chinese ones, read by
-  Whisper, take most of 8 CPUs for about half as long as they are: with three
-  such calls at once the last words come some minutes after End. **Settings › System › Speech reading** says how fast this
+  A recorded call is read as it goes on, in pieces of 12 to 28 seconds,
+  whether it is in English, Malay or Chinese (1.294.0). Each takes one or two
+  seconds, several at the same time: 40 calls at once keep up on 8 CPUs, 20
+  on 4. **Settings › System › Speech reading** says how fast this
   server reads and whether it falls behind (the alert email says so too); each
   reading is in the AI worker's log as *recording read*
   (`docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml logs speech ai-worker | grep "recording read"`):
   a `speed` over 1 means it reads slower than people speak. If it does all
   day, use a server with more CPUs, or `small` (weaker with accents).
   To try the fast reader yourself:
-  `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml exec speech /app/.venv/bin/python -m hiringplug_ai.dictation.parakeet /app/parakeet-model alone`
-  (a line for *English* and one for *Malay and Chinese*: *read the known clip
+  `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml exec speech /app/.venv/bin/python -m hiringplug_ai.dictation.parakeet_check /app/parakeet-model alone`
+  (a line for each of the three: *read the known clip
   right*, and how many times faster than speech with one CPU). Which one reads
   now: `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml exec speech cat /tmp/speech-ready`
   (*parakeet*; *off*: turned off by you; *whisper*: it read the known clip
-  wrong on this processor, so Whisper reads everything).
+  wrong on this processor, so Whisper reads everything). An update whose reader
+  says one of the last two where the one before says *parakeet* ends before
+  anything restarts, unless you turned it off: calls never get slower with it.
   The image also carries whisper.cpp (built once when the image is, a few
   minutes more, with half the CPUs and at most 4, so the app goes on
   serving): the same model read at full speed on AMD processors. As it starts,
@@ -348,7 +349,7 @@ calls (`speech`) is replaced without a pause: its new version starts beside
 it, checks and loads its models, and the old one stops once the new one
 reads. One that does not get ready in five minutes, or reads wrong on this
 server, is taken away again and the update ends there, with nothing
-restarted; with under 3 GB of memory free there is no room for two, and calls
+restarted; with under 4 GB of memory free there is no room for two, and calls
 wait about half a minute instead. Tabs left open show "HyPlug …
 is ready: reload to use it" within a few minutes, and a page they had not
 opened yet asks them to reload; nothing reloads by itself.

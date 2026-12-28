@@ -28,7 +28,8 @@ SCRIPTS = ("update-server.sh", "update-from-github.sh", "github-update-setup.sh"
 # old_1, runs when SPEECH_RUNNING names its image; asked for two, new_1 is
 # there too (LEFT_OVER: another from an update cut off). Each says how it is
 # (OLD_STATE, NEW_STATE; UP_STATE after the restart), who reads in it
-# (OLD_READS, NEW_READS) and its database password (OLD_LOGIN, NEW_LOGIN).
+# (OLD_READS, NEW_READS), its database password (OLD_LOGIN, NEW_LOGIN) and
+# another setting of the new one (NEW_SETS).
 FAKE_DOCKER = """#!/bin/sh
 echo "docker $*" >>"$CALLS"
 gone() { grep -qE "^docker rm (-f )?$1\\$" "$CALLS"; }
@@ -46,7 +47,8 @@ case " $* " in
   *" inspect -f {{.State.Status}} "*" new_1 "*) echo "${NEW_STATE-running healthy}"; exit 0 ;;
   *" inspect -f {{.State.Status}} "*" left_1 "*) echo "$LEFT_OVER"; exit 0 ;;
   *" inspect -f {{range .Config.Env}}"*" old_1 "*) printf 'PATH=/bin\nHP_AI_DATABASE_URL=%s\n' "${OLD_LOGIN:-}"; exit 0 ;;
-  *" inspect -f {{range .Config.Env}}"*" new_1 "*) printf 'PATH=/bin\nHP_AI_DATABASE_URL=%s\n' "${NEW_LOGIN:-}"; exit 0 ;;
+  *" inspect -f {{range .Config.Env}}"*" new_1 "*)
+    printf 'PATH=/bin\nHP_AI_DATABASE_URL=%s\n%s\n' "${NEW_LOGIN:-}" "${NEW_SETS:-HP_AI_DICTATION_PARAKEET=on}"; exit 0 ;;
   *" exec old_1 cat /tmp/speech-ready "*) echo "${OLD_READS:-parakeet}"; exit 0 ;;
   *" logs --tail 15 old_1 "*) printf '{"msg": "why it ends"}\n{"msg": "recording read", "dictation_id": "dic_1"}\n'; exit 0 ;;
   *" exec new_1 cat /tmp/speech-ready "*) echo "${NEW_READS:-parakeet}"; exit 0 ;;
@@ -259,7 +261,9 @@ class UpdateToACommit(Server):
         self.assertEqual(self.update(**self.READER, OLD_STATE="running starting"), ROUTINE_STEPS,
                          "one that does not read has nothing to go on with: up replaces it")
         # Fast reading turned off by the owner: that new one is as asked for.
-        self.assertEqual(self.update(**self.READER, NEW_READS="off"), ["build", *self.SWAP, "up -d --remove-orphans"])
+        for off in ("HP_AI_DICTATION_PARAKEET=off", "HP_AI_DICTATION_PARAKEET=OFF ", "HP_AI_DICTATION_MODEL=small"):
+            self.assertEqual(self.update(**self.READER, NEW_READS="off", NEW_SETS=off),
+                             ["build", *self.SWAP, "up -d --remove-orphans"], off)
         self.assertEqual(self.update(**self.READER, OLD_READS="whisper", NEW_READS="whisper"),
                          ["build", *self.SWAP, "up -d --remove-orphans"], "a server where it never read right")
 
@@ -272,14 +276,18 @@ class UpdateToACommit(Server):
         self.assertEqual(self.slept(), 300, "five minutes to get ready")
         self.assertIn("reads wrong on this server", self.refused(**self.READER, NEW_READS="whisper"))
         self.assertEqual(self.compose_steps(), ["build", BESIDE, "rm -f new_1"])
+        # An image made without the fast readers: every call would wait for Whisper.
+        for kept in ("HP_AI_DICTATION_PARAKEET=on", "HP_AI_DICTATION_MODEL=turbo"):
+            self.assertIn("came without the fast readers", self.refused(**self.READER, NEW_READS="off", NEW_SETS=kept))
+            self.assertEqual(self.compose_steps(), ["build", BESIDE, "rm -f new_1"])
         self.assertIn("did not get ready", self.refused(**self.READER, NOT_MADE="1", DOCKER_FAILS="--scale"))
         self.assertEqual(self.compose_steps(), ["build", BESIDE])
 
     def test_two_readers_of_calls_need_the_memory_for_both(self):
         self.update()
-        self.memory(2.9)
+        self.memory(3.9)
         self.assertEqual(self.update(**self.READER), ROUTINE_STEPS, "too little free: up replaces it")
-        self.memory(3.1)
+        self.memory(4.1)
         self.assertEqual(self.update(**self.READER), ["build", *self.SWAP, "up -d --remove-orphans"])
         (self.dir / "meminfo").unlink()
         self.assertEqual(self.update(**self.READER), ROUTINE_STEPS, "Linux says nothing: up as before")

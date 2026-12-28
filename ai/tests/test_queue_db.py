@@ -3,6 +3,7 @@ restricted role: exactly the permissions it has in production."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -40,10 +41,9 @@ def _up_sql(path: Path) -> str:
     return re.sub(r"^-- \+goose Statement(Begin|End)\s*$", "", up, flags=re.M)
 
 
-@pytest.fixture(scope="module")
-def database() -> Iterator[dict[str, str]]:
-    if os.environ.get("HP_SKIP_DB_TESTS") == "1":
-        pytest.skip("HP_SKIP_DB_TESTS=1")
+@contextlib.contextmanager
+def made_from(migrations: Path) -> Iterator[dict[str, str]]:
+    """A database of its own, as these migrations make it, with one company in it."""
     name = "hp_pytest_" + secrets.token_hex(4)
     try:
         root = psycopg.connect(ADMIN_URL, autocommit=True)
@@ -55,7 +55,7 @@ def database() -> Iterator[dict[str, str]]:
     admin_url = _with_db(ADMIN_URL, name)
     try:
         with psycopg.connect(admin_url, autocommit=True) as admin:
-            for migration in sorted(MIGRATIONS.glob("*.sql")):
+            for migration in sorted(migrations.glob("*.sql")):
                 admin.execute(_up_sql(migration).encode())
             admin.execute("SELECT pg_advisory_lock(424243)")
             exists = admin.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (AI_LOGIN[0],)).fetchone()
@@ -73,6 +73,14 @@ def database() -> Iterator[dict[str, str]]:
     finally:
         root.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name)))
         root.close()
+
+
+@pytest.fixture(scope="module")
+def database() -> Iterator[dict[str, str]]:
+    if os.environ.get("HP_SKIP_DB_TESTS") == "1":
+        pytest.skip("HP_SKIP_DB_TESTS=1")
+    with made_from(MIGRATIONS) as made:
+        yield made
 
 
 def enqueue_ai_job(admin_url: str, tenant: str, priority: int = 5) -> str:

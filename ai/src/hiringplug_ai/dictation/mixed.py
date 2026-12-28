@@ -54,24 +54,32 @@ _NOT_EITHER = re.compile(
 Named = Callable[[Sequence[Word], Sequence[Word]], tuple[list[Word], list[Word]]]
 
 
-def with_malay_and_chinese(english: Tokens, malaysian: Tokens, names: Named | None = None) -> str:
-    """What was said: the English reader's text, with the Malay and Chinese
-    words the Malaysian one heard. names puts the names of the call in both."""
+def heard_by_both(
+    english: Tokens, malaysian: Tokens, names: Named | None = None
+) -> tuple[list[Word], list[Word]]:
+    """The words of the English reader and of the Malaysian one, with the
+    places in both, without a rude word only one of them heard. names puts the
+    names of the call in both."""
     said, other = words_of(english), spelt_right(whole_thousands(words_of(malaysian, LATE_SECONDS)))
     if names:
         said, other = names(said, other)
     said, other = with_places(said, other)
-    said, other = without_rude(said, other), without_rude(other, said)
+    return without_rude(said, other), without_rude(other, said)
+
+
+def with_malay_and_chinese(said: Sequence[Word], other: Sequence[Word]) -> list[Word]:
+    """What was said: the English reader's words, with the Malay and Chinese
+    ones the Malaysian reader heard."""
     if not said:
-        return text_of(other)
+        return list(other)
     said, odd = as_both_heard(said, other), not_english(other)
     if not any(odd):
-        return text_of(said)
+        return said
     # Places and names say nothing of the language: "Jurong, Tuas, not Changi" is English.
     towns = sum(len(place) for place in places_in([w.key for w in other]))
     rest = len(other) - towns - sum(w.name for w in other)
     if _shown(other, odd) - towns >= max(2, MOSTLY * rest):
-        return text_of(_swapped(said, other, range(len(other)), odd, whole=True))
+        return _swapped(said, other, range(len(other)), odd, whole=True)
     words: list[Word] = []
     i = j = 0
     # Between two words written by both, and before the first and after the last.
@@ -82,7 +90,7 @@ def with_malay_and_chinese(english: Tokens, malaysian: Tokens, names: Named | No
         words += _swapped(gap, there, new, theirs, after=then) if new else gap
         words += then
         i, j = i_next + 1, j_next + 1
-    return text_of(words)
+    return words
 
 
 def not_english(words: Sequence[Word]) -> list[bool]:

@@ -6,7 +6,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from hiringplug_ai.dictation.mixed import LATE_SECONDS
+from hiringplug_ai.dictation.mixed import LATE_SECONDS, Named, heard_by_both, with_malay_and_chinese
+from hiringplug_ai.dictation.mixed_words import Tokens, text_of
 
 CHINESE = re.compile(r"[\u3400-\u9fff]")
 
@@ -44,3 +45,8 @@ def heard(words: str, likely: float = -0.2) -> Said:
     answer = said(words, likely)
     answer.timestamps = [at + LATE_SECONDS for at in answer.timestamps]
     return answer
+
+
+def mixed(english: Tokens, malaysian: Tokens, names: Named | None = None) -> str:
+    """The text the two make together."""
+    return text_of(with_malay_and_chinese(*heard_by_both(english, malaysian, names)))

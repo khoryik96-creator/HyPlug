@@ -4609,7 +4609,7 @@ class DictationTranscribeJob(BaseModel):
     names: Annotated[
         list[Name] | None,
         Field(
-            description="Names that may be said in it, for the fast English reader to write as they are spelt here. Never logged.",
+            description="Names that may be said in it, for the fast readers to write as they are spelt here. Never logged.",
             max_length=60,
         ),
     ] = None
@@ -4632,7 +4632,7 @@ class DictationWhisperJob(BaseModel):
     text: Annotated[
         str | None,
         Field(
-            description="The words the fast reader heard, unsure of them; left out when it heard none (not English, or it failed).",
+            description="The words the fast readers heard, unsure of them; left out when they heard none (they failed, or do not read its language here).",
             max_length=20000,
         ),
     ] = None
@@ -12625,7 +12625,7 @@ class SpeechSpeed(BaseModel):
     behind: Annotated[
         bool,
         Field(
-            description="Recordings are read slower than people speak: one has waited over 90 seconds, or of the last hour's the slowest (of 10 or more) or the usual one (of 5 or more) took over a minute."
+            description="Recordings are read too slowly: one has waited over 90 seconds, or in the last hour the words usually came after more than 15 seconds (of 5 recordings or more), or the slowest after more than a minute (of 10 or more)."
         ),
     ]
     pieces: Annotated[
@@ -12645,7 +12645,10 @@ class SpeechSpeed(BaseModel):
         float | None, Field(description="The same for the slowest (95 in 100 came back sooner).")
     ]
     parakeetPieces: Annotated[
-        int, Field(description="Read by the fast English reader (NVIDIA Parakeet) alone.")
+        int,
+        Field(
+            description="Read by the fast readers alone, in any language: NVIDIA Parakeet with small ones for Malay and Chinese."
+        ),
     ]
     parakeetTimesFaster: Annotated[
         float | None, Field(description="Seconds of speech it read per second of work.")
@@ -12653,10 +12656,11 @@ class SpeechSpeed(BaseModel):
     whisperPieces: Annotated[int, Field(description="Read by Whisper alone.")]
     whisperTimesFaster: Annotated[float | None, Field(...)]
     readAgain: Annotated[
-        int, Field(description="Read by both: the fast reader was unsure, and Whisper read it again.")
+        int, Field(description="Read by both: the fast readers were unsure, and Whisper read it again.")
     ]
     englishByWhisper: Annotated[
-        int, Field(description="English among whisperPieces: the fast reader is off, or failed.")
+        int,
+        Field(description="Calls set to English among whisperPieces: the fast readers are off, or failed."),
     ]
 
 

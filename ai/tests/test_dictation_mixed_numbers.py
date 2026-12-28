@@ -8,9 +8,8 @@ from __future__ import annotations
 import pytest
 
 from hiringplug_ai.dictation.figures import figures
-from hiringplug_ai.dictation.mixed import with_malay_and_chinese
 
-from .two_readers import heard, said
+from .two_readers import heard, mixed, said
 
 
 @pytest.mark.parametrize(
@@ -58,7 +57,7 @@ from .two_readers import heard, said
 def test_a_number_the_english_reader_heard_is_never_lost_or_cut(
     english: str, malaysian: str, want: str
 ) -> None:
-    assert with_malay_and_chinese(said(english), heard(malaysian)) == want
+    assert mixed(said(english), heard(malaysian)) == want
 
 
 @pytest.mark.parametrize(
@@ -74,7 +73,7 @@ def test_a_number_the_english_reader_heard_is_never_lost_or_cut(
     ],
 )
 def test_the_malaysian_readers_thousands_are_made_whole(malaysian: str, want: str) -> None:
-    assert with_malay_and_chinese(said(""), said(f"saya punya dah {malaysian}")) == f"saya punya dah {want}"
+    assert mixed(said(""), said(f"saya punya dah {malaysian}")) == f"saya punya dah {want}"
 
 
 @pytest.mark.parametrize(
@@ -93,7 +92,7 @@ def test_the_malaysian_readers_thousands_are_made_whole(malaysian: str, want: st
     ],
 )
 def test_a_dollar_sign_nobody_said_goes(english: str, malaysian: str, want: str) -> None:
-    assert with_malay_and_chinese(said(english), heard(malaysian)) == want
+    assert mixed(said(english), heard(malaysian)) == want
 
 
 @pytest.mark.parametrize(
@@ -110,4 +109,4 @@ def test_a_dollar_sign_nobody_said_goes(english: str, malaysian: str, want: str)
     ],
 )
 def test_five_thousand_five_is_not_5005(english: str, malaysian: str, want: str) -> None:
-    assert figures(with_malay_and_chinese(said(english), heard(malaysian))) == want
+    assert figures(mixed(said(english), heard(malaysian))) == want

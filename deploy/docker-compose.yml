@@ -160,7 +160,7 @@ services:
     mem_limit: ${HP_MEM_AI_WORKER:-12g}
     environment:
       HP_AI_DICTATION_IDLE_MINUTES: ${HP_AI_DICTATION_IDLE_MINUTES:-10}
-      # The fast readers of English calls beside Whisper (on, or off).
+      # The fast readers of recorded calls before Whisper (on, or off).
       HP_AI_DICTATION_PARAKEET: ${HP_AI_DICTATION_PARAKEET:-on}
       # Recordings Whisper reads at the same time (people speaking at once): 0.5 GB each.
       HP_AI_DICTATION_READERS: ${HP_AI_DICTATION_READERS:-2}

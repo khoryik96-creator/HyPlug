@@ -5,10 +5,11 @@ x-module:
   description: >
     Dictation: a person speaks instead of typing (a screening or reference
     call's notes, an email) and gets the text back to edit. The recording is
-    read by a speech model on the company's own server (NVIDIA Parakeet for
-    English, Whisper for the rest, in the Python AI worker), never sent to an
-    AI provider, and deleted as soon as it is read. The text is kept only briefly (an hour), for the person who
-    spoke to fetch; it goes wherever they put it.
+    read by speech models on the company's own server (fast readers of English,
+    Malay and Chinese, and Whisper for what they do not make out; in Python),
+    never sent to an AI provider, and deleted as soon as it is read. The text
+    is kept only briefly (an hour), for the person who spoke to fetch; it goes
+    wherever they put it.
   permissions:
     dictations:create:
       description: "Speak instead of typing (notes and emails): the recording is read on the company's own server and then deleted."
@@ -29,22 +30,23 @@ x-module:
       payload: DictationTranscribeJob
       priority: high
       description: >
-        Read a recording into text with the speech model on the server (Python
-        AI worker, its own slot so nobody waits behind a long AI job): English
-        with the fast reader, Parakeet, when it is in use, and the Malay and
-        Chinese words said in between with a small model beside it; what they
-        do not read goes on to Whisper's own line (dictation.whisper).
+        Read a recording into text on the server, within seconds (Python: on a
+        server a program that does nothing else, else the AI worker in a slot
+        of its own): with NVIDIA Parakeet, which reads English, and two small
+        models beside it, which read Malay and Chinese, in a call set to any of
+        the three. What they do not read goes on to Whisper's own line
+        (dictation.whisper).
     dictation.whisper:
       queue: ai
       payload: DictationWhisperJob
       priority: high
       description: >
         Read a recording with Whisper (Python AI worker, slots of its own, so
-        it never holds up the fast reader): Malay and Chinese, English the
-        fast reader broke on and, only where the small model for Malay and
-        Chinese words is not in use, English it was unsure of (the words it
-        heard stand when Whisper does not get to it in time, or makes nothing
-        out).
+        it never holds up the fast readers), many times slower: one they broke
+        on or made hardly anything of and, only where one of the small models
+        is not in use, calls set to its language and what they were unsure of
+        (the words they heard stand when Whisper does not get to it in time,
+        or makes nothing out).
     dictation.transcribed:
       queue: core
       payload: DictationTranscribedJob
@@ -331,7 +333,7 @@ components:
           type: array
           maxItems: 60
           items: { type: string, maxLength: 80 }
-          description: Names that may be said in it, for the fast English reader to write as they are spelt here. Never logged.
+          description: Names that may be said in it, for the fast readers to write as they are spelt here. Never logged.
     DictationWhisperJob:
       type: object
       additionalProperties: false
@@ -352,7 +354,7 @@ components:
         text:
           type: string
           maxLength: 20000
-          description: The words the fast reader heard, unsure of them; left out when it heard none (not English, or it failed).
+          description: The words the fast readers heard, unsure of them; left out when they heard none (they failed, or do not read its language here).
         readAgainBy:
           type: string
           format: date-time
@@ -362,8 +364,9 @@ components:
     DictationReader:
       type: string
       description: >
-        What read a recording: parakeet (the fast English reader), whisper, or
-        both (the fast reader was unsure, and Whisper read it again).
+        What read a recording: parakeet (the fast readers, in any language:
+        NVIDIA Parakeet and the small models beside it), whisper, or both (the
+        fast readers were unsure, and Whisper read it again).
       enum: [parakeet, whisper, both]
     DictationTranscribedJob:
       type: object

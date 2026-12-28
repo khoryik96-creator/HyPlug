@@ -5,11 +5,13 @@ Whisper's files are (fetch.py):
 
 NVIDIA's Parakeet TDT 0.6b v2, converted to 8-bit ONNX by istupakov, under
 the Creative Commons Attribution 4.0 licence (commercial use allowed, NVIDIA
-credited: LICENCE.txt, written beside it, and Settings > System). In a folder
-inside it, the small model that hears the Malay and Chinese words in an
-English call: Scicom's Tiny Malaysian STT Transducer, Apache 2.0. Fetched
-only where dictation reads with the turbo model: a server with a lighter one,
-or a test's, reads with that alone. Run by `task setup` and when the AI
+credited: LICENCE.txt, written beside it, and Settings > System). In folders
+inside it, two small ones, both Apache 2.0: the model that hears Malay, and
+the Malay and Chinese words in an English call (Scicom's Tiny Malaysian STT
+Transducer), and the one that reads Chinese (the CTC half of FunAudioLLM's
+Fun-ASR-Nano, converted to 8-bit ONNX by csukuangfj). Fetched only where
+dictation reads with the turbo model: a server with a lighter one, or a
+test's, reads with that alone. Run by `task setup` and when the AI
 worker's image is built: the worker itself never downloads anything.
 """
 
@@ -48,26 +50,51 @@ by Scicom. Licensed under the Apache License, Version 2.0
 (https://www.apache.org/licenses/LICENSE-2.0). Unchanged.
 """
 
+CHINESE_REPO = (
+    "csukuangfj/sherpa-onnx-sense-voice-funasr-nano-int8-2025-12-17",
+    "ebb95fbda2a034d9a8f3b2d2cba32c104b60bed3",
+)
+CHINESE_FILES = {
+    "model.int8.onnx": "9dc6e72aa8bc6f5966cf2857a0ce3a425b1d72e91500e147d66329f407c017a1",
+    "tokens.txt": "2db4bb25d046e8849e336c9465e248e1694914d996c58c71bdeca18cfb722992",
+}
+CHINESE_LICENCE = f"""Fun-ASR-Nano-2512 (https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512)
+by FunAudioLLM. Licensed under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0).
+Changed: its CTC half alone, converted to ONNX with 8-bit weights by csukuangfj
+(https://huggingface.co/{CHINESE_REPO[0]}, revision {CHINESE_REPO[1]}).
+"""
+
 
 def malaysian_folder(folder: Path) -> Path:
     """The folder ONNX Runtime's reader (onnx-asr) is given: it looks for the files one folder further in."""
     return folder / "malaysian"
 
 
-def installed(folder: Path, *, malaysian: bool = False) -> bool:
-    """Whether its files (malaysian: the small one's) are all there (not checked: fetch checks)."""
+def chinese_folder(folder: Path) -> Path:
+    return folder / "chinese"
+
+
+def installed(folder: Path, *, malaysian: bool = False, chinese: bool = False) -> bool:
+    """Whether its files (malaysian, chinese: that small one's) are all there (not checked: fetch checks)."""
+    there, files = folder, FILES
     if malaysian:
-        return all((malaysian_folder(folder) / "model" / f).is_file() for f in MALAYSIAN_FILES)
-    return all((folder / f).is_file() for f in FILES)
+        there, files = malaysian_folder(folder) / "model", MALAYSIAN_FILES
+    elif chinese:
+        there, files = chinese_folder(folder), CHINESE_FILES
+    return all((there / file).is_file() for file in files)
 
 
 def fetch(folder: Path) -> list[str]:
     """Downloads what is missing or wrong; returns the files fetched."""
-    small = malaysian_folder(folder) / "model"
-    fetched = download(folder, [(*REPO, file, want) for file, want in FILES.items()])
-    fetched += download(small, [(*MALAYSIAN_REPO, file, want) for file, want in MALAYSIAN_FILES.items()])
-    (folder / "LICENCE.txt").write_text(LICENCE, encoding="utf-8")
-    (small / "LICENCE.txt").write_text(MALAYSIAN_LICENCE, encoding="utf-8")
+    fetched: list[str] = []
+    for there, repo, files, licence in (
+        (folder, REPO, FILES, LICENCE),
+        (malaysian_folder(folder) / "model", MALAYSIAN_REPO, MALAYSIAN_FILES, MALAYSIAN_LICENCE),
+        (chinese_folder(folder), CHINESE_REPO, CHINESE_FILES, CHINESE_LICENCE),
+    ):
+        fetched += download(there, [(*repo, file, want) for file, want in files.items()])
+        (there / "LICENCE.txt").write_text(licence, encoding="utf-8")
     return fetched
 
 

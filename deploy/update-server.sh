@@ -112,15 +112,16 @@ trap 'exit 1' INT TERM
 # while everything runs on: the new one starts beside the old one, checks and
 # loads its models and reads too, and only then the old one is stopped, on its
 # own, finishing the recordings it reads ("up" would stop it together with the
-# app). A new one that does not get ready, or that reads wrong on this server
-# where the old one reads right, is taken away again and the update ends here:
-# nothing was restarted. It meets the database as it was before this version's
+# app). A new one that does not get ready, or that reads wrong or without the
+# fast readers where the old one reads with them (calls would wait minutes for
+# their words), is taken away again and the update ends here: nothing was
+# restarted. It meets the database as it was before this version's
 # migrations, and with the passwords it had: a new HP_DB_AI_PASSWORD reaches the
 # database with "up", so then "up" replaces the reader too.
 speech_state() { # "running healthy": it reads
   docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$1" 2>/dev/null || true
 }
-who_reads() { docker exec "$1" cat /tmp/speech-ready 2>/dev/null || true; } # parakeet; whisper: read wrong here, so off
+who_reads() { docker exec "$1" cat /tmp/speech-ready 2>/dev/null || true; } # parakeet; whisper: read wrong here, so off; off
 it_reads() { # waits for it, five minutes at most
   waited=0
   while [ "$waited" -lt 300 ] && [ "$(speech_state "$1")" != "running healthy" ]; do
@@ -129,9 +130,15 @@ it_reads() { # waits for it, five minutes at most
   done
   [ "$(speech_state "$1")" = "running healthy" ]
 }
-# How it signs in to the database (its password is in there: never print this).
-signs_in_with() {
-  docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" 2>/dev/null | sed -n 's/^HP_AI_DATABASE_URL=//p' || true
+# Its settings (passwords are in there: never print this), and of those: how
+# it signs in to the database; whether the fast readers are off on purpose (by
+# their switch, or by a small Whisper, which comes without them).
+settings_of() {
+  docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" 2>/dev/null || true
+}
+signs_in_with() { settings_of "$1" | sed -n 's/^HP_AI_DATABASE_URL=//p'; }
+fast_not_wanted() {
+  settings_of "$1" | grep -qiE '^HP_AI_DICTATION_(PARAKEET= *off|MODEL= *(small|tiny)) *$'
 }
 # Other settings make a new container too: Compose keeps their fingerprint on it.
 settings_changed() {
@@ -154,12 +161,13 @@ if [ -n "$speech" ]; then
     fi
   done
 fi
-# Two of them at once need the memory for it. With less free than that, or
-# when none reads, "up" replaces it: calls then wait about half a minute.
+# Two of them at once need the memory for it: the new one takes up to 3.3 GB
+# (docker-compose.prod.yml). With less than 4 GB free, or when none reads,
+# "up" replaces it: calls then wait about half a minute.
 memory_free=$(awk '/^MemAvailable:/ { print $2 }' "${MEMINFO:-/proc/meminfo}" 2>/dev/null || true)
 replaced=no
 if [ -n "$speech" ] && { image_changed "$speech" || settings_changed "$speech"; }; then replaced=yes; fi
-if [ "$replaced" = yes ] && [ "${memory_free:-0}" -lt 3145728 ]; then
+if [ "$replaced" = yes ] && [ "${memory_free:-0}" -lt 4194304 ]; then
   say "Too little memory is free for two readers of recorded calls at once: calls wait while it is replaced."
   replaced=no
 fi
@@ -178,8 +186,11 @@ if [ "$replaced" = yes ]; then
   wrong=""
   if [ -z "$beside" ] || ! it_reads "$beside"; then
     wrong="did not get ready"
-  elif [ "$(who_reads "$beside")" = whisper ] && [ "$(who_reads "$speech")" = parakeet ]; then
-    wrong="reads wrong on this server"
+  elif [ "$(who_reads "$speech")" = parakeet ]; then
+    case "$(who_reads "$beside")" in
+      whisper) wrong="reads wrong on this server" ;;
+      off) fast_not_wanted "$beside" || wrong="came without the fast readers" ;;
+    esac
   fi
   if [ -n "$wrong" ]; then
     [ -z "$beside" ] || docker logs --tail 15 "$beside" >&2 || true

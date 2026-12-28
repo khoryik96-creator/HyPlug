@@ -68,7 +68,7 @@ class DeployFiles(unittest.TestCase):
         # room for peaks: a limit too low would restart it in the middle of work.
         used_mb = {"postgres": 175, "api": 55, "worker": 34, "ai-worker": 3700, "backup": 13, "web": 8,
                    # The reader of recorded calls, six recordings read at once (measured, Dec 2026).
-                   "speech": 2400,
+                   "speech": 3260,
                    # The Word-like editor after a few edits (measured in Docker, Nov 2026).
                    "office": 541}
         # The AI worker's peak, measured: two recordings read at once in full

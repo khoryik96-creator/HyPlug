@@ -5,8 +5,8 @@ The parent (readers.Family) checks and loads the fast reader
 the same time (readers.readings). Each child claims dictation.transcribe jobs,
 fetches the recording, reads it and hands the words in, by the same code the
 AI worker does it with (worker.process, jobs/dictation_transcribe.py). What it
-is unsure of, Malay and Chinese go on to Whisper, in the AI worker. One child
-more says every half minute that the program runs (Settings > System).
+is unsure of goes on to Whisper, in the AI worker. One child more says every
+half minute that the program runs (Settings > System).
 
 Nobody waits long for what goes wrong. A child that crashes or hangs costs the
 one recording it reads: the next child of its name gives that back at once and
@@ -27,17 +27,18 @@ import socket
 import sys
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from ctypes import Array
 from pathlib import Path
 from typing import Any
 
 import httpx
 import psycopg
 
-from . import heartbeat, logs, readers
+from . import heartbeat, logs, memory, readers
 from .config import Config, ConfigError, load_config
 from .contracts import JobKind
-from .dictation import parakeet, remember
+from .dictation import parakeet, parakeet_check, remember
 from .dictation.audio import SAMPLE_RATE
 from .dictation.cpp import cpus
 from .dictation.parakeet import FastReader, Heard, LeftToWhisper
@@ -60,9 +61,12 @@ AWAY_SECONDS = 60.0
 FETCH_TIMEOUT_SECONDS = 10.0
 # From this attempt on a recording is only opened here, and read by Whisper.
 OPENED_ONLY_FROM = 3
-# The small model could not be loaded (no memory just then): asked for again so
+# The memory a child read with is kept for its next recording (memory.py), and
+# given back when none has come for so long.
+MEMORY_KEPT_SECONDS = 300.0
+# A small model could not be loaded (no memory just then): asked for again so
 # long after each time. Nothing is read meanwhile.
-SMALL_ONE_AGAIN_SECONDS = (2.0, 5.0, 10.0)
+SMALL_ONES_AGAIN_SECONDS = (2.0, 5.0, 10.0)
 
 # What the file that says "ready" holds: who reads the calls. The fast reader;
 # Whisper for all, as the setting says (or the image has no other); Whisper, as
@@ -153,10 +157,15 @@ class Watched:
     def usable(self) -> bool:
         return self._reader.usable
 
-    def read(self, audio: Any, began: Any = lambda: None, names: Sequence[str] = ()) -> Heard:
+    def reads(self, language: str) -> bool:
+        return self._reader.reads(language)
+
+    def read(
+        self, audio: Any, began: Any = lambda: None, names: Sequence[str] = (), language: str = "en"
+    ) -> Heard:
         self._line.reads(len(audio) / SAMPLE_RATE)
         try:
-            return self._reader.read(audio, began, names)
+            return self._reader.read(audio, began, names, language)
         finally:
             self._line.rests()
 
@@ -171,7 +180,12 @@ class OnlyOpens:
     def __init__(self, why: str) -> None:
         self._why = why
 
-    def read(self, audio: Any, began: Any = lambda: None, names: Sequence[str] = ()) -> Heard:
+    def reads(self, language: str) -> bool:
+        return True
+
+    def read(
+        self, audio: Any, began: Any = lambda: None, names: Sequence[str] = (), language: str = "en"
+    ) -> Heard:
         raise LeftToWhisper(self._why)
 
 
@@ -181,6 +195,7 @@ def child(
     """One reader of calls, until told to stop, or its reader has broken
     several times in a row (parakeet.FAILURES: the next child begins afresh)."""
     _easily_spared()
+    memory.keep()
     queue = CallQueue(config.database_url, worker_id, line, stop)
     reader = Watched(fast, line)
     deps = Deps(
@@ -196,6 +211,7 @@ def child(
     # Nothing is in its hands: what its name still holds is somebody's who is
     # gone, or was lost with a connection.
     empty_handed, away = True, False
+    last_read: float | None = None  # when it began on the recording whose memory it keeps
     while not stop.is_set() and reader.usable:
         line.rests()
         try:
@@ -207,7 +223,11 @@ def child(
             away = False
             if job is None:
                 queue.wait_for_work(config.poll_seconds)
+                if last_read is not None and time.monotonic() - last_read > MEMORY_KEPT_SECONDS:
+                    memory.give_back()
+                    last_read = None
                 continue
+            last_read = time.monotonic()
             process(queue, job, opens if job.attempts >= OPENED_ONLY_FROM else deps, LEASE_SECONDS)
         except psycopg.OperationalError:
             if not away:
@@ -242,20 +262,22 @@ def clerk(config: Config, host: str, line: readers.Line, stop: threading.Event) 
     beat.run(stop)
 
 
-def loaded(config: Config) -> tuple[FastReader, str]:
+def loaded(config: Config, spare: Callable[[], int] = lambda: 0) -> tuple[FastReader, str]:
     """What the children read with, checked and loaded, and what the ready
-    file says of it. Exits when the check did not finish (a busy server), or
-    the English model read right but could not be loaded (no memory just then):
-    it is started again, and tries again, where else Whisper would read all
-    from now on. The small one, which reads the Malay and Chinese in between,
-    is asked for again a few times, then done without: English comes first."""
+    file says of it. spare: how many threads more the one that asks may read
+    with. Exits when the check did not finish (a busy server), or the English
+    model read right but could not be loaded (no memory just then): it is
+    started again, and tries again, where else Whisper would read all from now
+    on. The small ones, which read Malay and Chinese, are asked for again a
+    few times, then done without: English comes first."""
     folder = config.dictation_parakeet_dir
     if not config.dictation_parakeet or not parakeet.installed(folder):
         log.info("the fast reader is off or not installed (%s): Whisper reads all", folder)
         return OnlyOpens("the fast reader is off"), OFF
-    fast = parakeet.alone(folder, checked=remember.fast_check(parakeet.check_alone, config.state_dir))
+    checked = remember.fast_check(parakeet_check.check_alone, config.state_dir)
+    fast = parakeet.alone(folder, checked=checked, spare=spare)
     fast.warm()
-    for seconds in SMALL_ONE_AGAIN_SECONDS:
+    for seconds in SMALL_ONES_AGAIN_SECONDS:
         if not fast.usable or fast.whole:
             break
         time.sleep(seconds)
@@ -268,11 +290,12 @@ def loaded(config: Config) -> tuple[FastReader, str]:
     return (fast, FAST) if fast.usable else (OnlyOpens("the fast reader reads wrong here"), WRONG)
 
 
-def serve(config: Config, fast: FastReader, says: str, ready_file: Path, readings: int) -> None:
-    """Reads calls until told to stop: that many children, and the clerk.
-    ready_file says who reads, from when each has begun to ask for work."""
+def serve(config: Config, fast: FastReader, says: str, ready_file: Path, lines: Array[readers.Line]) -> None:
+    """Reads calls until told to stop: a child for each line of the board, the
+    last of them the clerk. ready_file says who reads, from when each has
+    begun to ask for work."""
     host = socket.gethostname()
-    lines = readers.board(readings + 1)
+    readings = len(lines) - 1
     children = [
         readers.Child(name, lines[i], functools.partial(child, fast, config, f"py:{host}:{name}"))
         for i, name in enumerate(f"speech-{n + 1}" for n in range(readings))
@@ -298,5 +321,7 @@ def run(ready_file: Path) -> None:
         print(f"speech: {exc}", file=sys.stderr)  # logging is not configured yet
         sys.exit(1)
     logs.configure(config.log_level, "speech")
-    fast, says = loaded(config)
-    serve(config, fast, says, ready_file, readers.readings(cpus()))
+    readings = readers.readings(cpus())
+    lines = readers.board(readings + 1)
+    fast, says = loaded(config, functools.partial(readers.spare, lines, readings))
+    serve(config, fast, says, ready_file, lines)

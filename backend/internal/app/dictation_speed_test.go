@@ -169,28 +169,37 @@ func TestTheServerChecksSayHowFastCallsAreRead(t *testing.T) {
 	assert.False(t, got.Behind, "too few to judge by the slowest")
 	assert.Empty(t, problems)
 
-	for range 5 {
-		read("en", api.DictationReaderWhisper, 20, 10, 100*time.Second)
+	for _, language := range []string{"en", "en", "ms", "zh"} {
+		read(language, api.DictationReaderParakeet, 20, 1, 3*time.Second)
 	}
+	read("en", api.DictationReaderWhisper, 20, 10, 100*time.Second)
 	got, problems = speech()
+	assert.Equal(t, 6, got.ParakeetPieces, "in any language")
+	assert.InDelta(t, 3, got.WordsAfterSeconds.MustGet(), 0.1)
 	assert.True(t, got.Behind, "ten pieces, the slowest over a minute")
 	require.Len(t, problems, 1)
-	assert.Contains(t, problems[0], "read into words slower than people speak: the slowest of the last hour came 100 seconds after")
+	assert.Contains(t, problems[0], "Recorded calls are read too slowly: the slowest words of the last hour came 100 seconds after")
 
-	// A single short call, every piece of it late: five are enough to tell.
+	// A single short call, every piece of it read by Whisper, as on 28 December
+	// 2026: words came after about a minute, and nobody was told. Five are enough to tell.
 	clear()
-	late := func(n int) {
+	late := func(n int, wait time.Duration) {
 		for range n {
-			read("en", api.DictationReaderWhisper, 20, 10, 80*time.Second)
+			read("en", api.DictationReaderWhisper, 20, 10, wait)
 		}
 	}
-	late(4)
+	late(4, 25*time.Second)
 	got, _ = speech()
 	assert.False(t, got.Behind, "four: a moment's hitch")
-	late(1)
+	late(1, 25*time.Second)
 	got, problems = speech()
-	assert.True(t, got.Behind, "the usual one over a minute")
-	assert.Len(t, problems, 1)
+	assert.True(t, got.Behind, "words usually come after a few seconds")
+	require.Len(t, problems, 1)
+	assert.Contains(t, problems[0], "words usually came 25 seconds after the speech was sent, not within a few")
+	clear()
+	late(9, 14*time.Second)
+	got, _ = speech()
+	assert.False(t, got.Behind, "a busy moment")
 
 	// A piece waiting over 90 seconds now, and no longer once it is read.
 	clear()

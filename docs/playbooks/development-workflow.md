@@ -22,6 +22,14 @@ successful suite on an unchanged tree.
 tests from `.github/scripts/tests` using Python 3's standard library, without
 the AI worker or external services. Both are included in `task verify` and CI.
 
+Whatever touches how recorded calls are read (`ai/`, a query of the job queue,
+a library, a model) may make them slower without any other test noticing: run
+`task test:calls` (Linux, with the models of `task setup`; a few minutes, with
+nothing else running). It reads the same recording with your version and with
+the one on `main`, turn about, and fails where yours is slower (AGENTS.md, rule
+15). It is not part of `task verify`; CI's job *Recorded calls stay fast* runs
+it on every push and shows how long each took at the top of the run's page.
+
 CI on the exact commit also covers the generated-module check, service
 end-to-end tests, browser smoke tests and Docker builds. A green run counts for
 those pre-merge checks under `HANDOVER.md`. Push the branch, inspect CI, merge

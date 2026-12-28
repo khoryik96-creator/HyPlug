@@ -11,8 +11,8 @@ ends instead of forking. What it knows of its children it reads from the board
 (memory they share) and from /proc: Linux only, as its container is.
 
 A hang is told by the work done, not by the clock alone, so neither a
-recording of ten minutes nor a server short of processors is taken for one: no
-processor time at all for STILL_SECONDS (it waits for what never comes), or
+recording of ten minutes nor a server short of processors is taken for one:
+hardly any processor time in STILL_SECONDS (it waits for what never comes), or
 many times what a recording of its length takes (it goes round for ever)."""
 
 from __future__ import annotations
@@ -25,17 +25,19 @@ import os
 import signal
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import NoReturn
 
 log = logging.getLogger(__name__)
 
 STILL_SECONDS = 10.0
+# Processor seconds: less than this is no reading, but what renewing its lease takes.
+HARDLY_WORK = 0.05
 LOOK_SECONDS = 1.0  # how often each is looked at
-# The processor seconds a second of speech may take (four to six times what it
-# does), and these besides, for opening the recording.
-WORK_A_SECOND, WORK_MORE = 0.5, 5.0
+# The processor seconds a second of speech may take (five times and more what it
+# does with all three readers), and these besides, for opening the recording.
+WORK_A_SECOND, WORK_MORE = 1.0, 5.0
 # Seconds until the next child, by how many before it ended young, one after
 # another, with nothing in hand: something is wrong with all of them then. One
 # that a recording ended is followed at once (that recording's tries are counted).
@@ -77,14 +79,21 @@ def board(lines: int) -> ctypes.Array[Line]:
     return (Line * lines).from_buffer(mmap.mmap(-1, ctypes.sizeof(Line) * lines))
 
 
+def spare(lines: Iterable[Line], readings: int) -> int:
+    """How many threads beside its own one may read with (parakeet.py: up to
+    two, the first busy half of the time), asked by it with a recording in
+    hand: so many that all of them together leave the rest of the server alone."""
+    reading = sum(1 for line in lines if line.since)
+    return 2 if 3 * reading <= readings else 1 if 3 * reading <= 2 * readings else 0
+
+
 def threads(pid: int | str = "self") -> int:
     return len(os.listdir(f"/proc/{pid}/task"))
 
 
 def work(pid: int) -> float:
-    """The processor seconds used by a process's first thread, the one that
-    reads: the one that renews its lease goes on working when that one hangs."""
-    with open(f"/proc/{pid}/task/{pid}/stat", encoding="utf-8") as f:
+    """The processor seconds a process has used, all its threads together."""
+    with open(f"/proc/{pid}/stat", encoding="utf-8") as f:
         fields = f.read().rsplit(")", 1)[1].split()  # after its name, which may hold anything
     return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
 
@@ -251,7 +260,7 @@ class Family:
         if c.reading != since:
             c.reading, c.began, c.used, c.moved = since, used, used, now
             return ""
-        if used > c.used:
+        if used - c.used >= HARDLY_WORK:  # since it was last seen to work
             c.used, c.moved = used, now
         if now - c.moved > STILL_SECONDS:
             return f"no work for {STILL_SECONDS:g} seconds"

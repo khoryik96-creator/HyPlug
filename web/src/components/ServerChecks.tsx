@@ -70,13 +70,15 @@ function speechRow(s: Checks["speech"]): { look: Look; state: string; detail: st
     const slowest = s.slowestSeconds !== null && Math.round(s.slowestSeconds) > Math.round(s.wordsAfterSeconds) ? ` (slowest ${took(s.slowestSeconds)})` : "";
     said.push(`${count(s.pieces, "piece")} in the last hour, words back after ${took(s.wordsAfterSeconds)}${slowest}.`);
   }
-  if (s.parakeetPieces + s.readAgain > 0) {
-    said.push(`English read by NVIDIA Parakeet (CC BY 4.0)${s.parakeetTimesFaster === null ? "" : `, ${faster(s.parakeetTimesFaster)}`}`
+  const byFast = s.parakeetPieces + s.readAgain > 0;
+  if (byFast) {
+    said.push(`Read by NVIDIA Parakeet (CC BY 4.0) with small readers of Malay and Chinese${s.parakeetTimesFaster === null ? "" : `, ${faster(s.parakeetTimesFaster)}`}`
       + `${s.readAgain > 0 ? `; ${count(s.readAgain, "piece")} read again by Whisper` : ""}.`);
   } else if (s.whisperTimesFaster !== null) said.push(`Whisper reads ${faster(s.whisperTimesFaster)}.`);
-  if (s.englishByWhisper > 0 && s.parakeetPieces + s.readAgain === 0) {
-    said.push("English is read by Whisper alone: the fast reader is off or failed its check (see the AI worker’s log).");
-  }
+  const inOthers = s.whisperPieces - s.englishByWhisper;
+  if (!byFast && s.englishByWhisper > 0) {
+    said.push("Whisper reads everything: the fast readers are off or failed their check (see the AI worker’s log).");
+  } else if (inOthers > 0) said.push(`${count(inOthers, "Malay or Chinese piece")} read by Whisper alone, which is slower.`);
   return { look: s.behind ? "bad" : "ok", state: s.behind ? "Falling behind" : "Keeping up", detail: said.join(" ") };
 }
 

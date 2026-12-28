@@ -4905,17 +4905,16 @@ sourcers, hiring managers): speak instead of typing.
   waits for any more (a slow server, an abandoned call) never holds up new
   words, and its pieces no longer pile up in Settings › System as *link
   expired*.
-- **How it is read**: by speech models run by the AI worker on the
-  company's own server, each on slots of its own (never behind CV
-  formatting): English by NVIDIA's Parakeet (TDT 0.6b v2, licensed CC BY 4.0),
-  with a small model beside it for the Malay and Chinese words said in
-  between; Malay and Chinese by OpenAI's Whisper (MIT licensed). The recording
-  never goes to an AI provider and is deleted as soon as it is read (a
-  recorded call's part not read in time is kept to read again, an hour at
+- **How it is read**: by speech models on the company's own server, never
+  behind CV formatting: English by NVIDIA's Parakeet (TDT 0.6b v2, licensed
+  CC BY 4.0), Malay and Chinese by two small models beside it, and what those
+  three make hardly anything of by OpenAI's Whisper (MIT licensed). The
+  recording never goes to an AI provider and is deleted as soon as it is read
+  (a recorded call's part not read in time is kept to read again, an hour at
   most); the text is kept only for its speaker to fetch, an hour.
-  English unless **EN / BM / 中** says otherwise (remembered in the browser):
-  the language is told to the model, so an accent is not taken for another
-  language.
+  **EN / BM / 中** beside the microphone (remembered in the browser) says what
+  is mostly spoken; the other two languages said in between are kept as said,
+  whichever it is.
   **English calls are read as they are spoken (1.261.0**; the owner: "reading
   audio calls, can take a while, i spoke to someone for about 20-30min, its
   been 14 min now, still processing"): Whisper needs most of the server's CPUs
@@ -4931,30 +4930,43 @@ sourcers, hiring managers): speak instead of typing.
   Parakeet knows only English and turns them into English words
   nobody said. So a small model trained on Malaysian speech (Scicom's Tiny
   Malaysian STT, Apache 2.0, 50 MB) reads each piece too, in half of
-  Parakeet's time, and where it hears Malay, Mandarin or Cantonese that
-  stretch is taken from it ("I tak pergi kerja then went back"); a piece
-  mostly Malay or Chinese is taken from it whole. The small model is weak with
-  numbers, English and names: a number Parakeet heard is never lost or cut for
-  its, nor a name, nor the English said while it wrote nothing. Towns of
-  Malaysia and Singapore are taken from the small model too, unless Parakeet
-  was clearly surer of what it heard, and a number Parakeet made of a part of
-  the name goes with it. A rude word only one of
-  the two heard is not written: the other's words stand there, or "…". On public
-  recordings of mixed speech, one Malay word in sixteen and one Mandarin word
-  in twelve still became English nobody said, where Parakeet alone turned
-  about one in three and Whisper one in six and one in four; Cantonese is
-  weaker (two in five, Whisper one in five). A piece either made hardly
-  anything of and, where the small model is missing or fails, one Parakeet is
-  unsure of (another language, music, a far voice) goes to Whisper on a line
-  of its own and is read again; one Whisper has not begun within a minute
-  keeps the words there are. Numbers in words become figures ("twenty six
-  thousand" as 26,000, "three thousand five" as 3,500, as it is said here;
-  what may be two numbers stays in words), a "$" nobody said goes, and a
-  ringgit misheard ("ringgi", "RN 8,500") is put right. Both are checked with a
-  known clip as the worker starts; a check a busy server did not finish is
-  made again later. Where Parakeet reads it wrong, breaks three times in a
-  row, or is turned off (`HP_AI_DICTATION_PARAKEET=off`), Whisper reads
-  everything as before.
+  Parakeet's time, and where it hears Malay that stretch is taken from it
+  ("I tak pergi kerja then went back"); a stretch mostly Malay is taken from
+  it whole. Where Chinese was heard, or language neither of them knew, a third
+  model reads that piece as well (1.294.0: the small half of FunAudioLLM's
+  Fun-ASR-Nano, Apache 2.0, 250 MB, which knows Mandarin with its accents and
+  Cantonese), and Mandarin and Cantonese are taken from it. The small Malaysian
+  model is weak with numbers, English and names: a number Parakeet heard is
+  never lost or cut for its, nor a name, nor the English said while it wrote
+  nothing. Towns of Malaysia and Singapore are taken from it too, unless
+  Parakeet was clearly surer of what it heard, and a number Parakeet made of a
+  part of the name goes with it. A rude word only one of the two heard is not
+  written: the other's words stand there, or "…". A piece they made hardly
+  anything of (music, a far voice) and, where a small model is missing or
+  fails, one they are unsure of goes to Whisper on a line of its own and is
+  read again; one Whisper has not begun within a minute keeps the words there
+  are. Numbers in words become figures ("twenty six thousand" as 26,000,
+  "three thousand five" as 3,500, as it is said here, 一万两千五百块 as
+  12,500块; what may be two numbers stays in words), a "$" nobody said goes,
+  and a ringgit misheard ("ringgi", "RN 8,500") is put right. All three are
+  checked with a known clip as the reader starts; a check a busy server did
+  not finish is made again later. Where Parakeet reads it wrong, breaks three
+  times in a row, or is turned off (`HP_AI_DICTATION_PARAKEET=off`), Whisper
+  reads everything as before.
+  **Calls mostly in Malay or Chinese come back within seconds too (1.294.0**;
+  the owner: "You can start step 4"): until then Whisper alone read a call set
+  to **BM** or **中**, with most of the server for about half as long as
+  someone spoke, so with three such calls at once the last words came minutes
+  after End. Now the three models above read every call, whatever it is set to,
+  by one rule for whose words stand (in one set to 中 the Chinese reader reads
+  every piece). On public recordings of Malaysians and Singaporeans, words
+  wrong in 100: calls set to BM 20 (Whisper 29), to 中 10 (Whisper 9); against
+  the version before, in a call set to English, Malay as spoken every day 4
+  (12 before), Mandarin read aloud 4 (15), in talk 12 (16), Cantonese 12 to 13
+  (about 90: it was noise to both), a sentence that changes between English and
+  Mandarin 39 (44) or Cantonese 44 (73); English itself as before. Amounts said
+  in Mandarin: 35 of 40 right (28), in Cantonese 19 of 30 (none), in Malay 45
+  of 47 (43).
   **Names come out as HyPlug spells them (1.292.0**; the owner: "start step 5,
   but sometimes i do throw in malay words as well"): a speech reader writes a
   name it never saw as words that sound like it, "new rule ain" for Nurul Ain.
@@ -4971,7 +4983,7 @@ sourcers, hiring managers): speak instead of typing.
   page does not know is written as it was heard. The names go with the piece
   for that one reading and are kept nowhere. The mic of a note on a record
   sends them too; Bola's and the search's do not.
-  **Many calls at the same moment (1.290.0)**: on a server English is read by a
+  **Many calls at the same moment (1.290.0)**: on a server calls are read by a
   program of its own, in a container of its own (`speech`), three recordings
   at the same time for every four processors (six on 8), before everything
   else the server does. Until then one was read at a time beside the CVs, and
@@ -4980,16 +4992,25 @@ sourcers, hiring managers): speak instead of typing.
   within some ten seconds after a hang), and one that does so twice is left to
   Whisper. Should the whole program be away, Whisper reads what has waited 45
   seconds.
-  Calls set to BM or 中 are still read by Whisper alone: one or two at
-  once keep up; three at once, or two on a busy server, are done some minutes
-  after End (worked out for the owner's server: about 2 to 8 minutes, more
-  when three meet a busy server).
+  While few read at once, the processors left free help the one that reads
+  (1.294.0): a piece of an English call comes back about a quarter sooner. With
+  twenty calls at once the words of an English one usually came 1.2 seconds
+  after they were sent (1.6 before, on half of the owner's processors).
+  **Calls never get slower again (1.294.0**; the owner: "do ensure with every
+  change you make. The call read becomes faster and does not regress to become
+  slow again"): on every change the real readers read the same recording turn
+  about with the version before it, one call and nine at once, set to each
+  language; one that is slower, or leaves to Whisper what the fast readers
+  read, does not go out (AGENTS.md, rule 15). An update whose reader reads
+  wrong or comes without the fast models on that server is stopped before
+  anything restarts.
   **How fast speech is read** is in Settings › System (*Speech reading*, the
   agency that runs the server): how many pieces the last hour had, how long
   after their words came, by which reader. *Falling behind* (a piece waiting
-  over 90 seconds, or of the last hour's the slowest of ten and more, or the
-  usual one of five and more, over a minute) is also in the server's alert
-  email. Counts and times only, never who spoke or what was said.
+  over 90 seconds; in the last hour words usually later than 15 seconds, of
+  five pieces and more, a minute until 1.294.0; or the slowest of ten and more
+  later than a minute) is also in the server's alert email. Counts and times
+  only, never who spoke or what was said.
   The reader is loaded as the AI worker starts (1.76.1; with Parakeet in use,
   Whisper only when first needed); on a server it stays loaded for a day unused (`HP_AI_DICTATION_IDLE_MINUTES`
   1440 in docker-compose.prod.yml), on a laptop 10 minutes.

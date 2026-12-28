@@ -1,9 +1,9 @@
-"""The fast English reader (dictation/parakeet.py), with stand-ins for its
-model and the small one beside it that hears Malay and Chinese words: what it
-is sure of, how long recordings are read, and that each is left off when it
-does not work here. Its check is in test_dictation_parakeet_check.py. The real
-one is checked where it is installed: `python -m
-hiringplug_ai.dictation.parakeet`."""
+"""The fast reader (dictation/parakeet.py), with stand-ins for its model and
+the small ones beside it that know Malay and Chinese: what it is sure of, how
+long recordings are read, and that each is left off when it does not work
+here. Calls in Malay or Chinese are in test_dictation_languages.py, its check
+in test_dictation_parakeet_check.py. The real one is checked where it is
+installed: `python -m hiringplug_ai.dictation.parakeet_check`."""
 
 from __future__ import annotations
 
@@ -18,9 +18,11 @@ import pytest
 
 from hiringplug_ai.dictation import fetch_parakeet, folder
 from hiringplug_ai.dictation.audio import SAMPLE_RATE
-from hiringplug_ai.dictation.parakeet import ENGLISH, MALAYSIAN, Heard, Parakeet, sure_of, threads_for
+from hiringplug_ai.dictation.parakeet import Heard, Parakeet, threads_for
+from hiringplug_ai.dictation.parakeet_models import CHINESE, ENGLISH, MALAYSIAN
+from hiringplug_ai.dictation.sure import sure_of
 
-BOTH = {ENGLISH: True, MALAYSIAN: True}
+ALL = {ENGLISH: True, MALAYSIAN: True, CHINESE: True}
 
 
 @dataclasses.dataclass
@@ -68,9 +70,10 @@ def reader(
     model: Model,
     found: list[tuple[float, float]] | None = None,
     malaysian: Model | None = None,
+    chinese: Model | None = None,
     **kw: Any,
 ) -> Parakeet:
-    """found: where speech is, in seconds (None: all of it); malaysian: None, not there."""
+    """found: where speech is, in seconds (None: all of it); malaysian, chinese: None, not there."""
 
     def find() -> Any:
         return lambda audio: (
@@ -79,8 +82,9 @@ def reader(
             else [(int(a * SAMPLE_RATE), int(b * SAMPLE_RATE)) for a, b in found]
         )
 
-    beside = None if malaysian is None else lambda _f, _t: malaysian
-    here = {"checked": lambda _folder, _timeout: BOTH, "load_malaysian": beside, "load": lambda _f, _t: model}
+    here: dict[str, Any] = {"checked": lambda _folder, _timeout: ALL, "load": lambda _f, _t: model}
+    for name, small in (("load_malaysian", malaysian), ("load_chinese", chinese)):
+        here[name] = None if small is None else lambda _f, _t, small=small: small
     return Parakeet(Path("/p"), find=find, **{**here, **kw})
 
 
@@ -131,7 +135,7 @@ MALAYSIAN_READ = spoken("I want to tak pergi kerja then went bag okay sir.")
 
 def test_malay_words_are_put_in_and_whisper_is_not_asked() -> None:
     malaysian = Model(MALAYSIAN_READ)
-    fast = reader(Model(ENGLISH_READ), [(1, 5)], malaysian)
+    fast = reader(Model(spoken(ENGLISH_READ.text, -0.2)), [(1, 5)], malaysian)
     assert fast.read(sound(6)) == Heard("I want to tak pergi kerja then went back okay sir.", sure=True)
     assert malaysian.seconds == [4], "the same speech as the English reader, its pauses left out"
     # Marks written on and on are never right, whoever else heard a word.
@@ -142,7 +146,7 @@ def test_malay_words_are_put_in_and_whisper_is_not_asked() -> None:
 
 def test_a_name_on_the_page_comes_out_as_it_is_spelt_there_also_beside_malay_words() -> None:
     names = ["Nurul Ain binti Hassan", "Contoh Logistik Sdn Bhd"]
-    wrote = spoken("I am new rule ain and I took a peak country jaw now.", -0.4)
+    wrote = spoken("I am new rule ain and I took a peak country jaw now.", -0.2)
     wrote.names = {"Nurul Ain": -5.0}
     small = spoken("I am nurul in and I tak pergi kerja now.")
     small.timestamps = [0.1, 0.4, 0.7, 1.2, 1.6, 1.9, 2.2, 2.6, 3.1, 3.7]
@@ -230,14 +234,16 @@ def test_it_is_loaded_once_ahead_and_let_go_when_idle() -> None:
         threads=3,
         clock=lambda: now[0],
         load=lambda f, t: loads.append((f, t)) or Model(SURE),  # type: ignore[func-returns-value]
-        load_malaysian=lambda f, t: loads.append((f / "beside", t)) or Model(spoken("")),  # type: ignore[func-returns-value]
+        load_malaysian=lambda f, t: loads.append((f / "malaysian", t)) or Model(spoken("")),  # type: ignore[func-returns-value]
+        load_chinese=lambda f, t: loads.append((f / "chinese", t)) or Model(spoken("")),  # type: ignore[func-returns-value]
         find=lambda: lambda audio: [(0, len(audio))],
-        checked=lambda _folder, _timeout: BOTH,
+        checked=lambda _folder, _timeout: ALL,
     )
     assert not fast.ready.is_set()
     fast.warm()
     assert fast.ready.is_set()
-    assert loads == [(Path("/p"), 3), (Path("/p/beside"), 3)]
+    assert loads[0] == (Path("/p"), 3)
+    assert set(loads[1:]) == {(Path("/p/malaysian"), 3), (Path("/p/chinese"), 3)}
     fast.read(sound(2))
     now[0] = 59
     assert not fast.let_go_if_idle()
@@ -245,7 +251,7 @@ def test_it_is_loaded_once_ahead_and_let_go_when_idle() -> None:
     assert fast.let_go_if_idle()
     assert not fast.loaded
     fast.read(sound(2))
-    assert len(loads) == 4, "both loaded again when next needed"
+    assert len(loads) == 6, "all loaded again when next needed"
 
 
 @pytest.mark.parametrize("how", ["check", "load"])
@@ -255,7 +261,7 @@ def test_one_that_does_not_work_here_is_left_off_and_nothing_waits_for_it(how: s
 
     fast = Parakeet(
         Path("/p"),
-        checked=lambda _f, _t: BOTH if how != "check" else {ENGLISH: False, MALAYSIAN: True},
+        checked=lambda _f, _t: ALL | {ENGLISH: how != "check"},
         load=broken if how == "load" else lambda _f, _t: pytest.fail("not loaded: it reads wrong"),
         find=lambda: lambda _a: [],
     )
@@ -323,10 +329,15 @@ def test_its_files_are_pinned_and_fetched_only_beside_the_turbo_model(
     assert "not fetched" in capsys.readouterr().out
     monkeypatch.setenv("HP_AI_DICTATION_MODEL", "")
     fetch_parakeet.main()
-    assert {f[2] for f in asked} == {*fetch_parakeet.FILES, *fetch_parakeet.MALAYSIAN_FILES}
+    assert {f[2] for f in asked} == {
+        *fetch_parakeet.FILES,
+        *fetch_parakeet.MALAYSIAN_FILES,
+        *fetch_parakeet.CHINESE_FILES,
+    }
     assert {f[0] for f in asked} == {
         "istupakov/parakeet-tdt-0.6b-v2-onnx",
         "Scicom-intl/Tiny-Malaysian-STT-Transducer",
+        "csukuangfj/sherpa-onnx-sense-voice-funasr-nano-int8-2025-12-17",
     }
     for _repo, revision, _file, sha in asked:
         assert len(revision) == 40, "a commit, not a branch"
@@ -334,7 +345,10 @@ def test_its_files_are_pinned_and_fetched_only_beside_the_turbo_model(
     licence = (tmp_path / "LICENCE.txt").read_text()
     assert "NVIDIA" in licence
     assert "Attribution" in licence
-    beside = (fetch_parakeet.malaysian_folder(tmp_path) / "model" / "LICENCE.txt").read_text()
-    assert "Apache License, Version 2.0" in beside
+    for beside in (
+        fetch_parakeet.malaysian_folder(tmp_path) / "model",
+        fetch_parakeet.chinese_folder(tmp_path),
+    ):
+        assert "Apache License, Version 2.0" in (beside / "LICENCE.txt").read_text()
     assert folder.parakeet_folder({}).name == "parakeet-v2"
     assert folder.parakeet_folder({"HP_AI_DICTATION_PARAKEET_DIR": "/app/p"}) == Path("/app/p")
