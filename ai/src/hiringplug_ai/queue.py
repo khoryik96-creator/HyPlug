@@ -62,6 +62,9 @@ class NotYetError(RuntimeError):
         self.seconds = seconds
 
 
+# The lock that says recorded calls are read (Queue.reads_calls).
+_READERS = "hashtextextended('recorded calls are read', 0)"
+
 _ENQUEUE = "SELECT job_enqueue(%s, %s, %s, %s::jsonb, %s, p_priority => %s::smallint)"
 
 
@@ -217,6 +220,16 @@ class Queue:
             .fetchone()
         )
         return int(row[0]) if row else 0
+
+    def reads_calls(self) -> None:
+        """Says that recorded calls are read, for as long as this connection
+        lasts: whatever ends the reader, the database knows at once."""
+        self._connection().execute(f"SELECT pg_advisory_lock_shared({_READERS})")  # constants only
+
+    def calls_are_read(self) -> bool:
+        """Whether anyone says so right now."""
+        row = self._connection().execute(f"SELECT pg_try_advisory_xact_lock({_READERS})").fetchone()
+        return not (row and row[0])
 
     def fail(self, job: ClaimedJob, error: str) -> str:
         """Record a failure. Returns the job's new status: 'pending' (retried later) or 'dead'."""

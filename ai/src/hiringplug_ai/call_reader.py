@@ -84,6 +84,7 @@ class CallQueue(Queue):
         conn = super()._connection()
         if new:
             conn.execute(f"LISTEN job_{AI_QUEUE}")  # a constant, never user input
+            self.reads_calls()  # or the AI worker would (dictation_backup.py)
         return conn
 
     def wait_for_work(self, timeout: float) -> None:

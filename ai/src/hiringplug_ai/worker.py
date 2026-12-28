@@ -27,6 +27,7 @@ from .allowance import FEATURE_OF_KIND, Allowance
 from .config import Config, ConfigError, load_config
 from .contracts import JobKind
 from .cv_budget import CvBudget
+from .dictation_backup import backup
 from .dictation_slots import (
     LEFT_SECONDS,
     dictation_slots,
@@ -158,6 +159,7 @@ def main() -> None:
     stop = threading.Event()
     speech = speech_engine(config, stop)
     fast = fast_reader(config)
+    spare = backup(config, stop) if read_apart(config) else None
     deps = Deps(
         download=download,
         ocr=ocr,
@@ -195,7 +197,9 @@ def main() -> None:
         )
     ahead = functools.partial(warm, fast, speech, stop, apart=read_apart(config))
     threading.Thread(target=ahead, name="dictation-warm", daemon=True).start()
-    idle = (fast, speech, stop)
+    if spare is not None:
+        threading.Thread(target=spare.watch, name="dictation-backup", daemon=True).start()
+    idle = (spare.fast if spare is not None else fast, speech, stop)
     threading.Thread(target=let_go_when_idle, args=idle, name="dictation-idle", daemon=True).start()
     stop_on_signals(stop)
 
@@ -216,7 +220,7 @@ def main() -> None:
     waited = []
     ready = speech.ready if speech is not None else None
     for q, slot in dictation_slots(
-        config, deps, stop, run_slot, ready=ready, fast=fast.ready if fast else None
+        config, deps, stop, run_slot, ready=ready, fast=fast.ready if fast else None, backup=spare
     ):
         queues.append(q)
         waited.append(slot)
@@ -362,31 +366,38 @@ def run_slot(
     nice: int = 0,
     lowest: int = BACKGROUND,
     left: tuple[JobKind, ...] = (),
+    untaken: bool = False,
 ) -> None:
     """Runs jobs one after another until stop is set (one of several slots):
     a slot given kinds (search by meaning's, dictation's) only those, the
     others all but the kinds those and the lane take. lease_seconds: this slot's
-    lease, when not the usual one; nice: how much lower its work runs;
-    lowest: the least urgent work it takes (all of it, unless said); left:
-    recordings, which another program reads, taken when there is nothing else
-    and that one has left them for LEFT_SECONDS: only once Whisper can read
-    them, or taking them would keep them from that program."""
+    lease, when not the usual one; ready: nothing is taken while it is not
+    set; nice: how much lower its work runs; lowest: the least urgent work it
+    takes (all of it, unless said); left: recordings, which another program
+    reads, taken when there is nothing else and that one has left them for
+    LEFT_SECONDS: only once Whisper can read them, or taking them would keep
+    them from that program; untaken: only what nobody has taken yet, while
+    that program is away: what it had in hand may be what ended it."""
     if nice:
         lower_priority(nice)
     lease = lease_seconds or config.lease_seconds
     kinds = [k.value for k in only]
-    while (
-        ready is not None and not ready.is_set() and not stop.is_set()
-    ):  # nothing taken until it can be read
-        ready.wait(1)
     others = [k.value for k in (*MEANING_KINDS, *DICTATION_KINDS, *WAITED_KINDS)]
+
+    def claim() -> ClaimedJob | None:
+        if untaken:
+            return queue.claim_waiting(lease, kinds, 0)
+        job = queue.claim_kinds(lease, kinds) if only else queue.claim_except(lease, others, lowest=lowest)
+        if job is None and left and whisper_reads(deps):
+            job = queue.claim_waiting(lease, [k.value for k in left], LEFT_SECONDS)
+        return job
+
     while not stop.is_set():
+        if ready is not None and not ready.is_set():
+            ready.wait(1)
+            continue
         try:
-            job = (
-                queue.claim_kinds(lease, kinds) if only else queue.claim_except(lease, others, lowest=lowest)
-            )
-            if job is None and left and whisper_reads(deps):
-                job = queue.claim_waiting(lease, [k.value for k in left], LEFT_SECONDS)
+            job = claim()
             if job is None:
                 queue.wait_for_work(config.poll_seconds)
                 continue
