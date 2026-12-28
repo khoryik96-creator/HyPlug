@@ -12,10 +12,6 @@ from collections.abc import Iterator, Sequence
 
 import numpy as np
 
-# So alike, a name may have been said there. Measured with the allowances of
-# names.py on real and made-up voices: under it come words that only look like
-# a name ("in travel", Intel).
-ALIKE = 0.65
 BY_SOUND = 0.6  # how much of it is how both sound, the rest being how they are spelt
 
 _SOUNDS = [
@@ -71,13 +67,30 @@ def alike(a: str, b: str) -> float:
 
 
 def _apart(a: str, b: str) -> int:
-    """How many letters must be changed, put in or left out to make one the other."""
-    row = list(range(len(b) + 1))
-    for i, x in enumerate(a, 1):
-        before, row[0] = row[0], i
-        for j, y in enumerate(b, 1):
-            before, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, before + (x != y))
-    return row[-1]
+    """How many letters must be changed, put in or left out to make one the
+    other. Asked some hundred times for a stretch of speech, so not by the
+    usual table but by a column of it at a time, kept in the bits of two
+    numbers (Myers, 1999): where it goes up by one from a letter of a to the
+    next, and where down."""
+    where, every = _where(a), (1 << len(a)) - 1
+    up, down, apart = every, 0, len(a)
+    for letter in b:
+        same = where.get(letter, 0) | down
+        across = (((same & up) + up) ^ up) | same
+        more, less = down | ~(across | up) & every, up & across
+        apart += (more >> len(a) - 1) - (less >> len(a) - 1)
+        more = more << 1 | 1
+        up, down = (less << 1 | ~(across | more)) & every, more & across & every
+    return apart
+
+
+@functools.lru_cache(20_000)
+def _where(text: str) -> dict[str, int]:
+    """Where each of its letters stands, as bits: the first is 1, the second 2, the third 4."""
+    at = dict.fromkeys(text, 0)
+    for n, letter in enumerate(text):
+        at[letter] |= 1 << n
+    return at
 
 
 class Sounds:
@@ -87,17 +100,17 @@ class Sounds:
         self.texts = texts
         self._counts = [_counted([_both(text)[n] for text in texts]) for n in (0, 1)]
 
-    def near(self, others: Sounds, allowed: np.ndarray) -> Iterator[tuple[int, int, float]]:
-        """Which of these are alike to which of the others, and how much, where
-        allowed says that the two may be compared."""
+    def near(self, others: Sounds, least: np.ndarray) -> Iterator[tuple[int, int, float]]:
+        """Which of these are alike to which of the others, and how much: as
+        much at least as wanted of the two (inf: they are not compared)."""
         at_most = np.zeros((len(self.texts), len(others.texts)))
         for part, mine, theirs in zip((BY_SOUND, 1 - BY_SOUND), self._counts, others._counts, strict=True):
             same = sum(np.minimum.outer(a, b) for a, b in zip(mine.T, theirs.T, strict=True))
             longer = np.maximum.outer(mine.sum(1), theirs.sum(1))
             at_most += part * same / np.maximum(longer, 1)
-        for n, m in zip(*np.nonzero((at_most >= ALIKE) & allowed), strict=True):
+        for n, m in zip(*np.nonzero(at_most >= least), strict=True):
             much = alike(self.texts[n], others.texts[m])
-            if much >= ALIKE:
+            if much >= least[n, m]:
                 yield int(n), int(m), much
 
 

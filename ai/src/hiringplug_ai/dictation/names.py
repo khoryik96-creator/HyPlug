@@ -1,37 +1,48 @@
 """The names said on a call, written as HyPlug spells them. The page a call is
 recorded on knows who may be spoken of: the candidate, their employers, the
-client. A reader of sound writes a name it has never seen as words that look
-right ("new rule line" for Nurul Ain). Where its words sound like a name on
-the list (names_alike.py), the English model is asked how likely each of the
-two is for that very moment of sound (second_look.py), and the name is
+client (names_list.py). A reader of sound writes a name it has never seen as
+words that look right, "new rule line" for Nurul Ain. Where its words sound
+like a name (names_alike.py), the English model is asked how likely each of
+the two is for that very moment of sound (second_look.py), and the name is
 written unless it is much less likely.
 
-The English reader writes a name said among Malay words as anything at all,
-so names are looked for in the Malaysian reader's words too, and put into
-both: whichever of the two stands there (mixed.py), the name does. A Malay
-word is never lost for one, nor is an amount or a "not" the model does not
-find less likely than the name."""
+A name said among Malay words the English reader writes as anything at all:
+so names are looked for in the Malaysian reader's words too, and where that
+one has much the same, more is allowed. The name goes into the words of both,
+and is one word to mixed.py, which puts them together. Malay words are never
+lost for a name, nor an amount or a "not" that is as likely."""
 
 from __future__ import annotations
 
-import dataclasses
-import functools
-import math
 import re
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, replace
 
 import numpy as np
 
+from .figures import NUMBERS
 from .malay_words import surely
+from .mixed_numbers import amount_in
 from .mixed_words import Word, text_of
-from .names_alike import Sounds, alike, plain
+from .names_alike import Sounds, plain
+from .names_list import listened_for
 
-# How much less likely (the log of it) than what was written a name may be, by
-# its letters: a short one sounds like many a word. Measured with ALIKE.
-ALLOWED = ((4, 3.0), (6, 6.0), (9, 12.0))
-ALLOWED_LONGER = 16.0
-PLACES = 4  # looked at for one name in a piece of the call: those most like it
+# So alike (names_alike.py), words may be a name. Under it come those that only
+# look like one ("in travel", Intel), and of a short name's under more than that.
+ALIKE, SHORT, ALIKE_SHORT = 0.65, 6, 0.72
+# How much less likely than what was written (the log of it) a name may be, by
+# its letters: a short one sounds like many a word. Measured on real and
+# made-up calls, with names not said on them that sound like those that were:
+# the nearest wrong one of ten letters or more was 23 less likely, of seven 15.
+ALLOWED = ((4, 3.0), (6, 6.0), (9, 14.0))
+ALLOWED_LONGER = 20.0
+# So many times that where the Malaysian reader's words are alike by so much:
+# two readers do not mishear one name the same way by chance.
+TOO, HEARD_TOO = 2.0, 0.9
+PLACES = 4  # looked at for one name in a stretch of speech: those most like it
+WORDS_MORE = 2  # so many words more than it has, a name is written as: "new rule line"
+EDGE_SECONDS = 0.05  # a word whose middle is this far outside a moment is still of it
+_NOT = re.compile(r"not|never|cannot|[a-z]+n't")
 
 Likelier = Callable[[range, str], float]
 
@@ -39,112 +50,161 @@ Likelier = Callable[[range, str], float]
 @dataclass(frozen=True)
 class Name:
     text: str
-    words: int
-    letters: int
+
+    @property
+    def letters(self) -> str:
+        return plain(self.text)
+
+    @property
+    def long(self) -> int:
+        return len(self.letters.replace(" ", ""))
 
     @property
     def allowed(self) -> float:
-        return next((much for letters, much in ALLOWED if self.letters <= letters), ALLOWED_LONGER)
+        return next((much for letters, much in ALLOWED if self.long <= letters), ALLOWED_LONGER)
 
 
 class Names:
-    """The names that may be said, ready to be found."""
+    """The names that may be said on a call, ready to be found."""
 
-    def __init__(self, names: Sequence[str]) -> None:
-        self.list = [Name(n, len(plain(n).split()), len(plain(n).replace(" ", ""))) for n in names]
-        self.sounds = Sounds([n.text for n in self.list])
-        self.words = np.array([n.words for n in self.list], np.int16)
+    def __init__(self, names: Iterable[str]) -> None:
+        self.all = [Name(said) for said in listened_for(names)]
+        self._sounds = Sounds([name.text for name in self.all])
+        self._words = np.array([len(name.letters.split()) for name in self.all], np.int16)
+        self._alike = np.array([ALIKE_SHORT if name.long <= SHORT else ALIKE for name in self.all])
+
+    def among(self, words: Sequence[Word]) -> list[tuple[Name, range, float]]:
+        """The runs of words that sound like a name, and how much."""
+        texts = [_parted(w.text)[0] for w in words]
+        longest = int(self._words.max(initial=0)) + WORDS_MORE
+        runs = [
+            range(i, j)
+            for i in range(len(words))
+            for j in range(i + 1, min(len(words), i + longest) + 1)
+            if not re.search(r"\d", "".join(texts[i:j]))
+        ]
+        if not runs or not self.all:
+            return []
+        many, heard = np.array([len(run) for run in runs]), self._words[:, None]
+        fits = (np.maximum(heard - 1, 1) <= many) & (many <= heard + WORDS_MORE)
+        heard_there = Sounds([" ".join(texts[r.start : r.stop]) for r in runs])
+        near = self._sounds.near(heard_there, np.where(fits, self._alike[:, None], np.inf))
+        return [(self.all[n], runs[m], much) for n, m, much in near]
 
 
 @dataclass(frozen=True)
-class Place:
-    """Where a name may have been said."""
+class _Place:
+    """A moment a name may have been said: which words of the two readers it
+    would stand for, and how much they sound like it."""
 
     name: Name
-    said: range  # the English reader's words there
-    other: range  # the Malaysian one's
-    alike: float
-    exact: bool = False
-    by_other: bool = False
+    said: range
+    other: range
+    alike: float  # the words of the reader it was found by
+    too: float  # the Malaysian reader's
 
 
-TELL: list | None = None
+def with_names(
+    said: Sequence[Word], other: Sequence[Word], names: Names, likelier: Likelier
+) -> tuple[list[Word], list[Word]]:
+    """The words of the English reader and of the Malaysian one, with the names in them."""
+    judged = [(place, _gain(place, said, likelier)) for place in _places(said, other, names)]
+    judged = [(place, gain) for place, gain in judged if gain >= -_allowed(place, said)]
+    # Of those that share a word the longest name, "Nurul Ain" before "Nurul", where it is likeliest.
+    judged.sort(key=lambda p: (-len(p[0].name.letters), -p[1], -p[0].alike - p[0].too))
+    chosen: list[_Place] = []
+    for place, _ in judged:
+        if not any(_meet(place.said, c.said) or _meet(place.other, c.other) for c in chosen):
+            chosen.append(place)
+    chosen.sort(key=lambda place: -place.said.start)
+    mine, theirs = list(said), list(other)
+    for place in chosen:
+        begins, ends = _time(said, place.said)
+        mine[place.said.start : place.said.stop] = _written(
+            place.name, begins, ends, said[place.said.stop - 1]
+        )
+        last = other[place.other.stop - 1] if place.other else None
+        theirs[place.other.start : place.other.stop] = _written(place.name, begins, ends, last)
+    return mine, theirs
 
 
-def find(words: Sequence[Word], names: Names) -> list[tuple[Name, range, float]]:
-    texts = [re.sub(r"^\W+|('s)?\W*$", "", w.text) for w in words]
-    most = int(names.words.max()) + 2
-    runs = [
-        range(i, j)
-        for i in range(len(words))
-        for j in range(i + 1, min(len(words), i + most) + 1)
-        if not any(c.isdigit() for t in texts[i:j] for c in t)
-    ]
-    if not runs:
-        return []
-    heard = Sounds([" ".join(texts[r.start : r.stop]) for r in runs])
-    lengths = np.array([len(r) for r in runs], np.int16)
-    allowed = (np.maximum(1, names.words - 1)[:, None] <= lengths) & (lengths <= names.words[:, None] + 2)
-    return [(names.list[n], runs[m], much) for n, m, much in names.sounds.near(heard, allowed)]
+def _places(said: Sequence[Word], other: Sequence[Word], names: Names) -> list[_Place]:
+    """Where a name may have been said, by the words of either reader: for
+    each name the few most like it."""
+    theirs = names.among(other)
+    found = []
+    for name, run, much in names.among(said):
+        there = _at(other, *_time(said, run), 0.0)
+        heard = [(m, r) for n, r, m in theirs if n is name and _meet(r, there)]
+        if not heard and any(surely(other[n].key) for n in there):
+            continue  # "nak tunang" there, and not Penang for "not too nang"
+        too, run_there = max(heard, key=lambda h: h[0], default=(0.0, there))
+        found.append(_Place(name, run, run_there, much, too))
+    for name, run, much in theirs:
+        if there := _at(said, *_time(other, run), EDGE_SECONDS):
+            found.append(_Place(name, there, run, much, much))
+    found = list(dict.fromkeys(sorted(found, key=lambda place: -place.alike)))
+    seen: dict[str, int] = {}
+    few = []
+    for place in found:
+        seen[place.name.text] = seen.get(place.name.text, 0) + 1
+        if seen[place.name.text] <= PLACES:
+            few.append(place)
+    return few
 
 
-def there(words: Sequence[Word], begins: float, ends: float, edge: float) -> range:
-    found = [i for i, w in enumerate(words) if begins - edge <= w.middle <= ends + edge]
-    return range(found[0], found[-1] + 1) if found else range(0)
+def _gain(place: _Place, said: Sequence[Word], likelier: Likelier) -> float:
+    """How much likelier the name is than what was written there."""
+    run = said[place.said.start : place.said.stop]
+    if _is(place.name, run):
+        return 0.0
+    if all(w.key in NUMBERS for w in run):
+        return -np.inf
+    parts = range(run[0].parts.start, run[-1].parts.stop)
+    return likelier(parts, place.name.text + _parted(run[-1].text)[1])
 
 
-def with_names(said: Sequence[Word], other: Sequence[Word], names: Names, likelier: Likelier, more: float = 1.0) -> tuple[list[Word], list[Word]]:
-    places = []
-    for name, r, much in find(said, names):
-        exact = plain(text_of(said[r.start : r.stop]).replace("'s", "")) == plain(name.text)
-        places.append(Place(name, r, there(other, said[r.start].start, said[r.stop - 1].end, 0.0), 9.0 if exact else much, exact))
-    for name, r, much in find(other, names):
-        s = there(said, other[r.start].start, other[r.stop - 1].end, 0.05)
-        if s:
-            exact = plain(text_of(other[r.start : r.stop]).replace("'s", "")) == plain(name.text)
-            places.append(Place(name, s, r, 5.0 if exact else much, False, True))
-    places.sort(key=lambda p: -p.alike)
-    per: dict[str, int] = {}
-    good = []
-    for p in places:
-        per[p.name.text] = per.get(p.name.text, 0) + 1
-        if per[p.name.text] > PLACES:
-            continue
-        gain = math.inf if p.exact else likelier(range(said[p.said.start].parts.start, said[p.said.stop - 1].parts.stop), p.name.text + marks(said[p.said.stop - 1].text))
-        if TELL is not None:
-            TELL.append((round(gain, 1), round(p.alike, 2), p.by_other, p.name.text, text_of(said[p.said.start : p.said.stop]), text_of(other[p.other.start : p.other.stop])))
-        if gain >= -p.name.allowed * (more if p.by_other else 1.0):
-            good.append((p, gain))
-    good.sort(key=lambda g: (-g[0].name.letters, -g[1]))
-    a_said, a_other = list(said), list(other)
-    taken: set[int] = set()
-    taken2: set[int] = set()
-    chosen = []
-    for p, gain in good:
-        if taken & set(p.said) or taken2 & set(p.other):
-            continue
-        taken |= set(p.said)
-        taken2 |= set(p.other)
-        chosen.append(p)
-    for p in sorted(chosen, key=lambda p: -p.said.start):
-        a_said[p.said.start : p.said.stop] = put(p.name, said[p.said.start : p.said.stop], said[p.said.start].start, said[p.said.stop - 1].end)
-    for p in sorted(chosen, key=lambda p: -p.other.start):
-        if p.other:
-            a_other[p.other.start : p.other.stop] = put(p.name, other[p.other.start : p.other.stop], said[p.said.start].start, said[p.said.stop - 1].end)
-    return a_said, a_other
+def _allowed(place: _Place, said: Sequence[Word]) -> float:
+    """How much less likely it may be."""
+    run = said[place.said.start : place.said.stop]
+    if any(_NOT.fullmatch(w.key) for w in run) or amount_in([*run, *said[place.said.stop :][:1]]):
+        return 0.0
+    return place.name.allowed * (TOO if place.too >= HEARD_TOO else 1.0)
 
 
-def marks(text: str) -> str:
-    found = re.search(r"(?:'s)?\W*$", text)
-    return found[0] if found else ""
+def _written(name: Name, begins: float, ends: float, last: Word | None) -> list[Word]:
+    """The name as words of that moment, with the marks of the last word it stands for."""
+    end = _parted(last.text)[1] if last else ""
+    texts = name.text.split()
+    share = (ends - begins) / sum(map(len, texts))
+    words = []
+    for text in texts:
+        words.append(Word(text, begins, begins + share * len(text), 0.0, name=True))
+        begins += share * len(text)
+    return [*words[:-1], replace(words[-1], text=words[-1].text + end)]
 
 
-def put(name: Name, instead: Sequence[Word], begins: float, ends: float) -> list[Word]:
-    words = name.text.split()
-    share = (ends - begins) / sum(map(len, words))
-    out = []
-    for w in words:
-        out.append(Word(w, begins, begins + share * len(w), 0.0, instead[0].parts if not out else range(0), True))
-        begins += share * len(w)
-    out[-1] = dataclasses.replace(out[-1], text=out[-1].text + marks(instead[-1].text))
-    return out
+def _parted(word: str) -> tuple[str, str]:
+    """A word, and what a name that stands for it keeps of it: its marks, and "'s"."""
+    bare = re.sub(r"(?:['\u2019]s)?\W*$", "", word)
+    return bare, word[len(bare) :]
+
+
+def _is(name: Name, words: Sequence[Word]) -> bool:
+    """Whether words are the name itself, letter for letter."""
+    return plain(_parted(text_of(words))[0]) == name.letters
+
+
+def _at(words: Sequence[Word], begins: float, ends: float, edge: float) -> range:
+    """The words of a moment; none: where they would stand."""
+    found = [n for n, w in enumerate(words) if begins - edge <= w.middle <= ends + edge]
+    before = sum(w.middle < begins for w in words)
+    return range(found[0], found[-1] + 1) if found else range(before, before)
+
+
+def _time(words: Sequence[Word], run: range) -> tuple[float, float]:
+    return words[run.start].start, words[run.stop - 1].end
+
+
+def _meet(a: range, b: range) -> bool:
+    return max(a.start, b.start) < min(a.stop, b.stop)

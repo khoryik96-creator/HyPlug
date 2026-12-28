@@ -16,7 +16,7 @@ written (mixed_rude.py). Pure: what the two readers wrote in, the words out."""
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from difflib import SequenceMatcher
 
 from .malay_words import chinese, maybe, surely
@@ -51,10 +51,15 @@ _NOT_EITHER = re.compile(
     r"[不没沒唔冇别別未無无莫]"
 )
 
+Named = Callable[[Sequence[Word], Sequence[Word]], tuple[list[Word], list[Word]]]
 
-def with_malay_and_chinese(english: Tokens, malaysian: Tokens) -> str:
-    """What was said: the English reader's text, with the Malay and Chinese words the Malaysian one heard."""
+
+def with_malay_and_chinese(english: Tokens, malaysian: Tokens, names: Named | None = None) -> str:
+    """What was said: the English reader's text, with the Malay and Chinese
+    words the Malaysian one heard. names puts the names of the call in both."""
     said, other = words_of(english), spelt_right(whole_thousands(words_of(malaysian, LATE_SECONDS)))
+    if names:
+        said, other = names(said, other)
     said, other = with_places(said, other)
     said, other = without_rude(said, other), without_rude(other, said)
     if not said:
@@ -62,9 +67,10 @@ def with_malay_and_chinese(english: Tokens, malaysian: Tokens) -> str:
     said, odd = as_both_heard(said, other), _not_english(other)
     if not any(odd):
         return text_of(said)
-    # Places say nothing of the language: "Jurong, Tuas, not Changi" is English.
+    # Places and names say nothing of the language: "Jurong, Tuas, not Changi" is English.
     towns = sum(len(place) for place in places_in([w.key for w in other]))
-    if _shown(other, odd) - towns >= max(2, MOSTLY * (len(other) - towns)):
+    rest = len(other) - towns - sum(w.name for w in other)
+    if _shown(other, odd) - towns >= max(2, MOSTLY * rest):
         return text_of(_swapped(said, other, range(len(other)), odd, whole=True))
     words: list[Word] = []
     i = j = 0

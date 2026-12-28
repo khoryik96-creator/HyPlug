@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -37,7 +38,8 @@ class English:
         sound = model._preprocessor(audio.astype(np.float32)[None], np.array([len(audio)], np.int64))
         codes, lengths = model._encode(*sound)
         ((parts, begin, likely, end),) = model._decoding(codes, lengths, need_logprobs=True)
-        return Read(self, codes[0][: lengths[0]], list(parts), list(begin), list(likely or []), list(end))
+        times = list(begin), list(end)
+        return Read(self, codes[0][: lengths[0]], list(parts), times, list(likely or []))
 
     def parts_of(self, words: str) -> list[int] | None:
         """words cut into the parts the model writes with: letters, joined two
@@ -46,7 +48,7 @@ class English:
         for word in words.split():
             parts = [" ", *word]
             while True:
-                pairs = [self._part.get(a + b, math.inf) for a, b in zip(parts, parts[1:], strict=False)]
+                pairs = [self._part.get(a + b, math.inf) for a, b in pairwise(parts)]
                 best = min(pairs, default=math.inf)
                 if best == math.inf:
                     break
@@ -57,14 +59,10 @@ class English:
             found += [self._part[part] for part in parts]
         return found
 
-    def after(self, parts: Sequence[int]) -> Memory:
-        """The decoder's memory once it has written parts: what comes next is told by it."""
-        memory = self.model._create_state()
-        if not parts:
-            return memory
-        told = [self.model._blank_idx, *parts[:-1]]
+    def told(self, parts: Sequence[int], memory: Memory) -> Memory:
+        """The decoder's memory once it is told that these parts were written too."""
         nothing = np.zeros((1, 1024, 1), np.float32)
-        first, second = self._run(["output_states_1", "output_states_2"], nothing, told, memory)
+        first, second = self._run(["output_states_1", "output_states_2"], nothing, parts, memory)
         return first, second
 
     def likely(self, codes: np.ndarray, memory: Memory, last: int, parts: Sequence[int]) -> float:
@@ -91,11 +89,11 @@ class English:
                 ways[t + step, 1:] = np.logaddexp(ways[t + step, 1:], on)
         return float(np.logaddexp.reduce(ways[len(codes) :, many]))
 
-    def _run(self, wanted: list[str], codes: np.ndarray, told: list[int], memory: Memory) -> Any:
+    def _run(self, wanted: list[str], codes: np.ndarray, parts: Sequence[int], memory: Memory) -> Any:
         given = {
             "encoder_outputs": codes,
-            "targets": np.array([told], np.int32),
-            "target_length": np.array([len(told)], np.int32),
+            "targets": np.array([parts], np.int32),
+            "target_length": np.array([len(parts)], np.int32),
             "input_states_1": memory[0],
             "input_states_2": memory[1],
         }
@@ -111,15 +109,19 @@ class Read:
         model: English,
         codes: np.ndarray,
         parts: list[int],
-        begins: list[int],
+        times: tuple[list[int], list[int]],
         likely: list[float],
-        ends: list[int],
     ) -> None:
-        said = model.model._decode_tokens(parts, begins, likely, ends)
+        self._model, self._codes, self._parts = model, codes, parts
+        self._begins, self._ends = times
+        said = model.model._decode_tokens(parts, self._begins, likely, self._ends)
         self.text, self.tokens = said.text, said.tokens
         self.timestamps, self.logprobs = said.timestamps, said.logprobs
-        self._model, self._codes, self._parts, self._begins, self._ends = model, codes, parts, begins, ends
         self._there: dict[range, _There | None] = {}
+        # What the decoder is told, one after the other: at first that nothing
+        # was written yet. And its memory before some of them.
+        self._told = [model.model._blank_idx, *parts]
+        self._memory: dict[int, Memory] = {0: model.model._create_state()}
 
     def likelier(self, where: range, words: str) -> float:
         """How much likelier words are than the parts it wrote there, for the
@@ -144,13 +146,18 @@ class Read:
         if ends - begins > MOST_CODES:
             return None
         there = _There(
-            self._codes[begins:ends],
-            self._model.after(self._parts[:first]),
-            self._parts[first - 1] if first else self._model.model._blank_idx,
-            self._parts[past:then],
+            self._codes[begins:ends], self._memory_before(first), self._told[first], self._parts[past:then]
         )
         there.as_written = self._likely(there, self._parts[first:past])
         return there
+
+    def _memory_before(self, first: int) -> Memory:
+        """The decoder's memory before it is told the part written before that
+        one: from the nearest known, so that no part is told twice."""
+        known = max(n for n in self._memory if n <= first)
+        if known < first:
+            self._memory[first] = self._model.told(self._told[known:first], self._memory[known])
+        return self._memory[first]
 
 
 @dataclass

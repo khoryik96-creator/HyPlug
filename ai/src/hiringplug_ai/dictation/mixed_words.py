@@ -47,8 +47,10 @@ class Word:
 
     @property
     def key(self) -> str:
-        """The word itself, without its marks and capitals."""
-        return re.sub(r"[^\w']", "", self.text.lower().replace("\u2019", "'"))
+        """The word itself, without its marks and capitals. A name's is in no
+        list of words: neither Malay, nor rude, a number or a town."""
+        key = re.sub(r"[^\w']", "", self.text.lower().replace("\u2019", "'"))
+        return f"={key}" if self.name else key
 
     @property
     def middle(self) -> float:
