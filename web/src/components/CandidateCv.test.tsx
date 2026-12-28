@@ -90,7 +90,26 @@ describe("the candidate's CV", () => {
     expect(screen.getByRole("status").textContent).toContain("1 place for");
     expect(get).toHaveBeenCalledWith("/v1/documents/{documentId}/highlights", { params: { path: { documentId: "doc_p" }, query: { boolean: "SAP NOT intern" } } });
     fireEvent.click(screen.getByRole("button", { name: "Stop marking" }));
-    expect(await screen.findByText("text of cv.pdf")).toBeTruthy();
+    expect(await screen.findByTitle("cv.pdf"), "the PDF itself again, as it looks").toBeTruthy();
+    expect(document.querySelector("pre.extracted"), "not its text without the marks").toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show text" }));
+    expect(screen.getByText("text of cv.pdf")).toBeTruthy();
+    expect(document.querySelector("mark")).toBeNull();
+  });
+
+  it("shows a Word CV without a preview as text after Stop marking, and its preview once made", async () => {
+    serve([doc("doc_w", WORD, "queued")]);
+    const get = api.GET as unknown as ReturnType<typeof vi.fn>;
+    const served = get.getMockImplementation() as (path: string, init: unknown) => Promise<unknown>;
+    get.mockImplementation(((path: string, init: unknown) => path === "/v1/documents/{documentId}/highlights"
+      ? Promise.resolve(ok({ parts: [{ text: "SAP", match: true }], matches: 1 }))
+      : served(path, init)) as never);
+    const { client } = renderWithClient(<CandidateCv candidateId="cand_1" highlight="SAP" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Stop marking" }));
+    expect(screen.getByText("text of cv.docx"), "nothing else to show yet").toBeTruthy();
+    serve([doc("doc_w", WORD, "ready")]);
+    await client.invalidateQueries();
+    expect(await screen.findByTitle("cv.docx")).toBeTruthy();
   });
 
   it("says so, when asked, if there is no CV", async () => {

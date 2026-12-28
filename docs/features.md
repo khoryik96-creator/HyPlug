@@ -257,9 +257,10 @@ kept while you open candidates and come back. Each result says whether it
 was found in the CV or the profile, with the lines of the CV where the
 words are, marked. Opening a candidate from the results shows their CV as
 text with the words marked ("4 places for ...", each word with its count
-to jump to its next place, "Next place", "Stop marking"). Words are matched
-in their other forms (manager, managers), as CVs are indexed; symbols are
-not searchable (C++ is C, .NET is NET).
+to jump to its next place, "Next place"); "Stop marking" shows the file
+itself again, as it looks. Words are matched in their other forms (manager,
+managers), as CVs are indexed; symbols are not searchable (C++ is C, .NET is
+NET).
 
 **A record's page** (candidate, company, contact, job) has its actions as a
 neat row of icons above the card: for a candidate email, screening call,

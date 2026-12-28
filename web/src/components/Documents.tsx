@@ -11,7 +11,7 @@ import { CvCompare } from "./CvCompare";
 import { added, type Source, SOURCE_LABEL, SOURCES, STATUS_NOTE } from "./documentLabels";
 import { mainFirst, TagItems, useTagDocument } from "./cvTags";
 import { useEditCv } from "./cvEditor/useEditCv";
-import { hashParam } from "../hashQuery";
+import { dropHashParam, hashParam } from "../hashQuery";
 import { CvReview } from "./CvReview";
 import { deleteLabel, deleteQuestion, mayDelete, useBinDocument, useDeleteDocument } from "./deleteDocument";
 import { CV_TYPES, DropZone } from "./DropZone";
@@ -326,7 +326,7 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
           <h4>{group.title}</h4>{group.items.map(d => <div key={d.id} className="cv-entry"><CvGrip doc={d} canAsk={canAsk} /><button type="button" aria-pressed={selected.id === d.id}
             onClick={() => { setPicked(d.id); }}>{d.main && <em className="cv-main-badge">Main CV</em>}<strong>{d.fileName}</strong><span>{SOURCE_LABEL[d.source]} · {added(d.createdAt)} · {STATUS_NOTE[d.status] ?? "Text read"}{d.parseStatus === "failed" ? " · Details could not be read" : d.parseStatus === "queued" ? " · Reading details…" : d.parseStatus === "parsed" ? " · Details read" : ""}{d.pdfStatus === "queued" ? " · Making PDF…" : ""}</span></button></div>)}
         </div>)}</nav>}
-        <CandidateCv candidateId={candidateId} selectedId={selected.id} unified withReferences actions={actions(selected)} highlight={hashParam("hl")}
+        <CandidateCv candidateId={candidateId} selectedId={selected.id} unified withReferences actions={actions(selected)} highlight={hashParam("hl")} onStopMarking={() => { dropHashParam("hl"); }} // nor marked on coming back
           toolbar={{ target: fileToolbar, details: <>
             {canFormat && selected.source === "formatted" && edit.button(selected)}
             <DetailsButton doc={selected} ready={finished(selected)} reviewing={reviewing === selected.id}

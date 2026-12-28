@@ -46,7 +46,7 @@ export function CvDesk({ candidate: c, marks, permissions, following, details, o
   const asText = textOf === key && doc !== undefined;
   const [unmarked, setUnmarked] = useState<string>(); // whose CV is no longer marked, and with which words (Stop marking)
   const boolean = unmarked === `${c.id} ${marks}` ? "" : marks;
-  const stopMarking = () => { setUnmarked(`${c.id} ${marks}`); };
+  const stopMarking = () => { setUnmarked(`${c.id} ${marks}`); setTextOf(undefined); }; // from its text too: the CV as it looks again
   const onPages = file.data?.type === "application/pdf" && !asText;
   const found = markedWords(useHighlights(onPages ? doc?.id : undefined, boolean).data?.parts ?? []);
   const words = boolean ? found.words : [];

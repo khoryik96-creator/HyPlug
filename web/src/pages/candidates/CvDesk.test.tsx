@@ -193,6 +193,9 @@ describe("the CV beside the list", () => {
     expect(await screen.findByText("This CV is a picture: words cannot be marked on it.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show its text, marked" }));
     expect(await screen.findByText("sap", { selector: "pre mark" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Stop marking" }));
+    expect((await pages("Dana Lim")).dataset["words"], "the CV as it looks again, nothing marked").toBe("");
+    expect(document.querySelector("pre.extracted")).toBeNull();
   });
 
   it("shows a file it cannot draw (a password on it) in the browser's own viewer", async () => {

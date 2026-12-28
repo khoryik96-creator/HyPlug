@@ -8,11 +8,11 @@ import { CvPane, latestCv, useDocument } from "./CvPane";
 import { ErrorMessage } from "./ErrorMessage";
 
 /**
- * highlight: a boolean search whose words to mark (opened from the search's results).
+ * highlight: a boolean search whose words to mark (opened from the search's results), until onStopMarking.
  * empty: what to show when the candidate has no CV (nothing by default).
  */
-export function CandidateCv({ candidateId, highlight = "", selectedId, actions, toolbar, unified = false, empty = null, withReferences = false }: {
-  candidateId: string; highlight?: string; selectedId?: string; actions?: ReactNode;
+export function CandidateCv({ candidateId, highlight = "", onStopMarking, selectedId, actions, toolbar, unified = false, empty = null, withReferences = false }: {
+  candidateId: string; highlight?: string; onStopMarking?: () => void; selectedId?: string; actions?: ReactNode;
   toolbar?: { target: HTMLElement | null; details: ReactNode }; unified?: boolean; empty?: ReactNode;
   /** Reference files too (CV and files: one may be the file shown). */
   withReferences?: boolean;
@@ -31,7 +31,7 @@ export function CandidateCv({ candidateId, highlight = "", selectedId, actions, 
   return (
     <div className="candidate-cv">
       <CvPane title={unified ? undefined : "CV"} unified={unified} actions={actions} toolbar={toolbar} docs={list} doc={shown}
-        selected={selected} onSelect={setPicked} highlight={highlight} />
+        selected={selected} onSelect={setPicked} highlight={highlight} onStopMarking={onStopMarking} />
     </div>
   );
 }

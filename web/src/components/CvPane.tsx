@@ -52,7 +52,7 @@ export function useCandidateCv(candidateId: string, enabled = true) {
   return { docs, list, selected, setPicked, doc };
 }
 
-export function CvPane({ docs, doc, selected, onSelect, title, highlight = "", unified = false, actions, toolbar }: {
+export function CvPane({ docs, doc, selected, onSelect, title, highlight = "", onStopMarking, unified = false, actions, toolbar }: {
   unified?: boolean;
   actions?: ReactNode;
   toolbar?: { target: HTMLElement | null; details: ReactNode };
@@ -62,14 +62,17 @@ export function CvPane({ docs, doc, selected, onSelect, title, highlight = "", u
   onSelect: (id: string) => void;
   /** A heading for the pane (on the candidate's page). */
   title?: string;
-  /** A boolean search whose words to mark in the text (shown as text then). */
+  /** A boolean search whose words to mark in the text (shown as text then, until Stop marking: the file itself again). */
   highlight?: string;
+  onStopMarking?: () => void;
 }) {
   const [marking, setMarking] = useState(highlight.trim());
   const [view, setView] = useState<"original" | "text">(marking ? "text" : "original");
   // A PDF or a picture shows itself; a Word, RTF or ODT file shows its PDF copy once made.
   const isPdf = doc?.contentType === "application/pdf" || isImage(doc) || doc?.pdfStatus === "ready";
   const showOtherView = () => { setView(view === "original" ? "text" : "original"); };
+  // The text was shown only for its marks: without them the CV is shown as it looks.
+  const stopMarking = () => { setMarking(""); setView("original"); onStopMarking?.(); };
   const viewLabel = view === "original" ? "Show text" : "Show original";
   const viewButton = isPdf && <IconButton label={viewLabel} icon={view === "original" ? <TextIcon /> : <FileIcon />} onClick={showOtherView} />;
   // The file itself, under its own name: a formatted CV is a Word file, and
@@ -97,7 +100,7 @@ export function CvPane({ docs, doc, selected, onSelect, title, highlight = "", u
         {!toolbar && pdfButton}
         {actions}
       </div>
-      {doc && marking && view === "text" && <Marked key={doc.id} doc={doc} boolean={marking} onClear={() => { setMarking(""); }} />}
+      {doc && marking && view === "text" && <Marked key={doc.id} doc={doc} boolean={marking} onClear={stopMarking} />}
       {!doc ? <p className="muted">Loading…</p> : isPdf && view === "original" ? <Original key={doc.id} doc={doc} /> : marking ? null : (
         <>
           {doc.pdfStatus === "queued" && <p className="muted small" role="status">Making a preview of the Word file… its text meanwhile:</p>}

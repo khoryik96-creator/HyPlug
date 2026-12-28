@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.292.2
+
+- A CV opened from a search: Stop marking now shows the file itself again, such as the PDF as it looks, instead of leaving you with its plain text. Their other files show as they look too, also when you leave the page and come back.
+
 ## 1.292.1
 
 - Names in recorded calls, better still: someone called by first name alone does not get a surname nobody said, names with "&" or an "'s" of their own come out right, and two names said close together are both kept. If the program that reads calls stops, its backup takes over more reliably.
