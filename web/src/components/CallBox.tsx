@@ -6,7 +6,7 @@
 // answer has come (onSorted, CallTranscript.tsx).
 import type { ComponentProps } from "react";
 
-import "./callBox.css";
+import "./call-notes-coming.css";
 import { addTo } from "./dictation/sortedCall";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
 
