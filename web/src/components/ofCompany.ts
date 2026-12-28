@@ -18,22 +18,25 @@ export function useJobsOf(companyId: string) {
 }
 
 /** Those worked on now, also while on hold (as the lists count them), the open ones first: asked for by themselves, as an old one can stand behind a hundred that are over. */
-export function useOpenJobsOf(companyId: string, enabled = true) {
-  return useQuery({
-    queryKey: [...jobsKey, "company", companyId, "open"], enabled,
-    queryFn: async (): Promise<JobOrderSummary[]> => {
-      const pages = await Promise.all((["open", "on_hold"] as const).map(async (status) =>
-        unwrap(await api.GET("/v1/jobs", { params: { query: { companyId, status, limit: 100 } } })).items));
-      return pages.flat();
-    },
-  });
-}
+export const openJobsQuery = (companyId: string) => queryOptions({
+  queryKey: [...jobsKey, "company", companyId, "open"],
+  queryFn: async (): Promise<JobOrderSummary[]> => {
+    const pages = await Promise.all((["open", "on_hold"] as const).map(async (status) =>
+      unwrap(await api.GET("/v1/jobs", { params: { query: { companyId, status, limit: 100 } } })).items));
+    return pages.flat();
+  },
+});
+
+export const useOpenJobsOf = (companyId: string, enabled = true) => useQuery({ ...openJobsQuery(companyId), enabled });
+
+export const contactsQuery = (companyId: string) => queryOptions({
+  queryKey: [...contactsKey, "company", companyId],
+  queryFn: async () => unwrap(await api.GET("/v1/contacts", { params: { query: { companyId, limit: 100 } } })).items,
+});
 
 export function useContactsOf(companyId: string, enabled = true) {
   return useQuery({
-    queryKey: [...contactsKey, "company", companyId], enabled,
-    queryFn: async () =>
-      unwrap(await api.GET("/v1/contacts", { params: { query: { companyId, limit: 100 } } })).items,
+    ...contactsQuery(companyId), enabled,
     // Follow emails being verified.
     refetchInterval: (q) => (q.state.data?.some((c) => c.mailboxStatus === "checking") ? 2000 : false),
   });

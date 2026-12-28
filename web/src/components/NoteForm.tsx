@@ -6,6 +6,7 @@ import { lastContactsKey, notesKey } from "../api/keys";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { fieldErrors } from "./forms";
+import { callNames } from "./dictation/callNames";
 import { DictationTextarea } from "./dictation/Dictate";
 import { RecordCallButton, RecordingBar } from "./dictation/RecordCall";
 import { canRecordCall, useCallRecording } from "./dictation/useCallRecording";
@@ -29,8 +30,10 @@ type Subject = Schemas["NoteSubjectType"];
  * owner found it not needed): a note is a note, a recorded one a call, and the
  * calls with their sections are written on their own pages.
  */
-export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak, compact = false, onDraft }: {
+export function NoteForm({ subjectType, subjectId, name, canSensitive, canSpeak, compact = false, onDraft }: {
   subjectType: Subject; subjectId: string; canSensitive: boolean; canSpeak: boolean;
+  /** What it is called, where its page is not open: written so when it is said. */
+  name?: string;
   /** One line that grows once used, beside a CV: no call is recorded there. */
   compact?: boolean;
   /** Whether it holds words not saved yet, each time that changes. */
@@ -52,6 +55,7 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak, compa
   const [callSays, setCallSays] = useState<string | null>(null);
   const [recorded, setRecorded] = useState(false); // a call recorded into the note, not saved yet
   useHoldPage(recorded && body.trim() ? "A recorded call is not saved yet" : null); // going elsewhere keeps the page, the call in it
+  const names = () => callNames(queryClient, { type: subjectType, id: subjectId, name });
   const rec = useCallRecording((text) => {
     if (text.trim()) setHeard(true);
     const next = latest.current.trim() ? `${latest.current.trim()} ${text}` : text;
@@ -69,7 +73,7 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak, compa
     before: () => {
       callFrom.current = latest.current.trim().length; setCallSays(null); setRecorded(true);
     },
-  });
+  }, names);
   const recording = rec.state === "recording" || rec.state === "finishing";
   const busy = spoken.tidying || recording;
   const tags = useMentionPicker({ subjectType, subjectId, value: body, onValue: setBody, sensitive });
@@ -120,7 +124,7 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak, compa
           <Field label="Note" error={errors.body}>
             <DictationTextarea required={!ended.outcome} rows={recording ? 7 : compact && !typed ? 1 : 3} value={body} onValue={setBody} readOnly={busy}
               placeholder={compact ? "Write a note" : dates.offered ? "Type @ to tag a teammate, /date for a reminder" : "Type @ to tag a teammate"} {...boxProps}
-              dictate={canSpeak && !recording} what="the note" onDictated={(v, said) => { spoken.tidy(v, said.from, said.to); }} />
+              dictate={canSpeak && !recording} what="the note" names={names} onDictated={(v, said) => { spoken.tidy(v, said.from, said.to); }} />
           </Field>
           {tags.list}
           {dates.panel}

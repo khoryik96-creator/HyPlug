@@ -11,6 +11,7 @@ import { candidateKey } from "../api/keys";
 import { formatDay } from "../labels";
 import { type Availability, WORK_STATUS_CHOICES } from "./candidateLook";
 import { ChoiceButtons } from "./ChoiceButtons";
+import { callNames } from "./dictation/callNames";
 import { CallTranscript } from "./dictation/CallTranscript";
 import { LEFT_OUT, leavesOut, NOTHING_YET } from "./dictation/callWords";
 import { type CallWaits, type KeptCall, KeptCallBox } from "./dictation/RecordCall";
@@ -170,6 +171,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       {canNote && (
         <div className="full">
           {dictate && <CallTranscript value={spoken} onValue={setSpoken} sections={sortedInto(items, salaryShown)} dictate onSorted={sorted} onComing={setComing}
+            names={() => callNames(queryClient, { type: "candidate", id: candidate.id })}
             call={call} onCall={setCall} canKeep={canKeep} onBusy={setBusy}
             waits={start?.waits} onWaits={(w) => { waits.current = w; }}
             endNow={save.ending} onEndedNow={save.ended} saving={save.step !== null} />}

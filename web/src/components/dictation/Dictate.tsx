@@ -5,6 +5,7 @@
 import { type TextareaHTMLAttributes, useEffect, useLayoutEffect, useRef } from "react";
 
 import { MicIcon, StopIcon } from "../ActionIcons";
+import type { AskNames } from "./callNames";
 import { canRecord, LANGUAGES, useDictation } from "./useDictation";
 import "./dictation.css";
 import { TYPED_EVENT } from "../typedHold";
@@ -21,9 +22,11 @@ export function insertAt(value: string, start: number, end: number, text: string
   return { value: before + put + after, caret: before.length + lead.length + text.length };
 }
 
-/** onText: the whole of what was said, once read; onPiece (optional): the words as they are read, while speaking. */
-export function DictateButton({ onText, onPiece, what }: { onText: (text: string) => void; onPiece?: (text: string) => void; what: string }) {
-  const d = useDictation(onText, onPiece);
+/** onText: the whole of what was said, once read; onPiece (optional): the words as they are read, while speaking; names: those that may be said. */
+export function DictateButton({ onText, onPiece, what, names }: {
+  onText: (text: string) => void; onPiece?: (text: string) => void; what: string; names?: AskNames | undefined;
+}) {
+  const d = useDictation(onText, onPiece, names);
   if (!canRecord()) return null;
   const lang = LANGUAGES.find((l) => l.code === d.language) ?? LANGUAGES[0];
   const next = LANGUAGES[(LANGUAGES.findIndex((l) => l.code === d.language) + 1) % LANGUAGES.length];
@@ -56,8 +59,10 @@ export function DictateButton({ onText, onPiece, what }: { onText: (text: string
 }
 
 /** A text box with the mic in its corner (when the person may dictate). */
-export function DictationTextarea({ value, onValue, dictate, what, onDictated, onSpoken, mic, ...rest }: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChange"> & {
+export function DictationTextarea({ value, onValue, dictate, what, names, onDictated, onSpoken, mic, ...rest }: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChange"> & {
   value: string; onValue: (v: string) => void; dictate: boolean; what: string;
+  /** The names that may be said (callNames.ts), to be written as they are spelt. */
+  names?: AskNames | undefined;
   /** A mic of the box's own in the corner instead (a call box's: both sides of the call, 1.170.1). */
   mic?: React.ReactNode;
   /** Dictated words went in: the box's whole text now, and where the words said are in it. */
@@ -125,7 +130,7 @@ export function DictationTextarea({ value, onValue, dictate, what, onDictated, o
   return (
     <span className={dictate || mic ? "dictation-box" : undefined}>
       <textarea ref={box} value={value} onChange={(e) => { keepCaret.current = null; onValue(e.target.value); }} {...rest} />
-      {mic ?? (dictate && <DictateButton onPiece={piece} onText={done} what={what} />)}
+      {mic ?? (dictate && <DictateButton onPiece={piece} onText={done} what={what} names={names} />)}
     </span>
   );
 }
