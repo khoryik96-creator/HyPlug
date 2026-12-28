@@ -10,11 +10,15 @@ import (
 )
 
 const (
-	// slowFrom is how many recordings an hour it takes to judge by its slowest.
-	slowFrom = 10
-	// lateFrom is how many it takes to judge by the usual one (the middle).
+	// lateFrom is how many recordings an hour it takes to judge by its usual one (the middle).
 	lateFrom = 5
-	// slowSeconds: the slowest words of the hour (5 in 100), or the usual ones, came later than this.
+	// lateSeconds: the usual words came later than this. They come within 1 to
+	// 5 seconds, also with twenty calls at once; later means that Whisper reads
+	// where the fast readers should.
+	lateSeconds = 15
+	// slowFrom is how many it takes to judge by its slowest (5 in 100).
+	slowFrom = 10
+	// slowSeconds: the slowest words of the hour came later than this.
 	slowSeconds = 60
 )
 
@@ -38,7 +42,7 @@ func (m *Module) AlertProblems(ctx context.Context) ([]alerts.Problem, error) {
 
 func speedOf(row store.DictationSpeedRow) api.SpeechSpeed {
 	out := api.SpeechSpeed{
-		Behind: row.Waiting > 0 || (row.Pieces >= slowFrom && row.Slowest > slowSeconds) || (row.Pieces >= lateFrom && row.WordsAfter > slowSeconds),
+		Behind: row.Waiting > 0 || (row.Pieces >= lateFrom && row.WordsAfter > lateSeconds) || (row.Pieces >= slowFrom && row.Slowest > slowSeconds),
 		Pieces: int(row.Pieces), Waiting: int(row.Waiting),
 		ParakeetPieces: int(row.ParakeetPieces), WhisperPieces: int(row.WhisperPieces),
 		ReadAgain: int(row.BothPieces), EnglishByWhisper: int(row.EnglishByWhisper),
@@ -64,12 +68,16 @@ func speedProblems(s api.SpeechSpeed) []alerts.Problem {
 	if !s.Behind {
 		return nil
 	}
-	text := "Recorded speech is read into words slower than people speak: "
-	if s.Waiting > 0 {
+	text := "Recorded calls are read too slowly: "
+	usual, _ := s.WordsAfterSeconds.Get()
+	slowest, _ := s.SlowestSeconds.Get()
+	switch {
+	case s.Waiting > 0:
 		text += fmt.Sprintf("%d recording(s) of speech have waited over 90 seconds for their words. ", s.Waiting)
-	} else {
-		slowest, _ := s.SlowestSeconds.Get()
-		text += fmt.Sprintf("the slowest of the last hour came %.0f seconds after the speech was sent. ", slowest)
+	case usual > lateSeconds:
+		text += fmt.Sprintf("in the last hour words usually came %.0f seconds after the speech was sent, not within a few. ", usual)
+	default:
+		text += fmt.Sprintf("the slowest words of the last hour came %.0f seconds after the speech was sent. ", slowest)
 	}
 	return []alerts.Problem{{Key: "speech-behind", Text: text + "Whoever records a call waits for its words after it ends. See Settings > System (Speech reading)."}}
 }

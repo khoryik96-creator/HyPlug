@@ -112,23 +112,26 @@ describe("System › server checks", () => {
       return { state, detail, all: panel.querySelector("[role=status]")?.textContent };
     };
     expect(await row({
-      ...noSpeech, pieces: 214, wordsAfterSeconds: 1.8, slowestSeconds: 14.6, parakeetPieces: 190, parakeetTimesFaster: 17.9,
-      whisperPieces: 12, whisperTimesFaster: 1.6, readAgain: 12,
+      ...noSpeech, pieces: 214, wordsAfterSeconds: 1.8, slowestSeconds: 14.6, parakeetPieces: 202, parakeetTimesFaster: 17.9, readAgain: 12,
     })).toEqual({
       state: "Keeping up", all: "All is well. HyPlug 1.52.0.",
       detail: "214 pieces in the last hour, words back after 2 s (slowest 15 s). "
-        + "English read by NVIDIA Parakeet (CC BY 4.0), 18 times faster than speech; 12 pieces read again by Whisper.",
+        + "Read by NVIDIA Parakeet (CC BY 4.0) with small readers of Malay and Chinese, 18 times faster than speech; 12 pieces read again by Whisper.",
     });
+    expect((await row({
+      ...noSpeech, pieces: 14, wordsAfterSeconds: 2, slowestSeconds: 2, parakeetPieces: 10, whisperPieces: 4, whisperTimesFaster: 1.6, englishByWhisper: 1,
+    })).detail, "a small reader is not there").toBe("14 pieces in the last hour, words back after 2 s. "
+      + "Read by NVIDIA Parakeet (CC BY 4.0) with small readers of Malay and Chinese. 3 Malay or Chinese pieces read by Whisper alone, which is slower.");
     expect(await row(noSpeech), "an hour with no calls is no trouble").toEqual({
       state: "Keeping up", detail: "No speech in the last hour.", all: "All is well. HyPlug 1.52.0.",
     });
     expect(await row({ ...noSpeech, behind: true, pieces: 30, waiting: 4, wordsAfterSeconds: 70, slowestSeconds: 190.4, whisperPieces: 30, whisperTimesFaster: 0.94, englishByWhisper: 30 })).toEqual({
       state: "Falling behind", all: "Something needs looking at. HyPlug 1.52.0.",
       detail: "4 pieces waiting over 90 s now. 30 pieces in the last hour, words back after 1 min 10 s (slowest 3 min 10 s). "
-        + "Whisper reads 0.9 times as fast as speech. English is read by Whisper alone: the fast reader is off or failed its check (see the AI worker’s log).",
+        + "Whisper reads 0.9 times as fast as speech. Whisper reads everything: the fast readers are off or failed their check (see the AI worker’s log).",
     });
     expect((await row({ ...noSpeech, pieces: 1, wordsAfterSeconds: 9, slowestSeconds: 9, whisperPieces: 1, whisperTimesFaster: 2 })).detail)
-      .toBe("1 piece in the last hour, words back after 9 s. Whisper reads 2 times faster than speech.");
+      .toBe("1 piece in the last hour, words back after 9 s. Whisper reads 2 times faster than speech. 1 Malay or Chinese piece read by Whisper alone, which is slower.");
     expect((await row(null)).detail, "could not be counted").toBe("The server could not tell how fast recordings are read.");
   });
 

@@ -13422,7 +13422,7 @@ export interface components {
              * @description When the sender stops waiting for the words: a recording reached after this is not read (it fails at once, without being fetched), so a backlog nobody waits for never holds up new recordings.
              */
             readBy?: string;
-            /** @description Names that may be said in it, for the fast English reader to write as they are spelt here. Never logged. */
+            /** @description Names that may be said in it, for the fast readers to write as they are spelt here. Never logged. */
             names?: string[];
         };
         DictationWhisperJob: {
@@ -13438,7 +13438,7 @@ export interface components {
              * @description When the sender stops waiting for the words (as in DictationTranscribeJob).
              */
             readBy?: string;
-            /** @description The words the fast reader heard, unsure of them; left out when it heard none (not English, or it failed). */
+            /** @description The words the fast readers heard, unsure of them; left out when they heard none (they failed, or do not read its language here). */
             text?: string;
             /**
              * Format: date-time
@@ -13451,7 +13451,7 @@ export interface components {
             readSeconds?: number;
         };
         /**
-         * @description What read a recording: parakeet (the fast English reader), whisper, or both (the fast reader was unsure, and Whisper read it again).
+         * @description What read a recording: parakeet (the fast readers, in any language: NVIDIA Parakeet and the small models beside it), whisper, or both (the fast readers were unsure, and Whisper read it again).
          * @enum {string}
          */
         DictationReader: "parakeet" | "whisper" | "both";
@@ -20293,7 +20293,7 @@ export interface components {
         };
         /** @description Counts and times only, never what was said or whose recording it was. */
         SpeechSpeed: {
-            /** @description Recordings are read slower than people speak: one has waited over 90 seconds, or of the last hour's the slowest (of 10 or more) or the usual one (of 5 or more) took over a minute. */
+            /** @description Recordings are read too slowly: one has waited over 90 seconds, or in the last hour the words usually came after more than 15 seconds (of 5 recordings or more), or the slowest after more than a minute (of 10 or more). */
             behind: boolean;
             /** @description Recordings read in the last hour (a call is cut into pieces of 12 to 28 seconds). */
             pieces: number;
@@ -20303,16 +20303,16 @@ export interface components {
             wordsAfterSeconds: number | null;
             /** @description The same for the slowest (95 in 100 came back sooner). */
             slowestSeconds: number | null;
-            /** @description Read by the fast English reader (NVIDIA Parakeet) alone. */
+            /** @description Read by the fast readers alone, in any language: NVIDIA Parakeet with small ones for Malay and Chinese. */
             parakeetPieces: number;
             /** @description Seconds of speech it read per second of work. */
             parakeetTimesFaster: number | null;
             /** @description Read by Whisper alone. */
             whisperPieces: number;
             whisperTimesFaster: number | null;
-            /** @description Read by both: the fast reader was unsure, and Whisper read it again. */
+            /** @description Read by both: the fast readers were unsure, and Whisper read it again. */
             readAgain: number;
-            /** @description English among whisperPieces: the fast reader is off, or failed. */
+            /** @description Calls set to English among whisperPieces: the fast readers are off, or failed. */
             englishByWhisper: number;
         };
         ServerProcess: {

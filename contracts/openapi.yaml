@@ -20465,7 +20465,7 @@ components:
           type: array
           maxItems: 60
           items: {type: string, maxLength: 80}
-          description: Names that may be said in it, for the fast English reader to write as they are spelt here. Never logged.
+          description: Names that may be said in it, for the fast readers to write as they are spelt here. Never logged.
     DictationWhisperJob:
       type: object
       additionalProperties: false
@@ -20486,7 +20486,7 @@ components:
         text:
           type: string
           maxLength: 20000
-          description: The words the fast reader heard, unsure of them; left out when it heard none (not English, or it failed).
+          description: The words the fast readers heard, unsure of them; left out when they heard none (they failed, or do not read its language here).
         readAgainBy:
           type: string
           format: date-time
@@ -20496,7 +20496,7 @@ components:
     DictationReader:
       type: string
       description: >
-        What read a recording: parakeet (the fast English reader), whisper, or both (the fast reader was unsure, and Whisper read it again).
+        What read a recording: parakeet (the fast readers, in any language: NVIDIA Parakeet and the small models beside it), whisper, or both (the fast readers were unsure, and Whisper read it again).
 
       enum: [parakeet, whisper, both]
     DictationTranscribedJob:
@@ -29470,17 +29470,17 @@ components:
         behind:
           type: boolean
           description: >-
-            Recordings are read slower than people speak: one has waited over 90 seconds, or of the last hour's the slowest (of 10 or more) or the usual one (of 5 or more) took over a minute.
+            Recordings are read too slowly: one has waited over 90 seconds, or in the last hour the words usually came after more than 15 seconds (of 5 recordings or more), or the slowest after more than a minute (of 10 or more).
         pieces: {type: integer, description: "Recordings read in the last hour (a call is cut into pieces of 12 to 28 seconds)."}
         waiting: {type: integer, description: "Recordings waiting to be read for over 90 seconds now."}
         wordsAfterSeconds: {type: number, nullable: true, description: "How long after it was sent a recording's words came back, usually (the middle one); null when none was read."}
         slowestSeconds: {type: number, nullable: true, description: "The same for the slowest (95 in 100 came back sooner)."}
-        parakeetPieces: {type: integer, description: "Read by the fast English reader (NVIDIA Parakeet) alone."}
+        parakeetPieces: {type: integer, description: "Read by the fast readers alone, in any language: NVIDIA Parakeet with small ones for Malay and Chinese."}
         parakeetTimesFaster: {type: number, nullable: true, description: "Seconds of speech it read per second of work."}
         whisperPieces: {type: integer, description: "Read by Whisper alone."}
         whisperTimesFaster: {type: number, nullable: true}
-        readAgain: {type: integer, description: "Read by both: the fast reader was unsure, and Whisper read it again."}
-        englishByWhisper: {type: integer, description: "English among whisperPieces: the fast reader is off, or failed."}
+        readAgain: {type: integer, description: "Read by both: the fast readers were unsure, and Whisper read it again."}
+        englishByWhisper: {type: integer, description: "Calls set to English among whisperPieces: the fast readers are off, or failed."}
     ServerProcess:
       type: object
       required: [name, instance, state, version, startedAt, seenAt]
@@ -31405,7 +31405,7 @@ x-jobs:
     payload: DictationTranscribeJob
     priority: high
     description: |
-      Read a recording into text with the speech model on the server (Python AI worker, its own slot so nobody waits behind a long AI job): English with the fast reader, Parakeet, when it is in use, and the Malay and Chinese words said in between with a small model beside it; what they do not read goes on to Whisper's own line (dictation.whisper).
+      Read a recording into text on the server, within seconds (Python: on a server a program that does nothing else, else the AI worker in a slot of its own): with NVIDIA Parakeet, which reads English, and two small models beside it, which read Malay and Chinese, in a call set to any of the three. What they do not read goes on to Whisper's own line (dictation.whisper).
   dictation.transcribed:
     module: dictations
     queue: core
@@ -31419,7 +31419,7 @@ x-jobs:
     payload: DictationWhisperJob
     priority: high
     description: |
-      Read a recording with Whisper (Python AI worker, slots of its own, so it never holds up the fast reader): Malay and Chinese, English the fast reader broke on and, only where the small model for Malay and Chinese words is not in use, English it was unsure of (the words it heard stand when Whisper does not get to it in time, or makes nothing out).
+      Read a recording with Whisper (Python AI worker, slots of its own, so it never holds up the fast readers), many times slower: one they broke on or made hardly anything of and, only where one of the small models is not in use, calls set to its language and what they were unsure of (the words they heard stand when Whisper does not get to it in time, or makes nothing out).
   document.count_reading:
     module: documents
     queue: core
@@ -31811,7 +31811,7 @@ x-modules:
   - name: cvformats
     description: 'Formatted CVs: the candidate''s profile, work history and education filled into a Word template (the built-in standard one, or the company''s own), with contact details hidden unless asked and salary only when asked by someone who may see it. Or CV Studio''s way: one of the candidate''s own CVs read by the AI and laid out by CV Studio''s rules and renderer (studio CVs). The result is saved as the candidate''s formatted CV (and compared with the original like any formatted CV).'
   - name: dictations
-    description: 'Dictation: a person speaks instead of typing (a screening or reference call''s notes, an email) and gets the text back to edit. The recording is read by a speech model on the company''s own server (NVIDIA Parakeet for English, Whisper for the rest, in the Python AI worker), never sent to an AI provider, and deleted as soon as it is read. The text is kept only briefly (an hour), for the person who spoke to fetch; it goes wherever they put it.'
+    description: 'Dictation: a person speaks instead of typing (a screening or reference call''s notes, an email) and gets the text back to edit. The recording is read by speech models on the company''s own server (fast readers of English, Malay and Chinese, and Whisper for what they do not make out; in Python), never sent to an AI provider, and deleted as soon as it is read. The text is kept only briefly (an hour), for the person who spoke to fetch; it goes wherever they put it.'
   - name: documents
     description: 'Files attached to candidates: JobStreet/LinkedIn CVs, the original CV and formatted CVs, and reference files (a referee''s letter, form or email kept with a reference check, 1.158.0). Uploading a CV queues text extraction in the Python AI worker.'
   - name: emails

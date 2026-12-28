@@ -84,11 +84,11 @@ COPY ai/src/hiringplug_ai/dictation/fetch.py ai/src/hiringplug_ai/dictation/fold
 RUN touch /tmp/fetch/hiringplug_ai/__init__.py /tmp/fetch/hiringplug_ai/dictation/__init__.py \
  && PYTHONPATH=/tmp/fetch /app/.venv/bin/python -m hiringplug_ai.dictation.fetch /app/dictation-model \
  && rm -rf /tmp/fetch
-# The fast English reader (NVIDIA's Parakeet, CC BY 4.0) and, in a folder
-# inside its own, the small one for Malay and Chinese words said in between
-# (Scicom's Tiny Malaysian STT, Apache 2.0), each with its licence beside it,
-# pinned and checked the same way. With a lighter model than turbo it is
-# not fetched: that one reads alone.
+# The fast readers of recorded calls: English (NVIDIA's Parakeet, CC BY 4.0)
+# and, in folders inside its own, Malay (Scicom's Tiny Malaysian STT) and
+# Chinese (the small half of FunAudioLLM's Fun-ASR-Nano; both Apache 2.0),
+# each with its licence beside it, pinned and checked the same way. With a
+# lighter model than turbo they are not fetched: that one reads alone.
 ENV HP_AI_DICTATION_PARAKEET_DIR=/app/parakeet-model
 COPY ai/src/hiringplug_ai/model_files.py /tmp/fetch/hiringplug_ai/
 COPY ai/src/hiringplug_ai/dictation/fetch.py ai/src/hiringplug_ai/dictation/fetch_parakeet.py \

@@ -836,32 +836,48 @@ error texts (which can echo part of a key) are replaced by fixed messages. See
 ## Reading speech (built: `dictation.transcribe`, `dictation.whisper`)
 
 A piece of speech (the 🎤, a recorded call) is read on this server by the
-fast reader or by Whisper, each on job slots of its own that run ahead of the worker's other
-work (`worker.py`: `dictation_slots`, `NICE_*`). What it does for people is in
-[features.md](features.md) (*How it is read*).
+fast reader, and what that one cannot by Whisper, each on job slots of its own
+that run ahead of the worker's other work (`worker.py`: `dictation_slots`,
+`NICE_*`). What it does for people is in [features.md](features.md) (*How it is
+read*). It must not get slower: *Recorded calls stay fast*, below.
 
-1. **`dictation.transcribe`** is every recording's first job. English is read
-   by the fast reader (`dictation/parakeet.py`: NVIDIA's Parakeet TDT 0.6b v2
-   in 8-bit ONNX on the worker's own ONNX Runtime, 3 threads, one recording at
-   a time): silences are left out by the speech finder (`speech.py`, the same
-   Silero model and margins as Whisper's), numbers it wrote in words become
-   figures (`figures.py`: only what is surely one number, none added; "three
-   thousand five" is 3,500), and the answer says how sure it is (`sure_of`:
-   how likely its words were, hardly a word in two seconds of speech, marks
-   instead of words). A small model (Scicom's Tiny Malaysian STT Transducer
-   v6) reads the same speech right after, and `mixed.py` puts its Malay and
-   Chinese words where they were said: a pure rule on the words, times and
+1. **`dictation.transcribe`** is every recording's first job, whatever its call
+   is set to (EN, BM or 中). The fast reader (`dictation/parakeet.py`) is three
+   models on the worker's own ONNX Runtime (`parakeet_models.py`), one
+   recording at a time:
+   - NVIDIA's Parakeet TDT 0.6b v2 in 8-bit ONNX, 3 threads, reads English;
+   - Scicom's Tiny Malaysian STT Transducer v6 reads the same speech, always:
+     Malay, and Chinese said among other words;
+   - the CTC half of FunAudioLLM's Fun-ASR-Nano (`chinese_reader.py`, 1.294.0)
+     reads Mandarin and Cantonese, only where it is asked: a passage of Chinese
+     was heard, or language neither of the others knew (Cantonese is noise to
+     both); in a call set to 中 every stretch.
+
+   Whose words stand for a stretch of speech is one rule for every call
+   (`spoken.py`), as people change language in the middle of one: Malay is the
+   Malaysian reader's alone, Chinese the Chinese one's with the English around
+   it Parakeet's, and the rest Parakeet's with the odd Malay and Chinese words
+   put in (`mixed.py`). All of it is pure: the words, times and likelihoods of
+   the readers in, the words out.
+
+   Silences are left out by the speech finder (`speech.py`, the same
+   Silero model and margins as Whisper's), numbers written in words become
+   figures (`figures.py`, `chinese_figures.py`: only what is surely one number,
+   none added; "three thousand five" is 3,500, 一万两千五百块 12,500块), and the
+   answer says how sure it is (`sure_of`: how likely its words were, hardly a
+   word in two seconds of speech, marks instead of words). `mixed.py` puts the
+   Malay and Chinese words where they were said: a rule on the words, times and
    likelihoods of both (`mixed_words.py`), with the numbers, which the small
-   model is weak with, by rules of their own (`mixed_numbers.py`). The words
+   Malaysian model is weak with, by rules of their own (`mixed_numbers.py`). The words
    it goes by are in `malay_words.py`, the towns of Malaysia and Singapore in
    `places.py`: a number the English reader made of a part of a town's name
    goes with it, one said beside it stays, and so does what the English
    reader was surer of than the small one of the town (`mixed_places.py`). A rude word
    (`rude_words.py`) only one of the two heard is not written: the other's
    words for that moment stand, or "…" where it heard nothing, or "can" for
-   what may have been "can't" (`mixed_rude.py`). What the two read together is taken as
-   sure, so Whisper is not asked, unless they made hardly anything of the
-   speech, or the English one nothing at all.
+   what may have been "can't" (`mixed_rude.py`). What they read together is
+   taken as sure, so Whisper is not asked, unless they made hardly anything of
+   the speech.
    **Names** (1.292.0): the job may hold up to 60 that the call's page knows
    may be said (`names`). `names_list.py` makes of them what people say:
    without "Sdn Bhd" or a title, a first name alone too, no everyday word.
@@ -877,13 +893,13 @@ work (`worker.py`: `dictation_slots`, `NICE_*`). What it does for people is in
    name. All of it was measured: the limits in `names.py` say on what. A fault
    in it leaves the words as heard. The names are only in the job: not on the
    recording's row, nor in the audit log or a log line.
-2. **`dictation.whisper`** is Whisper's own line: Malay and Chinese, handed on
-   unread, English the fast reader broke on or made hardly anything of and,
-   only where the small model is missing or failed, English it was unsure of,
-   with the words it heard and until when a second reading may begin
-   (`readAgainBy`, a minute; then its words stand). Those second readings run
-   a step ahead of Malay and Chinese (`FollowUp.later`): they wait a minute at
-   most. The follow-up is queued as the first job completes, so a restart in
+2. **`dictation.whisper`** is Whisper's own line, many times slower: what the
+   fast reader broke on or made hardly anything of and, only where a small
+   model is missing or failed, calls set to its language, handed on unread, and
+   what it was unsure of, with the words it heard and until when a second
+   reading may begin (`readAgainBy`, a minute; then its words stand). Those
+   second readings run a step ahead of whole calls (`FollowUp.later`): they
+   wait a minute at most. The follow-up is queued as the first job completes, so a restart in
    between loses nothing; one that fails for good keeps the words the fast
    reader heard (Go: `dictations/jobs.go`, `whisperDead`).
 3. **`dictation.transcribed`** gives Go the words, the reader (`parakeet`,
@@ -891,7 +907,7 @@ work (`worker.py`: `dictation_slots`, `NICE_*`). What it does for people is in
    (`dictation_speed()`: counts and times of every company, never whose).
 
 All are pinned by their SHA-256 (`fetch.py`; `fetch_parakeet.py`, the small
-one in `malaysian/` inside Parakeet's folder, each licence beside its model)
+ones in `malaysian/` and `chinese/` inside Parakeet's folder, each licence beside its model)
 and part of the image, so a server without internet needs nothing else.
 `model_files.py` downloads them as the image is built, several gigabytes when
 the lists or `uv.lock` changed: a busy answer (429, 5xx), a broken connection
@@ -899,12 +915,13 @@ or a timeout is tried again after longer and longer pauses, a file with
 another SHA-256 never.
 
 Before its first use each reads a known clip in a process of its own
-(`check.py`, `parakeet.py`): a processor one goes wrong on is found before
+(`check.py`, `parakeet_check.py`): a processor one goes wrong on is found before
 anyone's words are. A check of the fast readers that did not finish in two
 minutes (a busy server) says nothing about them: Whisper reads meanwhile and
 they are checked again after 1, 5 and then every 30 minutes, with more time
 (`Parakeet.check_again`); one that read wrong or stopped is off until the
-worker restarts. Without the small model Parakeet reads English alone. With
+worker restarts. Without a small model the others read on, and calls set to its
+language are Whisper's. With
 the fast reader missing, turned off (`HP_AI_DICTATION_PARAKEET=off`), failing
 its check or breaking three times in a row, Whisper reads everything. With
 Whisper not usable, English goes on being read. Whisper's settings and
@@ -923,9 +940,9 @@ process of its own with one thread. On a laptop nothing changes
 (`HP_AI_SPEECH` empty): the AI worker reads them, as above.
 
 - **The parent** (`readers.py`: `Family`) has the fast reader checked (as
-  above, with one thread; an answer that both models read right is kept for
+  above, with one thread; an answer that all its models read right is kept for
   this processor and these files) and loads it once, then forks the children, who
-  share that copy: 2.4 GB in all with six. It never has a thread, a
+  share that copy: 3.3 GB in all with six. It never has a thread, a
   connection or a recording, so a child can be forked at any time. (ONNX
   Runtime starts a thread as it is loaded, to report to its maker how it is
   used, unless `ORT_DISABLE_TELEMETRY` is set: the package sets it for every
@@ -933,8 +950,19 @@ process of its own with one thread. On a laptop nothing changes
   the reader ended at every start on a server for that thread, and calls waited
   for Whisper.) What each
   child does right now stands in a line of shared memory (`Line`), and a child
-  that has made no progress for 10 seconds with a recording in hand, or worked on
-  one far longer than it can take, is ended.
+  whose processor work stood still for 10 seconds with a recording in hand, or
+  went far beyond what one can take, is ended (`work`: that of all its threads).
+- **While few read, the free processors help** (`readers.spare`, 1.294.0): with
+  a third of the children at work or fewer, two threads read beside the one
+  that reads English; with up to two thirds of them, one; with more, none. The
+  first begins with the small Malaysian model, the second with the Chinese one,
+  stopped within milliseconds once it is clear that nobody needs it
+  (`parakeet.py`: `_beside`, `once.py`). The words are the same with and
+  without; a piece of an English call comes back about a quarter sooner.
+- **A child keeps memory it read with** for its next recording, up to 256 MB,
+  and gives it back after five minutes without one (`memory.py`): got from the
+  system anew each time, 240,000 pages for 28 seconds of speech, it cost an
+  eighth of the time.
 - **A child** (`call_reader.py`: `child`) claims, fetches, reads and answers
   with the AI worker's own code (`worker.process`,
   `jobs/dictation_transcribe.py`), over one connection. Its lease is 20 seconds,
@@ -952,16 +980,19 @@ process of its own with one thread. On a laptop nothing changes
 - **The ready file** (`/tmp/speech-ready`, the container's health) is there
   once every child asks for work, and says who reads: `parakeet`, `off`
   (turned off, or a lighter Whisper model without it) or `whisper` (it read the known
-  clip wrong here). With the last two the children hand every recording on.
+  clip wrong here). With the last two the children hand every recording on; an
+  update that would replace a reader that says `parakeet` with one of those
+  ends before anything restarts, unless it was turned off on purpose
+  (`deploy/update-server.sh`).
   A check that does not finish, or a model that read right but cannot be loaded
   (no memory just then), ends the program: Docker starts it again, and it tries
-  again. The small one alone is asked for again three times (2, 5 and 10 seconds
+  again. The small ones alone are asked for again three times (2, 5 and 10 seconds
   apart), then done without until the next start.
 - **The AI worker beside it** (`HP_AI_SPEECH=apart`) keeps Whisper's slots and
   does not load the fast reader while the program is there. While Whisper's own
   check goes on (minutes, after some updates) words already heard stand as they
-  are, and Malay or Chinese is put back (`NotYetError`) until it is ready, no
-  attempt counted.
+  are, and what the fast reader could not read is put back (`NotYetError`) until
+  it is ready, no attempt counted.
 - **Its backup** (`dictation_backup.py`, 1.291.3). Each child holds a lock in the
   database for as long as it is connected (`Queue.reads_calls`), and the AI
   worker asks every 3 seconds whether anyone does. Nobody for 12 seconds (for a
@@ -979,6 +1010,36 @@ process of its own with one thread. On a laptop nothing changes
 
 Its heartbeat is `speech` (*Recorded calls reader* in Settings › System); its
 log has the AI worker's lines (*recording read*).
+
+### Recorded calls stay fast (AGENTS.md, rule 15; 1.294.0)
+
+On 28 December 2026 calls that came back "almost instantly" took a minute, and
+nobody had been told: the reader had not started on the server, and Whisper read
+in its place. So how fast calls are read is checked in three places:
+
+- **On every change** (`task test:calls`, CI's job *Recorded calls stay fast*,
+  `ai/tests/calls`). The program runs as on a server, with its real models, and
+  reads a known recording (11 seconds) from the queue: one call set to each
+  language, and nine at once. The version before (what main holds; for a push
+  to main, what it held before that) reads the same turn about with it, with
+  its own code, libraries, models and database (`.github/scripts/calls-stay-fast.sh`),
+  each started several times, as one start of a program is quicker than the
+  next by chance; the quickest reading of each counts. The new version fails
+  when it is slower (`SLOWER`: more than chance explains), leaves a piece to
+  Whisper, reads it wrong, or costs more than its limit (`KINDS`). The limits
+  are counted in the time the English model's own sums take on that machine
+  just then, so that they mean the same on a slow machine, and so that small
+  steps do not add up. They are lowered when calls get faster, never raised.
+- **In an update** (`deploy/update-server.sh`): the new reader starts beside the
+  old one, and unless it reads with the fast models as that one does, on that
+  very processor, nothing is restarted.
+- **All the time** (`dictations/speed.go`): when in the last hour words usually
+  came later than 15 seconds, the slowest later than a minute, or a piece waits
+  over 90 seconds, Settings › System and the server's alert email say so.
+
+Words that get better but slower are made up for in the same version: calls
+with Mandarin or Cantonese in them need a third reading since 1.294.0, and the
+readings beside each other bring back more than that.
 
 ## Search by meaning (built: `meaning.read_candidates`, `meaning.read_query`)
 

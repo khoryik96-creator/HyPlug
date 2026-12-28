@@ -96,9 +96,9 @@ services:
     # "cpus" or "cpuset": asked for more processors than the server has, Docker
     # does not start it.
     cpu_shares: 262144
-    # One copy of the models however many recordings are read at once: 2.4 GB
-    # with six.
-    mem_limit: ${HP_MEM_SPEECH:-6g}
+    # One copy of the models however many recordings are read at once: up to
+    # 3.3 GB with six.
+    mem_limit: ${HP_MEM_SPEECH:-8g}
     # Stopped, it takes no new recording and finishes those it reads (seconds).
     stop_grace_period: 1m
     # Healthy: its models are checked and loaded, and it asks for recordings.

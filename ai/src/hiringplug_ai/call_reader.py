@@ -35,7 +35,7 @@ from typing import Any
 import httpx
 import psycopg
 
-from . import heartbeat, logs, readers
+from . import heartbeat, logs, memory, readers
 from .config import Config, ConfigError, load_config
 from .contracts import JobKind
 from .dictation import parakeet, parakeet_check, remember
@@ -61,6 +61,9 @@ AWAY_SECONDS = 60.0
 FETCH_TIMEOUT_SECONDS = 10.0
 # From this attempt on a recording is only opened here, and read by Whisper.
 OPENED_ONLY_FROM = 3
+# The memory a child read with is kept for its next recording (memory.py), and
+# given back when none has come for so long.
+MEMORY_KEPT_SECONDS = 300.0
 # A small model could not be loaded (no memory just then): asked for again so
 # long after each time. Nothing is read meanwhile.
 SMALL_ONES_AGAIN_SECONDS = (2.0, 5.0, 10.0)
@@ -192,6 +195,7 @@ def child(
     """One reader of calls, until told to stop, or its reader has broken
     several times in a row (parakeet.FAILURES: the next child begins afresh)."""
     _easily_spared()
+    memory.keep()
     queue = CallQueue(config.database_url, worker_id, line, stop)
     reader = Watched(fast, line)
     deps = Deps(
@@ -207,6 +211,7 @@ def child(
     # Nothing is in its hands: what its name still holds is somebody's who is
     # gone, or was lost with a connection.
     empty_handed, away = True, False
+    last_read: float | None = None  # when it began on the recording whose memory it keeps
     while not stop.is_set() and reader.usable:
         line.rests()
         try:
@@ -218,7 +223,11 @@ def child(
             away = False
             if job is None:
                 queue.wait_for_work(config.poll_seconds)
+                if last_read is not None and time.monotonic() - last_read > MEMORY_KEPT_SECONDS:
+                    memory.give_back()
+                    last_read = None
                 continue
+            last_read = time.monotonic()
             process(queue, job, opens if job.attempts >= OPENED_ONLY_FROM else deps, LEASE_SECONDS)
         except psycopg.OperationalError:
             if not away:

@@ -290,6 +290,26 @@ def test_told_to_stop_it_finishes_what_it_reads_and_gives_back_what_it_cannot(ca
     assert calls.job(late) == ("pending", 0)
 
 
+def test_what_a_reading_used_is_kept_for_the_next_and_given_back_at_rest(calls: Calls) -> None:
+    """Got from the system anew for each piece of a call, it cost a tenth of
+    the time. 1.294.0"""
+    parent = calls.start(1).pid
+    reader, _clerk = Path(f"/proc/{parent}/task/{parent}/children").read_text(encoding="utf-8").split()
+
+    def holds() -> int:
+        """Of its own, in bytes."""
+        for line in Path(f"/proc/{reader}/status").read_text(encoding="utf-8").splitlines():
+            if line.startswith("RssAnon:"):
+                return int(line.split()[1]) * 1024
+        raise AssertionError("no such line")
+
+    at_first = holds()
+    calls.send(program.READ)
+    calls.until(lambda: calls.words() == ["Notice period one month."])
+    assert holds() > at_first + 0.8 * program.TAKES, "kept for the next"
+    calls.until(lambda: holds() < at_first + 0.2 * program.TAKES)
+
+
 def test_with_the_fast_reader_off_each_is_opened_here_and_left_to_whisper(calls: Calls) -> None:
     calls.start(1, call_reader.OFF, asks_every=60)
     assert calls.ready.read_text(encoding="utf-8") == "off"

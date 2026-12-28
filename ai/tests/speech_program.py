@@ -25,6 +25,8 @@ from hiringplug_ai.jobs import dictation_transcribe as transcribing
 READ, UNSURE, CRASHES, HANGS_ONCE, SLOW, BREAKS, CRASHES_AS_OPENED = 1, 2, 3, 4, 5, 6, 7
 WORDS = {READ: "Notice period one month.", SLOW: "Expects nine thousand.", HANGS_ONCE: "Can start in May."}
 MAYBE = "Mumbles something."
+# What reading takes in memory for a moment, in blocks as the readers' are.
+TAKES = 60_000_000
 
 
 def crash() -> None:
@@ -50,6 +52,7 @@ class StandIn:
         language: str = "en",
     ) -> Heard:
         began()
+        _in_memory = [b"x" * (TAKES // 10) for _ in range(10)]
         seconds = round(len(audio) / sound.SAMPLE_RATE)
         if seconds == CRASHES:
             crash()
@@ -81,6 +84,7 @@ def main(folder: Path, readings: int, says: str) -> None:
     # Shorter than on a server, for the tests to end soon.
     readers.LOOK_SECONDS, readers.STILL_SECONDS = 0.2, 3.0
     call_reader.RENEW_SECONDS = 0.3
+    call_reader.MEMORY_KEPT_SECONDS = 1.5
     transcribe.opened = opened
     config = load_config(os.environ)
     logs.configure(config.log_level, "speech")

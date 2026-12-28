@@ -26,6 +26,9 @@ checked in review.
 - `task new:module -- name=<plural> entity=<singular>` to start a module.
 - `task test` needs PostgreSQL with pgvector (`task db:up`) and its client tools of the same version (pg_dump, for backups), rclone (off-site backups), Tesseract, antiword, LibreOffice (old .doc files and PDFs) with look-alikes of the fonts CVs are written in (packages, downloads and font rules: deploy/fonts/README.md), Node (CV Studio's renderer; `task setup` installs its package), the meaning model (`task setup` downloads it) and whisper.cpp (`task setup` builds it: needs git, cmake, a C++ compiler, pkg-config and OpenBLAS, e.g. `apt-get install cmake g++ pkgconf libopenblas-dev`).
   Tests never skip silently.
+- `task test:calls` after changing anything that reads recorded calls (rule 15):
+  the real models, beside the version on main. A few minutes, on Linux; CI runs
+  it on every push.
 
 ## Where things go
 
@@ -95,6 +98,13 @@ web/src/                     the React app
     if useful, what to check (the app shows it after the update; a test fails
     when VERSION has none). Steps:
     [the development workflow](docs/playbooks/development-workflow.md#review-before-merge).
+15. **Recorded calls stay fast.** Someone waits for the words of their call. No
+    version reads a call slower than the one before it, in any language, one
+    call or many at once, and none leaves to Whisper what the fast readers read.
+    CI's job "Recorded calls stay fast" (`task test:calls`) reads the same
+    recording with both versions and fails where the new one is slower. Its
+    limits (`ai/tests/calls`) are lowered when calls get faster, never raised.
+    What makes the words better but slower is made up for in the same version.
 
 ## Working alongside other helpers
 

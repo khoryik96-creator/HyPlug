@@ -1,12 +1,11 @@
 // Package dictations is speech to text for notes and emails: a person
 // records what they would type (a screening or reference call's notes, an
-// email), a speech model on the company's own server (NVIDIA Parakeet for
-// English, Whisper for the rest, in the Python AI worker) reads it into text,
-// and they edit it where it lands. The
-// recording is deleted as soon as it is read and never goes to an AI
-// provider (a recorded call's part not read in time, keep, is kept to read
-// again: an hour at most, ForgetOld); the text is kept only for its speaker
-// to fetch (an hour). A
+// email), speech models on the company's own server (fast readers of English,
+// Malay and Chinese, and Whisper for what they do not make out; in Python)
+// read it into text, and they edit it where it lands. The recording is deleted
+// as soon as it is read and never goes to an AI provider (a recorded call's
+// part not read in time, keep, is kept to read again: an hour at most,
+// ForgetOld); the text is kept only for its speaker to fetch (an hour). A
 // call's notes, spoken in any order, can then be sorted into the call's
 // sections by the company's AI, with every number hidden from it.
 //
