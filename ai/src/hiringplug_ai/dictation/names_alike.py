@@ -41,11 +41,17 @@ _SOUNDS = [
     )
 ]
 _LETTERS = "abcdefghijklmnopqrstuvwxyzS"
+_AND = re.compile(r"&|(?<!\S)\+(?!\S)")
+
+
+def aloud(text: str) -> str:
+    """As it is said: "Bluewater & Northwind" with an "and"."""
+    return " ".join(_AND.sub(" and ", text).split())
 
 
 def plain(text: str) -> str:
     """Its letters alone, small and without accents, and the spaces between its words."""
-    letters = unicodedata.normalize("NFKD", text).lower()
+    letters = unicodedata.normalize("NFKD", aloud(text)).lower()
     return " ".join(re.sub("[^a-z ]", "", letters).split())
 
 

@@ -14,6 +14,7 @@ from __future__ import annotations
 import dataclasses
 import functools
 import logging
+import math
 import threading
 import time
 from collections.abc import Callable
@@ -22,9 +23,9 @@ import psycopg
 
 from .config import Config
 from .dictation.parakeet import Parakeet
-from .download import once_there
+from .download import DownloadError, GiveUpError, once_there
 from .jobs import Deps
-from .queue import Queue
+from .queue import NotYetError, Queue
 
 log = logging.getLogger("hiringplug_ai.worker")
 
@@ -37,6 +38,10 @@ AWAY_SECONDS, AT_START_SECONDS = 12.0, 60.0
 IDLE_SECONDS = 600.0
 # An app that is away (an update restarts it) is asked for a recording for so long.
 APP_SECONDS = 60.0
+# Then the recording is put back, and asked for again after so long.
+NOT_YET_SECONDS = 5
+# One that could not be loaded (no memory just then) is loaded again after so long.
+LOAD_AGAIN_SECONDS = 60.0
 
 
 class Backup:
@@ -55,13 +60,21 @@ class Backup:
         self.needed = threading.Event()
         self._queue, self._stop, self._clock = queue, stop, clock
         self._seen = clock() + AT_START_SECONDS - AWAY_SECONDS
+        self._loading: threading.Thread | None = None
+        self._loaded_last = -math.inf
 
     def deps(self, deps: Deps) -> Deps:
-        """What its slots read with. A recording is fetched with patience: one
-        that failed is left to the program (run_slot's untaken), and that is away."""
+        """What its slots read with. A recording is fetched with patience, and
+        one that could not be is put back as if never taken: one that failed is
+        left to the program (run_slot's untaken), and that is away."""
 
         def fetched(url: str, max_bytes: int) -> bytes:
-            return once_there(functools.partial(deps.download, url, max_bytes), APP_SECONDS, self._stop)
+            try:
+                return once_there(functools.partial(deps.download, url, max_bytes), APP_SECONDS, self._stop)
+            except GiveUpError:
+                raise
+            except DownloadError as error:
+                raise NotYetError(str(error), NOT_YET_SECONDS) from error
 
         return dataclasses.replace(deps, parakeet=lambda: self.fast, download=fetched)
 
@@ -74,9 +87,10 @@ class Backup:
     def look(self) -> None:
         try:
             there = self._queue.calls_are_read()
-        except psycopg.Error:  # the database is away, for the program too
+        except psycopg.Error:  # the database is away, for the program too: that says nothing of it
             self._queue.close()
-            there = True
+            self._seen = self._clock()
+            return
         if there:
             self._seen = self._clock()
             if self.needed.is_set():
@@ -84,13 +98,29 @@ class Backup:
                 log.info("recorded calls are read by the program of their own again")
             self.fast.let_go_if_idle()
         elif not self.needed.is_set() and self._clock() - self._seen >= AWAY_SECONDS:
-            if not self.fast.settled:
-                log.warning("nobody reads recorded calls: the fast reader is loaded here")
-                self.fast.warm()
-                self.fast.check_again(self._stop)
-            if self.fast.usable:
+            self._load()
+            if self.fast.ready.is_set() and self.fast.usable:
                 self.needed.set()
                 log.warning("recorded calls are read here until the program of their own is back")
+
+    def _load(self) -> None:
+        """Has the fast reader checked and loaded, in a thread of its own: it
+        reads as soon as the English one is there, while the check of the small
+        one, on a busy server, is made again and again."""
+        if self._loading is not None and self._loading.is_alive():
+            return
+        if self.fast.settled and not self.fast.could_not_load:
+            return
+        if self._clock() - self._loaded_last < LOAD_AGAIN_SECONDS:
+            return
+        log.warning("nobody reads recorded calls: the fast reader is loaded here")
+        self._loading = threading.Thread(target=self._loads, name="dictation-backup-load", daemon=True)
+        self._loading.start()
+
+    def _loads(self) -> None:
+        self.fast.warm()
+        self.fast.check_again(self._stop)
+        self._loaded_last = self._clock()
 
 
 def backup(config: Config, stop: threading.Event) -> Backup:

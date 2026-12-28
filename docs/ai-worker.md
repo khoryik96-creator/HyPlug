@@ -870,7 +870,9 @@ work (`worker.py`: `dictation_slots`, `NICE_*`). What it does for people is in
    likely the name is against what it wrote (`second_look.py`: its small
    decoder once more on the sound it took in already, 2 % more work with 60
    names). The name is written unless it is much less likely, the shorter the
-   surer. Where the English reader wrote nothing at all, as in many a sentence
+   surer; one said in part ("Dana" of Dana Lim) gets the rest only where a
+   word there sounds like it. A name is weighed as it is said and written as
+   it is spelt: "&" is an "and". Where the English reader wrote nothing at all, as in many a sentence
    that is mostly Malay, the small model's words say it alone when nearly the
    name. All of it was measured: the limits in `names.py` say on what. A fault
    in it leaves the words as heard. The names are only in the job: not on the
@@ -966,7 +968,11 @@ process of its own with one thread. On a laptop nothing changes
   minute, as the AI worker itself starts), and it loads the fast reader, checked
   as above, and reads the recordings as on a laptop, each in about a second,
   until the program is back; ten minutes later that memory (about 1 GB) is free
-  again. It takes what nobody has taken, and what a child had whose lease ran
+  again. It reads as soon as the English model is there, and one that could not
+  be loaded (no memory just then) is loaded again a minute later. A recording it
+  could not fetch is put back with no attempt counted: nobody else would take
+  it. While the database is away nothing is known of the program, and nothing
+  changes. It takes what nobody has taken, and what a child had whose lease ran
   out (`job_claim_waiting`): never one a child gave back, which may be what
   ended it. Reads the fast one wrong there too, or is a recording left for 45
   seconds for another reason, Whisper reads it, once it is ready.

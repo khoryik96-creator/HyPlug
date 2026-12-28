@@ -9,6 +9,7 @@ onnx-asr does (0.13), by its own steps: the same words, to the last digit."""
 from __future__ import annotations
 
 import math
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import pairwise
@@ -24,6 +25,8 @@ Memory = tuple[Any, Any]  # the decoder's, of what it has written
 PARTS_AFTER = 2
 # A look at more sound than this (0.08 s each) is not worth its time: no name is as long.
 MOST_CODES = 130
+# Marks the model does not write, as those it does.
+_MARKS = str.maketrans("\u2018\u2019\u201b\u02bc\u2010\u2011\u2012\u2013\u2014", "''''-----")
 
 
 class English:
@@ -45,7 +48,7 @@ class English:
         """words cut into the parts the model writes with: letters, joined two
         by two in the order of its list. None: it does not know a letter."""
         found: list[int] = []
-        for word in words.split():
+        for word in "".join(map(self._as_written, words.translate(_MARKS))).split():
             parts = [" ", *word]
             while True:
                 pairs = [self._part.get(a + b, math.inf) for a, b in pairwise(parts)]
@@ -58,6 +61,14 @@ class English:
                 return None
             found += [self._part[part] for part in parts]
         return found
+
+    def _as_written(self, letter: str) -> str:
+        """The letter as the model writes it: without an accent it does not
+        know, and nothing for what is no letter of ours: a bracket, a Chinese one."""
+        if letter in self._part or letter.isspace():
+            return letter
+        bare = unicodedata.normalize("NFKD", letter)[0]
+        return bare if bare.isascii() and bare.isalpha() else ""
 
     def told(self, parts: Sequence[int], memory: Memory) -> Memory:
         """The decoder's memory once it is told that these parts were written too."""

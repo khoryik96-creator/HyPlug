@@ -33,6 +33,10 @@ from hiringplug_ai.dictation.names_list import MOST, known, listened_for
         ("Harmoni Health", ["Harmoni Health"]),
         ("Maju Foods Bhd", ["Maju Foods"]),
         ("Universiti Contoh", ["Universiti Contoh"]),
+        # An "and" is said for the mark, and what a firm is nobody says.
+        ("Bluewater & Northwind", ["Bluewater & Northwind", "Bluewater", "Northwind"]),
+        ("Bluewater & Co", ["Bluewater"]),
+        ("Bluewater and Co", ["Bluewater"]),
         # Nor is a land, or the people of it: "Malay" is said on every other call.
         ("Universiti Malaya", ["Universiti Malaya"]),
         ("Northwind Europe Sdn Bhd", ["Northwind Europe", "Northwind"]),
@@ -45,6 +49,9 @@ from hiringplug_ai.dictation.names_list import MOST, known, listened_for
         ("7-Eleven Malaysia", []),
         ("Jo", []),
         ("\u674e\u5c0f\u660e", []),
+        # The name in Chinese beside it is not what the English reader writes.
+        ("Mei Tan \u9648\u7f8e", ["Mei Tan"]),
+        ("Dana Lim -", ["Dana Lim", "Dana"]),
         ("", []),
     ],
 )

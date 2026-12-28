@@ -222,6 +222,12 @@ class Parakeet:
         return bool(self._known.get(ENGLISH))
 
     @property
+    def could_not_load(self) -> bool:
+        """Whether only that keeps it from being used: worth trying again, as
+        one that broke FAILURES times in a row is not."""
+        return self.reads_right and not self.usable and self._broke < FAILURES
+
+    @property
     def whole(self) -> bool:
         """Whether the small one, where it read right in its check, is loaded too."""
         return self._malaysian is not None or not self._known.get(MALAYSIAN)
