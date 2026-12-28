@@ -8,14 +8,13 @@ from __future__ import annotations
 import pytest
 
 from hiringplug_ai.dictation.figures import figures
-from hiringplug_ai.dictation.mixed import with_malay_and_chinese
 from hiringplug_ai.dictation.places import places_in
 
-from .two_readers import heard, said
+from .two_readers import heard, mixed, said
 
 
 def written(english: str, malaysian: str) -> str:
-    return figures(with_malay_and_chinese(said(english), heard(malaysian)))
+    return figures(mixed(said(english), heard(malaysian)))
 
 
 @pytest.mark.parametrize(

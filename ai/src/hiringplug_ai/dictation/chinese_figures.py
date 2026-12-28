@@ -79,7 +79,7 @@ def value(said: str) -> int | None:
     for part, size in ((large[1], HUNDRED_MILLION), (large[2], TEN_THOUSAND)):
         if part is None:
             continue
-        many = _below_ten_thousand(part)
+        many = _below_ten_thousand(part.lstrip("零〇") if total else part)
         if not many:
             return None
         total, last = total + many * size, size

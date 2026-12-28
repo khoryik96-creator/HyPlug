@@ -27,7 +27,7 @@ from hiringplug_ai import call_reader, speech_worker
 from hiringplug_ai.config import load_config
 from hiringplug_ai.dictation import parakeet, parakeet_check
 from hiringplug_ai.dictation.audio import SAMPLE_RATE, wav
-from hiringplug_ai.dictation.parakeet_models import ENGLISH, MALAYSIAN
+from hiringplug_ai.dictation.parakeet_models import CHINESE, ENGLISH, MALAYSIAN
 
 from . import speech_program as program
 from .test_queue_db import database  # noqa: F401 # the fixture
@@ -315,6 +315,7 @@ class Fast:
         self.found = found
         self.memory = True  # to load it into
         self.small_one_fails = 0  # so many times, before there is memory for it too
+        self.missing = "malaysian"  # which of the small ones that is
         monkeypatch.setattr(parakeet, "installed", lambda _folder: True)
         monkeypatch.setattr(parakeet_check, "check_alone", self.check)
         real = parakeet.alone
@@ -325,15 +326,19 @@ class Fast:
                 raise MemoryError
             return nothing
 
-        def load_malaysian(folder: Path, threads: int) -> Any:
-            if self.small_one_fails:
-                self.small_one_fails -= 1
-                raise MemoryError
-            return load(folder, threads)
+        def small(which: str) -> Any:
+            def load_it(folder: Path, threads: int) -> Any:
+                if self.small_one_fails and self.missing == which:
+                    self.small_one_fails -= 1
+                    raise MemoryError
+                return load(folder, threads)
+
+            return load_it
 
         stands: dict[str, Any] = {
             "load": load,
-            "load_malaysian": load_malaysian,
+            "load_malaysian": small("malaysian"),
+            "load_chinese": small("chinese"),
             "find": lambda: nothing,
         }
         monkeypatch.setattr(parakeet, "alone", lambda folder, **kw: real(folder, **{**stands, **kw}))
@@ -351,7 +356,7 @@ def test_who_reads_is_settled_before_anything_is_read(
     fast, says = call_reader.loaded(config(models))
     assert (type(fast), says) == (call_reader.OnlyOpens, "off"), "not installed"
 
-    here = Fast(monkeypatch, {ENGLISH: True, MALAYSIAN: True})
+    here = Fast(monkeypatch, {ENGLISH: True, MALAYSIAN: True, CHINESE: True})
     state = {"HP_AI_STATE_DIR": str(tmp_path / "state")}
     fast, says = call_reader.loaded(config(models, HP_AI_DICTATION_PARAKEET="off", **state))
     assert (type(fast), says, here.checks) == (call_reader.OnlyOpens, "off", 0)
@@ -366,24 +371,27 @@ def test_who_reads_is_settled_before_anything_is_read(
     here.memory = True
 
     (models / "encoder.onnx").write_bytes(b"another")
-    here.found = {ENGLISH: False, MALAYSIAN: True}
+    here.found = {ENGLISH: False, MALAYSIAN: True, CHINESE: True}
     for n in (2, 3):
         fast, says = call_reader.loaded(config(models, **state))
         assert (type(fast), says, here.checks) == (call_reader.OnlyOpens, "whisper", n), "and checked again"
-    here.found = {ENGLISH: True}
-    with pytest.raises(SystemExit) as ended:
-        call_reader.loaded(config(models, **state))
-    assert ended.value.code == 1, "the check did not finish: started again, not left without the small one"
+    for unfinished in ({ENGLISH: True}, {ENGLISH: True, MALAYSIAN: True}):
+        here.found = unfinished
+        with pytest.raises(SystemExit) as ended:
+            call_reader.loaded(config(models, **state))
+        assert ended.value.code == 1, "the check did not finish: started again, not left without a small one"
 
 
-def test_the_small_model_is_asked_for_again_and_english_never_waits_for_good(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+@pytest.mark.parametrize(("which", "name"), [("malaysian", MALAYSIAN), ("chinese", CHINESE)])
+def test_a_small_model_is_asked_for_again_and_english_never_waits_for_good(
+    which: str, name: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Without it a piece with some Malay in it is Whisper's to read (minutes
+    """Without it a call in its language is Whisper's to read (minutes
     behind), until the program is next started."""
     waited: list[float] = []
     monkeypatch.setattr(time, "sleep", waited.append)
-    here = Fast(monkeypatch, {ENGLISH: True, MALAYSIAN: True})
+    here = Fast(monkeypatch, {ENGLISH: True, MALAYSIAN: True, CHINESE: True})
+    here.missing = which
     models = tmp_path / "models"
     models.mkdir()
     settings = config(models, HP_AI_STATE_DIR=str(tmp_path / "state"))
@@ -399,7 +407,7 @@ def test_the_small_model_is_asked_for_again_and_english_never_waits_for_good(
     assert start(2) == (True, "parakeet", [2.0, 5.0]), "there at the third time"
     assert start(99) == (False, "parakeet", [2.0, 5.0, 10.0]), "English is read without it"
     assert here.checks == 1, "and none of it is checked again"
-    here.found = {ENGLISH: True, MALAYSIAN: False}
+    here.found = here.found | {name: False}
     (models / "model.onnx").write_bytes(b"another")
     assert start(99) == (True, "parakeet", []), "one that reads wrong here is not missed"
 
@@ -455,15 +463,20 @@ def test_a_child_says_what_it_reads_whatever_becomes_of_it() -> None:
     class Breaks:
         usable = True
 
-        def read(self, audio: Any, began: Any = None, names: Any = ()) -> parakeet.Heard:
-            told.append(["read", *names])
+        def reads(self, language: str) -> bool:
+            return language == "zh"
+
+        def read(
+            self, audio: Any, began: Any = None, names: Any = (), language: str = "en"
+        ) -> parakeet.Heard:
+            told.append(["read", *names, language])
             raise RuntimeError("onnxruntime")
 
+    watched = call_reader.Watched(Breaks(), line)
+    assert (watched.reads("zh"), watched.reads("ms")) == (True, False)
     with pytest.raises(RuntimeError, match="onnxruntime"):
-        call_reader.Watched(Breaks(), line).read(
-            np.zeros(SAMPLE_RATE * 2, dtype=np.float32), names=["Dana Lim"]
-        )
-    assert told == [2.0, ["read", "Dana Lim"], "rests"]
+        watched.read(np.zeros(SAMPLE_RATE * 2, dtype=np.float32), names=["Dana Lim"], language="zh")
+    assert told == [2.0, ["read", "Dana Lim", "zh"], "rests"]
 
 
 def test_the_program_says_where_it_is_ready() -> None:

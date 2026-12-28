@@ -39,7 +39,16 @@ class StandIn:
         # by the library that runs them, whatever that does as it is loaded.
         self._finds = SpeechFinder()
 
-    def read(self, audio: Any, began: Callable[[], None] = lambda: None, names: Sequence[str] = ()) -> Heard:
+    def reads(self, _language: str) -> bool:
+        return True
+
+    def read(
+        self,
+        audio: Any,
+        began: Callable[[], None] = lambda: None,
+        names: Sequence[str] = (),
+        language: str = "en",
+    ) -> Heard:
         began()
         seconds = round(len(audio) / sound.SAMPLE_RATE)
         if seconds == CRASHES:

@@ -45,14 +45,18 @@ WORDS = "She asks for 9,000 a month."
 
 
 class Fast:
-    def __init__(self, heard: Heard | Exception, usable: bool = True) -> None:
+    def __init__(self, heard: Heard | Exception, usable: bool = True, knows: str = "en ms zh") -> None:
         self.heard, self.usable, self.asked = heard, usable, 0
         self.ready = threading.Event()
         self.names: list[str] = []
+        self.knows, self.language = knows.split(), ""
 
-    def read(self, audio: np.ndarray, began: Any, names: Sequence[str] = ()) -> Heard:
+    def reads(self, language: str) -> bool:
+        return language in self.knows
+
+    def read(self, audio: np.ndarray, began: Any, names: Sequence[str] = (), language: str = "en") -> Heard:
         self.asked += 1
-        self.names = list(names)
+        self.names, self.language = list(names), language
         assert len(audio) > 10 * SAMPLE_RATE, "the recording, decoded"
         began()
         if isinstance(self.heard, Exception):
@@ -160,8 +164,8 @@ def test_the_names_of_a_call_go_to_the_fast_reader_and_never_to_whisper() -> Non
     answered(transcribe(sent(), deps(fast, whisper)))
     assert fast.names == [], "the next recording was sent without"
     # Whisper writes whole sentences of its own around names it is given.
-    unsure = Fast(Heard(WORDS, sure=False))
-    for there, language in ((unsure, "en"), (fast, "ms"), (None, "en")):
+    unsure, english = Fast(Heard(WORDS, sure=False)), Fast(Heard(WORDS, sure=True), knows="en")
+    for there, language in ((unsure, "en"), (unsure, "zh"), (english, "ms"), (None, "en")):
         job = sent(language, names=["Dana Lim"])
         for one in dictation_transcribe.run(job, deps(there, whisper), now=lambda: NOW):
             assert "Dana" not in one.payload.model_dump_json(), language
@@ -180,8 +184,18 @@ def test_malay_words_in_an_english_call_are_answered_at_once_or_whisper_is_asked
 
 
 @pytest.mark.parametrize("language", ["ms", "zh"])
-def test_malay_and_chinese_go_to_whispers_line_a_step_later(language: str) -> None:
-    fast, fetched = Fast(Heard(WORDS, sure=True)), []  # type: ignore[var-annotated]
+def test_a_call_set_to_malay_or_chinese_is_answered_by_the_fast_reader_too(language: str) -> None:
+    fast, whisper = Fast(Heard("Saya nak cuti.", sure=True)), Whisper()
+    got = answered(transcribe(sent(language), deps(fast, whisper)))
+    assert (got.text, got.reader, fast.language) == ("Saya nak cuti.", DictationReader.parakeet, language)
+    fast = Fast(Heard("Saya", sure=False))
+    job = handed_on(transcribe(sent(language), deps(fast, whisper)))
+    assert (job.language.value, job.text, job.readAgainBy) == (language, "Saya", NOW + timedelta(seconds=60))
+
+
+@pytest.mark.parametrize("language", ["ms", "zh"])
+def test_a_language_the_fast_reader_does_not_know_goes_to_whispers_line_a_step_later(language: str) -> None:
+    fast, fetched = Fast(Heard(WORDS, sure=True), knows="en"), []  # type: ignore[var-annotated]
     one = transcribe(sent(language), deps(fast, Whisper(), fetched))
     job = handed_on(one)
     assert (job.language.value, job.hints, job.text, job.readAgainBy) == (
@@ -336,7 +350,7 @@ def test_the_worker_gives_each_reader_its_own_slots() -> None:
     slots = made(ready=ready, fast=fast)
     got = [(s._kwargs["only"], s._kwargs["ready"]) for _q, s in slots]  # type: ignore[attr-defined]
     assert got == [((JobKind.dictation_transcribe,), fast)] * 2 + [(WHISPER_KINDS, ready)] * 2, (
-        "English goes on while Whisper reads Malay for a minute, and while its check runs"
+        "the others go on while Whisper reads one for a minute, and while its check runs"
     )
     assert len(set(names)) == 4
     # Without the fast reader Whisper's slots take both, jobs handed over before included.

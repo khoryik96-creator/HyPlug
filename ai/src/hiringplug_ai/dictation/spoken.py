@@ -25,10 +25,10 @@ from itertools import pairwise
 
 from ..cvstudio_blind_guard import ordinary_word
 from .malay_words import chinese
-from .mixed import Named, heard_by_both, not_english, with_malay_and_chinese
+from .mixed import SILENT_SECONDS, Named, heard_by_both, not_english, with_malay_and_chinese
 from .mixed_numbers import can_be, figures_in
 from .mixed_rude import without_rude
-from .mixed_words import COMMA, Tokens, Word, likely, text_of, words_of
+from .mixed_words import COMMA, WORD_SECONDS, Tokens, Word, likely, text_of, words_of
 from .places import places_in
 from .sure import CHARACTERS_A_WORD
 
@@ -41,7 +41,7 @@ HELD, PASSAGE_HELD = -1.0, -0.6  # the Chinese reader's: noise is under the firs
 # Of the Malaysian reader's words Malay: a part, where the English one was unsure; or most.
 MALAY_PART, MALAY_MOST = 0.2, 0.6
 AT_LEAST = 0.5  # as much as the English reader wrote: less, and it was silent for a while
-SURE_FIGURE = -0.15  # a figure the English reader was this sure of is never lost for its words
+SURE = -0.15  # a figure the English reader was this sure of is never lost for its words
 
 # The Chinese reader is asked where the Malaysian one wrote so many Chinese
 # characters in a row, or where for so long nobody wrote a word they held.
@@ -117,26 +117,27 @@ def _in_malay(said: Sequence[Word], other: Sequence[Word], english: Tokens) -> S
     if sum(malay) < MALAY_MOST * len(malay):
         if sum(malay) < MALAY_PART * len(malay) or _sure(english) >= UNSURE:
             return None
-        figures = figures_in(w for w in said if w.likely >= SURE_FIGURE)
+        figures = figures_in(w for w in said if w.likely >= SURE)
         if not (figures <= figures_in(other) and all(can_be(w, said) for w in other)):
             return None
-    return Spoken(sorted([*other, *_heard_alone(said, other)], key=lambda w: w.start), foreign=True)
+    return Spoken(_with_heard_alone(other, said), foreign=True)
 
 
-def _heard_alone(said: Sequence[Word], other: Sequence[Word]) -> list[Word]:
-    """The English reader's words between two of the other's, or before or
-    after them all, that it held: not a word beside itself (each its own time)."""
-    alone: list[Word] = []
+def _with_heard_alone(other: Sequence[Word], said: Sequence[Word]) -> list[Word]:
+    """The Malaysian reader's words, with the English one's where that one
+    wrote nothing: those it was sure of, and in more than a pause those it held."""
+    words: list[Word] = []
     for before, after in pairwise([None, *other, None]):
-        there = [
-            w
-            for w in said
-            if (before is None or (w.start >= before.end and w.key != before.key))
-            and (after is None or (w.end <= after.start and w.key != after.key))
-        ]
-        if any(w.key not in SOUNDS for w in there) and likely(there) >= UNSURE:
-            alone += there
-    return alone
+        words += [before] if before else []
+        begins = before.start + _spoken_in(before) * WORD_SECONDS if before else 0.0
+        there = [w for w in said if w.start >= begins and (after is None or w.end <= after.start)]
+        beside = {w.key for w in (before, after) if w}
+        if not {w.key for w in there} - SOUNDS - beside:
+            continue
+        silent = (after.start if after else there[-1].end) - (begins if before else there[0].start)
+        if likely(there) >= (UNSURE if silent >= SILENT_SECONDS else SURE):
+            words += there
+    return words
 
 
 def _in_chinese(other: Sequence[Word], malaysian: Tokens, theirs: Sequence[Word], *, lost: bool) -> bool:
@@ -190,7 +191,9 @@ def _with_passages(
         if both and likely(own) >= likely(passage) - AS_SURE and _size(own) >= AS_MUCH * _size(passage):
             passage = own  # noqa: PLW2901 # Mandarin with English in it: that one knows it well
         out = _between(words, begins, ends)
-        words = sorted([w for w in words if w not in out] + passage, key=lambda w: w.start)
+        words = [w for w in words if w not in out]
+        at = next((n for n, w in enumerate(words) if w.middle > begins), len(words))
+        words[at:at] = passage
         put_in = True
     return words if put_in else []
 

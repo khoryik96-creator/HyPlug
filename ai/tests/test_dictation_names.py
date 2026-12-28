@@ -13,12 +13,12 @@ from functools import partial
 import numpy as np
 import pytest
 
-from hiringplug_ai.dictation.mixed import LATE_SECONDS, with_malay_and_chinese
+from hiringplug_ai.dictation.mixed import LATE_SECONDS
 from hiringplug_ai.dictation.mixed_words import text_of, words_of
 from hiringplug_ai.dictation.names import PLACES, Names, with_names
 from hiringplug_ai.dictation.names_alike import BY_SOUND, Sounds, _both, alike
 
-from .two_readers import Said, heard, said
+from .two_readers import Said, heard, mixed, said
 
 NEVER = -1000.0
 
@@ -390,5 +390,5 @@ def test_no_word_comes_inside_a_name() -> None:
     for ends in (2.4, 3.2):
         english = said(f"she@0.0 contour@1.0 logistic@{ends} yes@4.0")
         named = partial(with_names, names=names, likelier=Sound(english, gains))
-        got = with_malay_and_chinese(english, malaysian, named)
+        got = mixed(english, malaysian, named)
         assert got == "dia kerja Contoh Logistik datang ya esok pagi"
