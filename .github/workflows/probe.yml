@@ -1,0 +1,78 @@
+name: Probe of the speed test
+on:
+  push:
+    branches: [claude/calls-probe]
+permissions:
+  contents: read
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: arduino/setup-task@b91d5d2c96a56797b48ac1e0e89220bf64044611 # v2.0.0
+        with: { version: 3.x, repo-token: "${{ secrets.GITHUB_TOKEN }}" }
+      - run: uv sync --frozen
+        working-directory: ai
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ai/.models/parakeet-v2
+          key: calls-models-${{ hashFiles('ai/src/hiringplug_ai/dictation/fetch_parakeet.py') }}
+      - name: The models that read recorded calls
+        run: uv run python -m hiringplug_ai.dictation.fetch_parakeet
+        working-directory: ai
+  probe:
+    needs: models
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      HP_TEST_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: arduino/setup-task@b91d5d2c96a56797b48ac1e0e89220bf64044611 # v2.0.0
+        with: { version: 3.x, repo-token: "${{ secrets.GITHUB_TOKEN }}" }
+      - run: uv sync --frozen
+        working-directory: ai
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ai/.models/parakeet-v2
+          key: calls-models-${{ hashFiles('ai/src/hiringplug_ai/dictation/fetch_parakeet.py') }}
+      - name: The models that read recorded calls
+        run: uv run python -m hiringplug_ai.dictation.fetch_parakeet
+        working-directory: ai
+      - name: This machine
+        run: |
+          echo "PROBE cpu $(lscpu | sed -n 's/^Model name: *//p'); $(nproc) processors; $(lscpu | sed -n 's/^Thread(s) per core: *//p') a core; L3 $(lscpu | sed -n 's/^L3 cache: *//p')"
+          echo "PROBE has $(grep -m1 ^flags /proc/cpuinfo | tr ' ' '\n' | grep -E '^(avx2|avx512f|avx512_vnni|avx_vnni|amx_int8|avx512_bf16|avx512_fp16)$' | tr '\n' ' ')"
+      - name: Each version's own check of the readers
+        run: |
+          git worktree add --quiet --detach /tmp/before origin/main
+          (cd /tmp/before/ai && uv sync --frozen --quiet)
+          mkdir -p /tmp/before/ai/.models && cp -al ai/.models/parakeet-v2 /tmp/before/ai/.models/ 2>/dev/null || cp -a ai/.models/parakeet-v2 /tmp/before/ai/.models/
+          for n in 1 2 3; do
+            for v in "$PWD" /tmp/before; do
+              (cd "$v/ai" && env -i PATH="$PATH" HOME="$HOME" uv run --frozen python -m hiringplug_ai.dictation.parakeet_check .models/parakeet-v2 alone 2>&1 | sed "s#^#PROBE check $(basename "$v") #"; echo "PROBE check $(basename "$v") exit ${PIPESTATUS[0]}")
+            done
+          done
+      - name: What is read, and how fast each model's sums are
+        run: |
+          cp .github/probe.py /tmp/probe.py
+          (cd ai && uv run --frozen python /tmp/probe.py .models/parakeet-v2 now) || true
+          (cd /tmp/before/ai && uv run --frozen python /tmp/probe.py .models/parakeet-v2 before) || true
+          git worktree remove --force /tmp/before
+      - name: The speed test
+        run: task test:calls || true

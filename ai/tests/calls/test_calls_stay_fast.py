@@ -80,8 +80,8 @@ def measured(tmp_path_factory: pytest.TempPathFactory, request: pytest.FixtureRe
                     logs = tmp_path_factory.mktemp(name)
                     versions.append((name, Version(checkout, models, databases[name], piece, logs)))
                     running.callback(versions[-1][1].end)
-                for name, version in versions:
-                    assert version.who_reads() == "parakeet", f"{name}: the fast readers do not read here"
+                for _, version in versions:
+                    version.ready()
                     version.reads("en", "en", "en")  # each reader's first is slower
                 for _ in range(READINGS):
                     versions.reverse()  # neither is always the one that reads first

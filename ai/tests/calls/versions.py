@@ -93,10 +93,11 @@ class Version:
                 stderr=log,
             )
 
-    def who_reads(self) -> str:
-        """Waits until it reads, and says who does: what a server's update waits for."""
+    def ready(self) -> None:
+        """Waits until it reads calls itself: what a server's update waits for."""
         self._until(self._ready.exists, READY_SECONDS)
-        return self._ready.read_text(encoding="utf-8")
+        if (says := self._ready.read_text(encoding="utf-8")) != "parakeet":
+            raise AssertionError(f"the fast readers do not read here ({says}):\n{self._said()}")
 
     def reads(self, *languages: str) -> Read:
         """A piece of a call set to each of these, all sent at the same moment."""
@@ -140,8 +141,10 @@ class Version:
             if got := true():
                 return got
             time.sleep(0.005)
-        said = self._log.read_text(encoding="utf-8", errors="replace")
-        raise AssertionError(f"the program in {self._log.parent.name} did not answer:\n{said[-6000:]}")
+        raise AssertionError(f"the program in {self._log.parent.name} did not answer:\n{self._said()}")
+
+    def _said(self) -> str:
+        return self._log.read_text(encoding="utf-8", errors="replace")[-6000:]
 
     def end(self) -> None:
         self._run.terminate()
