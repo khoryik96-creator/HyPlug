@@ -209,9 +209,8 @@ SELECT app_current_tenant()::text;
 UPDATE calendar_event SET remote_connection= @connection_id WHERE user_id=app_current_user() AND source<>'outlook' AND remote_connection= @previous_connection;
 -- name: BlockReroutedCalendarInvites :exec
 -- An own appointment waits for its person (it may be in the other account too); an invitation goes from its own account only.
-UPDATE calendar_event SET sync_status=CASE WHEN source='interview_invitation' THEN 'failed' ELSE 'conflict' END,sync_error=CASE WHEN source='interview_invitation'
- THEN 'Reconnect the original Outlook calendar to manage this interview invitation.'
- ELSE 'Calendar account changed. Review this appointment before sending invitations from the new account.' END
+UPDATE calendar_event SET sync_status=CASE WHEN source='interview_invitation' THEN 'failed' ELSE 'conflict' END,
+ sync_error=CASE WHEN source='interview_invitation' THEN @original_calendar::text ELSE @another_account::text END
  WHERE user_id=app_current_user() AND source IN ('local','interview_invitation') AND jsonb_array_length(attendees)>0;
 -- Network locks live on an isolated worker connection, not a user request.
 -- name: LockCalendarNetwork :exec

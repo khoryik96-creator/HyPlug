@@ -32,6 +32,9 @@ type outlookInvite struct {
 	// lateTeams asks for Teams, but Outlook answers the create before it has
 	// the meeting (its join details arrive later).
 	lateTeams bool
+	// strict is an Outlook that writes a Teams meeting's join details under its
+	// text, and refuses a change to a version it no longer has.
+	strict bool
 }
 
 func startCandidateFollowUp(t *testing.T) candidateFollowUp {
@@ -51,6 +54,7 @@ func startOutlookInvitation(t *testing.T, o outlookInvite) candidateFollowUp {
 	tenant := testutil.Current.NewTenant(t, roles...)
 	user := tenant.Users[api.RoleRecruiter]
 	f := setupOutlook(t, a)
+	f.strictMatch, f.joinDetails = o.strict, o.strict
 	if o.teams {
 		f.mu.Lock()
 		f.trialJoinURL = trialJoin

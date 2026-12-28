@@ -403,15 +403,19 @@ func (q *Queries) AttendeeSuggestions(ctx context.Context, arg AttendeeSuggestio
 }
 
 const blockReroutedCalendarInvites = `-- name: BlockReroutedCalendarInvites :exec
-UPDATE calendar_event SET sync_status=CASE WHEN source='interview_invitation' THEN 'failed' ELSE 'conflict' END,sync_error=CASE WHEN source='interview_invitation'
- THEN 'Reconnect the original Outlook calendar to manage this interview invitation.'
- ELSE 'Calendar account changed. Review this appointment before sending invitations from the new account.' END
+UPDATE calendar_event SET sync_status=CASE WHEN source='interview_invitation' THEN 'failed' ELSE 'conflict' END,
+ sync_error=CASE WHEN source='interview_invitation' THEN $1::text ELSE $2::text END
  WHERE user_id=app_current_user() AND source IN ('local','interview_invitation') AND jsonb_array_length(attendees)>0
 `
 
+type BlockReroutedCalendarInvitesParams struct {
+	OriginalCalendar string
+	AnotherAccount   string
+}
+
 // An own appointment waits for its person (it may be in the other account too); an invitation goes from its own account only.
-func (q *Queries) BlockReroutedCalendarInvites(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, blockReroutedCalendarInvites)
+func (q *Queries) BlockReroutedCalendarInvites(ctx context.Context, arg BlockReroutedCalendarInvitesParams) error {
+	_, err := q.db.Exec(ctx, blockReroutedCalendarInvites, arg.OriginalCalendar, arg.AnotherAccount)
 	return err
 }
 

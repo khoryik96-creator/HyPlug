@@ -209,7 +209,7 @@ func (s *Service) connect(ctx context.Context, p authz.Principal, app Applicatio
 			} else {
 				err = q.ResetCalendarTargets(ctx)
 				if err == nil {
-					err = q.BlockReroutedCalendarInvites(ctx)
+					err = q.BlockReroutedCalendarInvites(ctx, store.BlockReroutedCalendarInvitesParams{OriginalCalendar: originalCalendar, AnotherAccount: anotherAccount})
 				}
 			}
 			if err != nil {

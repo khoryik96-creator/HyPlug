@@ -3,6 +3,7 @@ package app_test
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -279,6 +280,22 @@ func TestAnInviteWaitingLongForOutlookIsNamed(t *testing.T) {
 	runPostponedCalendarJobs(t, s.a, s.tenant)
 	s.sent()
 	assert.Equal(t, "Fees with Maju Foods", s.copy().title)
+}
+
+// Before 1.292.2 the join details Outlook writes under a Teams meeting's text
+// could be taken into its notes: they are no text of the person's to edit.
+func TestTeamsDetailsOnceTakenIntoTheNotesAreNotShown(t *testing.T) {
+	t.Parallel()
+	s := saveInvite(t, map[string]any{"teams": true, "notes": "Agenda: open roles"})
+	asText := httptest.NewRequest(http.MethodGet, "/", nil)
+	asText.Header.Set("Prefer", `outlook.body-content-type="text"`)
+	s.outlook(func(f *outlookFixture) {
+		for _, e := range f.events {
+			_, err := testutil.Current.Admin.Exec(t.Context(), `UPDATE calendar_event SET notes=$2,notes_html=NULL WHERE id=$1`, s.id, bodyOf(answered(asText, e)))
+			require.NoError(t, err)
+		}
+	})
+	assert.Equal(t, "Agenda: open roles", s.read().Notes)
 }
 
 func TestOneEventIsReadByItsOwnerOnly(t *testing.T) {

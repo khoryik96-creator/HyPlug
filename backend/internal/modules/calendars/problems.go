@@ -62,11 +62,13 @@ const (
 	signInUnreadable  = "HyPlug can no longer open your saved Outlook sign-in. Press Reconnect on the Calendar page."
 	signInEnded       = "Your Outlook sign-in has ended. Press Reconnect on the Calendar page."
 	originalCalendar  = "Reconnect the original Outlook calendar to manage this invitation."
+	anotherAccount    = "You connected another Outlook account since. Send it again to invite its people from the new one."
 )
 
 // forAccess is why something was not sent that the person's next sign-in puts
 // right: it goes then, without being asked for again.
-var forAccess = []string{accessWords, connectionChanged, accountMayNot, companyChanged, signInUnreadable, signInEnded, originalCalendar}
+var forAccess = []string{accessWords, connectionChanged, accountMayNot, companyChanged, signInUnreadable, signInEnded, originalCalendar,
+	"Reconnect the original Outlook calendar to manage this interview invitation."} // as it was said until 1.292.1
 
 const triesAgain = "It tries again by itself every few minutes."
 
