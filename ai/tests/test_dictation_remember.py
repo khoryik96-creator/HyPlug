@@ -15,7 +15,7 @@ from hiringplug_ai.config import load_config
 from hiringplug_ai.dictation import check, cpp, remember
 from hiringplug_ai.dictation.check import Choice
 from hiringplug_ai.dictation.engine import Engine
-from hiringplug_ai.dictation.parakeet import ENGLISH, MALAYSIAN
+from hiringplug_ai.dictation.parakeet_models import ENGLISH, MALAYSIAN
 
 CPUINFO = (
     "processor\t: 0\nvendor_id\t: AuthenticAMD\nmodel name\t: AMD EPYC 9354P\nflags\t\t: fpu avx2 avx512f\n"
@@ -177,7 +177,8 @@ def test_the_fast_readers_check_is_made_again_when_anything_changed(
     assert (checks(), checks()) == (1, 0)
     words = tmp_path / "check.py"
     words.write_text("EXPECTED = 'other words'", encoding="utf-8")
-    assert {p.name for p in remember.FAST_CHECKED_BY} == {"check.py", "check.webm", "parakeet.py"}
+    code = {"check.py", "parakeet.py", "parakeet_check.py", "parakeet_models.py"}
+    assert {p.name for p in remember.FAST_CHECKED_BY} == {*code, "check.webm"}
     assert all(p.is_file() for p in remember.FAST_CHECKED_BY)
     monkeypatch.setattr(remember, "FAST_CHECKED_BY", (words,))
     assert (checks(), checks()) == (1, 0)

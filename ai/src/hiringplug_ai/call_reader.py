@@ -37,7 +37,7 @@ import psycopg
 from . import heartbeat, logs, readers
 from .config import Config, ConfigError, load_config
 from .contracts import JobKind
-from .dictation import parakeet, remember
+from .dictation import parakeet, parakeet_check, remember
 from .dictation.audio import SAMPLE_RATE
 from .dictation.cpp import cpus
 from .dictation.parakeet import FastReader, Heard, LeftToWhisper
@@ -253,7 +253,7 @@ def loaded(config: Config) -> tuple[FastReader, str]:
     if not config.dictation_parakeet or not parakeet.installed(folder):
         log.info("the fast reader is off or not installed (%s): Whisper reads all", folder)
         return OnlyOpens("the fast reader is off"), OFF
-    fast = parakeet.alone(folder, checked=remember.fast_check(parakeet.check_alone, config.state_dir))
+    fast = parakeet.alone(folder, checked=remember.fast_check(parakeet_check.check_alone, config.state_dir))
     fast.warm()
     for seconds in SMALL_ONE_AGAIN_SECONDS:
         if not fast.usable or fast.whole:

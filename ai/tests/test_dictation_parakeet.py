@@ -3,7 +3,7 @@ model and the small one beside it that hears Malay and Chinese words: what it
 is sure of, how long recordings are read, and that each is left off when it
 does not work here. Its check is in test_dictation_parakeet_check.py. The real
 one is checked where it is installed: `python -m
-hiringplug_ai.dictation.parakeet`."""
+hiringplug_ai.dictation.parakeet_check`."""
 
 from __future__ import annotations
 
@@ -18,7 +18,9 @@ import pytest
 
 from hiringplug_ai.dictation import fetch_parakeet, folder
 from hiringplug_ai.dictation.audio import SAMPLE_RATE
-from hiringplug_ai.dictation.parakeet import ENGLISH, MALAYSIAN, Heard, Parakeet, sure_of, threads_for
+from hiringplug_ai.dictation.parakeet import Heard, Parakeet, threads_for
+from hiringplug_ai.dictation.parakeet_models import ENGLISH, MALAYSIAN
+from hiringplug_ai.dictation.sure import sure_of
 
 BOTH = {ENGLISH: True, MALAYSIAN: True}
 

@@ -13,18 +13,12 @@ words are made figures (figures.py).
 One recording at a time, with up to 3 threads: at that a piece of 12 seconds
 takes about one. The models (about 0.8 GB) are loaded by warm() or the first
 recording, and let go after a while without use, as Whisper's is. Before
-their first use a fresh process reads a known clip with each (check): one
-whose sums go wrong on this processor, or that stops on it, is left off. A
-check that did not finish (a busy server) says nothing about it: Whisper reads
-meanwhile, and the worker checks again later. Without Parakeet Whisper reads
+their first use a fresh process reads a known clip with each
+(parakeet_check.py): one whose sums go wrong on this processor, or that stops
+on it, is left off. A check that did not finish (a busy server) says nothing
+about it: Whisper reads meanwhile, and the worker checks again later. Without Parakeet Whisper reads
 everything, as before it was there; after FAILURES readings in a row that
 broke, too. What was said is never logged.
-
-    python -m hiringplug_ai.dictation.parakeet [folder [alone]]
-        reads the known clip twice with each, says how it went and how fast
-        (in the AI worker's container: docker compose exec ai-worker
-        /app/.venv/bin/python -m hiringplug_ai.dictation.parakeet);
-        alone: as the program that only reads calls does, on one thread
 """
 
 from __future__ import annotations
@@ -33,10 +27,6 @@ import functools
 import itertools
 import logging
 import math
-import os
-import signal
-import subprocess
-import sys
 import threading
 import time
 from collections.abc import Callable, Sequence
@@ -46,39 +36,28 @@ from typing import Any, Protocol
 
 import numpy as np
 
-from . import check
-from .audio import SAMPLE_RATE, decode
+from .audio import SAMPLE_RATE
 from .cpp import cpus
 from .engine import garbled
-from .fetch_parakeet import installed, malaysian_folder
+from .fetch_parakeet import installed
 from .figures import figures
-from .folder import parakeet_folder
-from .malay_words import chinese
 from .mixed import Named, with_malay_and_chinese
 from .mixed_words import Tokens, text_of, words_of
 from .names import Names, with_names
-from .second_look import English
+from .parakeet_check import CHECK_TIMEOUT_SECONDS, check_alone, check_in_fresh_process
+from .parakeet_models import ENGLISH, MALAYSIAN, EnglishModel, Load, Model, load_english, load_malaysian
 from .speech import SpeechFinder, joined
+from .sure import JUDGED_FROM_SECONDS, enough, sure_of, words_in
 
 log = logging.getLogger(__name__)
 
 __all__ = ["Checked", "FastReader", "Heard", "LeftToWhisper", "Parakeet", "alone", "installed"]
 
 LONGEST_SECONDS = 30.0  # of speech read in one go
-# Unsure of what it heard: how likely it held its own words (the mean of their
-# log probabilities) in a second of speech or more, or hardly a word in four.
-# Measured: these pick out what is not English, music, and far voices, about 1
-# in 20 pieces of clear English.
-LEAST_LIKELY = -0.25
-JUDGED_FROM_SECONDS = 1.0
-FEW_WORDS_FROM_SECONDS = 4.0
-FEWEST_WORDS_A_SECOND = 0.5
-CHARACTERS_A_WORD = 1.6  # Chinese ones, to a word of them
 FAILURES = 3  # readings in a row that broke: off until the worker restarts
 # At the start recordings wait for the check. One that did not finish by then
 # (a busy server) is made again after these, then as often as the last, with
 # more time: Whisper reads meanwhile.
-CHECK_TIMEOUT_SECONDS = 120.0
 CHECK_AGAIN_SECONDS = (60.0, 300.0, 1800.0)
 CHECK_AGAIN_TIMEOUT_SECONDS = 600.0
 # The browser cuts a recording at a pause (pieces.ts, QUIET); a loud end is
@@ -86,25 +65,6 @@ CHECK_AGAIN_TIMEOUT_SECONDS = 600.0
 QUIET = 0.015
 EDGE_SECONDS = 0.1
 
-# Said to the check: read as alone() reads.
-ALONE = "alone"
-
-# The two models, as the check names them.
-ENGLISH, MALAYSIAN = "English", "Malay and Chinese"
-READ_RIGHT, READ_WRONG = "read the known clip right", "read the known clip WRONG"
-
-Model = Callable[[np.ndarray], Tokens]
-Load = Callable[[Path, int], Model]
-
-
-class Wrote(Tokens, Protocol):
-    """What the English one makes of a recording: it can be asked how likely
-    a name is where it wrote its own words (second_look.py)."""
-
-    def likelier(self, where: range, words: str) -> float: ...
-
-
-EnglishModel = Callable[[np.ndarray], Wrote]
 # Which of the two read right on this processor, given their folder and the
 # seconds that may take; one it did not come to its end with is left out.
 Checked = Callable[[Path, float], dict[str, bool]]
@@ -141,36 +101,6 @@ def threads_for(cpus: int) -> int:
     return min(3, max(1, cpus - 1))
 
 
-def _load(folder: Path, threads: int, *, alone: bool = False) -> EnglishModel:
-    return English(_loaded(folder, threads, "nemo-conformer-tdt", alone=alone).asr)
-
-
-def _load_malaysian(folder: Path, threads: int, *, alone: bool = False) -> Model:
-    model = _loaded(malaysian_folder(folder), threads, "kaldi-rnnt", alone=alone)
-    return lambda audio: model.recognize(audio, sample_rate=SAMPLE_RATE)
-
-
-def _loaded(folder: Path, threads: int, kind: str, *, alone: bool) -> Any:
-    import onnx_asr  # noqa: PLC0415 # loaded only where the reader is installed
-    import onnxruntime  # type: ignore[import-untyped]  # noqa: PLC0415
-
-    options = onnxruntime.SessionOptions()
-    options.intra_op_num_threads, options.inter_op_num_threads = threads, 1
-    # Its threads sleep while they wait, leaving the CPUs to Whisper's.
-    options.add_session_config_entry("session.intra_op.allow_spinning", "0")
-    if alone:  # see alone(), below
-        options.enable_cpu_mem_arena = options.enable_mem_pattern = False
-        options.add_session_config_entry("session.disable_quant_qdq", "1")
-    options.log_severity_level = 3
-    return onnx_asr.load_model(
-        kind,
-        str(folder),
-        quantization="int8",
-        sess_options=options,
-        providers=["CPUExecutionProvider"],
-    ).with_timestamps()
-
-
 class Parakeet:
     """The fast reader, loaded when first needed and let go when idle."""
 
@@ -181,8 +111,8 @@ class Parakeet:
         threads: int | None = None,
         idle_seconds: float = 600.0,
         clock: Callable[[], float] = time.monotonic,
-        load: Callable[[Path, int], EnglishModel] = _load,
-        load_malaysian: Load | None = _load_malaysian,
+        load: Callable[[Path, int], EnglishModel] = load_english,
+        load_malaysian: Load | None = load_malaysian,
         find: Callable[[], Callable[[np.ndarray], list[tuple[int, int]]]] = SpeechFinder,
         checked: Checked | None = None,
     ) -> None:
@@ -375,8 +305,8 @@ def alone(folder: Path, **kw: Any) -> Parakeet:
     way: dict[str, Any] = {
         "threads": 1,
         "idle_seconds": math.inf,
-        "load": functools.partial(_load, alone=True),
-        "load_malaysian": functools.partial(_load_malaysian, alone=True),
+        "load": functools.partial(load_english, alone=True),
+        "load_malaysian": functools.partial(load_malaysian, alone=True),
         "checked": check_alone,
     }
     return Parakeet(folder, **{**way, **kw})
@@ -384,118 +314,3 @@ def alone(folder: Path, **kw: Any) -> Parakeet:
 
 def _loud(edge: np.ndarray) -> bool:
     return len(edge) > 0 and float(np.sqrt(np.mean(np.square(edge)))) >= QUIET
-
-
-def sure_of(text: str, logprobs: list[float], seconds: float) -> bool:
-    """Whether what it wrote for that much speech is to be trusted."""
-    if seconds >= JUDGED_FROM_SECONDS and (not logprobs or sum(logprobs) / len(logprobs) < LEAST_LIKELY):
-        return False
-    return enough(text, seconds) and not garbled(text)
-
-
-def enough(text: str, seconds: float) -> bool:
-    """Whether that is as much as is said in so many seconds of speech: any
-    word, or in a longer one a word in two seconds."""
-    words = words_in(text)
-    if seconds >= FEW_WORDS_FROM_SECONDS:
-        return words / seconds >= FEWEST_WORDS_A_SECOND
-    return words > 0 or seconds < JUDGED_FROM_SECONDS
-
-
-def words_in(text: str) -> float:
-    """How many words that is, marks by themselves being none."""
-    characters = sum(map(chinese, text))
-    others = "".join(" " if chinese(c) else c for c in text).split()
-    return sum(any(map(str.isalnum, w)) for w in others) + characters / CHARACTERS_A_WORD
-
-
-def check_in_fresh_process(
-    folder: Path, timeout: float = CHECK_TIMEOUT_SECONDS, how: tuple[str, ...] = ()
-) -> dict[str, bool]:
-    """Whether each of the two read the known clip right, twice, in a process
-    of their own: a processor one cannot run on stops that process, not the
-    worker. One is left out when the check did not come to its end with it (a
-    busy server, no memory): that says nothing about it. how: ALONE or none."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith("HP_")}  # none of the worker's settings
-    try:
-        done = subprocess.run(  # noqa: S603 # this Python, this module, a folder: no shell
-            [sys.executable, "-m", "hiringplug_ai.dictation.parakeet", str(folder), *how],
-            env=env,
-            capture_output=True,
-            text=True,
-            errors="replace",
-            timeout=timeout,
-            check=False,
-        )
-    except subprocess.TimeoutExpired as late:
-        log.warning("the fast English reader's check did not finish", exc_info=True)
-        said = late.stdout or b""
-        return _said_of_each(said.decode(errors="replace") if isinstance(said, bytes) else said)
-    except OSError:
-        log.warning("the fast English reader's check could not run", exc_info=True)
-        return {}
-    if done.returncode != 0:
-        log.warning(
-            "the fast English reader's check failed",
-            extra={"exit_code": done.returncode, "stderr": done.stderr[-500:]},
-        )
-    log.info("fast English reader checked: %s", done.stdout.strip()[-300:])
-    said_of = _said_of_each(done.stdout)
-    if done.returncode == -signal.SIGKILL:  # stopped from outside: the server was out of memory
-        return said_of
-    return {ENGLISH: False, MALAYSIAN: False} | said_of  # nothing said of one: it stopped there
-
-
-def check_alone(folder: Path, timeout: float = CHECK_TIMEOUT_SECONDS) -> dict[str, bool]:
-    """That check, of the two as alone() reads with them."""
-    return check_in_fresh_process(folder, timeout, (ALONE,))
-
-
-def _said_of_each(said: str) -> dict[str, bool]:
-    return {
-        name: right
-        for name in (ENGLISH, MALAYSIAN)
-        for right, words in ((True, READ_RIGHT), (False, READ_WRONG))
-        if f"{name}: {words}" in said
-    }
-
-
-def main(argv: list[str]) -> int:
-    """Reads the known clip twice with each: 0 right, 1 one of them wrong, 2 not installed."""
-    folder = Path(argv[1]) if len(argv) > 1 else parakeet_folder()
-    if not installed(folder):
-        print(f"no fast English reader in {folder}: run task setup (HP_AI_DICTATION_MODEL turbo)")
-        return 2
-    clip: Any = decode(check.CLIP)
-    by_itself = ALONE in argv[2:]
-    english = (alone if by_itself else Parakeet)(folder, load_malaysian=None)
-    load_small = functools.partial(_load_malaysian, alone=True) if by_itself else _load_malaysian
-
-    def in_english(audio: np.ndarray) -> str:
-        heard = english.read(audio)
-        return heard.text if heard.sure else ""
-
-    right = _reads_right(ENGLISH, in_english, clip)
-    if not installed(folder, malaysian=True):
-        print(f"{MALAYSIAN}: not installed (run task setup)")
-        return 0 if right else 1
-    malaysian = load_small(folder, english.threads)
-    return 0 if _reads_right(MALAYSIAN, lambda a: malaysian(a).text, clip) and right else 1
-
-
-def _reads_right(name: str, read: Callable[[np.ndarray], str], clip: Any) -> bool:
-    """Said line by line, at once: should the second one stop the process, the first one's word stands."""
-    read(clip[: SAMPLE_RATE * 2])  # loaded before it is timed
-    for _ in range(check.READINGS):
-        started = time.monotonic()
-        text = read(clip)
-        took = time.monotonic() - started
-        if not check.read_right(text):
-            print(f"{name}: {READ_WRONG}", flush=True)
-            return False
-    print(f"{name}: {READ_RIGHT}, {check.CLIP_SECONDS / took:.0f} times faster than speech", flush=True)
-    return True
-
-
-if __name__ == "__main__":
-    raise SystemExit(main(sys.argv))

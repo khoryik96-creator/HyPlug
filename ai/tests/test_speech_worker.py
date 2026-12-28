@@ -25,9 +25,9 @@ import pytest
 
 from hiringplug_ai import call_reader, speech_worker
 from hiringplug_ai.config import load_config
-from hiringplug_ai.dictation import parakeet
+from hiringplug_ai.dictation import parakeet, parakeet_check
 from hiringplug_ai.dictation.audio import SAMPLE_RATE, wav
-from hiringplug_ai.dictation.parakeet import ENGLISH, MALAYSIAN
+from hiringplug_ai.dictation.parakeet_models import ENGLISH, MALAYSIAN
 
 from . import speech_program as program
 from .test_queue_db import database  # noqa: F401 # the fixture
@@ -316,7 +316,7 @@ class Fast:
         self.memory = True  # to load it into
         self.small_one_fails = 0  # so many times, before there is memory for it too
         monkeypatch.setattr(parakeet, "installed", lambda _folder: True)
-        monkeypatch.setattr(parakeet, "check_alone", self.check)
+        monkeypatch.setattr(parakeet_check, "check_alone", self.check)
         real = parakeet.alone
         nothing: Any = object()
 

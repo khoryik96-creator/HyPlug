@@ -35,7 +35,8 @@ from . import check
 from .check import COMPUTES, Choice
 from .cpp import COMPUTE as CPP_COMPUTE
 from .cpp import Cpp, cpus
-from .parakeet import ENGLISH, MALAYSIAN, Checked
+from .parakeet import Checked
+from .parakeet_models import ENGLISH, MALAYSIAN
 
 log = logging.getLogger(__name__)
 
@@ -45,7 +46,11 @@ FILE = "speech-check.json"
 CHECKED_BY = (Path(check.__file__), check.CLIP, Path(__file__).with_name("cpp.py"))
 
 FAST_FILE = "fast-reader-check.json"
-FAST_CHECKED_BY = (Path(check.__file__), check.CLIP, Path(__file__).with_name("parakeet.py"))
+FAST_CHECKED_BY = (
+    Path(check.__file__),
+    check.CLIP,
+    *(Path(__file__).with_name(f"{name}.py") for name in ("parakeet", "parakeet_check", "parakeet_models")),
+)
 FAST_READS_WITH = ("onnxruntime", "onnx-asr", "numpy")
 
 

@@ -1,4 +1,4 @@
-"""The check of the fast readers at the worker's start (dictation/parakeet.py):
+"""The check of the fast readers at the worker's start (dictation/parakeet_check.py):
 one that reads the known clip wrong here, or stops on it, is left off; one
 whose check was only slow is checked again."""
 
@@ -13,8 +13,9 @@ from typing import Any
 import numpy as np
 import pytest
 
-from hiringplug_ai.dictation import fetch_parakeet, parakeet
-from hiringplug_ai.dictation.parakeet import ENGLISH, MALAYSIAN, Heard
+from hiringplug_ai.dictation import fetch_parakeet, parakeet, parakeet_check, parakeet_models
+from hiringplug_ai.dictation.parakeet import Heard
+from hiringplug_ai.dictation.parakeet_models import ENGLISH, MALAYSIAN
 
 from .test_dictation_parakeet import BOTH, SURE, Model, Said, reader, sound, spoken
 
@@ -121,20 +122,20 @@ def test_the_check_runs_in_a_process_of_its_own_without_the_workers_settings(
         return answer[0]
 
     monkeypatch.setattr(subprocess, "run", run)
-    assert parakeet.check_in_fresh_process(tmp_path) == BOTH
-    assert ran[0]["cmd"][1:] == ["-m", "hiringplug_ai.dictation.parakeet", str(tmp_path)]
+    assert parakeet_check.check_in_fresh_process(tmp_path) == BOTH
+    assert ran[0]["cmd"][1:] == ["-m", "hiringplug_ai.dictation.parakeet_check", str(tmp_path)]
     assert not any(k.startswith("HP_") for k in ran[0]["env"])
     # As the program that only reads calls reads with them.
-    assert parakeet.check_alone(tmp_path, 30) == BOTH
+    assert parakeet_check.check_alone(tmp_path, 30) == BOTH
     assert ran[1]["cmd"][3:] == [str(tmp_path), "alone"]
     # The small one read wrong or stopped the process: the English one is used without it.
     for code, said in ((1, f"{MALAYSIAN}: read the known clip WRONG"), (-4, "")):
         answer[0] = subprocess.CompletedProcess([], code, stdout=right + said, stderr="")
-        assert parakeet.check_in_fresh_process(tmp_path) == {ENGLISH: True, MALAYSIAN: False}
+        assert parakeet_check.check_in_fresh_process(tmp_path) == {ENGLISH: True, MALAYSIAN: False}
     # Read wrong, or crashed (an instruction this processor has not).
     for code, said in ((1, f"{ENGLISH}: read the known clip WRONG"), (-4, "")):
         answer[0] = subprocess.CompletedProcess([], code, stdout=said, stderr="")
-        assert parakeet.check_in_fresh_process(tmp_path) == {ENGLISH: False, MALAYSIAN: False}
+        assert parakeet_check.check_in_fresh_process(tmp_path) == {ENGLISH: False, MALAYSIAN: False}
     # Out of time, stopped for want of memory, or not begun: nothing is known of what it did not reach.
     for unfinished, known in (
         (subprocess.TimeoutExpired([], 120, output=right.encode()), {ENGLISH: True}),
@@ -143,13 +144,13 @@ def test_the_check_runs_in_a_process_of_its_own_without_the_workers_settings(
         (OSError("no memory"), {}),
     ):
         answer[0] = unfinished
-        assert parakeet.check_in_fresh_process(tmp_path) == known
+        assert parakeet_check.check_in_fresh_process(tmp_path) == known
 
 
 def test_the_clip_must_be_read_right_twice_by_each(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert parakeet.main(["parakeet", str(tmp_path)]) == 2, "not installed"
+    assert parakeet_check.main(["parakeet", str(tmp_path)]) == 2, "not installed"
     for file in fetch_parakeet.FILES:
         (tmp_path / file).write_bytes(b"")
     right = "Ask not what your country can do for you, ask what you can do for your country."
@@ -173,7 +174,7 @@ def test_the_clip_must_be_read_right_twice_by_each(
         (Heard(right, sure=False), Heard(right, sure=True), 1),
     ):
         loaded[:] = [first, second, third]
-        assert parakeet.main(["parakeet", str(tmp_path)]) == code
+        assert parakeet_check.main(["parakeet", str(tmp_path)]) == code
     assert f"{MALAYSIAN}: not installed" in capsys.readouterr().out
 
     small = fetch_parakeet.malaysian_folder(tmp_path) / "model"
@@ -182,8 +183,8 @@ def test_the_clip_must_be_read_right_twice_by_each(
         (small / file).write_bytes(b"")
     loaded[:] = [first, Heard(right, sure=True), Heard(right, sure=True)]
     for text, code in ((right, 0), ("As naught.", 1)):
-        monkeypatch.setattr(parakeet, "_load_malaysian", lambda _f, _t, text=text: Model(Said(text)))
-        assert parakeet.main(["parakeet", str(tmp_path)]) == code
+        monkeypatch.setattr(parakeet_check, "load_malaysian", lambda _f, _t, text=text: Model(Said(text)))
+        assert parakeet_check.main(["parakeet", str(tmp_path)]) == code
         lines = capsys.readouterr().out.splitlines()
         assert lines[0].startswith(f"{ENGLISH}: read the known clip right")
         assert lines[1].startswith(f"{MALAYSIAN}: read the known clip {'right' if code == 0 else 'WRONG'}")
@@ -212,7 +213,9 @@ def test_the_reader_by_itself_is_checked_and_loaded_as_it_reads(
         return Loaded()
 
     monkeypatch.setattr("onnx_asr.load_model", load_model)
-    monkeypatch.setattr(parakeet, "English", lambda model: lambda audio: model.recognize(audio, 16_000))
+    monkeypatch.setattr(
+        parakeet_models, "English", lambda model: lambda audio: model.recognize(audio, 16_000)
+    )
     malaysian = fetch_parakeet.malaysian_folder(tmp_path)
     small = malaysian / "model"
     small.mkdir(parents=True)
@@ -225,7 +228,7 @@ def test_the_reader_by_itself_is_checked_and_loaded_as_it_reads(
     fast.warm()
     assert (fast.usable, fast.settled, fast.threads, fast.idle_seconds) == (True, True, 1, math.inf)
     monkeypatch.setattr(parakeet, "SpeechFinder", lambda: lambda audio: [(0, len(audio))])
-    assert parakeet.main(["parakeet", str(tmp_path), "alone"]) in (0, 1)
+    assert parakeet_check.main(["parakeet", str(tmp_path), "alone"]) in (0, 1)
     assert [folder for folder, _ in loaded] == [str(tmp_path), str(malaysian)] * 2
     for _, options in loaded:
         assert options.intra_op_num_threads == options.inter_op_num_threads == 1
@@ -234,7 +237,7 @@ def test_the_reader_by_itself_is_checked_and_loaded_as_it_reads(
         assert options.get_session_config_entry("session.disable_quant_qdq") == "1"
 
     loaded.clear()
-    parakeet._load(tmp_path, 3)
+    parakeet_models.load_english(tmp_path, 3)
     ((_, options),) = loaded
     assert (options.intra_op_num_threads, options.enable_cpu_mem_arena) == (3, True), (
         "the AI worker's as before"

@@ -183,7 +183,7 @@ Notes:
   a `speed` over 1 means it reads slower than people speak. If it does all
   day, use a server with more CPUs, or `small` (weaker with accents).
   To try the fast reader yourself:
-  `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml exec speech /app/.venv/bin/python -m hiringplug_ai.dictation.parakeet /app/parakeet-model alone`
+  `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml exec speech /app/.venv/bin/python -m hiringplug_ai.dictation.parakeet_check /app/parakeet-model alone`
   (a line for *English* and one for *Malay and Chinese*: *read the known clip
   right*, and how many times faster than speech with one CPU). Which one reads
   now: `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml exec speech cat /tmp/speech-ready`
