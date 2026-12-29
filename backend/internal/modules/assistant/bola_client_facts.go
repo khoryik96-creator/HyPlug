@@ -122,11 +122,14 @@ func (s *Service) clientFactsOf(ctx context.Context, tx pgx.Tx, p authz.Principa
 			return nil, nil //nolint:nilnil // about a job or a person
 		}
 		err = f.take(ctx, tx, book, named...)
-	case q.OnPage != "" && before.client == nil && !before.which && !ask.Here && !ask.Ours && !ask.Fee: // "what benefits do they get now?" on a candidate's page
+	case q.OnPage != "" && len(before.clients) == 0 && !before.which && !ask.Here && !ask.Ours && !ask.Fee: // "what benefits do they get now?" on a candidate's page
 		return nil, nil //nolint:nilnil // about the candidate
 	default:
-		if !ask.Outright && !ask.Points && !ask.Here { // "hybrid", "insurance": of no client
-			return nil, nil //nolint:nilnil // about a job or a person
+		if !ask.Outright && !ask.Points && !ask.Here { // "hybrid", "insurance": of no client, but right after an answer about one
+			if len(before.clients) == 0 || len(ask.Rest) > 0 || slices.Contains(said, "my") || q.OnPage != "" && !follows(said) {
+				return nil, nil //nolint:nilnil // about a job or a person
+			}
+			f.ask.Points = true // "and the medical?"
 		}
 		if err = f.find(ctx, tx, p, book, q, before, rows); err == nil && len(f.of) == 0 && len(f.pick) == 0 && !f.settled(false) && f.unknown() == "" {
 			return nil, nil //nolint:nilnil // about no client: "is 18% a normal fee?", "what is the EPF percentage?"
@@ -247,8 +250,8 @@ func (f *clientFacts) find(ctx context.Context, tx pgx.Tx, p authz.Principal, bo
 }
 
 // meant takes the client whose page is open or, for "their" and "and the
-// benefits?", the one the chat was about just before; else the other of the
-// two, else the page the chat read last.
+// benefits?", the one the chat was about just before (or all it showed at
+// once); else the other of the two, else the page the chat read last.
 func (f *clientFacts) meant(ctx context.Context, tx pgx.Tx, p authz.Principal, book Clientele, q Question, before askedOfClient, earlier []clientSpan) error {
 	focusRows, err := store.New(tx).ChatFocus(ctx, p.UserID)
 	if err != nil {
@@ -260,25 +263,31 @@ func (f *clientFacts) meant(ctx context.Context, tx pgx.Tx, p authz.Principal, b
 			then = read
 		}
 	}
-	open := screenRecord(q.Screen)
-	client := before.client
-	if i := slices.IndexFunc(earlier, func(s clientSpan) bool { return len(s.of) == 1 }); client == nil && i >= 0 {
-		client = &FocusRecord{Kind: ScreenCompany, ID: earlier[i].of[0].ID}
+	open, clients := screenRecord(q.Screen), before.clients
+	if i := slices.IndexFunc(earlier, func(s clientSpan) bool { return len(s.of) == 1 }); len(clients) == 0 && i >= 0 {
+		clients = []*FocusRecord{{Kind: ScreenCompany, ID: earlier[i].of[0].ID}}
 	}
-	about := []*FocusRecord{open, client, read}
+	about := [][]*FocusRecord{{open}, clients, {read}}
 	if !f.ask.Here && (follows(f.said) || f.ask.Points && (open == nil || then != nil && *open == *then)) { // another page opened since: "their" is that one's
-		about = []*FocusRecord{client, open, read}
+		about = [][]*FocusRecord{clients, {open}, {read}}
 	}
-	for _, r := range about {
-		if r == nil {
-			continue
+	for _, records := range about {
+		for _, r := range records {
+			if r == nil {
+				continue
+			}
+			c, ok, err := book.On(ctx, tx, p, Screen{Type: r.Kind, ID: r.ID})
+			if err != nil {
+				return err
+			}
+			if ok {
+				if err := f.take(ctx, tx, book, clientSpan{of: []NamedClient{c}}); err != nil {
+					return err
+				}
+			}
 		}
-		c, ok, err := book.On(ctx, tx, p, Screen{Type: r.Kind, ID: r.ID})
-		if err != nil {
-			return err
-		}
-		if ok {
-			return f.take(ctx, tx, book, clientSpan{of: []NamedClient{c}})
+		if len(f.of) > 0 {
+			break
 		}
 	}
 	return nil
@@ -286,9 +295,9 @@ func (f *clientFacts) meant(ctx context.Context, tx pgx.Tx, p authz.Principal, b
 
 // askedOfClient is what the chat's last answer showed of a client.
 type askedOfClient struct {
-	ask    ClientAsk
-	client *FocusRecord // whose, when it was one client's
-	which  bool         // it asked which client is meant
+	ask     ClientAsk
+	clients []*FocusRecord // whose, at most clientsAsked
+	which   bool           // it asked which client is meant
 }
 
 // askedBefore is that of the newest answer (rows newest first).
@@ -322,8 +331,8 @@ func askedBefore(rows []store.AssistantAnswer) askedOfClient {
 			of = append(of, *a.CompanyId)
 		}
 	}
-	if len(of) == 1 {
-		out.client = &FocusRecord{Kind: ScreenCompany, ID: of[0]}
+	for _, id := range of {
+		out.clients = append(out.clients, &FocusRecord{Kind: ScreenCompany, ID: id})
 	}
 	return out
 }

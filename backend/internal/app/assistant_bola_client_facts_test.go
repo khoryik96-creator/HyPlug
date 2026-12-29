@@ -195,6 +195,40 @@ func TestBolaKnowsWhichClientIsMeant(t *testing.T) {
 	c.answered(t, c.ask(t, "what is the rate we signed with X company"), `No client in HyPlug is called "X". Ask me with the name as it is in HyPlug, or open the client's page and ask again.`, "")
 }
 
+// What is asked next goes on with the client, or the clients, just answered
+// about; a word that may as well be about a person or a job only then.
+func TestBolaGoesOnWithTheClientsJustAnswered(t *testing.T) {
+	t.Parallel()
+	c := newClientele(t)
+	const nw = "Northwind Trading Sdn Bhd"
+	candidate := c.a.createCandidate(c.token, map[string]any{"firstName": "Dana", "lastName": "Lim"})
+	more := func(question string, on ...string) { // about no client: for the AI, which is off here
+		t.Helper()
+		body := map[string]any{"subjectType": "chat", "subjectId": "me", "kind": "question", "question": question}
+		if len(on) > 0 {
+			body["candidateId"] = on[0]
+		}
+		res := c.a.ask(c.token, body)
+		require.Equal(t, http.StatusConflict, res.Status, "%s: %s", question, res.Body)
+		assert.Equal(t, api.ErrorCodeASSISTANTOFF, res.Error().Error.Code, question)
+	}
+
+	more("and the medical?")
+	c.answered(t, c.ask(t, "what are the benefits with Northwind?"), "Here is all that is saved of the benefits at "+nw+":", "benefits "+nw)
+	c.answered(t, c.ask(t, "and the medical?"), "Medical cover at "+nw+":", "benefits "+nw+" (medical)")
+	c.answered(t, c.ask(t, "medical?"), "Medical cover at "+nw+":", "benefits "+nw+" (medical)")
+	c.answered(t, c.ask(t, "medical?", "company", c.harmoni.Id), "Medical cover at Harmoni Health:", "benefits Harmoni Health (medical)")
+	more("medical sales managers?")
+	more("what is my commission?")
+	more("notice period?", candidate.Id) // on a candidate's page: theirs
+	more("what does the job market look like?")
+
+	c.answered(t, c.ask(t, "benefits of Northwind and Harmoni"), "Here is all that is saved of the benefits at "+nw+" and Harmoni Health:", "benefits "+nw+", benefits Harmoni Health")
+	c.answered(t, c.ask(t, "and the medical?"), "Medical cover at "+nw+" and Harmoni Health:", "benefits "+nw+" (medical), benefits Harmoni Health (medical)")
+	c.answered(t, c.ask(t, "what are their terms?"), "No terms of business are saved for Harmoni Health yet. Here are the terms of business saved for "+nw+":", "terms "+nw+", terms Harmoni Health")
+	c.answered(t, c.ask(t, "and Bluewater?"), "No terms of business are saved for Bluewater Logistics yet.", "terms Bluewater Logistics")
+}
+
 // A question that asks more goes to the AI: it is told the benefits' words
 // without an amount and never a rate, and both are shown under its answer.
 func TestBolaAnswersMoreThanTheTermsWithTheAI(t *testing.T) {

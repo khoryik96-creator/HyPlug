@@ -25,20 +25,31 @@ function placeOf(chat: Element, el: Element) {
  */
 export function useNewestInView({ asked, count, newest, written, minimised, read = 0 }: { asked: boolean; count: number; newest: string | null; written: number; minimised: boolean; read?: number }) {
   const body = useRef<HTMLDivElement>(null);
-  const put = useRef<{ top: number; what: string } | null>(null); // where the chat was last put, and for what
+  const put = useRef<{ top: number; what: string; seen: Map<Element, number> } | null>(null); // where the chat was last put, for what, and where each turn was seen then
   useEffect(() => {
     const chat = body.current;
     if (!chat || minimised) { put.current = null; return; }
     const what = `${String(asked)} ${String(count)}`; // the same: only its answer has grown or come in
     const most = chat.scrollHeight - chat.clientHeight;
-    if (put.current?.what === what && Math.abs(chat.scrollTop - Math.min(put.current.top, most)) > NEAR) return;
-    const turn = asked ? [...chat.querySelectorAll(".bola-turn")].at(-1) : undefined;
+    const turns = [...chat.querySelectorAll(".bola-turn")];
+    const seen = () => new Map(turns.map((t) => [t, t.getBoundingClientRect().top]));
+    if (put.current?.what === what && Math.abs(chat.scrollTop - Math.min(put.current.top, most)) > NEAR && !anySame(put.current.seen, seen())) return;
+    const turn = asked ? turns.at(-1) : undefined;
     const at = turn && placeOf(chat, turn), card = turn?.querySelector(".bola-client");
     if (at && card) at.bottom = Math.min(at.bottom, placeOf(chat, card).top + START);
     chat.scrollTop = at ? Math.max(at.top - GAP, at.bottom + GAP - chat.clientHeight) : chat.scrollHeight;
-    put.current = { top: chat.scrollTop, what };
+    put.current = { top: chat.scrollTop, what, seen: seen() };
   }, [asked, count, newest, written, minimised, read]);
   return body;
+}
+
+/**
+ * Whether a turn is still seen where it was: then nobody has scrolled. The
+ * browser itself moves the chat along as something above what is seen grows
+ * (a client's card that comes in), so that what is read stays where it is.
+ */
+function anySame(was: Map<Element, number>, now: Map<Element, number>): boolean {
+  return [...was].some(([turn, top]) => Math.abs((now.get(turn) ?? Infinity) - top) < 1);
 }
 
 /**

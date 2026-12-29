@@ -6,7 +6,7 @@ import { assistantKey } from "../../api/keys";
 import { goTo } from "../../leaveGuard";
 import { CloseIcon } from "../ActionIcons";
 import { BolaActions } from "./BolaActions";
-import { EmptyChatNote, NoAiNote } from "./BolaChatNotes";
+import { EmptyChatNote, NoAiNote, NotAsked } from "./BolaChatNotes";
 import { BolaClientCards } from "./BolaClientCards";
 import { BolaSearch } from "./BolaSearch";
 import { nameOf, plainSearch } from "./bolaFound";
@@ -151,7 +151,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     onFileDone?.(); // taken: not read again when the chat opens next
   }, [droppedFile, benefits, status.data, onFileDone]);
   const messages = [...(chat.data ?? [])].reverse();
-  const count = messages.length + found.length + benefits.turns.length;
+  const count = messages.length + found.length + benefits.turns.length + (ask.isError ? 1 : 0);
   const [first, setFirst] = useState<string | null>(); // the newest answer when the chat loaded: what was added before stands after it
   if (first === undefined && chat.data) setFirst(newestOf(chat.data));
   // Questions, finds and benefits read in the order they were asked (finds and benefits are kept in this chat only).
@@ -164,7 +164,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   // Focus follows: to the box when open, to the bar's Open button when folded (the Minimise button is gone).
   useEffect(() => { (minimised ? restore.current : box.current)?.focus(); }, [minimised]);
   // Asked since the chat opened: that is kept in view, not the end of the chat, where "Needs you now" stands (1.259.0).
-  const asked = newestOf(chat.data) !== first || found.length > 0 || benefits.turns.length > 0;
+  const asked = newestOf(chat.data) !== first || found.length > 0 || benefits.turns.length > 0 || ask.isError;
   const [read, cardRead] = useReducer((n: number) => n + 1, 0); // a client's terms or benefits under an answer came in (1.299.0)
   const body = useNewestInView({ asked, count, newest, written, minimised, read });
   // Folded to a bar, an answer that comes in shows as "New answer" until the chat is opened again.
@@ -186,6 +186,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   const send = (e?: SyntheticEvent, said?: string) => {
     e?.preventDefault();
     const q = (said ?? text).trim();
+    if (ask.isError && (q || pasted !== null)) ask.reset(); // the one that could not be asked makes way
     if (pasted !== null && !said && !busy) { // what was pasted: a client's benefits, or part of the question
       voice.hush();
       if (!benefits.fromPaste(q, pasted)) {
@@ -261,7 +262,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
         <button type="button" className="icon-action" aria-label="Back to a ball" data-tip="Back to a ball" onClick={(e) => { e.stopPropagation(); onClose(); }}><CloseIcon /></button>
       </header>
       <div ref={body} className="bola-chat-body" aria-live="polite" hidden={minimised}>
-        <ErrorMessage error={status.error ?? chat.error ?? ask.error} />
+        <ErrorMessage error={status.error ?? chat.error} />
         {voice.missing && <p className="bola-note" role="status">This computer has no voice of its own to read answers aloud with, so Bola stays silent. (An online voice would send candidates&apos; names away.)</p>}
         {status.data && !enabled && <NoAiNote permissions={permissions} />}
         {dropSays && <p className="bola-note" role="status">{dropSays}</p>}
@@ -299,6 +300,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
             </BolaSays>
           </div>
         ))}
+        {ask.isError && <NotAsked question={found.at(-1)?.caughtUp && found.at(-1)?.said === ask.variables.question ? undefined : ask.variables.question} error={ask.error} />}
         {nudges && <BolaNudges nudges={nudges} zone={zone} />}
       </div>
       <form className="bola-chat-ask bola-aurora" onSubmit={send} hidden={minimised}>

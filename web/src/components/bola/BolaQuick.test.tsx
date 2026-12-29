@@ -77,6 +77,7 @@ describe("Bola does what the AI assistant tab did (1.268.0)", () => {
     type(chat, "catch me up");
     expect(await within(chat).findByText(/used this month's AI allowance/)).toBeTruthy();
     expect(await within(chat).findByRole("article", { name: "Catch me up" })).toBeTruthy();
+    expect(within(chat).getAllByText("catch me up", { selector: ".you" }), "asked once").toHaveLength(1);
     type(chat, "is this job hard to fill?"); // not asked to be caught up: only why
     await waitFor(() => { expect(within(chat).getByLabelText<HTMLTextAreaElement>("Ask Bola").value).toBe(""); });
     expect(within(chat).getAllByRole("article", { name: "Catch me up" })).toHaveLength(1);

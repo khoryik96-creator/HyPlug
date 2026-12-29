@@ -242,9 +242,14 @@ func TestTheLastAnswerSaysWhoseTermsWereShown(t *testing.T) {
 	before := askedBefore([]answerRow{{Status: "done", Actions: offers}})
 	assert.Equal(t, []string{"annual_leave"}, before.ask.Items)
 	assert.True(t, before.ask.Benefits)
-	require.NotNil(t, before.client)
-	assert.Equal(t, c.ID, before.client.ID)
+	assert.Equal(t, []*FocusRecord{{Kind: ScreenCompany, ID: c.ID}}, before.clients)
 	assert.False(t, before.which)
+
+	two := factsOf("rates and benefits of northwind and bluewater", c, withSaved(someClients[1], true, true))
+	offers, err = offersJSON(two.offers())
+	require.NoError(t, err)
+	before = askedBefore([]answerRow{{Status: "done", Actions: offers}})
+	assert.Equal(t, []*FocusRecord{{Kind: ScreenCompany, ID: c.ID}, {Kind: ScreenCompany, ID: someClients[1].ID}}, before.clients, "each once, though both are shown of it")
 
 	q, answer := "what is the parking and the rate", whichClient+"? Tell me the name."
 	before = askedBefore([]answerRow{{Status: "done", Question: &q, Answer: &answer}})
