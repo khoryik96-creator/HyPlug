@@ -246,7 +246,7 @@ def test_what_each_part_says_is_joined_and_grades_keep_their_spelling() -> None:
     got = read(ai, data=LONG.encode())
     assert "known so far: Executive, Manager" in ai.calls[1][1]
     medical = next(b for b in got.benefits if b.key == "medical")
-    assert medical.value == "Outpatient: RM 1,100 a year; Ward: RM 160 a day"
+    assert medical.value == "Outpatient: RM 1,100 a year\nWard: RM 160 a day", "a line a fact"
     assert got.grades == ["Executive", "Manager"]
     assert got.notPlaced == ["Probation: 4 months"]
 
@@ -424,7 +424,7 @@ def test_a_line_break_inside_a_value_is_read() -> None:
         FakeProvider('{"benefits": [{"key": "annual_leave", "value": "19 days;\ncarry forward 4 days"}]}'),
         data=b"Annual leave: 19 days, carry forward 4 days",
     )
-    assert (got.benefits or [])[0].value == "19 days;\ncarry forward 4 days"
+    assert (got.benefits or [])[0].value == "19 days\ncarry forward 4 days"
 
 
 def test_a_benefit_the_ai_saw_and_left_out_is_filled_in_as_the_text_names_it() -> None:

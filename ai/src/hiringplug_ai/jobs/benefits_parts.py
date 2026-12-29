@@ -117,15 +117,20 @@ def without_placeholders(text: str | None) -> str | None:
     return JOIN.join(k for k in kept if k) or None
 
 
+def between(text: str) -> str:
+    """What stands between the facts of a text: a new line once it is put in short, "; " as it was read."""
+    return "\n" if "\n" in text else JOIN
+
+
 def cut_at(text: str, limit: int) -> tuple[str, str]:
     """The text in two: what fits, up to the end of a fact (or, in one fact longer than that, a word),
     and the rest. What comes over still says what it is of."""
     if len(text) <= limit:
         return text, ""
-    all_parts = parts(text)
+    all_parts, join = parts(text), between(text)
     kept: list[str] = []
     named: str | None = None
-    while all_parts and len(JOIN.join([*kept, all_parts[0]])) <= limit:
+    while all_parts and len(join.join([*kept, all_parts[0]])) <= limit:
         named = label(all_parts[0]) or named
         kept.append(all_parts.pop(0))
     if not kept:
@@ -135,9 +140,9 @@ def cut_at(text: str, limit: int) -> tuple[str, str]:
     whole = len(kept)  # not in the middle of a plan's facts, when most of the text still fits
     while whole and label([*kept, *all_parts][whole]) is None:
         whole -= 1
-    if whole and len(JOIN.join(kept[:whole])) > limit // 2:
+    if whole and len(join.join(kept[:whole])) > limit // 2:
         kept, all_parts, named = kept[:whole], [*kept[whole:], *all_parts], None
-    rest = JOIN.join(all_parts)
+    rest = join.join(all_parts)
     if named and label(all_parts[0]) is None:
         rest = f"{named} (continued): {rest}"
-    return JOIN.join(kept), rest
+    return join.join(kept), rest

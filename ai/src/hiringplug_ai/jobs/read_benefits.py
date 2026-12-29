@@ -13,13 +13,16 @@ answer is mapped to the contract without dropping anything quietly
 (benefits_answer.py) and checked against the text in code
 (benefits_check.py): a benefit the AI saw and then left out is filled in as
 the text names it, and a fact left out or cut short is listed for the
-recruiter as "Check these". The text, and any amount in it, is never logged.
+recruiter as "Check these". What was read in full is then put in short, a line
+a fact, by one more call that code checks against it (benefits_short.py): an
+item it cannot put in short stays as it was read. The text, and any amount in
+it, is never logged.
 """
 
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from ..contracts import CompanyBenefitsReadJob, CompanyReadBenefitsJob, JobKind
@@ -27,10 +30,12 @@ from ..cvstudio import answer_json
 from ..download import DownloadError, FileTooLargeError, GiveUpError
 from ..providers import Completion, CutOffError, Provider, ProviderError
 from ..queue import FollowUp
-from .benefits_answer import mapped
+from .benefits_answer import fitted, mapped
 from .benefits_check import MAX_CHECKS, Form, checks, lost_of, missing, mostly_lost, passed_over, texts
 from .benefits_names import named_in
 from .benefits_prompt import AGAIN, SYSTEM, prompt
+from .benefits_short import Ask, in_short
+from .benefits_short_prompt import SYSTEM as SHORT
 from .benefits_text import in_parts, source_of
 
 if TYPE_CHECKING:
@@ -40,6 +45,7 @@ log = logging.getLogger(__name__)
 
 RESULT_QUEUE = "core"  # checked against the contract by tests/test_contract_wiring.py
 MAX_ANSWER_TOKENS = 8000  # every fact in full: a grade matrix answers 3,000 tokens or more (1.254.1)
+KEYS = ("benefits", "grades", "preOffer", "notPlaced", "seen")  # of its answer
 
 AI_OFF = "The AI is switched off in the AI worker, so Bola cannot read benefits."
 NOT_JSON = "Bola could not make sense of the AI's answer. Try again."
@@ -63,6 +69,7 @@ class _Answers:
     read: list[str] = field(default_factory=list)  # the parts it answered
     notes: list[str] = field(default_factory=list)
     error: str | None = None  # why the first part that failed did
+    silent: bool = False  # it gave no answer when asked to put items in short: not asked again
     model: str | None = None
     input_tokens: int = 0
     output_tokens: int = 0
@@ -89,17 +96,31 @@ class _Reader:
     deps: Deps
     out: _Answers
 
-    def _asked(self, user: str) -> dict[str, Any] | None:
+    def _asked(self, user: str, system: str = SYSTEM, keys: tuple[str, ...] = KEYS) -> dict[str, Any] | None:
         self.deps.keep_alive()  # each call may take its whole time: the job is still this worker's
         try:
-            done = self.ai.complete(SYSTEM, user, max_tokens=MAX_ANSWER_TOKENS)
+            done = self.ai.complete(system, user, max_tokens=MAX_ANSWER_TOKENS)
         except CutOffError as exc:
             self._spent(exc.done)
             raise
         self._spent(done)
         if done.cut_off:
             raise CutOffError(done)
-        return answer_json(done.text, "benefits", "grades", "preOffer", "notPlaced", "seen")
+        return answer_json(done.text, *keys)
+
+    def short(self, user: str) -> dict[str, Any] | None:
+        """The AI's answer when it is asked to put what was read in short; None leaves it as it was read.
+        One that gives no answer is not waited for again: the reading is there."""
+        if self.out.silent:
+            return None
+        try:
+            ai = self.deps.provider(self.payload.ai)  # none of these answers takes minutes
+            return None if ai is None else replace(self, ai=ai)._asked(user, SHORT, ("items",))
+        except CutOffError:
+            return None
+        except ProviderError:
+            self.out.silent = True
+            return None
 
     def _spent(self, done: Completion) -> None:
         """What a call cost counts whatever its answer is worth: one cut off is the dearest there is."""
@@ -127,11 +148,10 @@ class _Reader:
         return fuller if lost < lost_of(part, found) else answer
 
 
-def _ask(ai: Provider, payload: CompanyReadBenefitsJob, parts: list[str], deps: Deps) -> _Answers:
+def _ask(reader: _Reader, parts: list[str]) -> None:
     """The AI's answer for each part of the text. A part it does not answer is told to the recruiter,
     and what the others say is kept; none answered is a failed reading."""
-    out = _Answers()
-    reader = _Reader(ai, payload, deps, out)
+    out = reader.out
     for n, part in enumerate(parts, 1):
         why = None
         try:
@@ -146,15 +166,27 @@ def _ask(ai: Provider, payload: CompanyReadBenefitsJob, parts: list[str], deps: 
             out.error = out.error or why
             start = " ".join(part.split())[:80]
             out.notes.append(PART_UNREAD.format(n=n, of=len(parts), why=why.rstrip("."), start=start))
-    return out
+
+
+def _in_short(found: dict[str, Any], labels: dict[str, str], ask: Ask) -> dict[str, Any]:
+    """The reading put in short; as it was read when that goes wrong: it is never worth the reading."""
+    try:
+        return in_short(found, labels, ask)
+    except Exception as exc:  # noqa: BLE001 - said, never its text
+        log.warning("benefits kept as read", extra={"error": type(exc).__name__})
+        return found
 
 
 def reading(
-    answer: dict[str, Any], payload: CompanyReadBenefitsJob, text: str, notes: list[str] | None = None
+    answer: dict[str, Any],
+    payload: CompanyReadBenefitsJob,
+    text: str,
+    notes: list[str] | None = None,
+    ask: Ask | None = None,
 ) -> dict[str, Any]:
-    """The AI's answer as the contract has it (template keys only, each once; Go checks again), with
-    what the reader's own check of it against the text it was given found for the recruiter to look
-    at, after what they should know of how it was read (notes)."""
+    """The AI's answer as the contract has it (template keys only, each once; Go checks again), put in
+    short by asking once more (ask), with what the reader's own check of all it read against the text it
+    was given found for the recruiter to look at, after what they should know of how it was read (notes)."""
     form = Form({it.key: it.label for it in payload.benefits}, {it.key: it.label for it in payload.preOffer})
     found, cut = mapped(answer, payload, text)
     seen = answer.get("seen")
@@ -167,8 +199,9 @@ def reading(
             for _, m in lost
             if any(named_in(m.name, t) for t in texts(found))
         ]
-    found["checkThese"] = checks(text, found, [*(notes or []), *cut], form)
-    return found
+    labels = {**form.benefits, **form.steps}
+    shown, over = fitted(_in_short(found, labels, ask) if ask is not None else found, labels)
+    return {**shown, "checkThese": checks(text, found, [*(notes or []), *over, *cut], form)}
 
 
 def run(payload: CompanyReadBenefitsJob, deps: Deps) -> list[FollowUp]:
@@ -185,12 +218,12 @@ def run(payload: CompanyReadBenefitsJob, deps: Deps) -> list[FollowUp]:
                 error = AI_OFF
             else:
                 parts, notes = in_parts(source.text)
-                asked = _ask(ai, payload, parts, deps)
+                reader = _Reader(ai, payload, deps, asked)
+                _ask(reader, parts)
                 if asked.read:
                     notes = [*source.notes, *notes, *asked.notes]
-                    found = reading(
-                        {**asked.answer, "seen": asked.seen}, payload, "\n\n".join(asked.read), notes
-                    )
+                    answer = {**asked.answer, "seen": asked.seen}
+                    found = reading(answer, payload, "\n\n".join(asked.read), notes, reader.short)
                 else:
                     error = asked.error
     except ProviderError as exc:  # its text is safe to show (never the provider's own words)

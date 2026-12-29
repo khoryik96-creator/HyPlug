@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from hiringplug_ai.jobs.benefits_answer import NOT_PLACED_MAX, REMARKS_MAX, VALUE_MAX, mapped
+from hiringplug_ai.jobs.benefits_answer import NOT_PLACED_MAX, REMARKS_MAX, VALUE_MAX, fitted, mapped
 
 from .test_read_benefits import job
 
@@ -18,7 +18,11 @@ TEMPLATE = [
 
 
 def read(answer: dict[str, Any], grades: list[str] | None = None) -> tuple[dict[str, Any], list[str]]:
-    return mapped(answer, job(benefits=TEMPLATE, grades=grades or []))
+    """The form as it is filled in, and what the recruiter is told of it."""
+    payload = job(benefits=TEMPLATE, grades=grades or [])
+    found, notes = mapped(answer, payload)
+    shown, cut = fitted(found, {it.key: it.label for it in [*payload.benefits, *payload.preOffer]})
+    return shown, [*cut, *notes]
 
 
 def item(reading: dict[str, Any], key: str) -> dict[str, Any]:
