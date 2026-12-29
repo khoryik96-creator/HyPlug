@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Recorded calls: second review of step 4 (1.294.1)
-- Who: Claude (owner's account)
-- Branch: claude/calls-review-two
-- Touches: `ai/src/hiringplug_ai/dictation/` (spoken.py, chinese_figures.py), `ai/tests/calls/`, `deploy/update-server.sh`, `backend/internal/platform/redact/numbers.go`
-- Started: 29 Dec 2026, 01:30 UTC. Last update: 29 Dec 2026, 01:45 UTC
-- State: the review's findings are fixed; being checked against the kept recordings.
-- Next: push, CI, merge once green.
-
 ### Add contact: LinkedIn's hits shown in the form (1.295.0)
 - Who: Claude (owner's account)
 - Branch: claude/contact-search
