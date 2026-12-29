@@ -1,7 +1,7 @@
 // A client's benefits and its steps before an offer, recorded from the
 // agency's template (Hyppies' Benefits & Pre-Offer Process to start with,
-// changed in Settings). Read at a glance; filled in as one form, item by
-// item, with what to write under each; downloaded as Word or PDF. What Bola
+// changed in Settings). Read at a glance (BenefitsView); filled in as one form,
+// item by item, with what to write under each; downloaded as Word or PDF. What Bola
 // read of the client's own benefits (1.249.0) opens the form filled in, each
 // changed field marked, for the recruiter to check and save.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +15,7 @@ import { EditIcon, IconButton, PdfDownloadIcon, PlusIcon, WordDownloadIcon } fro
 import { BolaMarked as Marked } from "./BolaMarked";
 import { type Benefit, blankBenefit, blankStep, filled, type Row, rowsFor, type Step, templateOf } from "./benefitRows";
 import { fillFrom, type Marks } from "./benefitsFill";
+import { BenefitsView } from "./BenefitsView";
 import { clearFill, offeredAt, useBenefitsFill } from "./bola/bolaFill";
 import type { Reading } from "./bola/benefitsIntent";
 import { CompanyDocuments } from "./CompanyDocuments";
@@ -24,10 +25,7 @@ import { useSavedSince } from "./useSavedSince";
 
 const TYPES = { docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pdf: "application/pdf" } as const;
 const APPLIES: { value: boolean | null; label: string }[] = [{ value: true, label: "Yes" }, { value: false, label: "No" }, { value: null, label: "Not known" }];
-const appliesLabel = (a: boolean | null) => APPLIES.find((x) => x.value === a)?.label ?? "Not known";
 const textOrNull = (s: string) => (s.trim() === "" ? null : s);
-/** A grade's value longer than this has a line of its own in the Benefits view, not a pill (1.254.1). */
-const LONG_GRADE_VALUE = 40;
 /** How long a benefit's value and its remarks may be (the contract's CompanyBenefit). */
 const VALUE_MAX = 4000;
 const REMARKS_MAX = 8000;
@@ -104,62 +102,6 @@ export function CompanyBenefits({ companyId, companyName, permissions }: { compa
       )}
       <CompanyDocuments companyId={companyId} companyName={companyName} section="benefits" permissions={permissions} />
     </section>
-  );
-}
-
-function BenefitsView({ grades, benefits, steps, empty }: { grades: string[]; benefits: Row<Benefit>[]; steps: Row<Step>[]; empty: boolean }) {
-  // A grade chosen at the top shows only its values.
-  const [grade, setGrade] = useState<string | null>(null);
-  if (empty) return <p className="muted">Record this client's leave, medical, bonuses and more, and what it checks before an offer.</p>;
-  const missing = benefits.filter((r) => !filled(r.item));
-  return (
-    <div className="benefits-columns">
-      <div>
-        <div className="row spread">
-          <h4>Benefits</h4>
-          {grades.length > 0 && (
-            <div className="grade-chips" role="group" aria-label="Grades">
-              <button type="button" aria-pressed={grade === null} onClick={() => { setGrade(null); }}>All grades</button>
-              {grades.map((g) => <button key={g} type="button" aria-pressed={grade === g} onClick={() => { setGrade(g); }}>{g}</button>)}
-            </div>
-          )}
-        </div>
-        <dl className="benefit-list">
-          {benefits.filter((r) => filled(r.item)).map(({ item, retired }) => {
-            const byGrade = (item.byGrade ?? []).filter((x) => grade === null || x.grade === grade);
-            const differs = (item.byGrade ?? []).length > 0;
-            return (
-              <div key={item.key}>
-                <dt>{item.label}{retired && <span className="muted"> (not in the template)</span>}</dt>
-                <dd>
-                  {differs
-                    ? <span className="grade-values">{byGrade.length > 0
-                      ? byGrade.map((x) => <span key={x.grade} className={x.value.length > LONG_GRADE_VALUE ? "grade-value long" : "grade-value"}><i>{x.grade}</i><span>{x.value}</span></span>)
-                      : <span className="muted">Not for {grade}</span>}</span>
-                    : item.value && <span className="benefit-value pre">{item.value}{grades.length > 0 && <span className="muted small"> · all grades</span>}</span>}
-                  {item.remarks && <span className="benefit-remarks pre">{item.remarks}</span>}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-        {missing.length > 0 && <p className="muted small">Not recorded yet: {missing.map((r) => r.item.label).join(" · ")}</p>}
-      </div>
-      <div>
-        <h4>Pre-offer process</h4>
-        <ul className="pre-offer-list">
-          {steps.map(({ item }) => (
-            <li key={item.key}>
-              <span className={`applies ${item.applies === true ? "yes" : item.applies === false ? "no" : "unknown"}`}>{appliesLabel(item.applies)}</span>
-              <span>
-                <strong>{item.label}</strong>
-                {item.remarks && <span className="benefit-remarks pre">{item.remarks}</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
   );
 }
 
