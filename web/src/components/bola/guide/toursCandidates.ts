@@ -145,7 +145,7 @@ export const CANDIDATE_TOURS: readonly WrittenTour[] = [
     id: "internal-interview", title: "Do an internal interview", on: "candidate", needs: ["notes:create"], words: [["internal interview", "internal interviews", "interview a candidate myself"]],
     steps: [
       { at: { role: "link", name: "Internal interview" }, press: true, into: "internal-interview", say: "Internal interview opens a page for your own interview of them, with their CV beside your notes." },
-      { at: { role: "box", name: "Add the colleagues who joined" }, maybe: true, say: "Add the colleagues who joined: it counts for each of them." },
+      { at: { role: "box", name: "Add the colleagues who joined" }, maybe: true, say: "Add the colleagues who joined: each is told in their bell, and it counts for them too." },
       { at: { role: "button", name: "Save the internal interview" }, say: "Write as you talk, or press Record call. Then save it here." }],
   },
   {

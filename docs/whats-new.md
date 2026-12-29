@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.296.0
+
+- Pick a colleague under Colleagues who joined on a client meeting or an internal interview, and they are told now: in their bell, and in the morning email if they have it on, with your name and who it was with. One click opens the meeting.
+- They are told once, when you add them, not each time the notes change, and not of meetings saved before this update. The switch for notes that tag you, in Settings › Your account › Notifications, turns this off too.
+
 ## 1.295.2
 
 - Searching LinkedIn for a contact: picking another person now replaces the whole name, a surname you typed first is no longer written twice, and job words after someone's name stay out of it. If HyPlug looked at the wrong firm, press Not this company? to choose the right one.

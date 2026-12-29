@@ -10651,7 +10651,7 @@ class NoteAttendees(RootModel[list[UserId]]):
     root: Annotated[
         list[UserId],
         Field(
-            description="Who else joined a client meeting or internal interview (only those kinds of note): each is credited with it on their dashboard and in reports, as its writer is (a meeting counts once in a team's total). Each must be an active teammate who may read the note (one who cannot see the candidate cannot be listed). The writer is credited already: listed, they are left out. At most 10.\n",
+            description="Who else joined a client meeting or internal interview (only those kinds of note): each is credited with it on their dashboard and in reports, as its writer is (a meeting counts once in a team's total), and each newly listed is told in their bell (and the morning email), unless they listed themselves. Each must be an active teammate who may read the note (one who cannot see the candidate cannot be listed). The writer is credited already: listed, they are left out. At most 10.\n",
             max_length=10,
         ),
     ]
@@ -16860,7 +16860,7 @@ class Note(BaseModel):
     attendees: Annotated[
         list[NoteMention],
         Field(
-            description="Who else joined a client meeting or internal interview (by name): each is credited with it as its writer is. Empty for other notes.\n"
+            description="Who else joined a client meeting or internal interview (by name): each is credited with it as its writer is (and was told so in their bell). Empty for other notes.\n"
         ),
     ]
     version: Annotated[

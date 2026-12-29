@@ -1,6 +1,7 @@
 // Who joined a saved client meeting or internal interview (1.155.0), with a
 // way for its writer (or an owner or admin) to change it: whoever is added
-// is credited with it on their dashboard, whoever is taken off no longer is.
+// is told in their bell and credited with it on their dashboard, whoever is
+// taken off no longer is.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 

@@ -111,6 +111,18 @@ FROM note_mention m JOIN note n ON n.id = m.note_id
 WHERE m.user_id = @user_id AND m.created_at >= @since
 ORDER BY m.created_at DESC, n.id DESC LIMIT 100;
 
+-- The client meetings and internal interviews a colleague listed a user on as
+-- having joined since then, newest first, as they may see them (1.296.0).
+-- Never one they listed themselves on, nor one from before 00381 (nobody is
+-- told of old meetings). One that also tags them with @, in the same save or
+-- since, is left out: that tells them already.
+-- name: JoinedSince :many
+SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive, a.added_by_name::text AS added_by_name, a.created_at
+FROM note_attendee a JOIN note n ON n.id = a.note_id
+WHERE a.user_id = @user_id AND a.created_at >= @since AND a.added_by_name IS NOT NULL AND a.added_by IS DISTINCT FROM a.user_id
+  AND NOT EXISTS (SELECT 1 FROM note_mention m WHERE m.note_id = a.note_id AND m.user_id = a.user_id AND m.created_at >= a.created_at)
+ORDER BY a.created_at DESC, n.id DESC LIMIT 100;
+
 -- What some notes are on now (a merged record's notes are on the one kept),
 -- and who tagged the user in each (none: no longer tagged), as the user may
 -- see them: the Today list's Archive (1.259.0).
@@ -125,13 +137,23 @@ WHERE n.id = ANY(@ids::text[]);
 DELETE FROM note_mention WHERE note_id = @note_id AND user_id = ANY(@user_ids::text[]);
 
 -- Who else joined a client meeting or internal interview (note_attendee,
--- 1.155.0): each is credited with it as its writer is.
+-- 1.155.0): each is credited with it as its writer is, and told by whoever
+-- listed them (00381). user_ids is everyone in the order listed; those in
+-- kept are on it already and were told then: they stay as they are.
 -- name: InsertAttendees :exec
-INSERT INTO note_attendee (tenant_id, note_id, user_id, position)
-SELECT app_current_tenant(), @note_id::text, u.id, u.n FROM unnest(@user_ids::text[]) WITH ORDINALITY AS u(id, n);
+INSERT INTO note_attendee (tenant_id, note_id, user_id, position, added_by, added_by_name)
+SELECT app_current_tenant(), @note_id::text, u.id, u.n, sqlc.narg(added_by)::text, @added_by_name::text
+FROM unnest(@user_ids::text[]) WITH ORDINALITY AS u(id, n)
+WHERE NOT u.id = ANY(coalesce(@kept::text[], '{}'));
 
+-- The order they are listed in now, for those who were on it already.
+-- name: OrderAttendees :exec
+UPDATE note_attendee a SET position = u.n FROM unnest(@user_ids::text[]) WITH ORDINALITY AS u(id, n)
+WHERE a.note_id = @note_id AND a.user_id = u.id AND a.position <> u.n;
+
+-- Taken off a note's list of who joined.
 -- name: DeleteAttendees :exec
-DELETE FROM note_attendee WHERE note_id = @note_id;
+DELETE FROM note_attendee WHERE note_id = @note_id AND user_id = ANY(@user_ids::text[]);
 
 -- Who joined these notes, in the order they were listed (a note the reader
 -- may not see hides who joined it).

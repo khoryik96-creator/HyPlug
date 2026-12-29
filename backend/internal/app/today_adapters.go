@@ -132,7 +132,12 @@ func (a todaySources) QuietLinks(ctx context.Context, tx pgx.Tx, userID string, 
 }
 
 func (a todaySources) Mentions(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]today.Mention, error) {
-	rows, err := notificationSources(a).Mentions(ctx, tx, userID, since) // named as the bell names them
+	// Only those that tag them with @: a meeting they joined asks nothing more of them (the bell says it).
+	tags, err := a.m.Notes.MentionsOf(ctx, tx, userID, since)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := notificationSources(a).named(ctx, tx, tags) // named as the bell names them
 	out := make([]today.Mention, len(rows))
 	for i, r := range rows { // never the note's words
 		out[i] = today.Mention{NoteID: r.NoteID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, SubjectName: r.SubjectName,

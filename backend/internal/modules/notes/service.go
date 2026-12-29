@@ -125,7 +125,7 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 	if n.Mentions, err = s.tag(ctx, tx, p, d, row.ID); err != nil {
 		return Note{}, err
 	}
-	if n.Attendees, err = s.join(ctx, tx, d, row.ID, p.UserID, nil); err != nil {
+	if n.Attendees, err = s.join(ctx, tx, p, d, row.ID, p.UserID, nil); err != nil {
 		return Note{}, err
 	}
 	reminded, err := s.remindOf(ctx, tx, p, n, d.Reminders)

@@ -184,7 +184,7 @@ func TestTheMorningEmailListsNotesThatMentionYouWithoutTheirWords(t *testing.T) 
 	require.Len(t, msgs, 1)
 	data := strings.ReplaceAll(msgs[0].Data, "=\r\n", "")
 	assert.Contains(t, data, "Today: 1 mention")
-	assert.Contains(t, data, "Notes that mention you")
+	assert.Contains(t, data, "Notes and meetings that tag you")
 	assert.Contains(t, data, "Test recruiter mentioned you in a note on Siti")
 	// A phrase with a space: a lone "3pm" can turn up inside a random note or candidate id in the link.
 	assert.NotContains(t, data, "at 3pm about", "the note's words stay in HyPlug")

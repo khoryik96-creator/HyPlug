@@ -2684,11 +2684,13 @@ type Note struct {
 }
 
 type NoteAttendee struct {
-	TenantID  string
-	NoteID    string
-	UserID    string
-	Position  int32
-	CreatedAt time.Time
+	TenantID    string
+	NoteID      string
+	UserID      string
+	Position    int32
+	CreatedAt   time.Time
+	AddedBy     *string
+	AddedByName *string
 }
 
 type NoteFile struct {

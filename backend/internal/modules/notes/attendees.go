@@ -1,7 +1,8 @@
 package notes
 
 // Who else joined a client meeting or an internal interview (1.155.0). Each
-// is credited with it on their dashboard and in reports, as its writer is.
+// is credited with it on their dashboard and in reports, as its writer is,
+// and is told so in their bell, by whoever listed them (1.296.0).
 // Only those who may read the note can be listed: each is checked as
 // themselves, as a teammate tagged with @ is (whyNot). Who joined is kept
 // beside the note (note_attendee) and goes with it; its writer (Edit notes),
@@ -9,6 +10,8 @@ package notes
 
 import (
 	"context"
+	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -20,11 +23,12 @@ import (
 )
 
 // join checks who joined a note like d (written by authorID; its kind and
-// how many already checked) and keeps them with it (noteID, in tx). Anyone
-// in kept was listed on it before and stays without being checked again: a
-// colleague who has since left, or lost access, keeps the credit for a
-// meeting they did join, and the note can still be changed.
-func (s *Service) join(ctx context.Context, tx pgx.Tx, d Draft, noteID, authorID string, kept map[string]bool) ([]Mention, error) {
+// how many already checked) and keeps them with it (noteID, in tx), listed by
+// p, who their bell says did. Anyone in kept was listed on it before and
+// stays without being checked again: a colleague who has since left, or lost
+// access, keeps the credit for a meeting they did join, and the note can
+// still be changed. Nor are they told again: only their place in the list moves.
+func (s *Service) join(ctx context.Context, tx pgx.Tx, p authz.Principal, d Draft, noteID, authorID string, kept []string) ([]Mention, error) {
 	ids := Attendees(d.Attendees, authorID)
 	if len(ids) == 0 {
 		return []Mention{}, nil
@@ -36,7 +40,7 @@ func (s *Service) join(ctx context.Context, tx pgx.Tx, d Draft, noteID, authorID
 	var errs apperr.FieldErrors
 	out := make([]Mention, 0, len(ids))
 	for _, id := range ids {
-		if kept[id] {
+		if slices.Contains(kept, id) {
 			out = append(out, Mention{UserID: id, Name: names[id]})
 			continue
 		}
@@ -53,7 +57,27 @@ func (s *Service) join(ctx context.Context, tx pgx.Tx, d Draft, noteID, authorID
 	if err := errs.Err(); err != nil {
 		return nil, err
 	}
-	return out, store.New(tx).InsertAttendees(ctx, store.InsertAttendeesParams{NoteID: noteID, UserIds: ids})
+	q := store.New(tx)
+	if len(kept) > 0 {
+		if err := q.OrderAttendees(ctx, store.OrderAttendeesParams{NoteID: noteID, UserIds: ids}); err != nil {
+			return nil, err
+		}
+	}
+	return out, q.InsertAttendees(ctx, store.InsertAttendeesParams{NoteID: noteID, UserIds: ids, Kept: kept, AddedBy: &p.UserID, AddedByName: called(p)})
+}
+
+// JoinedSince returns the client meetings and internal interviews a colleague
+// listed the user on as having joined since then, newest first, as the user
+// in tx may see them. Not one that tags them with @ as well (MentionsOf has
+// it), nor one they listed themselves on.
+func (m *Module) JoinedSince(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]Mentioned, error) {
+	rows, err := store.New(tx).JoinedSince(ctx, store.JoinedSinceParams{UserID: userID, Since: since})
+	out := make([]Mentioned, len(rows))
+	for i, r := range rows {
+		out[i] = Mentioned{NoteID: r.ID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, Kind: r.Kind, Excerpt: r.Excerpt,
+			AuthorName: r.AddedByName, Joined: true, Sensitive: r.Sensitive, At: r.CreatedAt}
+	}
+	return out, err
 }
 
 // SetAttendees replaces who joined a client meeting or internal interview:

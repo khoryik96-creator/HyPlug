@@ -146,7 +146,6 @@ func (s *Service) edit(ctx context.Context, tx pgx.Tx, p authz.Principal, n Note
 		}
 		what.tagged, what.untagged = Diff(wasTagged, Tagged(*e.Mentions))
 	}
-	kept := map[string]bool{}
 	if e.Attendees != nil {
 		rows, err := q.NoteAttendees(ctx, []string{n.ID})
 		if err != nil {
@@ -155,7 +154,6 @@ func (s *Service) edit(ctx context.Context, tx pgx.Tx, p authz.Principal, n Note
 		what.attendeesFrom = []string{}
 		for _, r := range rows {
 			what.attendeesFrom = append(what.attendeesFrom, r.UserID)
-			kept[r.UserID] = true
 		}
 		what.now = Attendees(*e.Attendees, n.AuthorID)
 		if !slices.Equal(what.attendeesFrom, what.now) {
@@ -202,12 +200,14 @@ func (s *Service) edit(ctx context.Context, tx pgx.Tx, p authz.Principal, n Note
 			return Note{}, what, err
 		}
 	}
-	if what.attendees != nil {
-		if err := q.DeleteAttendees(ctx, n.ID); err != nil {
-			return Note{}, what, err
+	if what.attendees != nil { // those who stay on it were told when they were listed: only the new ones are now
+		if _, off := Diff(what.attendeesFrom, what.now); len(off) > 0 {
+			if err := q.DeleteAttendees(ctx, store.DeleteAttendeesParams{NoteID: n.ID, UserIds: off}); err != nil {
+				return Note{}, what, err
+			}
 		}
 		d.Attendees = what.now
-		if _, err := s.join(ctx, tx, d, n.ID, n.AuthorID, kept); err != nil {
+		if _, err := s.join(ctx, tx, p, d, n.ID, n.AuthorID, what.attendeesFrom); err != nil {
 			return Note{}, what, err
 		}
 	}

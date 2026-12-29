@@ -35,7 +35,32 @@ func TestNotesThatMentionYou(t *testing.T) {
 	subject, body, ok := DigestText(mail, "https://hyplug.example")
 	require.True(t, ok)
 	assert.Equal(t, "Today: 1 mention", subject)
-	assert.Contains(t, body, "Notes that mention you\n- Aida mentioned you in a note on Siti (Open it in HyPlug to read it)")
+	assert.Contains(t, body, "Notes and meetings that tag you\n- Aida mentioned you in a note on Siti (Open it in HyPlug to read it)")
+	assert.NotContains(t, body, "15k")
+}
+
+// A meeting or interview a colleague listed them on, in the same words
+// wherever it is told; beside a tag in the same note, it is its own item.
+func TestMeetingsAColleagueListedYouOn(t *testing.T) {
+	at := time.Date(2026, 12, 29, 9, 0, 0, 0, time.UTC)
+	items := Build(Inputs{Mentions: []Mention{
+		{NoteID: "note_a", SubjectType: "contact", SubjectID: "con_1", SubjectName: "Wei Ling", AuthorName: "Aida", JoinedKind: "client_meeting", Excerpt: "Agenda: the brief", At: at},
+		{NoteID: "note_a", SubjectType: "contact", SubjectID: "con_1", SubjectName: "Wei Ling", AuthorName: "Ben", Excerpt: "Agenda: the brief", At: at.Add(-time.Hour)},
+		{NoteID: "note_b", SubjectType: "candidate", SubjectID: "cand_1", SubjectName: "Siti", AuthorName: "Aida", JoinedKind: "internal_interview", Excerpt: "Wants 15k.", Sensitive: true, At: at.Add(time.Hour)},
+	}}, nil, WindowAt(at, time.UTC))
+	require.Len(t, items, 3)
+	assert.Equal(t, "Aida tagged you on an internal interview with Siti", items[0].Title)
+	assert.Equal(t, "A sensitive note: open it to read it", items[0].Detail)
+	assert.Equal(t, "#/candidates/cand_1?tab=activity&note=note_b", items[0].Href)
+	assert.Equal(t, "Aida tagged you on a client meeting with Wei Ling", items[1].Title)
+	assert.Equal(t, "Agenda: the brief", items[1].Detail)
+	assert.Equal(t, "Ben mentioned you in a note on Wei Ling", items[2].Title)
+	assert.Equal(t, []string{"mention:note_b:joined", "mention:note_a:joined", "mention:note_a"}, []string{items[0].ID, items[1].ID, items[2].ID}, "each its own")
+
+	subject, body, ok := DigestText(DigestFor(items, at.Add(30*time.Minute)), "https://hyplug.example")
+	require.True(t, ok)
+	assert.Equal(t, "Today: 1 mention", subject)
+	assert.Contains(t, body, "Notes and meetings that tag you\n- Aida tagged you on an internal interview with Siti (Open it in HyPlug to read it)")
 	assert.NotContains(t, body, "15k")
 }
 
