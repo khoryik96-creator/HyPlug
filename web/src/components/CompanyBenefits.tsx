@@ -14,7 +14,7 @@ import { formatWhen } from "../labels";
 import { EditIcon, IconButton, PdfDownloadIcon, PlusIcon, WordDownloadIcon } from "./ActionIcons";
 import { BolaMarked as Marked } from "./BolaMarked";
 import { type Benefit, blankBenefit, blankStep, filled, type Row, rowsFor, type Step, templateOf } from "./benefitRows";
-import { fillFrom, type Marks } from "./benefitsFill";
+import { fillFrom, markNow, type Marks } from "./benefitsFill";
 import { BenefitsView } from "./BenefitsView";
 import { clearFill, offeredAt, useBenefitsFill } from "./bola/bolaFill";
 import type { Reading } from "./bola/benefitsIntent";
@@ -142,12 +142,13 @@ function BenefitsForm({ companyId, version: savedVersion, grades: savedGrades, b
     })),
     onSuccess: onDone,
   });
+  const filledIn = Object.values(marks ?? {}).filter((m) => !m.kept).length;
   const setBenefit = (i: number, change: Partial<(typeof b)[number]>) => { setB(b.map((x, j) => (j === i ? { ...x, ...change } : x))); };
   const setStep = (i: number, change: Partial<(typeof s)[number]>) => { setS(s.map((x, j) => (j === i ? { ...x, ...change } : x))); };
   return (
     <form aria-label="Benefits form" onSubmit={(e) => { e.preventDefault(); const gs = withTyped(); setGrades(gs); setNewGrade(""); save.mutate(gs); }}>
       {marks && <p className="bola-fill-note" role="status">
-        {Object.keys(marks).length === 0 ? "Bola found nothing new to fill in." : `Bola filled in ${String(Object.keys(marks).length)} fields from what you gave it, marked below. Check them, then Save.`}</p>}
+        {filledIn === 0 ? "Bola found nothing new to fill in." : `Bola filled in ${filledIn === 1 ? "1 field" : `${String(filledIn)} fields`} from what you gave it, marked below. Check them, then Save.`}</p>}
       <div className="grade-editor" role="group" aria-label="The client's grades">
         <span className="muted small">Grades, if benefits differ by grade</span>
         {grades.map((g) => (
@@ -189,7 +190,7 @@ function BenefitsForm({ companyId, version: savedVersion, grades: savedGrades, b
               {grades.length > 0 && shownGrade === null && <button type="button" className="link small" aria-pressed={x.differs} onClick={() => { setBenefit(i, { differs: !x.differs }); }}>
                 {x.differs ? "Same for all grades" : "Differs by grade"}</button>}
             </span></Marked>
-            <Marked mark={marks?.[`b:${x.key}:remarks`]} label={`${x.label}: remarks`}>
+            <Marked mark={markNow(marks?.[`b:${x.key}:remarks`], x.remarks)} label={`${x.label}: remarks`} onDrop={() => { setBenefit(i, { remarks: "" }); }}>
               <textarea aria-label={`${x.label}: remarks`} rows={1} value={x.remarks} maxLength={REMARKS_MAX} onChange={(e) => { setBenefit(i, { remarks: e.target.value }); }} /></Marked>
           </BenefitLine>
         ))}
@@ -205,7 +206,7 @@ function BenefitsForm({ companyId, version: savedVersion, grades: savedGrades, b
                   onClick={() => { setStep(i, { applies: o.value }); }}>{o.label}</button>
               ))}
             </span></Marked>
-            <Marked mark={marks?.[`p:${x.key}:remarks`]} label={`${x.label}: remarks`}>
+            <Marked mark={markNow(marks?.[`p:${x.key}:remarks`], x.remarks)} label={`${x.label}: remarks`} onDrop={() => { setStep(i, { remarks: "" }); }}>
               <textarea aria-label={`${x.label}: remarks`} rows={1} value={x.remarks} maxLength={2000} onChange={(e) => { setStep(i, { remarks: e.target.value }); }} /></Marked>
           </BenefitLine>
         ))}

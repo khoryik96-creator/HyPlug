@@ -48,7 +48,19 @@ describe("what Bola read of a client's terms, laid over the form", () => {
     expect(f.notes).toBe("Exclusive for sales roles.\nLate payment: 1.5% a month.");
     expect(f.changed.notes).toEqual({ was: "Exclusive for sales roles.", added: true });
     expect(fillTerms(read, { ...saved, notes: f.notes }).changed.notes, "read again").toBeUndefined();
-    expect(fillTerms(reading({ notes: "x".repeat(1999) }), saved).notes).toHaveLength(2000);
+    expect(f.readNotes).toBe("Late payment: 1.5% a month.");
+  });
+
+  it("says no condition twice when a document is read again, and cuts none in two (1.298.0)", () => {
+    const had = { ...saved, notes: "• Exclusive for sales roles.\nTheir HR prefers WhatsApp" };
+    const f = fillTerms(reading({ notes: "Exclusive for sales roles\nLate payment: 1.5% a month" }), had);
+    expect(f.notes).toBe("• Exclusive for sales roles.\nTheir HR prefers WhatsApp\nLate payment: 1.5% a month");
+    expect(f.readNotes, "Bola's alone, to keep in their place").toBe("Exclusive for sales roles\nLate payment: 1.5% a month");
+    const full = { ...saved, notes: "x".repeat(1980) };
+    const g = fillTerms(reading({ notes: "A line with no room for it\nExpires in 2027" }), full);
+    expect(g.notes).toBe(`${full.notes}\nExpires in 2027`);
+    expect(g.changed.notes).toEqual({ was: full.notes, added: true, left: 1 });
+    expect(fillTerms(reading({ notes: "y".repeat(1999) }), saved).changed.notes, "told, though nothing of it fits").toEqual({ was: saved.notes, added: true, left: 1 });
   });
 
   it("finds nothing new in terms that are saved already", () => {

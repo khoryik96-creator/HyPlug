@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Schemas } from "../api/client";
 import { blankBenefit, blankStep, type Benefit, type Row, type Step } from "./benefitRows";
-import { fillFrom } from "./benefitsFill";
+import { fillFrom, markNow } from "./benefitsFill";
 
 const row = <T,>(item: T): Row<T> => ({ item, hint: "", retired: false });
 const reading: Schemas["CompanyBenefitsReading"] = {
@@ -34,6 +34,7 @@ describe("Bola's reading over the Benefits form", () => {
     expect(got.steps[0]?.item).toMatchObject({ applies: true, remarks: "2 referees" });
     expect(got.marks).toEqual({
       "b:annual_leave:value": { was: "14 days" },
+      "b:annual_leave:remarks": { was: "Rising with service", kept: true },
       "b:dental_optical:value": { was: null },
       "p:reference_check:applies": { was: null },
       "p:reference_check:remarks": { was: null },
@@ -55,7 +56,31 @@ describe("Bola's reading over the Benefits form", () => {
     expect(got.marks).toEqual({});
     expect([got.benefits, got.steps]).toEqual([benefits, steps]);
     const more = { ...read, benefits: [{ key: "annual_leave", value: [...facts, "Birthday off"].join("\n") }] };
-    expect(fillFrom(more, [], benefits, steps).marks, "one fact more is a change").toEqual({ "b:annual_leave:value": { was: facts.join("; ") } });
+    expect(fillFrom(more, [], benefits, steps).marks["b:annual_leave:value"], "one fact more is a change").toEqual({ was: facts.join("; ") });
+  });
+
+  it("points at a remark the text says nothing for only beside what Bola changed, until it is taken away (1.298.0)", () => {
+    const benefits: Row<Benefit>[] = [
+      row({ key: "annual_leave", label: "Annual leave", value: "14 days", remarks: "Ask two weeks early" }),
+      row({ key: "fixed_bonus", label: "Fixed bonus", value: "13th month", remarks: "Paid in December" }),
+      row({ key: "medical", label: "Medical", value: "RM 1,500", remarks: "Panel clinics" }),
+    ];
+    const steps: Row<Step>[] = [
+      row({ key: "reference_check", label: "Reference check", applies: false, remarks: "Not needed" }),
+      row({ key: "health_screening", label: "Health screening", applies: true, remarks: "Panel clinic" }),
+    ];
+    const read = { ...reading, grades: [], benefits: [{ key: "annual_leave", value: "18 days" }, { key: "fixed_bonus", value: "13th month" }],
+      preOffer: [{ key: "reference_check", applies: true, remarks: null }, { key: "health_screening", applies: true, remarks: " " }] };
+    const got = fillFrom(read, [], benefits, steps);
+    expect(got.marks).toEqual({
+      "b:annual_leave:value": { was: "14 days" },
+      "b:annual_leave:remarks": { was: "Ask two weeks early", kept: true },
+      "p:reference_check:applies": { was: "No" },
+      "p:reference_check:remarks": { was: "Not needed", kept: true },
+    });
+    expect([got.benefits[0]?.item.remarks, got.steps[0]?.item.remarks], "kept, never taken away by itself").toEqual(["Ask two weeks early", "Not needed"]);
+    const kept = got.marks["b:annual_leave:remarks"];
+    expect([markNow(kept, "Ask two weeks early"), markNow(kept, ""), markNow({ was: "x" }, "")]).toEqual([kept, { was: "Ask two weeks early" }, { was: "x" }]);
   });
 
   it("keeps the values of grades the text does not name", () => {

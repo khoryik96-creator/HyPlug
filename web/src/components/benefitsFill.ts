@@ -9,7 +9,13 @@ import type { Benefit, Row, Step } from "./benefitRows";
 type Reading = Schemas["CompanyBenefitsReading"];
 
 /** A field Bola changed: what it said before (null when it was empty). */
-export type Mark = { was: string | null; /** what it said before is still there, with what Bola read under it. */ added?: true };
+export type Mark = {
+  was: string | null;
+  /** What it said before is still there, with what Bola read under it (and how many lines of that did not fit). */
+  added?: true; left?: number;
+  /** Unchanged, beside a value Bola changed: the text read says nothing for it, so it may be out of date (1.298.0). */
+  kept?: true;
+};
 /** Changed fields by id: "b:<key>:value", "b:<key>:remarks", "p:<key>:applies", "p:<key>:remarks". */
 export type Marks = Record<string, Mark>;
 
@@ -19,6 +25,9 @@ const sameFacts = (a: string | null | undefined, b: string | null | undefined) =
   const [x, y] = [a, b].map((s) => lower((s ?? "").split(/;\s+|\s*\n\s*/).join("; ")));
   return x === y;
 };
+const has = (s: string | null | undefined) => (s ?? "").trim() !== "";
+/** The mark as its field stands now: what was still there and is taken away reads as what it said before. */
+export const markNow = (mark: Mark | undefined, now: string): Mark | undefined => (mark?.kept && !has(now) ? { was: mark.was } : mark);
 const APPLIES_WORD = (a: boolean | null | undefined) => (a === true ? "Yes" : a === false ? "No" : null);
 
 /** A benefit's value as one line: its value, or its values by grade. */
@@ -58,7 +67,7 @@ export function fillFrom(reading: Reading, savedGrades: string[], benefits: Row<
     if (!f) return row;
     const item: Benefit = { ...row.item };
     const byGrade = (f.byGrade ?? []).length > 0 ? overGrades(row.item, f.byGrade ?? [], grades, spelt) : [];
-    if (byGrade.length > 0 || f.value != null) {
+    if (byGrade.length > 0 || has(f.value)) {
       const next = byGrade.length > 0 ? { value: null, byGrade } : { value: f.value ?? null, byGrade: [] };
       const was = valueWords(row.item);
       if (!sameFacts(was, valueWords(next))) {
@@ -66,9 +75,11 @@ export function fillFrom(reading: Reading, savedGrades: string[], benefits: Row<
         Object.assign(item, next);
       }
     }
-    if (f.remarks != null && !sameFacts(f.remarks, row.item.remarks)) {
+    if (f.remarks && has(f.remarks) && !sameFacts(f.remarks, row.item.remarks)) {
       marks[`b:${item.key}:remarks`] = { was: row.item.remarks ?? null };
       item.remarks = f.remarks;
+    } else if (!has(f.remarks) && has(row.item.remarks) && marks[`b:${item.key}:value`]) {
+      marks[`b:${item.key}:remarks`] = { was: row.item.remarks ?? null, kept: true };
     }
     return { ...row, item };
   });
@@ -81,9 +92,11 @@ export function fillFrom(reading: Reading, savedGrades: string[], benefits: Row<
       marks[`p:${item.key}:applies`] = { was: APPLIES_WORD(row.item.applies) };
       item.applies = f.applies;
     }
-    if (f.remarks != null && !sameFacts(f.remarks, row.item.remarks)) {
+    if (f.remarks && has(f.remarks) && !sameFacts(f.remarks, row.item.remarks)) {
       marks[`p:${item.key}:remarks`] = { was: row.item.remarks ?? null };
       item.remarks = f.remarks;
+    } else if (!has(f.remarks) && has(row.item.remarks) && marks[`p:${item.key}:applies`]) {
+      marks[`p:${item.key}:remarks`] = { was: row.item.remarks ?? null, kept: true };
     }
     return { ...row, item };
   });

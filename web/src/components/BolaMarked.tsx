@@ -16,13 +16,23 @@ function Was({ text, label }: { text: string; label: string }) {
   );
 }
 
-/** A field Bola filled in (1.249.0): marked, with what it said before (old → new). */
-export function BolaMarked({ mark, label, children }: { mark: Mark | undefined; label: string; children: ReactNode }) {
+/** What a mark says of its field. */
+function Said({ mark, label }: { mark: Mark; label: string }) {
+  if (mark.kept) return <> Not in what it read</>;
+  if (mark.added) return <> Added under what was there{mark.left ? `, without ${mark.left === 1 ? "1 line" : `${String(mark.left)} lines`} there was no room for` : ""}</>;
+  return mark.was === null ? <> New</> : <Was text={mark.was} label={label} />;
+}
+
+/** A field Bola filled in (1.249.0): marked, with what it said before (old → new); or one it kept, with a press to take what was there away (1.298.0). */
+export function BolaMarked({ mark, label, onDrop, children }: { mark: Mark | undefined; label: string; onDrop?: () => void; children: ReactNode }) {
   if (!mark) return <>{children}</>;
+  const drop = mark.kept ? "Clear" : mark.added ? "Keep only what Bola read" : null;
   return (
-    <span className="bola-filled" data-testid={`bola-filled ${label}`}>
+    <span className={mark.kept ? "bola-filled kept" : "bola-filled"} data-testid={`bola-${mark.kept ? "kept" : "filled"} ${label}`}>
       {children}
-      <small className="bola-was"><span className="bola-tag">Bola</span>{mark.added ? " Added under what was there" : mark.was === null ? " New" : <Was text={mark.was} label={label} />}</small>
+      <small className="bola-was"><span className="bola-tag">Bola</span><Said mark={mark} label={label} />{onDrop && drop && (
+        <> <button type="button" className="link small" aria-label={mark.kept ? `Clear ${label}` : `${drop}: ${label}`} onClick={onDrop}>{drop}</button></>
+      )}</small>
     </span>
   );
 }
