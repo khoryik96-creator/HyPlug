@@ -210,7 +210,7 @@ export function WhatsAppDialog({ subject, start, applicationId: forApplication, 
           <textarea ref={box} rows={7} value={text} disabled={draft.isPending} onChange={(e) => { setEdited(e.target.value); }} />
         </label>
         <div className="row full whatsapp-tools">
-          <WhatsAppInsertField fields={fields} disabled={draft.isPending} onInsert={(value) => { insert(value); }} />
+          <WhatsAppInsertField fields={fields} disabled={draft.isPending} onInsert={insert} />
           {canEditTemplates && <button ref={saveButton} type="button" className="doc-btn" disabled={!text.trim()} onClick={() => { open("save"); }}><PlusIcon /> Save as template</button>}
           {canEditTemplates && <button ref={templatesButton} type="button" className="doc-btn" onClick={() => { open("templates"); }}><TextIcon /> Templates</button>}
           <button type="button" className="doc-btn" aria-expanded={pickingJd} disabled={draft.isPending} onClick={() => { setPickingJd(!pickingJd); }}><LinkIcon /> JD link</button>

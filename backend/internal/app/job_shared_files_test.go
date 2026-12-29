@@ -155,7 +155,9 @@ func TestAJDLinkOpensForAsLongAsItIsUsed(t *testing.T) {
 	t.Run("one nobody opened for 90 days has ended", func(t *testing.T) {
 		unused := link()
 		aged(unused, 91, -1)
-		assert.Equal(t, http.StatusNotFound, a.openJDLink(unused).Status)
+		res := a.openJDLink(unused)
+		assert.Equal(t, http.StatusNotFound, res.Status)
+		assert.Contains(t, string(res.Body), "not have been used for 90 days")
 		assert.WithinDuration(t, in(-1), ends(unused), time.Minute, "asking for it does not bring it back")
 	})
 

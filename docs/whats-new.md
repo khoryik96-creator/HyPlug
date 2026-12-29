@@ -22,7 +22,7 @@ number is not the top one here.
 ## 1.295.1
 
 - The link to a job description you send on WhatsApp now opens for at least 90 days instead of 14, and for 90 more each time someone opens it. Links you already sent open again too, unless that job description or its job was deleted.
-- In the message, the link stays apart from the words around it, so a word typed straight after it can no longer break it.
+- A word or a full stop typed straight after that link no longer breaks it: that, too, made a new link say it had expired.
 
 ## 1.295.0
 
