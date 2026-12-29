@@ -88,6 +88,13 @@ describe("a name as LinkedIn shows it, in the First and Last name boxes", () => 
     ["Ravi a / l Kumar", "Ravi a / l", "Kumar"],
     ["(Dana Lim)", "Dana", "Lim"],
     ["To, Johnnie", "To", "Johnnie"],
+    // The name in our letters, beside one in others, stays.
+    ["林美玲 (Dana Lim)", "林美玲 Dana", "Lim"],
+    ["美玲 林 (Dana Lim)", "美玲 林 Dana", "Lim"],
+    ["林美玲 | Dana Lim", "林美玲 Dana", "Lim"],
+    ["林美玲 (HR Manager) - Dana", "林美玲", "Dana"],
+    ["林美玲 (Open to work), ACCA", "林美玲", ""],
+    ["林美玲 (She/Her)", "林美玲", ""],
   ])("“%s” is “%s” and “%s”", (full, firstName, lastName) => {
     expect(nameParts(full)).toEqual({ firstName, lastName });
   });

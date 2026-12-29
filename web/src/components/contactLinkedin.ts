@@ -97,23 +97,33 @@ const bare = (w: string) => w.toLowerCase().replace(/[().]/g, "");
 const isWord = (w: string) => /\p{L}/u.test(w);
 /** At the end of a name: letters after it, or no word at all (an emoji). */
 const isAfterName = (w: string) => !isWord(w) || LETTERS_AFTER.has(bare(w));
+const mayBeName = (words: string[]) => words.every((w) => !isAfterName(w) && !NOT_NAMES.has(bare(w)));
 const wordsOf = (s = "") => s.split(/\s+/).filter(Boolean);
+const LATIN = /\p{Script=Latin}/u;
 
 /** What stands in brackets beside a name: a note ("Open to work", "She/Her", "HR"), unless it is one word they may go by ("Dana"). */
 const isNote = (inside: string) => /^\s*(?:she|he|they|her|him)\b/i.test(inside) || wordsOf(inside).length > 1 || NOT_NAMES.has(bare(inside.trim()));
 
 /**
  * The words of a name as LinkedIn shows it, without what is no part of it: ", ACCA", "| Hiring", "- Recruiter", "(Open to
- * work)", "MBA", an emoji. "Dato'" and "Dr" stay, and an "@" between two names they go by.
+ * work)", "MBA", an emoji. "Dato'" and "Dr" stay, an "@" between two names they go by, and the name in our letters beside
+ * one in others ("林美玲 (Dana Lim)", "林美玲 | Dana Lim").
  */
 function nameWords(full: string): string[] {
-  const plain = full.replace(/[([]([^()[\]]*)[)\]]/g, (all, inside: string) => (isNote(inside) ? " " : all));
+  const beside: string[] = [];
+  const plain = full.replace(/[([]([^()[\]]*)[)\]]/g, (all, inside: string) => {
+    if (!isNote(inside)) return all;
+    beside.push(inside);
+    return " ";
+  });
   const said = (isWord(plain) ? plain : full.replace(/[()[\]]/g, " ")).replace(/^[^\p{L}([]+/u, "");
-  const [one, two] = (said.split(/[|｜]|\s[-–—•·]\s|\s\/\s(?=\S\S)|\s#/)[0] ?? "").split(/[,，]/).map(wordsOf);
-  const words = one ?? [], after = two ?? [];
+  const [name = "", ...more] = said.split(/[|｜]|\s[-–—•·]\s|\s\/\s(?=\S\S)|\s#/);
+  const [words = [], after = []] = name.split(/[,，]/).map(wordsOf);
   for (const some of [words, after]) while (some.length > 1 && isAfterName(some.at(-1) ?? "")) some.pop();
   // "Lim, Dana" is all of it; "Mira, HR Manager" is not.
-  return words.length === 1 && after.every((w) => !isAfterName(w) && !NOT_NAMES.has(bare(w))) ? [...words, ...after] : words;
+  if (words.length === 1 && mayBeName(after)) words.push(...after);
+  if (LATIN.test(words.join(""))) return words;
+  return [...words, ...wordsOf([...beside, ...more].find((s) => LATIN.test(s) && !/[/,]/.test(s) && mayBeName(wordsOf(s))))];
 }
 
 /** "Farah binti Aziz, ACCA" -> first "Farah binti", last "Aziz". */
