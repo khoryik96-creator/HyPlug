@@ -5308,8 +5308,8 @@ Siti"), with the note's first words, which opens that meeting in *Notes &
 activity*; the morning email names it without its words. It names whoever
 listed them: the writer, or an owner or admin adding them later. They are told
 once, when they are listed, not again when the note or who joined changes;
-taken off, the item goes. Tagged with @ in the same note at once, they get the
-tag's item alone. Nobody is told of listing themselves, nor of a meeting saved
+taken off, the item goes. Tagged with @ in the same note too (then or later),
+they get the tag's item alone. Nobody is told of listing themselves, nor of a meeting saved
 before 1.296.0. It is not on the Dashboard's Today list: it asks nothing more
 of them. Notes that tag them and these are turned off together (`mention`).
 

@@ -1,9 +1,10 @@
 // Who else joined a client meeting or an internal interview (1.155.0): pick
 // the colleagues who were there, so it counts on their dashboards too and no
-// one keys it in twice; they are told in their bell (1.296.0). Searchable, each picked one a chip; you are credited
-// already as its writer, so you are not offered. Only teammates who may read
-// the note are offered (those who see the record; with Sensitive ticked, only
-// those who may read sensitive notes). Usually one to five; at most ten.
+// one keys it in twice; they are told in their bell (1.296.0). Searchable,
+// each picked one a chip; you are credited already as its writer, so you are
+// not offered. Only teammates who may read the note are offered (those who
+// see the record; with Sensitive ticked, only those who may read sensitive
+// notes). Usually one to five; at most ten.
 import { useQuery } from "@tanstack/react-query";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 
