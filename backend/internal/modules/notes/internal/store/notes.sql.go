@@ -140,11 +140,17 @@ func (q *Queries) CallSummaries(ctx context.Context, noteIds []string) ([]CallSu
 }
 
 const deleteAttendees = `-- name: DeleteAttendees :exec
-DELETE FROM note_attendee WHERE note_id = $1
+DELETE FROM note_attendee WHERE note_id = $1 AND user_id = ANY($2::text[])
 `
 
-func (q *Queries) DeleteAttendees(ctx context.Context, noteID string) error {
-	_, err := q.db.Exec(ctx, deleteAttendees, noteID)
+type DeleteAttendeesParams struct {
+	NoteID  string
+	UserIds []string
+}
+
+// Taken off a note's list of who joined.
+func (q *Queries) DeleteAttendees(ctx context.Context, arg DeleteAttendeesParams) error {
+	_, err := q.db.Exec(ctx, deleteAttendees, arg.NoteID, arg.UserIds)
 	return err
 }
 
@@ -397,19 +403,32 @@ func (q *Queries) InTouchSince(ctx context.Context, arg InTouchSinceParams) ([]s
 }
 
 const insertAttendees = `-- name: InsertAttendees :exec
-INSERT INTO note_attendee (tenant_id, note_id, user_id, position)
-SELECT app_current_tenant(), $1::text, u.id, u.n FROM unnest($2::text[]) WITH ORDINALITY AS u(id, n)
+INSERT INTO note_attendee (tenant_id, note_id, user_id, position, added_by, added_by_name)
+SELECT app_current_tenant(), $1::text, u.id, u.n, $2::text, $3::text
+FROM unnest($4::text[]) WITH ORDINALITY AS u(id, n)
+WHERE NOT u.id = ANY(coalesce($5::text[], '{}'))
 `
 
 type InsertAttendeesParams struct {
-	NoteID  string
-	UserIds []string
+	NoteID      string
+	AddedBy     *string
+	AddedByName string
+	UserIds     []string
+	Kept        []string
 }
 
 // Who else joined a client meeting or internal interview (note_attendee,
-// 1.155.0): each is credited with it as its writer is.
+// 1.155.0): each is credited with it as its writer is, and told by whoever
+// listed them (00381). user_ids is everyone in the order listed; those in
+// kept are on it already and were told then: they stay as they are.
 func (q *Queries) InsertAttendees(ctx context.Context, arg InsertAttendeesParams) error {
-	_, err := q.db.Exec(ctx, insertAttendees, arg.NoteID, arg.UserIds)
+	_, err := q.db.Exec(ctx, insertAttendees,
+		arg.NoteID,
+		arg.AddedBy,
+		arg.AddedByName,
+		arg.UserIds,
+		arg.Kept,
+	)
 	return err
 }
 
@@ -535,6 +554,64 @@ func (q *Queries) InsertOutcomeSuggestion(ctx context.Context) (string, error) {
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const joinedSince = `-- name: JoinedSince :many
+SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive, a.added_by_name::text AS added_by_name, a.created_at
+FROM note_attendee a JOIN note n ON n.id = a.note_id
+WHERE a.user_id = $1 AND a.created_at >= $2 AND a.added_by_name IS NOT NULL AND a.added_by IS DISTINCT FROM a.user_id
+  AND NOT EXISTS (SELECT 1 FROM note_mention m WHERE m.note_id = a.note_id AND m.user_id = a.user_id AND m.created_at >= a.created_at)
+ORDER BY a.created_at DESC, n.id DESC LIMIT 100
+`
+
+type JoinedSinceParams struct {
+	UserID string
+	Since  time.Time
+}
+
+type JoinedSinceRow struct {
+	ID          string
+	SubjectType string
+	SubjectID   string
+	Kind        string
+	Excerpt     string
+	Sensitive   bool
+	AddedByName string
+	CreatedAt   time.Time
+}
+
+// The client meetings and internal interviews a colleague listed a user on as
+// having joined since then, newest first, as they may see them (1.296.0).
+// Never one they listed themselves on, nor one from before 00381 (nobody is
+// told of old meetings). One that also tags them with @, in the same save or
+// since, is left out: that tells them already.
+func (q *Queries) JoinedSince(ctx context.Context, arg JoinedSinceParams) ([]JoinedSinceRow, error) {
+	rows, err := q.db.Query(ctx, joinedSince, arg.UserID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JoinedSinceRow
+	for rows.Next() {
+		var i JoinedSinceRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SubjectType,
+			&i.SubjectID,
+			&i.Kind,
+			&i.Excerpt,
+			&i.Sensitive,
+			&i.AddedByName,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lastContactNotes = `-- name: LastContactNotes :many
@@ -978,6 +1055,22 @@ func (q *Queries) NotesTagging(ctx context.Context, arg NotesTaggingParams) ([]N
 		return nil, err
 	}
 	return items, nil
+}
+
+const orderAttendees = `-- name: OrderAttendees :exec
+UPDATE note_attendee a SET position = u.n FROM unnest($2::text[]) WITH ORDINALITY AS u(id, n)
+WHERE a.note_id = $1 AND a.user_id = u.id AND a.position <> u.n
+`
+
+type OrderAttendeesParams struct {
+	NoteID  string
+	UserIds []string
+}
+
+// The order they are listed in now, for those who were on it already.
+func (q *Queries) OrderAttendees(ctx context.Context, arg OrderAttendeesParams) error {
+	_, err := q.db.Exec(ctx, orderAttendees, arg.NoteID, arg.UserIds)
+	return err
 }
 
 const outcomeExamples = `-- name: OutcomeExamples :many

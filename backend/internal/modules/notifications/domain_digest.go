@@ -58,7 +58,7 @@ var digestSections = []struct{ kind, heading string }{
 	{KindOfferApproval, "Offers waiting for your approval"},
 	{KindApplicant, "New applicants on your jobs"},
 	{KindClientAnswer, "Clients' answers on your shortlist links"},
-	{KindMention, "Notes that mention you"},
+	{KindMention, "Notes and meetings that tag you"},
 	{KindAILimit, "The company's AI use this month"},
 	{KindSecurity, "Security"},
 }

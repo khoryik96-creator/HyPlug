@@ -76,13 +76,19 @@ func (s *Service) tag(ctx context.Context, tx pgx.Tx, p authz.Principal, d Draft
 	// else's note (their bell names who did).
 	var by, byName *string
 	if p.UserID != "" {
-		name := p.Name
-		if name == "" {
-			name = p.Email
-		}
+		name := called(p)
 		by, byName = &p.UserID, &name
 	}
 	return out, store.New(tx).InsertMentions(ctx, store.InsertMentionsParams{NoteID: noteID, UserIds: ids, TaggedBy: by, TaggedByName: byName})
+}
+
+// called is how someone else's bell names p: their name, or their email
+// while they have none.
+func called(p authz.Principal) string {
+	if p.Name == "" {
+		return p.Email
+	}
+	return p.Name
 }
 
 // whyNot says why a teammate may not be tagged in a note like d ("" when
@@ -141,10 +147,13 @@ func (s *Service) mentionsOf(ctx context.Context, tx pgx.Tx, notes []Note) error
 	return nil
 }
 
-// Mentioned is a note that tags a user: the start of it, for the bell.
-// AuthorName is who tagged them (the writer, or whoever tagged them in an edit).
+// Mentioned is a note that tags a user, or a client meeting or internal
+// interview they were listed on as having joined (Joined): the start of it,
+// for the bell. AuthorName is who tagged or listed them (the writer, or
+// whoever did in an edit).
 type Mentioned struct {
 	NoteID, SubjectType, SubjectID, Kind, Excerpt, AuthorName string
+	Joined                                                    bool // listed as having joined it (JoinedSince), not tagged with @
 	Yourself                                                  bool // the user tagged themselves (a reminder)
 	Sensitive                                                 bool
 	At                                                        time.Time

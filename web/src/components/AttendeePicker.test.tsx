@@ -53,7 +53,9 @@ describe("who joined a client meeting", () => {
     renderWithClient(<ContactCall contactId={contact.id} type="meeting" permissions={["notes:create"]} />);
     fireEvent.focus(await screen.findByRole("combobox", { name: "Colleagues who joined" }));
     await waitFor(() => { expect(options()).toEqual(["BLBen Lee", "CWChong Wei Ming", "DTDaniel Tan", "FAFarah Aziz"]); });
+    expect(screen.queryByText(/told in their bell/), "nobody picked yet").toBeNull();
     await pick("Ben Lee");
+    expect(screen.getByText("Whoever you add is told in their bell once it is saved, and it counts on their dashboard too.")).toBeTruthy();
     await pick("Farah Aziz");
     await pick("Chong Wei Ming");
     expect(screen.getAllByRole("button", { name: /^Remove / }).map((b) => b.getAttribute("aria-label")))

@@ -215,8 +215,22 @@ describe("NotificationBell", () => {
     fireEvent.click(await screen.findByLabelText("Notifications: 1 new"));
     const item = within(await screen.findByRole("dialog", { name: "Notifications" })).getByText("Ben Tan mentioned you in a note on Contoh Berhad").closest("li");
     expect(item?.className).toContain("kind-mention");
-    expect(item?.textContent).toContain("Mention");
+    expect(within(item as HTMLElement).getByText("Tagged")).toBeTruthy();
     expect(item?.querySelector("a")?.getAttribute("href")).toBe(href);
+  });
+
+  it("says who tagged you on a client meeting, beside their tag in its note", async () => {
+    const href = "#/contacts/con_1?tab=activity&note=note_1", at = "2026-11-22T01:30:00Z";
+    vi.spyOn(api, "GET").mockResolvedValue(ok(list({ unseen: 2, items: [
+      { id: "mention:note_1:joined", kind: "mention", title: "Ben Tan tagged you on a client meeting with Wei Ling", detail: "Agenda: the brief", href, at, new: true },
+      { id: "mention:note_1", kind: "mention", title: "Ben Tan mentioned you in a note on Wei Ling", detail: "Agenda: the brief", href, at, new: true },
+    ] })));
+    vi.spyOn(api, "POST").mockResolvedValue(noContent());
+    renderWithClient(<NotificationBell />);
+    fireEvent.click(await screen.findByLabelText("Notifications: 2 new"));
+    const menu = within(await screen.findByRole("dialog", { name: "Notifications" }));
+    expect(menu.getByText("Ben Tan tagged you on a client meeting with Wei Ling").closest("a")?.getAttribute("href")).toBe(href);
+    expect(menu.getAllByText("Tagged")).toHaveLength(2);
   });
 
   it("is marked while open, and closes by itself after 30 seconds", async () => {
@@ -301,7 +315,7 @@ describe("NotificationSettings", () => {
   });
 
   it("offers notes that tag you to those who may read notes", async () => {
-    const name = "Notes that tag you with @ (candidates, contacts, companies, jobs)";
+    const name = "Notes that tag you with @, and client meetings and internal interviews you are tagged on";
     vi.spyOn(api, "GET").mockResolvedValue(ok(list()));
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ morningEmail: false, mutedKinds: ["mention"] }));
     renderWithClient(<NotificationSettings permissions={["notes:read"]} />);

@@ -2407,6 +2407,9 @@ for each of their jobs, with **Score fit** / **Score again**.
   name", from Leads, for two days (bell only; can be turned off; the audit log
   says it came from Leads). **Notes that tag you ✅ (1.114.0):** "X mentioned you in a
   note on Y", for seven days, opening that note (see 5. Notes and activity).
+  **Meetings you are tagged on ✅ (1.296.0):** "X tagged you on a client meeting
+  with Y", or on an internal interview, when a colleague lists you as having
+  joined it (see *Who joined a client meeting or internal interview*).
 - **Exports and Excel import** ✅ (1.34.0): **Export** (Excel .xlsx or CSV)
   on Candidates, Companies, Contacts, Jobs, Placements and Reports gives what
   the page's search and filters find (candidates: the advanced search too),
@@ -4393,8 +4396,8 @@ Berhad", naming whoever tagged them (an owner or admin who tags someone in
 an edit of a teammate's note is named, not the note's writer, 1.158.1), with
 the note's first words (a sensitive note says only that it is
 one), which opens the record's *Notes & activity* with that note unfolded,
-in view and marked; the morning email names it under *Notes that mention
-you* but leaves the note's words in HyPlug. It can be turned off in
+in view and marked; the morning email names it under *Notes and meetings
+that tag you* but leaves the note's words in HyPlug. It can be turned off in
 Settings › Your account › Notifications (`mention`). Deleting the note
 takes the item away, and the tag rows are hidden by the database from anyone
 who cannot see the note. The audit entry says who was tagged.
@@ -5296,6 +5299,19 @@ the Performance report's totals count a meeting several joined one time, and
 someone who wrote it and was listed too counts once. Only client meetings and
 internal interviews have people who joined (`attendees` on the note,
 `PUT /v1/notes/{id}/attendees` to change them; kept in `note_attendee`).
+
+✅ **Each is told, too** (1.296.0; the owner: "if i tag anyone on client
+meeting, the person should receive a notification too", "or even internal
+interview"): whoever is listed gets a bell item for seven days, "Aida tagged
+you on a client meeting with Wei Ling" (or "on an internal interview with
+Siti"), with the note's first words, which opens that meeting in *Notes &
+activity*; the morning email names it without its words. It names whoever
+listed them: the writer, or an owner or admin adding them later. They are told
+once, when they are listed, not again when the note or who joined changes;
+taken off, the item goes. Tagged with @ in the same note at once, they get the
+tag's item alone. Nobody is told of listing themselves, nor of a meeting saved
+before 1.296.0. It is not on the Dashboard's Today list: it asks nothing more
+of them. Notes that tag them and these are turned off together (`mention`).
 
 ## Audit log and who was shown a salary 🟡 (1.45.0)
 
