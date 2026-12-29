@@ -20,3 +20,11 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+
+### Terms of business and benefits easier to read, and Bola's summaries of them shorter
+- Who: Claude (account A), session "HyPlug pipeline"
+- Branch: claude/benefits-terms-tidy
+- Touches: web/src/components/CompanyTerms.tsx, CompanyBenefits.tsx, CompanyDocuments.tsx and their styles; ai/src/hiringplug_ai/jobs/benefits_*.py, read_benefits.py, terms_prompt.py; platform/simpledoc (long rows in a PDF)
+- Started: 2026-12-29    Last update: 2026-12-29
+- State: in progress
+- Next: the two panels redrawn (facts on lines of their own, conditions in groups), then the reader's instructions for short summaries that keep amounts, days and differences by grade; after it Bola answers the rate and the benefits of a client (branch claude/bola-client-answers)
