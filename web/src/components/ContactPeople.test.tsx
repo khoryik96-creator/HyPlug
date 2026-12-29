@@ -119,6 +119,7 @@ describe("Search LinkedIn for the contact: the people found, in the form", () =>
     await pick(/Kuala Lumpur/);
     expect(names()).toEqual(["Dana", "Lim"]);
     expect(box("Job title").value).toBe(""); // not the other one's
+    expect(screen.queryByText(/LinkedIn: /)).toBeNull(); // nor what LinkedIn says of them, while this one is read
     await waitFor(() => { expect(box("Job title").value).toBe("HR Manager"); }, { timeout: 3000 });
     change("Job title", "HR Business Partner");
     await pick(/Mei Ling/);
@@ -283,8 +284,8 @@ describe("the people asked for", () => {
   });
 
   it("the nearest name comes first, whatever its accents; a job title typed keeps LinkedIn's own order", () => {
-    const list = [person("a", "Lim Wei"), FARAH, person("b", "Dána Lim")];
-    expect(nearestFirst(list, "dana lim").map((p) => p.name)).toEqual(["Dána Lim", "Lim Wei"]);
+    const list = [person("a", "Nordana Aziz"), person("b", "Lim Wei"), FARAH, person("c", "Dána Lim")];
+    expect(nearestFirst(list, "dana lim").map((p) => p.name)).toEqual(["Dána Lim", "Lim Wei", "Nordana Aziz"]);
     expect(nearestFirst(list, "talent acquisition")).toEqual(list);
   });
 });

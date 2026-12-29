@@ -48,14 +48,18 @@ export function headlineWords(company: string): string {
 const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /**
- * Those whose name has most of the words typed first, as LinkedIn also finds people by what stands in their profile;
- * when somebody's name has one, those whose name has none are left out. Nobody's has (a job title was typed): as found.
+ * Those whose name has most of the words typed first, a word of its own ("Dana") before a part of one ("Nordana"), as
+ * LinkedIn also finds people by what stands in their profile; when somebody's name has one, those whose name has none
+ * are left out. Nobody's has (a job title was typed): as found.
  */
 export function nearestFirst(people: PersonFound[], typed: string): PersonFound[] {
   const words = plain(typed).split(/\s+/).filter(Boolean);
-  const hits = (p: PersonFound) => words.filter((w) => plain(p.name).includes(w)).length;
-  const named = people.filter((p) => hits(p) > 0);
-  return named.length > 0 ? named.sort((a, b) => hits(b) - hits(a)) : people;
+  const near = (p: PersonFound) => {
+    const name = plain(p.name), own = name.split(/[\s,.()-]+/);
+    return words.reduce((sum, w) => sum + (own.includes(w) ? 1 : name.includes(w) ? 0.5 : 0), 0);
+  };
+  const named = people.filter((p) => near(p) > 0);
+  return named.length > 0 ? named.sort((a, b) => near(b) - near(a)) : people;
 }
 
 interface Looking { name: string; company: PickedCompany; page: string; again: boolean }
