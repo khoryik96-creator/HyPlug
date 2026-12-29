@@ -20,10 +20,3 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### The review of 1.296.0 to 1.299.0, findings fixed as 1.299.1
-- Who: Claude (account A), session "HyPlug pipeline"
-- Branch: claude/review-1299
-- Touches: assistant module (bola_client_*.go, bola.go, the most cards under an answer), simpledoc, companies/benefits.go, ai benefits_short*.py and benefits_facts.py, web CompanyBenefits, CompanyTerms, CompanyDocuments, *DropReading, useReading
-- Started: 29 Dec 2026    Last update: 30 Dec 2026
-- State: in progress
-- Next: read through the fixes, pull request, merge when green
