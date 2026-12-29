@@ -2552,9 +2552,10 @@ for each of their jobs, with **Score fit** / **Score again**.
   fact ("Dental: RM 400 a year"), with who it is for and its conditions and
   without how to claim, definitions and legal wording. Each line names the
   facts it is taken from, and plain rules compare it with them: a figure that
-  is not in them, or an amount, a length of time or a benefit no line says any
-  more, is asked for once more, and what is still missing comes back as it was
-  read. When that call fails, all of it stays as it was read
+  is not in them, or an amount, a length of time, a benefit, or what is not
+  covered and for whom not, that no line says any more, is asked for once more,
+  and what is still missing comes back as it was read. When that call fails,
+  all of it stays as it was read
   (`ai/.../jobs/benefits_short*.py`). A text saved before changes only when its
   document is read again: the star beside a kept file (**Read with Bola**)
   fills in the form above from it. In the form, a long text the new one takes
@@ -2590,10 +2591,10 @@ for each of their jobs, with **Score fit** / **Score again**.
   place of the saved ones (listed as "Before: …"); what the document does not
   say keeps what was saved; notes are added under the recruiter's own (a line
   that is there already is not said twice, and **Keep only what Bola read**
-  takes the others away: 1.298.0); every field changed is marked, and nothing is saved until **Save terms** (with
-  its version check). Changes being typed in the form are never replaced
-  unasked. A reading is its asker's own, and its text is never kept, logged
-  or audited, as for benefits (`companies/terms_read*.go`,
+  takes the others away: 1.298.0); every field changed is marked, and nothing
+  is saved until **Save terms** (with its version check). Changes being typed
+  in the form are never replaced unasked. A reading is its asker's own, and its
+  text is never kept, logged or audited, as for benefits (`companies/terms_read*.go`,
   `ai/.../jobs/read_terms.py` and `terms_*.py`,
   `ai/.../extraction/pictures.py` and `many_columns.py`, `web/src/components/termsFill.ts`,
   `CompanyTermsForm.tsx`, `TermsDropReading.tsx`, `bola/BolaReadingAnswer.tsx`).

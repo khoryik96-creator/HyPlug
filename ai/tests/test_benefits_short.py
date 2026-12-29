@@ -157,6 +157,45 @@ def test_what_is_wrong_or_lost_is_asked_for_once_more(place: str, at: int, line:
     assert len(said) < len(MEDICAL) + len(NOTES)
 
 
+@pytest.mark.parametrize(
+    ("refused", "line"),
+    [
+        (
+            "the scheme is not applicable to employees on a contract of less than one year",
+            "Not for: contracts below 1 year",
+        ),
+        (
+            "conditions that existed before the first day of cover are excluded",
+            "Not covered: earlier conditions",
+        ),
+        ("rawatan di luar negara tidak dilindungi", "Rawatan luar negara: tidak dilindungi"),
+    ],
+)
+def test_what_is_not_covered_and_for_whom_not_is_said(refused: str, line: str) -> None:
+    said = {**GOOD, "remarks": [*GOOD["remarks"], f"{line} [5]"]}
+    medical = benefit("medical", MEDICAL, f"{NOTES}; {refused}")
+    ai = Ai(GOOD, said)
+    got = short(ai, medical)
+    assert "of fact [5] no line says what is not covered" in ai.asked[1]
+    assert lines(got, "remarks") == ["Dependants: after 4 months of service", line]
+    # Said at once: nothing to put right. Not said the second time either: it comes back as it was read.
+    at_once = Ai(said)
+    assert lines(short(at_once, medical), "remarks")[1] == line
+    assert len(at_once.asked) == 1
+    assert lines(short(Ai(GOOD, GOOD), medical), "remarks")[1] == capital(refused)
+
+
+def test_the_stop_at_the_end_of_a_line_goes_and_not_that_of_a_time() -> None:
+    hours = (
+        "the hours of work are 9 a.m. to 6 p.m. from Monday to Friday, with an unpaid lunch break of one hour"
+    )
+    ai = Ai(
+        {"value": ["Monday to Friday: 9 a.m. to 6 p.m. [1]", "Lunch: 1 hour, unpaid. [1]"], "remarks": []}
+    )
+    got = short(ai, benefit("special", hours))
+    assert lines(got) == ["Monday to Friday: 9 a.m. to 6 p.m.", "Lunch: 1 hour, unpaid"]
+
+
 def test_a_fact_put_back_stands_where_it_was() -> None:
     lost = {**GOOD, "value": GOOD["value"][:3]}
     got = short(Ai(lost, lost), benefit("medical", f"{WARD}; {CLINIC}; Dental: RM300 a year", NOTES))

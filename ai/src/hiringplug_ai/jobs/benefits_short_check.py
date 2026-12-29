@@ -1,9 +1,9 @@
 """The check of a client's benefits put in short (benefits_short.py), in code:
 each short line names the facts it comes from, so a figure that is in none of
-them is wrong, and an amount, a percentage, a length of time, a benefit or a
-line of the value that no short line says any more is lost. How long there is
-to claim, apply or report something is no loss. What stays wrong or lost comes
-back as it was read. Pure: unit tested.
+them is wrong, and an amount, a percentage, a length of time, a benefit, a line
+of the value, or what is not covered or for whom not, that no short line says
+any more is lost. How long there is to claim, apply or report something is no
+loss. What stays wrong or lost comes back as it was read. Pure: unit tested.
 """
 
 from __future__ import annotations
@@ -20,9 +20,11 @@ from .benefits_parts import NAME_WORDS, label, unlabelled, within, words
 
 VALUE, REMARKS = "value", "remarks"
 MOST_JOINED = 110  # characters: a line of the client's page
+MOST_REFUSED = 240  # characters of a fact that is about what is not covered, not a whole schedule
 
 _OF = re.compile(r"\s*\[\s*(\d+(?:\s*(?:,|-|\u2013|and|&)\s*\d+)*)\s*\]")  # "[1, 3]"
 _SPAN = re.compile(r"(\d+)\s*[-\u2013]\s*(\d+)")
+_STOP = re.compile(r"(?<!\.[A-Za-z])\.$")  # at the end of a line, not of "6 p.m."
 _TIMES = {"day", "week", "month", "year", "hour"}
 _COUNTED = {  # numbers in words that a short line may write in digits
     **NUMBER_WORDS, "once": 1, "first": 1, "twice": 2, "second": 2, "double": 2, "third": 3, "triple": 3,
@@ -38,6 +40,17 @@ _HOW_TO = re.compile(  # to claim, apply, book, report or prove something; and t
     r"report(?:ed|ing)?\b|receipts?|certificates?|approv\w+|request\w*|book(?:ed|ing)|produc\w+|proof|"
     r"evidence|invoices?|bills?|forms?\b|process\w*|repl(?:y|ies)|respon\w+|register\w*|enrol\w*|"
     r"statutory minimum|act(?:'s)? minimum|permohonan|tuntutan|dikemukakan|borang|resit|sijil)",
+    re.IGNORECASE,
+)
+_REFUSED = re.compile(  # to someone, or of something: "not applicable to S Pass holders", "scaling excluded"
+    r"\bnot (?:be )?(?:\w+ )?(?:covered|eligible|entitled|applicable|payable|included|insured)\b|"
+    r"\bnot (?:cover|apply|include)\b|\bexclud(?:ed|es|ing)\b|\bineligible\b|"
+    r"\btidak (?:\w+ )?(?:layak|dilindungi|termasuk|meliputi)\b|\bdikecualikan\b",
+    re.IGNORECASE,
+)
+_LIMITED = re.compile(  # what a short line says it with
+    r"\b(?:not?|none|never|nor|only|exclud\w*|excl|except\w*|exclusions?|without|unless|until|if|when|must|"
+    r"needs?|required?|ineligible|tidak|tiada|bukan|hanya|sahaja|kecuali|dikecualikan|jika)\b",
     re.IGNORECASE,
 )
 _COVER = re.compile(r" (?:cover|insurance)$")
@@ -112,7 +125,7 @@ def _line(said: str) -> Line | None:
         of |= {int(n) for n in re.findall(r"\d+", m.group(1))}
         for a, b in _SPAN.findall(m.group(1)):
             of |= set(range(int(a), min(int(b), int(a) + 50) + 1))
-    text = " ".join(_OF.sub("", said).replace(";", ",").split()).strip(" ,").removesuffix(".").strip()
+    text = _STOP.sub("", " ".join(_OF.sub("", said).replace(";", ",").split()).strip(" ,")).strip()
     return Line(text, frozenset(of)) if text else None
 
 
@@ -257,6 +270,8 @@ def _lost(fact: Fact, item: Item, lines: Lines) -> str | None:
     gone = [f.said for f in missed if not _how_to(f, fact.text)]
     names = names_in(fact.text)
     gone += [name for name in names if not _known(name, fact, item, said, own)]
+    if len(fact.text) <= MOST_REFUSED and _REFUSED.search(fact.text) and not _LIMITED.search(own):
+        gone.append("what is not covered, or who does not get it")
     if gone:
         return ", ".join(gone)
     if fact.place == REMARKS or typed or any(fact.n in ln.of for ln in near) or within(fact.text, said):
