@@ -20,3 +20,11 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### JD links sent by WhatsApp open for at least 90 days (1.295.1)
+- Who: Claude (account A)
+- Branch: claude/jd-link-lasts
+- Touches: private links to a JD (jobs module, shared_files.go, migration 00380), WhatsApp window (JD link), Help › WhatsApp
+- Started: 29 Dec 2026    Last update: 29 Dec 2026
+- State: in progress
+- Next: pictures, own review, pull request, merge once green
+
