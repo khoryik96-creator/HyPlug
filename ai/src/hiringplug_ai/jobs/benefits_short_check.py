@@ -68,9 +68,9 @@ _DEADLINE = re.compile(  # a time to do it in or by, or how long before: "14 day
     re.IGNORECASE,
 )
 _KEPT = re.compile(  # beside a time that is none of those: one to keep something, to wait, or to leave
-    r"\b(?:carr(?:y|ied)|unused|encash\w*|taken (?:within|by|before)|served|of (?:\w+ )?service|employment|"
-    r"probation\w*|percubaan|confirm(?:ed|ation)|contract|resign\w*|berhenti|terminat\w*|"
-    r"either (?:party|side))\b",
+    r"\b(?:carr(?:y|ied)|unused|encash\w*|taken (?:within|by|before)|served|of (?:\w+ )?service|"
+    r"employment(?! act)|probation\w*|percubaan|confirm(?:ed|ation)|contract|resign\w*|berhenti|"
+    r"terminat\w*|either (?:party|side))\b",
     re.IGNORECASE,
 )
 

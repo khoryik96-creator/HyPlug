@@ -243,7 +243,8 @@ LEAVE = (
         ("a certificate is needed for more than 2 days, submitted within two (2) days", None),
         ("those covered by the group medical insurance may claim it there", None),
         # Nor is what the law gives everybody.
-        ("the statutory minimum is 7 days for each birth", None),
+        ("the Employment Act minimum is 7 days for each birth", None),
+        ("the statutory minimum is 7 days", None),
     ],
 )
 def test_numbers_in_words_and_what_is_no_loss(fact: str, line: str | None) -> None:
