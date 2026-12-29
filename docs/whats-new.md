@@ -21,7 +21,7 @@ number is not the top one here.
 
 ## 1.297.0
 
-- A client's terms of business and benefits are easier to read: the rate as a few clear figures, a line for each condition, leave or cover with its amounts and days standing out, and grades side by side. Very long lists fold behind Show all.
+- A client's terms of business and benefits are easier to read: the rate as a few clear figures, a line for each condition, leave or cover with its amounts and days in dark blue, and grades side by side. Very long lists fold behind Show all.
 - Benefits downloaded as Word or PDF have a line for each item too, and a long one now goes on over the next page: before, its end was cut off in the PDF.
 
 ## 1.296.0

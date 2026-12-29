@@ -2476,7 +2476,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   and a hint saying what to write; each pre-offer step Yes, No or Not known
   with remarks. It reads as rows (1.297.0): each benefit's name at the left and
   a line for each of its facts ("Sick leave" · "28 days"), amounts and days
-  standing out, the remarks quieter under them, more than 14 lines folded
+  in dark blue, the remarks quieter under them, more than 14 lines folded
   behind **Show all**; then which items are not recorded yet, and the
   pre-offer steps side by side. It downloads as Word or PDF in two tables, a
   line for each fact there too, a long row going on over the pages. The template is in Settings,

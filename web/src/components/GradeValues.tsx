@@ -52,7 +52,7 @@ export function GradeValues({ item, grade }: { item: Benefit; /** Only this grad
   const values = sameTogether((item.byGrade ?? []).filter((x) => grade === null || x.grade === grade));
   if (values.length === 0) return <span className="muted">Not for {grade}</span>;
   if (values.every((v) => v.value.length <= LONG && !v.value.includes("\n"))) {
-    return <span className="grade-values">{values.map((v) => <span key={v.value} className="grade-value"><i>{v.grades}</i><span>{v.value}</span></span>)}</span>;
+    return <span className="grade-values">{values.map((v) => <span key={v.value} className="grade-value"><i>{v.grades}</i><span><Words text={v.value} /></span></span>)}</span>;
   }
   const rows = compared(values);
   if (rows) {

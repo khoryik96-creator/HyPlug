@@ -1,5 +1,6 @@
 /* What is kept of a client, to read at a glance (its terms, its benefits): a row
    for each thing, its name at the left, its facts on lines of their own. */
+.client-facts, .term-figures, .pre-offer-list, .terms-table { --figure: #1e3a8a; } /* what stands out (amounts, days, rates): dark blue */
 .client-facts { display: block; margin: 0.5rem 0 0.6rem; }
 .client-facts > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 0.25rem 1.25rem; padding: 0.7rem 0; border-top: 1px solid var(--line); }
 .client-facts dt { font-weight: 650; color: var(--ink); overflow-wrap: anywhere; }
@@ -14,7 +15,8 @@
 .facts li.goes-on { padding-left: 13rem; }
 .facts strong { font-weight: 500; color: var(--ink); }
 .facts li.quiet strong { color: var(--text); }
-.facts b { font-weight: 650; color: var(--ink); }
+.client-facts b, .pre-offer-list b { font-weight: 650; white-space: nowrap; color: var(--figure); }
+.terms-table td.strong { color: var(--figure); }
 .facts li > span, .facts strong { display: inline-block; }
 .facts li > span::first-letter, .facts strong::first-letter { text-transform: uppercase; }
 .facts li.run-in strong, .facts li.run-in > span { display: inline; }
@@ -30,7 +32,6 @@
 .grade-table td { min-width: 8rem; overflow-wrap: anywhere; }
 .grade-table td > span { display: block; }
 .grade-table td > span::first-letter, .grade-table tbody th::first-letter { text-transform: uppercase; }
-.grade-table b { font-weight: 650; color: var(--ink); }
 .grade-lines { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 0.5rem; }
 .grade-lines > li { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 0.2rem 1rem; align-items: start; }
 .grade-lines i, .grade-table i { justify-self: start; font-style: normal; font-size: 12.5px; font-weight: 600; background: var(--accent-soft); color: var(--accent-dark); border-radius: 10px; padding: 2px 9px; }
@@ -50,7 +51,7 @@
 .term-figures > div { padding: 0.55rem 0.9rem; }
 .term-figures > div + div { border-left: 1px solid var(--line); }
 .term-figures dt { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
-.term-figures dd { margin: 0; overflow-wrap: anywhere; font-size: 1.15rem; font-weight: 700; color: var(--ink); }
+.term-figures dd { margin: 0; overflow-wrap: anywhere; font-size: 1.15rem; font-weight: 700; color: var(--figure); }
 
 @media (max-width: 760px) {
   .client-facts > div, .grade-lines > li { grid-template-columns: minmax(0, 1fr); }
