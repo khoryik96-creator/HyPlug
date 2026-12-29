@@ -148,4 +148,21 @@ describe("useInsertAtCursor", () => {
     expect(onChange).toHaveBeenLastCalledWith("Hi Siti, welcome");
     node.remove();
   });
+
+  it.each([
+    ["", 0, "https://a.example/x "],
+    ["The role: ", 10, "The role: https://a.example/x "],
+    ["The role:Thanks", 9, "The role: https://a.example/x Thanks"],
+    ["The role:\n\nThanks", 10, "The role:\nhttps://a.example/x\nThanks"],
+  ])("keeps a link apart from the words around it: %j at %i", (text, at, want) => {
+    const node = document.body.appendChild(document.createElement("textarea"));
+    const onChange = vi.fn();
+    const { result } = renderHook(() => useInsertAtCursor({ current: node }, text, onChange));
+    node.value = text;
+    node.focus();
+    node.setSelectionRange(at, at);
+    result.current("https://a.example/x", true);
+    expect(onChange).toHaveBeenLastCalledWith(want);
+    node.remove();
+  });
 });

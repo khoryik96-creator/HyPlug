@@ -97,7 +97,11 @@ it("puts a private link to the job's original JD in a WhatsApp message", async (
   fireEvent.click(await screen.findByRole("button", { name: /Contoh - Finance Manager JD\.docx/ }));
   await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Message").value).toContain("Job description: https://hyplug.example/v1/public/shared-files/tnt_1.secret"); });
   expect(post).toHaveBeenCalledWith("/v1/jobs/{jobId}/shared-files", { params: { path: { jobId: "job_1" } }, body: { jdFileId: "jdf_job_1" } });
-  expect(screen.getByRole("status").textContent).toMatch(/Contoh - Finance Manager JD\.docx put in: it opens until 16 Dec 2026/);
+  expect(screen.getByRole("status").textContent).toMatch(/Contoh - Finance Manager JD\.docx put in: it opens until 16 Dec 2026, and longer while people keep opening it\./);
+  // What is typed next is not part of the link: it would not open.
+  const message = screen.getByLabelText<HTMLTextAreaElement>("Message");
+  expect(message.value).toBe("Hi Siti, the role: Job description: https://hyplug.example/v1/public/shared-files/tnt_1.secret ");
+  expect([message.selectionStart, message.selectionEnd]).toEqual([message.value.length, message.value.length]);
 });
 
 it("attaches the job's original JD to an email, as uploaded, saying it may name the client", async () => {

@@ -8722,7 +8722,9 @@ class SharedJobFile(BaseModel):
     )
     url: Annotated[str, Field(description="The private link.")]
     fileName: str
-    expiresAt: AwareDatetime
+    expiresAt: Annotated[
+        AwareDatetime, Field(description="When it ends if nobody opens it; each opening moves this on.")
+    ]
 
 
 class JobAdId(RootModel[str]):

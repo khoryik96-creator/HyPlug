@@ -6233,12 +6233,17 @@ apply from it; before, the ad's blind JD went as a PDF). The ad's link is put
 in the message at the cursor, its title linked (WhatsApp: "Title: <link>"); a
 job with no published ad says so. An email attaches the original JD; WhatsApp,
 which carries no files, gets a **private link** to it put in at the cursor ("Job description: <link>"),
-which opens for anyone holding it for **14 days** and then shows "This link has
-expired" (a PDF opens in the browser; a Word file downloads). Only a hash of
-the link's secret is kept; each link made and each time it is opened is in the
-audit log; it stops working when its JD or ad is deleted or its job is in the
-bin (`job_shared_file`, `POST /v1/jobs/{jobId}/shared-files`,
-`GET /v1/public/shared-files/{token}`).
+which opens for anyone holding it (a PDF opens in the browser; a Word file
+downloads) for **at least 90 days, and for 90 more each time it is opened**
+(1.295.1; 14 days in all before), so the same link sent again, from a message
+saved as a template or copied from an older chat, goes on working; links sent
+before that update got the same. Either link keeps a space on each side in the
+message, and words typed straight after a private link are left out when it is
+opened, so they cannot break it. Only a hash of the link's secret is kept; each
+link made and each time it is opened is in the audit log; it stops working when
+its JD or ad is deleted or its job is in the bin, and then shows a short page
+naming the reasons it may not open (`job_shared_file`,
+`POST /v1/jobs/{jobId}/shared-files`, `GET /v1/public/shared-files/{token}`).
 
 **WhatsApp** ✅: a chat button beside a candidate's phone and a contact's
 mobile, WhatsApp green when there is a number (grey, saying what it needs, when

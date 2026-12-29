@@ -2,8 +2,11 @@ package jobs
 
 // A private link to a job's original JD or an ad's blind JD (1.103.0), for a
 // message that cannot carry files (WhatsApp): anyone with the link opens the
-// file for 14 days. The link names its tenant (tnt_….secret); only a hash of
-// the secret is kept, and it is checked within that tenant.
+// file for at least 90 days, and for 90 more each time it is opened (1.295.1;
+// 14 days in all before), since recruiters send the same link again: in a
+// message saved as a template, or copied from an older chat. The link names
+// its tenant (tnt_….secret); only a hash of the secret is kept, and it is
+// checked within that tenant.
 
 import (
 	"bytes"
@@ -26,8 +29,9 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
-// SharedFileLife is how long a private link to a JD opens.
-const SharedFileLife = 14 * 24 * time.Hour
+// SharedFileLife is how long a private link to a JD opens after it was made or
+// last opened.
+const SharedFileLife = 90 * 24 * time.Hour
 
 // SharedFile is a private link made for a JD.
 type SharedFile struct {
@@ -35,11 +39,27 @@ type SharedFile struct {
 	ExpiresAt     time.Time
 }
 
-var sharedToken = regexp.MustCompile(`^(tnt_[0-9a-hjkmnp-tv-z]{26})\.([A-Za-z0-9_-]{43})$`)
+// What follows the secret is left out: in a message, words typed straight
+// after a link become part of it.
+var sharedToken = regexp.MustCompile(`^(tnt_[0-9a-hjkmnp-tv-z]{26})\.([A-Za-z0-9_-]{43})`)
 
 func secretHash(secret string) []byte {
 	sum := sha256.Sum256([]byte(secret))
 	return sum[:]
+}
+
+// newSharedSecret draws a link's secret: 43 letters and digits, without "_"
+// and "-", since WhatsApp reads "_" around words as italics.
+func newSharedSecret() (string, error) {
+	raw := make([]byte, 32)
+	for {
+		if _, err := rand.Read(raw); err != nil {
+			return "", err
+		}
+		if secret := base64.RawURLEncoding.EncodeToString(raw); !strings.ContainsAny(secret, "_-") {
+			return secret, nil // about one draw in four
+		}
+	}
 }
 
 // ShareFile makes a private link to one of the job's original JDs
@@ -48,13 +68,12 @@ func (s *Service) ShareFile(ctx context.Context, p authz.Principal, jobID string
 	if (jdFileID == nil) == (adID == nil) {
 		return SharedFile{}, apperr.Validation(apperr.FieldErrors{{Field: "jdFileId", Message: "choose the original JD or an ad's blind JD"}})
 	}
-	raw := make([]byte, 32)
-	if _, err := rand.Read(raw); err != nil {
+	secret, err := newSharedSecret()
+	if err != nil {
 		return SharedFile{}, err
 	}
-	secret := base64.RawURLEncoding.EncodeToString(raw)
 	var out SharedFile
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		kind, fileName, err := sharedFileOf(ctx, tx, q, s, jobID, jdFileID, adID)
 		if err != nil {
@@ -97,8 +116,9 @@ func sharedFileOf(ctx context.Context, tx pgx.Tx, q *store.Queries, s *Service, 
 	return "blind", ExportFileName(ad.Blind.Title, "blind", "pdf"), nil
 }
 
-// OpenSharedFile returns the file a private link opens, counting the visit;
-// not found when it has expired, is not one, or its job is in the bin.
+// OpenSharedFile returns the file a private link opens, counting the visit and
+// moving the link's end on; not found when it has ended, is not one, or its
+// job is in the bin.
 func (s *Service) OpenSharedFile(ctx context.Context, token string) (JDDownload, error) {
 	m := sharedToken.FindStringSubmatch(token)
 	if m == nil {
@@ -108,14 +128,15 @@ func (s *Service) OpenSharedFile(ctx context.Context, token string) (JDDownload,
 	var row store.OpenSharedFileRow
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		var err error
-		row, err = store.New(tx).OpenSharedFile(ctx, secretHash(m[2]))
+		row, err = store.New(tx).OpenSharedFile(ctx, store.OpenSharedFileParams{TokenHash: secretHash(m[2]), OpenUntil: time.Now().Add(SharedFileLife)})
 		if database.IsNoRows(err) {
 			return apperr.NotFound("shared file")
 		}
 		if err != nil {
 			return err
 		}
-		return audit.Record(ctx, tx, audit.Entry{Action: "job.shared_file_opened", EntityType: "job_shared_file", EntityID: row.ID})
+		return audit.Record(ctx, tx, audit.Entry{Action: "job.shared_file_opened", EntityType: "job_shared_file", EntityID: row.ID,
+			Changes: map[string]any{"expiresAt": row.ExpiresAt}})
 	})
 	if err != nil {
 		return JDDownload{}, err
@@ -136,10 +157,13 @@ func (h *HTTP) ShareJobFile(ctx context.Context, req api.ShareJobFileRequestObje
 	return api.ShareJobFile201JSONResponse{Url: f.URL, FileName: f.FileName, ExpiresAt: f.ExpiresAt}, nil
 }
 
-// sharedGone is the page a link expired or unknown shows, to the candidate holding it.
-const sharedGone = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Link expired</title></head>` +
-	`<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;color:#1f2937"><h1 style="font-size:1.4rem">This link has expired</h1>` +
-	`<p>Links to a job description work for 14 days. Ask the recruiter who sent it for a new one.</p></body></html>`
+// sharedGone is the page a link that opens nothing shows, to the candidate
+// holding it. It names each reason, as none is certain: a link whose JD was
+// deleted is gone with it.
+const sharedGone = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Link not available</title></head>` +
+	`<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.5;color:#1f2937"><h1 style="font-size:1.4rem">This link does not open</h1>` +
+	`<p>The job description may have been replaced or taken down, the link may not have been used for 90 days, or part of it may be missing.</p>` +
+	`<p>Ask the recruiter who sent it for a new one.</p></body></html>`
 
 // OpenSharedJobFile handles GET /v1/public/shared-files/{token}: a PDF opens
 // in the browser; any other file (a Word JD) downloads, never shown as a page.

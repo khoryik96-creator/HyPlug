@@ -3,8 +3,8 @@
 // ads, as a link to it on the company's careers page (1.115.0; the candidate
 // reads it there, blind if it was published blind, and can apply from it). Email windows attach
 // the original JD, and put the ad's link in the message; WhatsApp, which
-// carries no files, puts in a private link to the original (open for 14 days)
-// or the ad's link.
+// carries no files, puts in a private link to the original (open for at least
+// 90 days) or the ad's link.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -28,7 +28,7 @@ export async function jobFile(choice: Extract<JobFileChoice, { kind: "original" 
   return new File([await fetchFile(`/v1/jd-files/${choice.jdFileId}/file`, choice.contentType)], choice.fileName, { type: choice.contentType });
 }
 
-/** A private link to the original JD, open for 14 days (WhatsApp). */
+/** A private link to the original JD, open for 90 days after it was last used (WhatsApp). */
 export async function jobFileLink(choice: Extract<JobFileChoice, { kind: "original" }>): Promise<Schemas["SharedJobFile"]> {
   return unwrap(await api.POST("/v1/jobs/{jobId}/shared-files", { params: { path: { jobId: choice.jobId } }, body: { jdFileId: choice.jdFileId } }));
 }
