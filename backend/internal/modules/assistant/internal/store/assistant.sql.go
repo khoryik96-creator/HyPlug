@@ -252,6 +252,65 @@ func (q *Queries) InsertEmail(ctx context.Context, mode string) (AssistantEmail,
 	return i, err
 }
 
+const insertOwnAnswer = `-- name: InsertOwnAnswer :one
+INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, focus, question_ai, actions, status, answer, answered_at)
+VALUES (app_current_tenant(), app_current_user(), $1, $2, $3, $4,
+        $5::jsonb, $6, $7::jsonb, 'done', $8, now())
+RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai
+`
+
+type InsertOwnAnswerParams struct {
+	SubjectType string
+	SubjectID   string
+	Kind        string
+	Question    *string
+	Focus       []byte
+	QuestionAi  *string
+	Actions     []byte
+	Answer      *string
+}
+
+// An answer HyPlug gives itself, at once (1.299.0): no AI, so no model or tokens.
+func (q *Queries) InsertOwnAnswer(ctx context.Context, arg InsertOwnAnswerParams) (AssistantAnswer, error) {
+	row := q.db.QueryRow(ctx, insertOwnAnswer,
+		arg.SubjectType,
+		arg.SubjectID,
+		arg.Kind,
+		arg.Question,
+		arg.Focus,
+		arg.QuestionAi,
+		arg.Actions,
+		arg.Answer,
+	)
+	var i AssistantAnswer
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UserID,
+		&i.SubjectType,
+		&i.SubjectID,
+		&i.Kind,
+		&i.Question,
+		&i.Status,
+		&i.Answer,
+		&i.Error,
+		&i.Model,
+		&i.InputTokens,
+		&i.OutputTokens,
+		&i.CreatedAt,
+		&i.AnsweredAt,
+		&i.UsedCv,
+		&i.MarketScope,
+		&i.Read,
+		&i.People,
+		&i.Actions,
+		&i.Focus,
+		&i.Dropped,
+		&i.QuestionAi,
+	)
+	return i, err
+}
+
 const lessonSeen = `-- name: LessonSeen :one
 SELECT updated_at FROM assistant_lesson
 WHERE id = $1 AND correction IS NOT NULL AND updated_at > now() - interval '180 days'

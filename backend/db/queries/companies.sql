@@ -442,6 +442,46 @@ WHERE binned_at IS NULL
   AND split_part(name_core, ' ', 1) = ANY (SELECT app_normalize_text(w) FROM unnest(@words::text[]) AS w)
 ORDER BY updated_at DESC, id LIMIT @max_rows;
 
+-- Bola answers a client's rate and benefits (1.299.0): the companies whose
+-- name begins with a word of what was asked, those named in full first. core
+-- is the name as compared: small letters, no accents, the legal form left out.
+-- name: CompaniesBegunIn :many
+SELECT c.id, c.name, c.name_core::text AS core
+FROM company c
+JOIN (SELECT app_company_name_core(@said::text) AS core) me ON split_part(c.name_core, ' ', 1) = ANY (string_to_array(me.core, ' '))
+WHERE c.binned_at IS NULL AND c.name_core <> ''
+ORDER BY strpos(' ' || me.core || ' ', ' ' || c.name_core || ' ') > 0 DESC, c.updated_at DESC, c.id
+LIMIT @max_rows;
+
+-- name: CompanyAsked :one
+SELECT id, name, name_core::text AS core FROM company WHERE id = @id AND binned_at IS NULL;
+
+-- How alike a word must be for CompaniesSpeltLike ("Nothwind" is 0.58 like
+-- "Northwind Trading"), for the rest of the transaction only.
+-- name: SetSpeltLikeThreshold :exec
+SELECT set_config('pg_trgm.word_similarity_threshold', '0.4', true);
+
+-- The companies spelt much like a name none is called: like the whole of
+-- theirs or some words of it, the closest first.
+-- name: CompaniesSpeltLike :many
+SELECT c.id, c.name, c.name_core::text AS core
+FROM company c
+JOIN (SELECT app_company_name_core(@name::text) AS core) me ON me.core <% c.name_core
+WHERE c.binned_at IS NULL
+ORDER BY word_similarity(me.core, c.name_core) DESC, similarity(me.core, c.name_core) DESC, c.id
+LIMIT @max_rows;
+
+-- What is saved of these companies: terms of business, and any benefit or
+-- step before an offer (a list saved with every row blank is nothing).
+-- name: CompaniesSaved :many
+SELECT c.id,
+       EXISTS (SELECT 1 FROM company_terms t WHERE t.company_id = c.id
+               AND (jsonb_array_length(t.tiers) > 0 OR t.notes IS NOT NULL OR t.signed_on IS NOT NULL)) AS has_terms,
+       EXISTS (SELECT 1 FROM company_benefits b, jsonb_array_elements(b.benefits || b.pre_offer) x WHERE b.company_id = c.id
+               AND (x ->> 'value' IS NOT NULL OR x ->> 'remarks' IS NOT NULL OR x ->> 'applies' IS NOT NULL OR x ->> 'byGrade' IS NOT NULL)) AS has_benefits
+FROM company c
+WHERE c.id = ANY (@ids::text[]);
+
 -- Bola reads a client's benefits (1.249.0): each reading is its asker's own
 -- (the database shows it to no one else).
 -- name: InsertBenefitReading :one

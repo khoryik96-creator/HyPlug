@@ -40,7 +40,7 @@ type chat struct {
 // the page (Read page, from the companion) or else the recruiter's desk (in
 // HyPlug); every candidate of the chat is a label, in the question and the
 // earlier turns too.
-func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question) (chat, error) {
+func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, facts *clientFacts) (chat, error) {
 	rows, err := store.New(tx).ListAnswers(ctx, store.ListAnswersParams{SubjectType: SubjectChat, SubjectID: p.UserID})
 	if err != nil {
 		return chat{}, err
@@ -163,6 +163,11 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 				desk.Names[id] = n
 			}
 		}
+	}
+	if facts != nil { // more than HyPlug answers itself: the AI does, with the client's terms or benefits under its answer
+		out.sections = append(out.sections, facts.section())
+		out.offers = append(out.offers, facts.offers()...)
+		out.offers = out.offers[:min(len(out.offers), maxActions)]
 	}
 	if exporting {
 		out.sections = append(out.sections, ExportSection(p))

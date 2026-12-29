@@ -32,6 +32,7 @@ type Focus struct {
 	Document   string       `json:"d,omitempty"`  // a CV dropped, read for DocumentOf in place of their newest
 	DocumentOf string       `json:"do,omitempty"` // whose CV Document is (kept only while they are in Candidates)
 	Screen     *FocusRecord `json:"s,omitempty"`  // the job, company or contact read last
+	Open       *FocusRecord `json:"o,omitempty"`  // the page open when Screen was named instead ("Northwind's rate?" on another client's page)
 	Dropped    *FocusRecord `json:"x,omitempty"`  // the last record dropped on Bola (kept up to ChatKeptFor after the drop)
 	// DroppedAt is when Dropped was dropped (Unix seconds); 0 on the answer
 	// that dropped it, whose own time it is then (LastFocus).
@@ -79,12 +80,7 @@ func (f Focus) valid() Focus {
 	if !isKind(f.Document, "document") || !isKind(f.DocumentOf, "candidate") {
 		f.Document, f.DocumentOf = "", ""
 	}
-	if s := f.Screen; s != nil && (s.Kind != ScreenJob && s.Kind != ScreenCompany && s.Kind != ScreenContact || !isKind(s.ID, s.Kind)) {
-		f.Screen = nil
-	}
-	if f.Screen != nil {
-		f.Screen = &FocusRecord{Kind: f.Screen.Kind, ID: f.Screen.ID}
-	}
+	f.Screen, f.Open = f.Screen.page(), f.Open.page()
 	if x := f.Dropped; x != nil {
 		switch {
 		case !isKind(x.ID, x.Kind):
@@ -102,6 +98,23 @@ func (f Focus) valid() Focus {
 		f.By = ""
 	}
 	return f
+}
+
+// page is a job, company or contact, as its page is remembered; nil for any
+// other record.
+func (r *FocusRecord) page() *FocusRecord {
+	if r == nil || r.Kind != ScreenJob && r.Kind != ScreenCompany && r.Kind != ScreenContact || !isKind(r.ID, r.Kind) {
+		return nil
+	}
+	return &FocusRecord{Kind: r.Kind, ID: r.ID}
+}
+
+// screenRecord is the page open in HyPlug, as it is remembered (nil: none).
+func screenRecord(s *Screen) *FocusRecord {
+	if s == nil {
+		return nil
+	}
+	return (&FocusRecord{Kind: s.Type, ID: s.ID}).page()
 }
 
 // LastFocus is the chat's focus after its newest answer that has one (rows
@@ -181,6 +194,7 @@ func NextFocus(prev Focus, fresh bool, q Question, read *Read, asked *Screen, on
 	case !slices.Contains(next.Candidates, prev.DocumentOf):
 		next.Document, next.DocumentOf = "", ""
 	}
+	next.Open = nil
 	if asked != nil && onScreen != nil && !onScreen.NotRead {
 		next.Screen = &FocusRecord{Kind: asked.Type, ID: asked.ID}
 	}

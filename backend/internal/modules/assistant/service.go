@@ -94,8 +94,22 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (out s
 		return out, nil, err
 	}
 	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		var facts *clientFacts // what it asks of what is saved of a client (1.299.0)
+		if q.SubjectType == SubjectChat {
+			if facts, err = s.clientFactsOf(ctx, tx, p, q); err != nil {
+				return err
+			}
+			if facts.settled(false) {
+				out, err = s.answerOwn(ctx, tx, p, q, facts)
+				return err
+			}
+		}
 		qs := store.New(tx)
 		ai, err := s.ready(ctx, tx, p.TenantID, "assistant")
+		if _, off := apperr.As(err); off && facts.settled(true) {
+			out, err = s.answerOwn(ctx, tx, p, q, facts)
+			return err
+		}
 		if err != nil {
 			return err
 		}
@@ -107,7 +121,7 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (out s
 		)
 		switch {
 		case q.SubjectType == SubjectChat:
-			c, err = s.chatSections(ctx, tx, p, q)
+			c, err = s.chatSections(ctx, tx, p, q, facts)
 			sections = c.sections
 			if p.Can(api.PermissionCandidatesRead) { // the names go back only to who may read candidates
 				names = c.names
@@ -144,9 +158,8 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (out s
 		if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindAssistantAsk, job); err != nil {
 			return err
 		}
-		if q.SubjectType == SubjectChat { // Owl keeps 30 days: deleted then, question and answer
-			if _, err := jobqueue.EnqueueAt(ctx, tx, p.TenantID, api.JobKindAssistantChatExpire,
-				api.AssistantChatExpireJob{AnswerId: out.ID}, out.CreatedAt.Add(ChatKeptFor)); err != nil {
+		if q.SubjectType == SubjectChat {
+			if err := expireChat(ctx, tx, p, out); err != nil {
 				return err
 			}
 		}
@@ -156,6 +169,12 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (out s
 		})
 	})
 	return out, names, err
+}
+
+// expireChat has a chat answer deleted, with its question, after 30 days.
+func expireChat(ctx context.Context, tx pgx.Tx, p authz.Principal, a store.AssistantAnswer) error {
+	_, err := jobqueue.EnqueueAt(ctx, tx, p.TenantID, api.JobKindAssistantChatExpire, api.AssistantChatExpireJob{AnswerId: a.ID}, a.CreatedAt.Add(ChatKeptFor))
+	return err
 }
 
 func orEmpty(l Labels) []string {

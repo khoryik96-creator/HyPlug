@@ -1090,6 +1090,8 @@ class AssistantActionKind(StrEnum):
     search = "search"
     folder = "folder"
     pitch = "pitch"
+    client_terms = "client_terms"
+    client_benefits = "client_benefits"
 
 
 class AssistantSearch(BaseModel):
@@ -1113,6 +1115,10 @@ class AssistantSearch(BaseModel):
             max_length=100,
         ),
     ] = None
+
+
+class Item(RootModel[str]):
+    root: Annotated[str, Field(max_length=60)]
 
 
 class AssistantProposal(BaseModel):
@@ -6110,14 +6116,14 @@ class FolderMembershipQuery(BaseModel):
     itemIds: Annotated[list[ItemId], Field(max_length=500, min_length=1)]
 
 
-class Item(BaseModel):
+class Item1(BaseModel):
     folderId: FolderId
     itemIds: list[str]
 
 
 class FolderMemberships(BaseModel):
     items: Annotated[
-        list[Item], Field(description="Each of your folders holding any of the records, with which of them.")
+        list[Item1], Field(description="Each of your folders holding any of the records, with which of them.")
     ]
 
 
@@ -13567,11 +13573,13 @@ class AssistantAction(BaseModel):
     label: Annotated[
         str,
         Field(
-            description='"Candidate 2": who it is for, as in the answer\'s people (empty for remind_me and search).',
+            description='"Candidate 2": who it is for, as in the answer\'s people (empty for remind_me, search and what is saved of a client).',
             max_length=20,
         ),
     ]
-    candidateId: Annotated[str, Field(description="Empty for remind_me and search.", max_length=40)]
+    candidateId: Annotated[
+        str, Field(description="Empty for remind_me, search and what is saved of a client.", max_length=40)
+    ]
     text: Annotated[
         str,
         Field(
@@ -13604,7 +13612,21 @@ class AssistantAction(BaseModel):
         ),
     ] = None
     company: Annotated[
-        str | None, Field(description="pitch: the company that is hiring (1.283.0).", max_length=200)
+        str | None,
+        Field(
+            description="pitch: the company that is hiring (1.283.0). client_terms, client_benefits: the client's name when asked.",
+            max_length=200,
+        ),
+    ] = None
+    companyId: Annotated[
+        CompanyId | None, Field(description="client_terms, client_benefits: the client (1.299.0).")
+    ] = None
+    items: Annotated[
+        list[Item] | None,
+        Field(
+            description='client_benefits: the benefits or steps asked for, each by its key ("annual_leave"); left out: all of them.',
+            max_length=12,
+        ),
     ] = None
     leadId: Annotated[
         JobLeadId | None, Field(description="pitch: the lead that holds the company's ad (1.283.0).")
@@ -16822,14 +16844,14 @@ class MeaningOutcome(BaseModel):
     ] = None
 
 
-class Item1(BaseModel):
+class Item2(BaseModel):
     id: str
     at: AwareDatetime
     how: LastContactHow
 
 
 class LastContacts(BaseModel):
-    items: list[Item1]
+    items: list[Item2]
 
 
 class Note(BaseModel):
@@ -17623,7 +17645,7 @@ class AssistantAnswer(BaseModel):
     actions: Annotated[
         list[AssistantAction],
         Field(
-            description="Bola (1.232.0): what Bola offers to do for a candidate in a chat answer, at most 5 of the AI's and then 5 companies to pitch them to (1.283.0). Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. Empty for other answers.\n",
+            description="Bola (1.232.0): what Bola offers to do for a candidate in a chat answer, at most 5 of the AI's and then 5 companies to pitch them to (1.283.0). Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. For a question about a client's terms or benefits (1.299.0), whose they are, for the app to show as saved. Empty for other answers.\n",
             max_length=10,
         ),
     ]

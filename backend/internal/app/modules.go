@@ -213,6 +213,7 @@ func NewModules(d Deps) *Modules {
 		Screen:       assistantScreen{m},    // and the job, company or contact open on screen (1.224.0)
 		JobsFor:      assistantJobsFor{m},   // and matches a candidate to open jobs (1.225.0)
 		PitchTo:      assistantPitchTo{m},   // and says whom to pitch a candidate to (1.283.0)
+		Clientele:    assistantClientele{m}, // and answers what is saved of a client: terms, benefits (1.299.0)
 		Reminders:    assistantReminders{m}, // puts the reminders it sets on the calendar (1.253.13)
 		Zone:         d.Config.TimeZone,
 		AI:           m.AIProviders,
