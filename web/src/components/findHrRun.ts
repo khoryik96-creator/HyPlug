@@ -5,6 +5,7 @@
 import { api, type Schemas, unwrap } from "../api/client";
 import { companionCall, operationId } from "../companion";
 import { cancelRead, gaveUp, type newStarting } from "./companyNumber";
+import { nameParts } from "./contactLinkedin";
 
 type Scan = Schemas["HrScan"];
 interface Page { people: { url: string; name: string; title: string; location: string }[]; has_next: boolean }
@@ -99,12 +100,10 @@ export function stopRun(run: Run) {
   void cancelRead(run.operation);
 }
 
-/** "Farah binti Aziz" -> first "Farah binti", last "Aziz" (one word: first only). */
+/** A name as the contact form splits it (nameParts); a contact's names hold 100 characters each. */
 export function splitName(full: string): { firstName: string; lastName: string } {
-  const words = full.trim().split(/\s+/);
-  // A contact's names hold 100 characters each.
-  if (words.length < 2) return { firstName: (words[0] ?? "").slice(0, 100), lastName: "" };
-  return { firstName: words.slice(0, -1).join(" ").slice(0, 100), lastName: (words.at(-1) ?? "").slice(0, 100) };
+  const { firstName, lastName } = nameParts(full);
+  return { firstName: firstName.slice(0, 100), lastName: lastName.slice(0, 100) };
 }
 
 /** Runs going on, by company: a run goes on while its tab is not shown (and shows again when it is). */

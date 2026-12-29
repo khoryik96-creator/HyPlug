@@ -3736,7 +3736,9 @@ the ad you are viewing, and AI-suggested titles.
   (1.295.0; companion 1.24.0 or later), the nearest name first, each with
   their headline and place: picking one puts their link and name in, their
   title follows from their profile, and picking another replaces what the
-  first one filled in, never what was typed. They are found by LinkedIn's
+  first one filled in, never what was typed. What people write after their
+  name (", ACCA", "MBA", "(She/Her)") is left out of the name boxes, here
+  and in Find HR; "Dato'" and "Dr" stay. They are found by LinkedIn's
   number for the company, as Find HR finds its people; a company without a
   LinkedIn page in HyPlug is looked up by its name, and asked for when
   LinkedIn has several. The companion gives those whose headline has one of
@@ -3745,10 +3747,11 @@ the ad you are viewing, and AI-suggested titles.
   offered under the list. When nobody is found, LinkedIn is slow or fails, or
   no company is chosen, or there is no companion, that search, for the name
   and the company (its legal suffix and country left out, and not added
-  twice), opens in a new tab, to copy the right profile's link back. Editing a contact with no profile offers it too, and a
-  contact's card shows a Search LinkedIn link in place of a missing LinkedIn
-  link. HyPlug keeps nothing of the people listed; only LinkedIn's number
-  for a company whose page it has, as for Find HR.
+  twice), opens in a new tab, to copy the right profile's link back. Editing
+  a contact with no profile offers it too, and a contact's card shows a
+  Search LinkedIn link in place of a missing LinkedIn link. HyPlug keeps
+  nothing of the people listed; only LinkedIn's number for a company whose
+  page it has, as for Find HR.
 - **Find HR** ✅ (a company's tab): its people in HR on LinkedIn, read by
   the LinkedIn companion in the recruiter's own browser. You choose the
   country (your starred ones first, then every other; 1.254.12), the job titles

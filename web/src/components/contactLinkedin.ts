@@ -83,9 +83,25 @@ export function peopleSearch(name: string, company = ""): string {
 /** The same search from a contact's first and last name. */
 export const peopleSearchUrl = (firstName: string, lastName: string, company = "") => peopleSearch(`${firstName} ${lastName}`, company);
 
-/** "Farah binti Aziz" -> first "Farah binti", last "Aziz". */
+// Letters people write after their name, known ones only: a family name in capitals ("Mei Ling LIM") is no such thing.
+const LETTERS_AFTER = new Set(("acca fcca cpa fcpa cfa cima acma fcma cgma mba emba dba phd msc bsc llb llm pmp prince2 cissp cisa cism itil csm"
+  + " chrp chrm mihrm cipd mcipd fcipd shrm shrm-cp shrm-scp phr sphr gphr ihrp-cp ihrp-sp").split(" "));
+
+const noName = (w: string) => !/\p{L}/u.test(w) || LETTERS_AFTER.has(w.toLowerCase().replace(/[().]/g, ""));
+
+/** The words of a name as LinkedIn shows it, without what is no part of it: ", ACCA", "| Hiring", "(She/Her)", "MBA", an emoji. "Dato'" and "Dr" stay. */
+function nameWords(full: string): string[] {
+  const wordsOf = (s = "") => s.split(/\s+/).filter(Boolean);
+  const said = full.replace(/\((?:she|he|they|her|him)\b[^)]*\)/gi, " ").replace(/^[^\p{L}(]+/u, "");
+  const before = wordsOf(said.split(/[,|]|\s[-–—•·]\s/)[0]);
+  const words = before.length > 1 ? before : wordsOf(said).map((w) => w.replace(/,+$/, "")); // "Lim, Dana" is all of it
+  while (words.length > 1 && noName(words.at(-1) ?? "")) words.pop();
+  return words;
+}
+
+/** "Farah binti Aziz, ACCA" -> first "Farah binti", last "Aziz". */
 export function nameParts(full: string): { firstName: string; lastName: string } {
-  const words = full.trim().split(/\s+/);
+  const words = nameWords(full);
   return words.length < 2 ? { firstName: words[0] ?? "", lastName: "" } : { firstName: words.slice(0, -1).join(" "), lastName: words.at(-1) ?? "" };
 }
 
