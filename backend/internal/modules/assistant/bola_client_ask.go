@@ -60,12 +60,7 @@ func AskOfClient(said []string, taken []bool) ClientAsk {
 	if taken == nil {
 		taken = make([]bool, len(said))
 	}
-	said = slices.Clone(said)
-	for i, w := range said {
-		if !taken[i] {
-			said[i] = asMeant(w)
-		}
-	}
+	said = unslipped(said, taken)
 	at := func(i int) string {
 		switch {
 		case i < 0 || i >= len(said):
@@ -84,7 +79,7 @@ func AskOfClient(said []string, taken []bool) ClientAsk {
 	a.Many = has("clients", "customers", "companies")
 	weak, soon := false, has("when") || slices.Equal(followedBy(said, "how"), []string{"long"}) || slices.Equal(followedBy(said, "how"), []string{"soon"})
 	for i := 0; i < len(said); i++ {
-		if taken[i] || slices.Contains(legalWords, said[i]) {
+		if taken[i] || legalForms[said[i]] {
 			continue
 		}
 		p, ok := phraseAt(said, taken, i)
@@ -308,10 +303,11 @@ func ClientsNamed(said []string, found []NamedClient) ([]clientSpan, []bool) {
 		if slices.Contains(taken[m.from:m.to], true) {
 			continue
 		}
-		for i := m.from; i < m.to; i++ {
+		span := m.asWritten(said, taken)
+		for i := span.from; i < span.to; i++ {
 			taken[i] = true
 		}
-		out = append(out, m.clientSpan)
+		out = append(out, span)
 	}
 	slices.SortFunc(out, func(a, b clientSpan) int { return a.from - b.from })
 	return out, taken
@@ -335,30 +331,23 @@ func tellsAClient(w []string, whole bool) bool {
 
 // oneOf are the clients a span may mean, those with what is asked for saved
 // first in line: "Northwind" is Northwind Trading when it alone of the
-// Northwinds has terms saved. One left: that one.
+// Northwinds has terms saved. One left, or one whose name was said in full:
+// that one.
 func (s clientSpan) oneOf(ask ClientAsk) []NamedClient {
 	if len(s.of) < 2 {
 		return s.of
 	}
-	var saved []NamedClient
+	var of []NamedClient
 	for _, c := range s.of {
 		if ask.Terms && c.HasTerms || ask.Benefits && c.HasBenefits {
-			saved = append(saved, c)
+			of = append(of, c)
 		}
 	}
-	if len(saved) > 0 {
-		return sameName(saved)
+	if len(of) == 0 {
+		of = s.of
 	}
-	return sameName(s.of)
-}
-
-// sameName keeps the first of clients that all have the same name: asking
-// which one is meant would name it twice.
-func sameName(of []NamedClient) []NamedClient {
-	for _, c := range of[1:] {
-		if c.Core != of[0].Core {
-			return of
-		}
+	if i := slices.IndexFunc(of, s.inFull); i >= 0 {
+		return of[i : i+1]
 	}
-	return of[:1]
+	return eachNameOnce(of)
 }

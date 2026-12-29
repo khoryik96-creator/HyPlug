@@ -36,7 +36,7 @@ def _lines(text: str | None) -> list[str]:
 
 def _item(name: str, id_: str, entry: dict[str, Any]) -> Item:
     """An item's facts, numbered over its value or its grades' values, then its remarks."""
-    item = Item(id_, name)
+    item = Item(id_, name, valued="value" in entry)
     item.add(VALUE, _lines(entry.get("value")))
     for g in entry.get("byGrade") or []:
         item.add(g["grade"], _lines(g["value"]), grade=True)

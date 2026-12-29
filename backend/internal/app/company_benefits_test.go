@@ -163,6 +163,17 @@ func TestCompanyBenefits(t *testing.T) {
 		assert.True(t, bytes.HasPrefix(pdf.Body, []byte("%PDF-")))
 	})
 
+	t.Run("a grade without a benefit is in the PDF too", func(t *testing.T) { // its "—", or any letter that is not in ASCII, stopped it
+		graded := map[string]any{"version": 3, "grades": []string{"Executive", "Manager"}, "preOffer": []map[string]any{}, "benefits": []map[string]any{{
+			"key": "special", "label": "Special benefits", "value": nil, "remarks": "The client’s café – daily", "byGrade": []map[string]any{{"grade": "Manager", "value": "Parking"}},
+		}}}
+		res := a.request(http.MethodPut, path, recruiter, graded)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		pdf := a.request(http.MethodGet, path+"/file?format=pdf", viewer, nil)
+		require.Equal(t, http.StatusOK, pdf.Status, "%s", pdf.Body)
+		assert.True(t, bytes.HasPrefix(pdf.Body, []byte("%PDF-")))
+	})
+
 	t.Run("another agency cannot see them", func(t *testing.T) {
 		other := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
 		assert.Equal(t, http.StatusNotFound, a.request(http.MethodGet, path, other, nil).Status)

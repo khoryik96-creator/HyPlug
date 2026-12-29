@@ -258,6 +258,10 @@ func TestBolaAnswersMoreThanTheTermsWithTheAI(t *testing.T) {
 		assert.NotContains(t, idsAndTimes.ReplaceAllString(sent, ""), figure, "no rate or amount goes to the AI")
 	}
 
+	a, _ = told("Draft an email to Northwind, Harmoni and Bluewater about our rate and explain their benefits")
+	assert.Equal(t, "terms Northwind Trading Sdn Bhd, benefits Northwind Trading Sdn Bhd, terms Harmoni Health, benefits Harmoni Health, terms Bluewater Logistics, benefits Bluewater Logistics",
+		shows(a), "every card the AI is told of")
+
 	a, sent = told("Which rate did we sign with Foobar Aerospace?")
 	assert.Empty(t, a.Actions)
 	assert.Contains(t, sent, `No client in HyPlug is called \"Foobar Aerospace\"`)
@@ -271,7 +275,7 @@ func TestBolaAnswersMoreThanTheTermsWithTheAI(t *testing.T) {
 	c.answered(t, c.ask(t, "what's northwind's rate"), "Here are the terms of business saved for Northwind Trading Sdn Bhd:", "terms Northwind Trading Sdn Bhd")
 	var status api.AssistantStatus
 	c.a.request(http.MethodGet, "/v1/assistant", c.token, nil).JSON(&status)
-	assert.EqualValues(t, 60, status.UsedTokens, "HyPlug's own answers use none of the allowance")
+	assert.EqualValues(t, 75, status.UsedTokens, "HyPlug's own answers use none of the allowance")
 }
 
 // A candidate named in such a question stays unnamed to the AI: their name is

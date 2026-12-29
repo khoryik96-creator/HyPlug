@@ -152,12 +152,40 @@ func TestAClientIsPickedFromThoseNamed(t *testing.T) {
 		return out
 	}
 	assert.Equal(t, []string{"Northwind Air"}, pick("air"))
-	assert.Equal(t, []string{"Northwind Trading Oslo"}, pick("trading oslo"))
+	assert.Equal(t, []string{"Northwind Trading Oslo"}, pick("the trading oslo one please"))
 	assert.Len(t, pick("trading"), 2)
-	assert.Equal(t, []string{"Northwind Trading Sdn Bhd"}, pick("second"))
+	assert.Equal(t, []string{"Northwind Trading Sdn Bhd"}, pick("the second one"))
+	assert.Equal(t, []string{"Northwind Trading Sdn Bhd"}, pick("sdn bhd"), "by the legal form")
 	assert.Empty(t, pick("fifth"))
 	assert.Empty(t, pick("never mind"))
+	assert.Empty(t, pick("the rate with northwind air"), "asked anew, in full")
+	assert.Empty(t, pick("yes please"))
 	assert.Empty(t, pick(""))
+
+	choice = []NamedClient{named("Contoh (M) Sdn Bhd", "contoh"), named("Contoh (S) Pte Ltd", "contoh"), named("Contoh", "contoh"), named("First Contoh", "first contoh")}
+	assert.Equal(t, []string{"Contoh (M) Sdn Bhd"}, pick("the m one"))
+	assert.Equal(t, []string{"Contoh (S) Pte Ltd"}, pick("s"))
+	assert.Equal(t, []string{"Contoh"}, pick("contoh"), "the one called just that")
+	assert.Equal(t, []string{"First Contoh"}, pick("first"), "its name goes before its place")
+}
+
+func TestWhatWasAskedToPickFromIsReadInItsOrder(t *testing.T) {
+	t.Parallel()
+	air, trading, oslo := named("Northwind Air", "northwind air"), named("Northwind Trading Sdn Bhd", "northwind trading"), named("Northwind Trading", "northwind trading")
+	twin := trading
+	twin.ID = "comp_twin"
+	f := factsOf("northwind rate")
+	f.pick = []NamedClient{trading, air}
+	assert.Equal(t, []NamedClient{trading, air}, offeredIn(f.answer(), []NamedClient{oslo, air, trading, twin}), "none that is not named whole, each once")
+	for i := range clientsToPick {
+		f.pick = append(f.pick, named("Northwind "+strings.Repeat("x", i+1), "northwind"))
+	}
+	assert.Equal(t, []NamedClient{trading, air}, offeredIn(f.answer(), []NamedClient{air, trading}), "of more than it could name")
+	oneOr, comma := named("Northwind Fish or Fowl", "northwind fish or fowl"), named("Northwind, Oslo", "northwind oslo")
+	f.pick = []NamedClient{oneOr, comma}
+	assert.Equal(t, []NamedClient{oneOr, comma}, offeredIn(f.answer(), []NamedClient{comma, air, oneOr}))
+	assert.Empty(t, offeredIn(whichClient+"? Tell me the name, or open the client's page and ask again.", []NamedClient{air}))
+	assert.Empty(t, offeredIn("Here are the terms of business saved for Northwind Air:", []NamedClient{air}))
 }
 
 func TestTheCardsUnderAnAnswerNameTheClientAndTheRows(t *testing.T) {
@@ -209,8 +237,49 @@ func TestTheAIIsToldWhatIsSavedWithoutAnyAmount(t *testing.T) {
 	f = factsOf("draft a mail to northwind about our fee")
 	f.pick = choiceOfTwo()
 	assert.Contains(t, f.section().Text, "Northwind Air or Northwind Oslo. Ask which one.")
+	assert.NotContains(t, f.section().Text, "No client in HyPlug is called")
+	f.of = []NamedClient{withSaved(someClients[1], true, false)} // the other client named is known
+	assert.Contains(t, f.section().Text, "Northwind Air or Northwind Oslo. Ask which one.")
+	assert.Contains(t, f.section().Text, "never give, guess or work out one", "its fee is not told either")
 	f.notRead = true
 	assert.Contains(t, f.section().Text, "role does not let them see companies")
+	assert.NotContains(t, f.section().Text, "Northwind")
+}
+
+func TestAnAmountWithoutACurrencyIsNotToldEither(t *testing.T) {
+	t.Parallel()
+	const gone = "[amount removed]"
+	for text, want := range map[string]string{
+		"1500 per year at panel clinics":            gone + " per year at panel clinics",
+		"Insured for 100000":                        "Insured for " + gone,
+		"Optical 2000, dental 300/year":             "Optical " + gone + ", dental " + gone + "/year",
+		"Meal allowance 12.50 per day, 0.70 per km": "Meal allowance " + gone + " per day, " + gone + " per km",
+		"Season parking 155":                        "Season parking " + gone,
+		"Meals 15 a day, 50/visit":                  "Meals " + gone + ", " + gone,
+		"12.50 per hour after working hours":        gone + " per hour after working hours",
+		// Counts, times, percentages and years stay.
+		"14 a year, 1.33 days per month, 120 hours, 365 days cover, 36 x the monthly salary": "",
+		"9.30 am to 6.30 pm, 40 hours a week":                                                "9:30 am to 6:30 pm, 40 hours a week",
+		"100% of the premium, EPF 13%/12%, up to 3.25% of sales, since 2019, 24/7":           "",
+	} {
+		if want == "" {
+			want = text
+		}
+		assert.Equal(t, want, SavedOfClient{Label: "Special benefits", Text: text}.withoutAmounts(), text)
+	}
+	assert.Equal(t, "9:30 to 18:30", SavedOfClient{Label: "Working hours", Text: "9.30 to 18.30"}.withoutAmounts())
+}
+
+// What is asked is said in the answer: every benefit and step has its words.
+func TestEveryBenefitAskedForHasWords(t *testing.T) {
+	t.Parallel()
+	for _, phrases := range clientPhrases {
+		for _, p := range phrases {
+			for _, u := range AskOfClient(p.words, nil).units() {
+				assert.NotEmpty(t, u.words, strings.Join(p.words, " "))
+			}
+		}
+	}
 }
 
 func choiceOfTwo() []NamedClient {
@@ -240,10 +309,7 @@ func TestTheLastAnswerSaysWhoseTermsWereShown(t *testing.T) {
 	offers, err := offersJSON(f.offers())
 	require.NoError(t, err)
 	before := askedBefore([]answerRow{{Status: "done", Actions: offers}})
-	assert.Equal(t, []string{"annual_leave"}, before.ask.Items)
-	assert.True(t, before.ask.Benefits)
-	assert.Equal(t, []*FocusRecord{{Kind: ScreenCompany, ID: c.ID}}, before.clients)
-	assert.False(t, before.which)
+	assert.Equal(t, askedOfClient{benefits: true, clients: []*FocusRecord{{Kind: ScreenCompany, ID: c.ID}}}, before)
 
 	two := factsOf("rates and benefits of northwind and bluewater", c, withSaved(someClients[1], true, true))
 	offers, err = offersJSON(two.offers())
@@ -252,14 +318,11 @@ func TestTheLastAnswerSaysWhoseTermsWereShown(t *testing.T) {
 	assert.Equal(t, []*FocusRecord{{Kind: ScreenCompany, ID: c.ID}, {Kind: ScreenCompany, ID: someClients[1].ID}}, before.clients, "each once, though both are shown of it")
 
 	q, answer := "what is the parking and the rate", whichClient+"? Tell me the name."
-	before = askedBefore([]answerRow{{Status: "done", Question: &q, Answer: &answer}})
-	assert.True(t, before.which)
-	assert.True(t, before.ask.Terms && before.ask.Benefits)
-	assert.Equal(t, []string{"parking"}, before.ask.Things)
+	assert.Equal(t, askedOfClient{which: true}, askedBefore([]answerRow{{Status: "done", Question: &q, Answer: &answer}}))
 	model := "m"
 	assert.False(t, askedBefore([]answerRow{{Status: "done", Question: &q, Answer: &answer, Model: &model}}).which, "the AI's own words are no such answer")
-	assert.False(t, askedBefore(nil).ask.Any())
+	assert.Zero(t, askedBefore(nil))
 	note := []byte(`[{"kind":"note","label":"Candidate 1","candidateId":"cand_1","text":"x"}]`)
-	assert.False(t, askedBefore([]answerRow{{Status: "done", Actions: note}}).ask.Any(), "an offer for a candidate shows nothing of a client")
+	assert.Zero(t, askedBefore([]answerRow{{Status: "done", Actions: note}}), "an offer for a candidate shows nothing of a client")
 	assert.Equal(t, api.AssistantActionKindNote, actionsToAPI(note)[0].Kind)
 }

@@ -2540,7 +2540,8 @@ for each of their jobs, with **Score fit** / **Score again**.
   that is shown, never saved. Bola answers "Found 9 of 18 items for
   Northwind Trading Sdn Bhd" with **Review and save**, which opens the
   Benefits form filled in, each changed field marked with what it said before;
-  nothing is saved until Save (the usual save, with its version check). For a
+  nothing is saved until Save (the usual save, with its version check). Changes
+  being typed in the form are never replaced unasked. For a
   dropped file, **Also keep the file** keeps it with the benefits documents.
   In the chat this needs `companies:update` and Bola (`assistant:use`: it
   spends Bola's AI allowance); without `companies:update` there is no card and

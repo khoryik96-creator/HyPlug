@@ -5,6 +5,7 @@ package assistant
 // Never a figure of the terms: the web app reads those itself. Pure.
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 
@@ -285,16 +286,17 @@ func (f *clientFacts) section() Section {
 	switch {
 	case f.notRead:
 		line("The recruiter's role does not let them see companies: a client's terms of business and benefits cannot be shown to them. Say so if they ask for one.")
-	case len(f.pick) > 0:
+	case len(f.of) > 0:
+		line("HyPlug shows these to the recruiter itself, right under your answer, with every figure: do not repeat them line by line. You are not told any fee, rate or amount: never give, guess or work out one; say it is shown below.")
+	case len(f.pick) == 0:
+		line(`No client in HyPlug is called "` + f.unknown() + `". If the question asks for the terms of business agreed with a client of that name or the benefits they give, say so, and that they can ask with the name as it is in HyPlug or with the client's page open: never guess a fee or a benefit. Any other question, answer as usual.`)
+	}
+	if len(f.pick) > 0 && !f.notRead {
 		names := make([]string, 0, clientsToPick)
 		for _, c := range f.pick[:min(len(f.pick), clientsToPick)] {
 			names = append(names, c.Name)
 		}
 		line("The question may mean more than one client: " + listOf(names, "or") + ". Ask which one.")
-	case len(f.of) == 0:
-		line(`No client in HyPlug is called "` + f.unknown() + `". If the question asks for the terms of business agreed with a client of that name or the benefits they give, say so, and that they can ask with the name as it is in HyPlug or with the client's page open: never guess a fee or a benefit. Any other question, answer as usual.`)
-	default:
-		line("HyPlug shows these to the recruiter itself, right under your answer, with every figure: do not repeat them line by line. You are not told any fee, rate or amount: never give, guess or work out one; say it is shown below.")
 	}
 	left := clientSaidMax
 	for _, c := range f.of {
@@ -315,7 +317,7 @@ func (f *clientFacts) section() Section {
 			if len(asked) > 0 && !slices.Contains(asked, r.Key) {
 				continue
 			}
-			text := clipRunes(strings.Join(strings.Fields(redact.WithoutMoney(r.Text)), " "), min(clientRowMax, left))
+			text := clipRunes(strings.Join(strings.Fields(r.withoutAmounts()), " "), min(clientRowMax, left))
 			if text == "" {
 				continue
 			}
@@ -324,4 +326,37 @@ func (f *clientFacts) section() Section {
 		}
 	}
 	return Section{Title: clientFactTitle, Text: strings.TrimSpace(b.String())}
+}
+
+// countedWord tells a count from an amount typed without its currency: "120 hours".
+const countedWord = `%|(?:x|percent|staff|employees|days?|hours?|hrs?|minutes?|mins?|weeks?|months?|years?|hari|jam|minit|minggu|bulan|tahun)\b`
+
+var (
+	// amountAlone is such an amount: "Season parking 155", "0.70 per km", "meals 15 a day".
+	amountAlone = regexp.MustCompile(`(?i)\b(?:\d{3,}(?:\.\d+)?|\d+\.\d\d|\d\d\s*(?:/|a\b|per\b)\s*(?:day|night|month|visit|meal|trip|claim|session|person|head|pax|child))\b(?:\s*(?:` + countedWord + `))?`)
+	counted     = regexp.MustCompile(`(?i)^20[1-4]\d$|\d\s*(?:` + countedWord + `)$`) // or a year
+	// dottedTime is a time of day ("9.30 am") in a benefit about such, no
+	// amount: but for what counts something ("1.33 days", "12.50 per hour").
+	dottedTime = regexp.MustCompile(`(?i)\b(?:[01]?\d|2[0-3])\.[0-5]\d\b(?:\s*(?:/|per\b|` + countedWord + `))?`)
+	aboutTimes = regexp.MustCompile(`(?i)\d\s*[ap]\.?m\b|\b(?:hours|hrs)\b`)
+)
+
+// withoutAmounts is what is saved of a benefit without its amounts of money,
+// for the AI: those typed without a currency are taken out too.
+func (r SavedOfClient) withoutAmounts() string {
+	text := redact.WithoutMoney(r.Text)
+	if aboutTimes.MatchString(r.Label + ": " + text) {
+		text = dottedTime.ReplaceAllStringFunc(text, func(at string) string {
+			if last := at[len(at)-1]; last < '0' || last > '9' {
+				return at
+			}
+			return strings.Replace(at, ".", ":", 1)
+		})
+	}
+	return amountAlone.ReplaceAllStringFunc(redact.WithoutAmounts(text), func(figure string) string {
+		if counted.MatchString(figure) {
+			return figure
+		}
+		return redact.AmountRemoved
+	})
 }

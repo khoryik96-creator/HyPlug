@@ -11,11 +11,12 @@ import { ReadingLists } from "./bola/ReadingLists";
 import { DropReadingState } from "./DropReadingState";
 import { useReading } from "./useReading";
 
-export type DropReadingProps = { companyId: string; companyName: string; readingId: string; fileName: string };
+/** onBusy: told whether Bola is still reading it. */
+export type DropReadingProps = { companyId: string; companyName: string; readingId: string; fileName: string; onBusy: (busy: boolean) => void };
 
-export function BenefitsDropReading({ companyId, companyName, readingId, fileName }: DropReadingProps) {
+export function BenefitsDropReading({ companyId, companyName, readingId, fileName, onBusy }: DropReadingProps) {
   const read = useReading(["company", companyId, "benefits-reading", readingId],
-    async () => unwrap(await api.GET("/v1/companies/{companyId}/benefits/readings/{readingId}", { params: { path: { companyId, readingId } } })));
+    async () => unwrap(await api.GET("/v1/companies/{companyId}/benefits/readings/{readingId}", { params: { path: { companyId, readingId } } })), onBusy);
   const r = read.reading;
   // Read: handed to the Benefits form once, which opens in edit mode with it filled in.
   const handed = useRef(false);
@@ -27,7 +28,7 @@ export function BenefitsDropReading({ companyId, companyName, readingId, fileNam
   if (over && r.checkThese.length + r.notPlaced.length === 0) return null;
   return (
     <div className="small" role="status">
-      <p><strong>{foundWords(r, companyName)}</strong>{r.found > 0 && !over && ": the Benefits form above is filled in for you to check. Nothing is saved until you press Save."}</p>
+      <p><strong>{foundWords(r, companyName)}</strong>{r.found > 0 && !over && ": check them in the Benefits form above. Nothing is saved until you press Save."}</p>
       <ReadingLists checkThese={r.checkThese} notPlaced={r.notPlaced} over={over} />
     </div>
   );

@@ -2,7 +2,8 @@ package assistant
 
 // Names of clients that a question does not have as HyPlug does (1.299.0):
 // misspelt ("Nothwind"), or only the part that tells two apart ("air", after
-// "Northwind Air or Northwind Trading?"). Pure.
+// "Northwind Air or Northwind Trading?"); and what a name has beside the words
+// it is compared by ("Contoh Sdn Bhd" is not "Contoh Pte Ltd"). Pure.
 
 import (
 	"slices"
@@ -107,28 +108,101 @@ func spelt(called string, near []NamedClient) []NamedClient {
 	return out
 }
 
+// written are the words of a client's name as HyPlug has it.
+func (c NamedClient) written() []string { return findquery.Words(c.Name) }
+
+// asWritten takes the words around a name that are the name's too, as it is
+// written ("Contoh Pte Ltd", "Suria (Singapore)", "PT Contoh"), and keeps the
+// clients that have most of them: of these, those said in full.
+func (s clientSpan) asWritten(said []string, taken []bool) clientSpan {
+	out := s
+	for _, c := range s.of {
+		core := strings.Fields(c.Core)
+		beside := slices.DeleteFunc(c.written(), func(w string) bool { return slices.Contains(core, w) || len(clientPhrases[w]) > 0 })
+		from, to := s.from, s.to
+		for i := to; i < len(said) && !taken[i] && slices.Contains(beside, said[i]); i++ {
+			if !clientFiller[said[i]] || said[i] == "m" { // "Contoh's": no "Contoh (S)"
+				to = i + 1
+			}
+		}
+		if from > 0 && !taken[from-1] && said[from-1] == "pt" && slices.Contains(beside, "pt") {
+			from--
+		}
+		switch more := (to - from) - (out.to - out.from); {
+		case more > 0:
+			out = clientSpan{from, to, []NamedClient{c}}
+		case more == 0 && to-from > s.to-s.from:
+			out.of = append(out.of, c)
+		}
+	}
+	if full := slices.DeleteFunc(slices.Clone(out.of), func(c NamedClient) bool { return !out.inFull(c) }); len(full) > 0 && out.to-out.from > s.to-s.from {
+		out.of = full
+	}
+	return out
+}
+
+// inFull reports a client whose name, as it is written, is all in a span.
+func (s clientSpan) inFull(c NamedClient) bool { return len(c.written()) == s.to-s.from }
+
+// eachNameOnce leaves out a client written the same as one before it: asking
+// which one is meant would name it twice.
+func eachNameOnce(of []NamedClient) []NamedClient {
+	var out []NamedClient
+	for _, c := range of {
+		if !slices.ContainsFunc(out, func(o NamedClient) bool { return slices.Equal(o.written(), c.written()) }) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// offeredIn are the clients of found that an answer asks to pick from
+// ("Which client do you mean: Northwind Air or Northwind Trading?"), in its order.
+func offeredIn(answer string, found []NamedClient) []NamedClient {
+	list, ok := strings.CutPrefix(strings.TrimSuffix(answer, "?"), whichClient+": ")
+	if !ok {
+		return nil
+	}
+	commas := func(s string) string { return ", " + strings.ReplaceAll(s, " or ", ", ") + ", " } // a name may have an "or" or a comma of its own
+	list = commas(list)
+	at := func(c NamedClient) int { return strings.Index(list, commas(c.Name)) }
+	out := slices.DeleteFunc(slices.Clone(found), func(c NamedClient) bool { return at(c) < 0 })
+	slices.SortStableFunc(out, func(a, b NamedClient) int { return at(a) - at(b) })
+	return eachNameOnce(out)
+}
+
 // inOrder are the words that pick from a choice by its order.
 var inOrder = map[string]int{"first": 0, "1st": 0, "1": 0, "pertama": 0, "second": 1, "2nd": 1, "2": 1, "kedua": 1, "third": 2, "3rd": 2, "3": 2, "fourth": 3, "4th": 3, "4": 3, "fifth": 4, "5th": 4, "5": 4}
 
-// pickedFrom are the clients of a choice whose name has all these words, or
-// the one they name by its place ("the second one").
-func pickedFrom(rest []string, choice []NamedClient) []NamedClient {
-	if len(rest) == 0 {
+// pickedFrom are the clients of a choice whose name has all these words but
+// those that say nothing ("the marine one", "sdn bhd"), the one of just these
+// words first; or the one they name by its place ("the second one").
+func pickedFrom(said []string, choice []NamedClient) []NamedClient {
+	inAName := func(w string) bool {
+		return slices.ContainsFunc(choice, func(c NamedClient) bool { return slices.Contains(c.written(), w) })
+	}
+	says := slices.DeleteFunc(slices.Clone(said), func(w string) bool {
+		return (goesOn[w] || clientFiller[w]) && (len(w) > 1 || !inAName(w)) // "the M one", of "Contoh (M)" and "Contoh (S)"
+	})
+	if len(says) == 0 {
 		return nil
 	}
-	if i, ok := inOrder[rest[0]]; ok && len(rest) == 1 && i < len(choice) {
+	if i, ok := inOrder[says[0]]; ok && len(says) == 1 && i < len(choice) && !inAName(says[0]) {
 		return choice[i : i+1]
 	}
-	return slices.DeleteFunc(slices.Clone(choice), func(c NamedClient) bool {
-		core := strings.Fields(c.Core)
-		return slices.ContainsFunc(rest, func(w string) bool { return !slices.Contains(core, w) })
+	out := slices.DeleteFunc(slices.Clone(choice), func(c NamedClient) bool {
+		return slices.ContainsFunc(says, func(w string) bool { return !slices.Contains(c.written(), w) })
 	})
+	if i := slices.IndexFunc(out, func(c NamedClient) bool { return len(c.written()) == len(says) }); i >= 0 {
+		return out[i : i+1]
+	}
+	return out
 }
 
 // onlyNames reports a message that says no more than whose: "and Bluewater?".
 func onlyNames(said []string, taken []bool) bool {
 	for i, w := range said {
-		if !taken[i] && !goesOn[w] && !slices.Contains(legalWords, w) {
+		if !taken[i] && !goesOn[w] && !legalForms[w] {
 			return false
 		}
 	}

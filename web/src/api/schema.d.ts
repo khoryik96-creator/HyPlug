@@ -9767,7 +9767,7 @@ export interface components {
             read: string | null;
             /** @description Bola (1.215.0): who each "Candidate n" in a chat answer is. The AI only sees the labels; show the name in their place. Empty for other answers. */
             people: components["schemas"]["AssistantPerson"][];
-            /** @description Bola (1.232.0): what Bola offers to do for a candidate in a chat answer, at most 5 of the AI's and then 5 companies to pitch them to (1.283.0). Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. For a question about a client's terms or benefits (1.299.0), whose they are, for the app to show as saved. Empty for other answers. */
+            /** @description Bola (1.232.0): what Bola offers to do for a candidate in a chat answer, at most 5 of the AI's and then 5 companies to pitch them to (1.283.0). Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. For a question about a client's terms or benefits (1.299.0), whose they are, for the app to show as saved: at most 3 clients, a card each for the terms and the benefits. Empty for other answers. */
             actions: components["schemas"]["AssistantAction"][];
             dropped?: components["schemas"]["AssistantDropped"];
             /** @description Your thumbs up or down on this chat answer, as kept (1.244.0); left out: none. */

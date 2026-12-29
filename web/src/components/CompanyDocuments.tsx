@@ -61,14 +61,15 @@ export function CompanyDocuments({ companyId, companyName = "", section, permiss
     },
   });
   const [reading, setReading] = useState<{ fileName: string; id?: string; error?: string } | null>(null);
+  const [busy, setBusy] = useState(false); // until Bola has read it: a second press would start over, and lose the first reading
   /** Bola reads a document into the form above: one just dropped, or one kept here (1.298.0). */
   const read = async (fileName: string, open: () => Promise<File>) => {
-    setReading({ fileName });
+    setReading({ fileName }); setBusy(true);
     try {
       const r = await (section === "terms" ? readCompanyTerms : readCompanyBenefits)(companyId, { file: await open() });
       setReading({ fileName, id: r.id });
     } catch (e) {
-      setReading({ fileName, error: e instanceof Error ? e.message : "Bola could not read this file." });
+      setReading({ fileName, error: e instanceof Error ? e.message : "Bola could not read this file." }); setBusy(false);
     }
   };
   const remove = useMutation({
@@ -89,7 +90,7 @@ export function CompanyDocuments({ companyId, companyName = "", section, permiss
   const canDelete = permissions.includes("companies.documents:delete");
   const words = WORDS[section];
   const what = section === "terms" ? "terms" : "benefits";
-  const busy = reading !== null && !reading.id && !reading.error;
+  const starting = reading !== null && !reading.id && !reading.error;
   const DropReading = section === "terms" ? TermsDropReading : BenefitsDropReading;
 
   return (
@@ -135,8 +136,8 @@ export function CompanyDocuments({ companyId, companyName = "", section, permiss
           label={upload.isPending ? "Uploading…" : words.drop}
           hint="PDF, Word, text or a picture" onFiles={(files) => { upload.mutate(files); }} />
       )}
-      {reading?.id && <DropReading key={reading.id} companyId={companyId} companyName={companyName} readingId={reading.id} fileName={reading.fileName} />}
-      {busy && <p className="small muted" role="status">Bola is reading the {what} in {reading.fileName}…</p>}
+      {reading?.id && <DropReading key={reading.id} companyId={companyId} companyName={companyName} readingId={reading.id} fileName={reading.fileName} onBusy={setBusy} />}
+      {starting && <p className="small muted" role="status">Bola is reading the {what} in {reading.fileName}…</p>}
       {reading?.error && <p className="warning">Bola could not read the {what} in {reading.fileName}: {reading.error} The file is kept.</p>}
     </div>
   );

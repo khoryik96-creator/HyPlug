@@ -198,6 +198,31 @@ func TestQuestionsAreUnderstoodHoweverTheyAreTyped(t *testing.T) {
 	}
 }
 
+// A word a slip or two away from "medical" is left as it was typed when it is
+// a word of its own, or stands where a client's name does.
+func TestANameIsNoSlipOfTyping(t *testing.T) {
+	t.Parallel()
+	const nw = " of Northwind Trading Sdn Bhd"
+	//nolint:misspell // Slips as a recruiter types them.
+	for q, want := range map[string]string{
+		"what is the rate with Alliance?":            "terms + alliance",
+		"Alliance rate":                              "terms + alliance",
+		"and Medica?":                                "+ medica",
+		"rate for Medicap":                           "terms + medicap",
+		"Medicap's rate":                             "terms + medicap",
+		"what are the benefits at Medicap":           "benefits + medicap",
+		"what do they offer, for instance parking?":  "benefits (parking) points",
+		"rate with Baker Contoh LLP":                 "terms + baker contoh",
+		"our rate and their benifits":                "terms benefits points",
+		"what is the medcal limit":                   "benefits (medical)",
+		"what is the amount of allowence":            "benefits (allowance)",
+		"what does northwind pay for insurence":      "benefits (medical)" + nw,
+		"does northwind's package come with dentall": "benefits (dental_optical)" + nw + " + come",
+	} {
+		assert.Equal(t, want, clientAskIn(q), q)
+	}
+}
+
 func TestAskOfClientLeavesOtherQuestionsAlone(t *testing.T) {
 	t.Parallel()
 	for _, q := range []string{
@@ -283,4 +308,44 @@ func TestClientsNamedTellsNamesApart(t *testing.T) {
 	twin := trading
 	twin.ID = "comp_twin"
 	assert.Equal(t, []NamedClient{trading}, clientSpan{of: []NamedClient{trading, twin}}.oneOf(ClientAsk{Terms: true}), "the same company twice: asking which would name it twice")
+}
+
+// Clients whose names are alike but for the legal form, or what stands in
+// brackets, are others: each may have terms of its own.
+func TestClientsAreToldApartByTheirWholeName(t *testing.T) {
+	t.Parallel()
+	const either = "Contoh Sdn Bhd or Contoh Pte Ltd"
+	all := []NamedClient{
+		named("Contoh Sdn Bhd", "contoh"), named("Contoh Pte Ltd", "contoh"), named("Suria (Malaysia) Sdn Bhd", "suria"), named("Suria (Singapore) Pte Ltd", "suria"), named("Suria Sdn Bhd", "suria"),
+		named("PT Rimbun Abadi", "rimbun abadi"), named("Rimbun Abadi LLP", "rimbun abadi"), named("Maju (S) Pte Ltd", "maju"), named("Maju (M) Sdn Bhd", "maju"),
+		named("Bintang (Medical) Sdn Bhd", "bintang"), named("Kasih for All Berhad", "kasih for all"),
+	}
+	for q, want := range map[string]string{
+		"rate with Contoh":                     "terms of " + either,
+		"what is our rate with Contoh Pte Ltd": "terms of Contoh Pte Ltd",
+		"contoh sdn. bhd. rate":                "terms of Contoh Sdn Bhd",
+		"rate with Suria (Singapore)":          "terms of Suria (Singapore) Pte Ltd",
+		"Suria Malaysia's rate":                "terms of Suria (Malaysia) Sdn Bhd",
+		"rate with Suria Sdn Bhd":              "terms of Suria Sdn Bhd",
+		"rate with PT Rimbun Abadi":            "terms of PT Rimbun Abadi",
+		"rate with rimbun abadi llp":           "terms of Rimbun Abadi LLP",
+		"maju's rate":                          "terms of Maju (S) Pte Ltd or Maju (M) Sdn Bhd",
+		"maju m sdn bhd rate":                  "terms of Maju (M) Sdn Bhd",
+		"does bintang give medical":            "benefits (medical) of Bintang (Medical) Sdn Bhd",
+		"rate with contoh and suria malaysia":  "terms of " + either + " of Suria (Malaysia) Sdn Bhd",
+		"contoh rate for perm":                 "terms of " + either,
+		"rate with kasih for all of them":      "terms points of Kasih for All Berhad",
+	} {
+		assert.Equal(t, want, clientAskIn(q, all...), q)
+	}
+
+	terms := func(c NamedClient) NamedClient { return withSaved(c, true, false) }
+	short, long := named("Northwind Trading", "northwind trading"), named("Northwind Trading Sdn Bhd", "northwind trading")
+	meant := func(q string, of ...NamedClient) []NamedClient {
+		spans, _ := ClientsNamed(findquery.Words(q), of)
+		return spans[0].oneOf(ClientAsk{Terms: true})
+	}
+	assert.Equal(t, []NamedClient{terms(short)}, meant("northwind trading rate", terms(long), terms(short)), "its whole name")
+	assert.Equal(t, []NamedClient{terms(long)}, meant("northwind trading rate", terms(long), short), "the one with terms saved")
+	assert.Len(t, meant("northwind rate", terms(long), terms(short)), 2, "it cannot be told")
 }

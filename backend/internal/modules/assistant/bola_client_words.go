@@ -110,7 +110,7 @@ var clientFiller = wordSet(`a about actual actually again agree agreed all allow
 	on one only or our ours out over pay paying pays per perm permanent placement placements period please provide provided provides pull quick quickly re right s saved say says see set share short should show shows
 	so some staff employee employees employer still summarise summarize summary sure tell thank thanks that the theirs then there these thing things this those to today told total type under until up us use
 	usually want was we were what whats when where whether which who will with work working would year years yearly month monthly months day days don doesn isn ll t ve yes yet you your client clients customers companies
-	pls plz abt btw bro cud da eh gimme hmm hows hw la lah lemme m shud teh thx tis tq ty u wanna wat wht wif wit wud d r
+	example instance pls plz abt btw bro cud da eh gimme hmm hows hw la lah lemme m shud teh thx tis tq ty u wanna wat wht wif wit wud d r
 	ada adakah apa apakah bagi berapa berapakah bisa boleh bulan dan dapat dari dengan di hari ini itu kami kasi kat ke kita klien mereka nak ni pekerja pelanggan punya saya sini staf syarikat tahu tahun tolong tu untuk yang`)
 
 // goesOn are the words that beside a client's name ask the same again: "and
@@ -151,9 +151,17 @@ var aboutAJob = wordSet(`job jobs role roles position positions vacancy vacancie
 // pointing are the words that mean a client named before, or the one open.
 var pointing = wordSet(`their theirs they them mereka its`)
 
+// legalForms are the words of a company's legal form, those the database
+// leaves out of a name to compare it (app_company_name_core) too.
+var legalForms = wordSet(strings.Join(legalWords, " ") + ` sendirian incorporated llp bv sa ag tbk`)
+
 // commonSlips are words that a question turns on and that are often
 // mistyped ("beenftis", "hybird"): a slip or two away is still that word.
 var commonSlips = strings.Fields(`benefits benefit guarantee percentage replacement insurance allowance commission entitlement agreement medical hybrid dental annual maternity paternity`)
+
+// ownWords are words as near to one of those that are no slip of it: "the
+// rate with Alliance" asks for no allowance.
+var ownWords = wordSet(`alliance allowable annul befits commissioned commissioner compassion denial enticement guarantor issuance maturity medial medica modernity parentage percentile`)
 
 // swapped are such words too short for that: only two letters the wrong way
 // round ("rtae"), never another word ("change" for "charge").
@@ -179,9 +187,37 @@ var knownWords = func() map[string]bool {
 	return out
 }()
 
+// unslipped are the words of a question without their slips of typing. A word
+// that stands where a client's name does is left as it was typed when no
+// client is named: "the rate with Medicap" asks for no medical cover.
+func unslipped(said []string, taken []bool) []string {
+	out := slices.Clone(said)
+	named := slices.Contains(taken, true)
+	for i, w := range said {
+		if !taken[i] && (named || !likeAName(said, i)) {
+			out[i] = asMeant(w)
+		}
+	}
+	return out
+}
+
+// likeAName reports that said[i] stands where a client's name does: "with X",
+// "X's rate" and, in a question about the terms, "for X".
+func likeAName(said []string, i int) bool {
+	if i+1 < len(said) && said[i+1] == "s" {
+		return true
+	}
+	if i == 0 || !isOneOf(said[i-1], "for", "of", "from", "to", "untuk", "bagi", "dari") {
+		return i > 0 && isOneOf(said[i-1], "with", "at", "by", "dengan", "di", "kat")
+	}
+	return slices.ContainsFunc(said, func(w string) bool {
+		return slices.ContainsFunc(clientPhrases[asMeant(w)], func(p clientPhrase) bool { return p.asks == "terms" && len(p.words) == 1 })
+	})
+}
+
 // asMeant is a word of a question without its slips of typing.
 func asMeant(w string) string {
-	if knownWords[w] || len(w) < 4 {
+	if knownWords[w] || ownWords[w] || len(w) < 4 {
 		return w
 	}
 	for _, key := range commonSlips {

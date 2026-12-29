@@ -155,3 +155,21 @@ func TestATallRowGoesOnOverThePages(t *testing.T) {
 	}
 	assert.Regexp(t, `/Count 3\b`, string(pdf), "begun under the row before it, not on a page of its own")
 }
+
+// A letter that is not in ASCII in a table stopped the PDF: the "—" of a
+// grade without a benefit, an accent, a curly quote.
+func TestATableOfAnyLettersIsAPDF(t *testing.T) {
+	doc := Doc{
+		{Kind: HeaderRow, Cells: []string{"Item", "Entitlement – per grade"}},
+		{Kind: Row, Cells: []string{"Café allowance", "Manager: 18 days\nExecutive: —"}},
+		{Kind: Row, Cells: []string{"Notes", strings.Repeat("the client’s own “rules” • ", 12)}},
+		{Kind: Row, Cells: []string{"福利", "Yes"}},
+	}
+	pdf, err := doc.PDF()
+	require.NoError(t, err)
+	texts, _ := drawn(t, pdf)
+	for _, want := range []string{"Entitlement \x96 per grade", "Caf\xe9 allowance", "Manager: 18 days", "Executive: \x97", "Yes"} { // in the font's code page
+		assert.Contains(t, texts, want)
+	}
+	assert.Equal(t, 12, strings.Count(strings.Join(texts, " "), "client\x92s own"), "a long one goes on over the lines")
+}
