@@ -333,7 +333,8 @@ func (s *Service) ExportBenefits(ctx context.Context, p authz.Principal, company
 	return out, err
 }
 
-// BenefitsDoc lays a client's benefits out as the template does.
+// BenefitsDoc lays a client's benefits out as the template does, a line for
+// each fact of a benefit.
 func BenefitsDoc(company string, b Benefits) simpledoc.Doc {
 	doc := simpledoc.Doc{{Kind: simpledoc.Title, Text: company + ": benefits"}}
 	if b.UpdatedAt != nil {
@@ -346,14 +347,14 @@ func BenefitsDoc(company string, b Benefits) simpledoc.Doc {
 		for _, x := range b.Benefits {
 			cells := []string{x.Label}
 			for _, g := range b.Grades {
-				cells = append(cells, gradeValue(x, g))
+				cells = append(cells, factLines(gradeValue(x, g)))
 			}
-			doc = append(doc, simpledoc.Block{Kind: simpledoc.Row, Cells: append(cells, deref(x.Remarks))})
+			doc = append(doc, simpledoc.Block{Kind: simpledoc.Row, Cells: append(cells, factLines(deref(x.Remarks)))})
 		}
 	} else {
 		doc = append(doc, simpledoc.Block{Kind: simpledoc.HeaderRow, Cells: []string{"Item", "Value", "Remarks or clauses"}})
 		for _, x := range b.Benefits {
-			doc = append(doc, simpledoc.Block{Kind: simpledoc.Row, Cells: []string{x.Label, deref(x.Value), deref(x.Remarks)}})
+			doc = append(doc, simpledoc.Block{Kind: simpledoc.Row, Cells: []string{x.Label, factLines(deref(x.Value)), factLines(deref(x.Remarks))}})
 		}
 	}
 	doc = append(doc, simpledoc.Block{Kind: simpledoc.Heading, Text: "Pre-offer process"},
@@ -366,6 +367,27 @@ func BenefitsDoc(company string, b Benefits) simpledoc.Doc {
 		doc = append(doc, simpledoc.Block{Kind: simpledoc.Row, Cells: []string{x.Label, applies, deref(x.Remarks)}})
 	}
 	return doc
+}
+
+// factLines puts each fact of a text on a line of its own: apart at each "; "
+// outside brackets, as the client's page shows it (web/src/components/facts.ts).
+func factLines(text string) string {
+	var out strings.Builder
+	depth, from := 0, 0
+	for i, r := range text {
+		switch {
+		case r == '(' || r == '[':
+			depth++
+		case r == ')' || r == ']':
+			depth = max(depth-1, 0)
+		case r == '\n':
+			depth = 0
+		case depth == 0 && strings.HasPrefix(text[i:], "; "):
+			out.WriteString(text[from:i] + "\n")
+			from = i + len("; ")
+		}
+	}
+	return out.String() + text[from:]
 }
 
 // graded: some benefit differs by grade.

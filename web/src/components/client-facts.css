@@ -1,0 +1,70 @@
+/* What is kept of a client, to read at a glance (its terms, its benefits): a row
+   for each thing, its name at the left, its facts on lines of their own. */
+.client-facts, .term-figures, .pre-offer-list, .terms-table { --figure: #1e3a8a; } /* what stands out (amounts, days, rates): dark blue */
+.client-facts { display: block; margin: 0.5rem 0 0.6rem; }
+.client-facts > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 0.25rem 1.25rem; padding: 0.7rem 0; border-top: 1px solid var(--line); }
+.client-facts dt { font-weight: 650; color: var(--ink); overflow-wrap: anywhere; }
+.client-facts dt small { display: block; font-size: 0.78rem; font-weight: 400; color: var(--muted); }
+.client-facts dd { margin: 0; min-width: 0; display: grid; gap: 0.35rem; justify-items: start; }
+
+.facts { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 0.3rem; }
+.facts li { overflow-wrap: anywhere; color: var(--text); line-height: 1.45; }
+.facts li.named { display: flow-root; padding-left: 13rem; } /* no grid: copied, a name and its text stay on one line */
+.facts li.named strong { float: left; width: 12rem; margin-left: -13rem; }
+.facts li.quiet { font-size: 0.88rem; color: var(--muted); }
+.facts li.goes-on { padding-left: 13rem; }
+.facts strong { font-weight: 500; color: var(--ink); }
+.facts li.quiet strong { color: var(--text); }
+.client-facts b, .pre-offer-list b { font-weight: 650; white-space: nowrap; color: var(--figure); }
+.terms-table td.strong { color: var(--figure); }
+.facts li > span, .facts strong { display: inline-block; }
+.facts li > span::first-letter, .facts strong::first-letter { text-transform: uppercase; }
+.facts li.run-in strong, .facts li.run-in > span { display: inline; }
+.facts li.run-in::first-letter { text-transform: uppercase; }
+.facts li.run-in .visually-hidden { position: static; width: auto; height: auto; margin: 0; clip: auto; clip-path: none; }
+
+/* A value for each grade, where one is too long for a pill beside its grade: the
+   same things side by side, or a grade at a time. */
+.grade-table { border-collapse: collapse; width: 100%; margin: -0.15rem 0 0.1rem; border: 0; border-radius: 0; background: none; }
+.grade-table th, .grade-table td { text-align: left; vertical-align: top; padding: 0.2rem 1rem 0.2rem 0; line-height: 1.45; border: 0; background: none; }
+.grade-table th { font-size: inherit; font-weight: 500; color: var(--ink); letter-spacing: normal; text-transform: none; }
+.grade-table thead td, .grade-table tbody th { width: 12rem; min-width: 7rem; }
+.grade-table td { min-width: 8rem; overflow-wrap: anywhere; }
+.grade-table td > span { display: block; }
+.grade-table td > span::first-letter, .grade-table tbody th::first-letter { text-transform: uppercase; }
+.grade-lines { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 0.5rem; }
+.grade-lines > li { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 0.2rem 1rem; align-items: start; }
+.grade-lines i, .grade-table i { justify-self: start; font-style: normal; font-size: 12.5px; font-weight: 600; background: var(--accent-soft); color: var(--accent-dark); border-radius: 10px; padding: 2px 9px; }
+
+.pre-offer-list { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.45rem 1.25rem; }
+.pre-offer-list li { display: grid; grid-template-columns: 1.3rem minmax(0, 1fr); gap: 0.5rem; align-items: start; }
+.pre-offer-list strong { font-weight: 600; color: var(--ink); }
+.pre-offer-list small { white-space: nowrap; }
+.pre-offer-list small, .pre-offer-list .step-remarks { font-size: 0.85rem; color: var(--muted); }
+.pre-offer-list .step-remarks { display: block; overflow-wrap: anywhere; }
+.pre-offer-list li:not(.yes) strong { font-weight: 400; color: var(--muted); }
+.applies { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; margin-top: 0.1rem; border-radius: 50%; font-size: 0.75rem; font-weight: 700; background: var(--soft); border: 1px solid var(--line-strong); color: var(--muted); }
+.yes > .applies { background: #dcfce7; border-color: #86efac; color: #166534; }
+
+/* One rate: its figures side by side. */
+.term-figures { margin: 0.6rem 0 0.2rem; display: grid; grid: auto / auto-flow minmax(0, 1fr); gap: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
+.term-figures > div { padding: 0.55rem 0.9rem; }
+.term-figures > div + div { border-left: 1px solid var(--line); }
+.term-figures dt { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+.term-figures dd { margin: 0; overflow-wrap: anywhere; font-size: 1.15rem; font-weight: 700; color: var(--figure); }
+
+@media (max-width: 760px) {
+  .client-facts > div, .grade-lines > li { grid-template-columns: minmax(0, 1fr); }
+  .facts li.named, .facts li.goes-on { padding-left: 0; }
+  .facts li.named strong { float: none; display: block; width: auto; margin: 0; }
+  .term-figures > div { padding: 0.5rem 0.6rem; }
+  .term-figures dd { font-size: 1.05rem; }
+  /* The grades one under the other, each beside its value. */
+  .grade-table, .grade-table tbody, .grade-table tr, .grade-table tbody th { display: block; width: auto; }
+  .grade-table thead { display: none; }
+  .grade-table tr + tr { margin-top: 0.4rem; }
+  .grade-table tbody th { padding: 0; }
+  .grade-table td { display: grid; grid-template-columns: 7rem minmax(0, 1fr); min-width: 0; padding: 0.1rem 0; }
+  .grade-table td::before { content: attr(data-grade); font-size: 0.85rem; color: var(--accent-dark); }
+  .grade-table td > span { grid-column: 2; }
+}

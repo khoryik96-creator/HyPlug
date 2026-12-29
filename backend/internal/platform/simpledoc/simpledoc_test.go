@@ -3,7 +3,11 @@ package simpledoc
 import (
 	"archive/zip"
 	"bytes"
+	"compress/zlib"
+	"fmt"
 	"io"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -100,4 +104,54 @@ func TestSectionsLabelsAndQuotes(t *testing.T) {
 	pdf, err := doc.PDF()
 	require.NoError(t, err)
 	assert.True(t, bytes.HasPrefix(pdf, []byte("%PDF-")))
+}
+
+// drawn is what a PDF of ours writes on its pages: each piece of text and how
+// far above the foot of its page it stands (in points).
+func drawn(t *testing.T, pdf []byte) (texts []string, above []float64) {
+	t.Helper()
+	text := regexp.MustCompile(`BT [\d.]+ (-?[\d.]+) Td \((.*?)\)\s?Tj`)
+	for _, part := range bytes.Split(pdf, []byte("stream\n"))[1:] {
+		r, err := zlib.NewReader(bytes.NewReader(part))
+		if err != nil {
+			continue // the "endstream" of the one before, or no page
+		}
+		page, _ := io.ReadAll(r)
+		for _, m := range text.FindAllSubmatch(page, -1) {
+			y, err := strconv.ParseFloat(string(m[1]), 64)
+			require.NoError(t, err)
+			texts, above = append(texts, string(m[2])), append(above, y)
+		}
+	}
+	return texts, above
+}
+
+// A row taller than the page went over its foot: the end of a long list of
+// benefits was not in the PDF (1.297.0).
+func TestATallRowGoesOnOverThePages(t *testing.T) {
+	var lines []string
+	for i := range 130 {
+		lines = append(lines, fmt.Sprintf("Benefit %d: %d days", i+1, i+1))
+	}
+	doc := Doc{
+		{Kind: Title, Text: "Contoh Berhad: benefits"},
+		{Kind: HeaderRow, Cells: []string{"Item", "Value", "Remarks"}},
+		{Kind: Row, Cells: []string{"Annual leave", "18 days", ""}},
+		{Kind: Row, Cells: []string{"Miscellaneous leave", strings.Join(lines, "\n"), "One remark"}},
+		{Kind: Row, Cells: []string{"Work mode", "Hybrid", ""}},
+	}
+	pdf, err := doc.PDF()
+	require.NoError(t, err)
+	texts, above := drawn(t, pdf)
+	for _, l := range lines {
+		assert.Contains(t, texts, l)
+	}
+	assert.Equal(t, 1, strings.Count(strings.Join(texts, "\n"), "One remark"))
+	assert.Equal(t, "Hybrid", texts[len(texts)-1], "the next row stands under it")
+	margin := 20 / 25.4 * 72 // the page's margin, in points
+	for i, y := range above {
+		assert.GreaterOrEqual(t, y, margin, "%q is on the page", texts[i])
+		assert.LessOrEqual(t, y, 842-margin, "%q is on the page", texts[i])
+	}
+	assert.Regexp(t, `/Count 3\b`, string(pdf), "begun under the row before it, not on a page of its own")
 }

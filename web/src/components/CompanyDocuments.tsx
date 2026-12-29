@@ -119,7 +119,7 @@ export function CompanyDocuments({ companyId, companyName = "", section, permiss
           onClose={() => { setViewing(null); }} actions={<button type="button" onClick={() => { download.mutate(viewing); }}>Download</button>} />
       )}
       {canAdd && (
-        <DropZone accept={CV_TYPES} multiple disabled={upload.isPending}
+        <DropZone accept={CV_TYPES} multiple disabled={upload.isPending} compact={mine.length > 0} // the big box only until there is one
           label={upload.isPending ? "Uploading…" : words.drop}
           hint="PDF, Word, text or a picture" onFiles={(files) => { upload.mutate(files); }} />
       )}

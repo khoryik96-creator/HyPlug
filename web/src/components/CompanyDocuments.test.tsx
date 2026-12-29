@@ -24,6 +24,7 @@ describe("documents kept with a client's terms or benefits", () => {
     expect(await screen.findByRole("button", { name: "Signed TOB 2026.pdf" })).toBeTruthy();
     expect(screen.queryByText("Benefits brochure.pdf")).toBeNull();
     expect(screen.getByText(/239 KB · added .* by Aina/)).toBeTruthy();
+    expect(screen.getByLabelText("Drop the signed terms here").closest(".drop-zone")?.className, "one slim line once a file is there").toContain("compact");
     const del = screen.getByRole<HTMLButtonElement>("button", { name: "Delete Signed TOB 2026.pdf" });
     expect(del.disabled, "deleting is a permission of its own (admins)").toBe(true);
     expect(del.title).toContain("Only admins delete documents");

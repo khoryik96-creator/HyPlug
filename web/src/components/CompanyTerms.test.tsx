@@ -64,6 +64,25 @@ describe("a client's terms of business", () => {
     expect(screen.queryByText(/starts from the rate for its salary/)).toBeNull();
   });
 
+  it("with one rate for every salary, stand as its figures, and the conditions as lines beside what they are about (1.297.0)", async () => {
+    reads({ ...tiered, tiers: [rate(null, null, "18", 60, 14, "Per placement; lowest fee RM 8,000")], notes: "One replacement within 6 weeks\nNo refund after a retrenchment\nSST is added to each invoice" });
+    renderWithClient(<CompanyTerms companyId="comp_1" companyName="Northwind" permissions={["companies:read"]} />);
+    const value = (name: string) => screen.getByText(name, { selector: "dt" }).nextElementSibling;
+    expect((await screen.findByText("Fee", { selector: "dt" })).nextElementSibling?.textContent).toBe("18%");
+    expect(value("Guarantee")?.textContent).toBe("2 months");
+    expect(value("Payment terms")?.textContent).toBe("14 days");
+    expect(screen.queryByText("Annual salary"), "for any salary: not worth a word").toBeNull();
+    const lines = (name: string) => [...(value(name)?.querySelectorAll("li") ?? [])].map((l) => l.textContent);
+    expect(lines("Remarks")).toEqual(["Per placement", "lowest fee RM 8,000"]);
+    expect(lines("Replacement or refund")).toEqual(["One replacement within 6 weeks", "No refund after a retrenchment"]);
+    expect(lines("Tax")).toEqual(["SST is added to each invoice"]);
+    cleanup();
+    reads({ ...tiered, tiers: [rate("120000", null, "25", 90, 30)], notes: null });
+    renderWithClient(<CompanyTerms companyId="comp_1" companyName="Northwind" permissions={["companies:read"]} />);
+    expect(await screen.findByText("RM 120,000 and above"), "one rate for some salaries says which").toBeTruthy();
+    expect(screen.queryByText("Remarks")).toBeNull();
+  });
+
   it("are read only without companies:update", async () => {
     reads(tiered);
     renderWithClient(<CompanyTerms companyId="comp_1" companyName="Northwind" permissions={["companies:read"]} />);

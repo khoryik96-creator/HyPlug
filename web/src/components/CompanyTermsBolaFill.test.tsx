@@ -30,7 +30,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); clearTerms("comp_1"); });
 describe("Bola's reading in the Terms of business form", () => {
   it("opens the form filled in, marks each field it changed, and saves only on Save terms", async () => {
     const { put } = show();
-    await screen.findByText("Any salary");
+    await screen.findByText("Payment terms");
     act(() => { offerTerms(reading()); });
     const form = await theForm();
     const told = within(form).getByRole("status").textContent;
@@ -65,7 +65,7 @@ describe("Bola's reading in the Terms of business form", () => {
 
   it("waits a few seconds before asking again when the saved terms cannot be read, then opens", async () => {
     show();
-    await screen.findByText("Any salary");
+    await screen.findByText("Payment terms");
     const get = vi.spyOn(api, "GET").mockRejectedValue(new Error("The server is starting again."));
     get.mockClear();
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -83,14 +83,14 @@ describe("Bola's reading in the Terms of business form", () => {
 
   it("says when all of it is saved already", async () => {
     show();
-    await screen.findByText("Any salary");
+    await screen.findByText("Payment terms");
     act(() => { offerTerms({ ...reading(), tiers: saved.tiers, signedOn: "2025-03-01", notes: null }); });
     expect(within(await theForm()).getByRole("status").textContent).toBe("Everything Bola read is in these terms already.");
   });
 
   it("starts from a colleague's save made since the page was read, and saves on top of it only with its version", async () => {
     const { put, client } = show();
-    await screen.findByText("Any salary");
+    await screen.findByText("Payment terms");
     now = { ...saved, version: 4, notes: "Exclusive for all roles." };
     await new Promise((r) => setTimeout(r, 5));
     act(() => { offerTerms(reading()); });
@@ -141,7 +141,7 @@ describe("Bola's reading in the Terms of business form", () => {
 
   it("is not opened for someone who may not edit companies", async () => {
     show(["companies:read"]);
-    await screen.findByText("Any salary");
+    await screen.findByText("Payment terms");
     act(() => { offerTerms(reading()); });
     expect(screen.queryByRole("form", { name: "Terms of business form" })).toBeNull();
   });

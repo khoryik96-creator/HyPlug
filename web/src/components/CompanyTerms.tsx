@@ -16,10 +16,8 @@ import { CompanyDocuments } from "./CompanyDocuments";
 import { CompanyTermsForm } from "./CompanyTermsForm";
 import { ErrorMessage } from "./ErrorMessage";
 import { fillTerms } from "./termsFill";
-import { guaranteeLabel, rangeLabel } from "./termsTiers";
+import { TermsView } from "./TermsView";
 import { useSavedSince } from "./useSavedSince";
-
-type Terms = Schemas["CompanyTerms"];
 
 export function CompanyTerms({ companyId, companyName, permissions }: { companyId: string; companyName: string; permissions: Permission[] }) {
   const [editing, setEditing] = useState(false);
@@ -51,7 +49,12 @@ export function CompanyTerms({ companyId, companyName, permissions }: { companyI
   return (
     <section ref={panel} className="panel terms-panel" aria-label="Terms of business">
       <div className="row spread">
-        <h3>Terms of business</h3>
+        <div>
+          <h3>Terms of business</h3>
+          {t && t.version > 0 && (
+            <p className="muted small">{[t.signedOn && `Signed ${formatDay(t.signedOn)}`, t.updatedAt && `saved ${formatWhen(t.updatedAt)}`].filter(Boolean).join(" · ")}</p>
+          )}
+        </div>
         {canEdit && t && !editing && <IconButton label={t.version === 0 ? "Add terms" : "Edit"} tip={t.version === 0 ? "Add terms" : "Edit terms"}
           icon={t.version === 0 ? <PlusIcon /> : <EditIcon />} className="icon-outline" onClick={() => { setEditing(true); }} />}
       </div>
@@ -63,35 +66,5 @@ export function CompanyTerms({ companyId, companyName, permissions }: { companyI
       {t && (editing ? <CompanyTermsForm key={`${taken?.id ?? "own"}-${String(opened)}`} companyId={companyId} terms={t} fill={taken && fillTerms(taken, t)} onTyped={() => { setTyped(true); }} onReload={reload} onDone={done} /> : <TermsView t={t} />)}
       <CompanyDocuments companyId={companyId} companyName={companyName} section="terms" permissions={permissions} />
     </section>
-  );
-}
-
-function TermsView({ t }: { t: Terms }) {
-  if (t.version === 0) return null; // no terms yet: the card shows only Add terms and the documents
-  return (
-    <>
-      {t.tiers.length > 0 && (
-        <div className="table-scroll">
-          <table className="terms-table">
-            <thead><tr><th>Annual salary</th><th>Fee</th><th>Guarantee</th><th>Payment terms</th><th>Payment method / remarks</th></tr></thead>
-            <tbody>
-              {t.tiers.map((r, i) => (
-                <tr key={i}>
-                  <td>{rangeLabel(r, t.salaryCurrency)}</td>
-                  <td className="strong">{r.feePercent ? `${r.feePercent}%` : "—"}</td>
-                  <td>{guaranteeLabel(r.guaranteeDays)}</td>
-                  <td>{r.paymentTermsDays !== null ? `${String(r.paymentTermsDays)} days` : "—"}</td>
-                  <td className="pre">{r.remarks ?? ""}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <p className="muted small">
-        {[t.signedOn && `Signed ${formatDay(t.signedOn)}`, t.updatedAt && `saved ${formatWhen(t.updatedAt)}`].filter(Boolean).join(" · ")}
-      </p>
-      {t.notes && <p className="pre">{t.notes}</p>}
-    </>
   );
 }
