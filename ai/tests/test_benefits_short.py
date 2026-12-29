@@ -242,6 +242,8 @@ LEAVE = (
         ("claims submitted after 30 days are not accepted", None),
         ("a certificate is needed for more than 2 days, submitted within two (2) days", None),
         ("those covered by the group medical insurance may claim it there", None),
+        # Nor is what the law gives everybody.
+        ("the statutory minimum is 7 days for each birth", None),
     ],
 )
 def test_numbers_in_words_and_what_is_no_loss(fact: str, line: str | None) -> None:
@@ -272,6 +274,16 @@ def test_a_condition_said_beside_an_approval_or_a_notice_is_never_lost(fact: str
     got = short(ai, benefit("other_leave", LEAVE, fact))
     assert f"of fact [3] no line says {told}" in ai.asked[1]
     assert got["benefits"][0]["remarks"] == capital(fact), "still not said: as it was read"
+
+
+def test_a_benefit_that_is_the_laws_minimum_is_never_lost() -> None:
+    value = f"{LEAVE}; Maternity leave: the statutory minimum of 98 days"
+    said = ["Paternity: 9 days a birth, married men [1]", "Compassionate: 3 days, immediate family [2]"]
+    first = {"value": [*said, "Maternity: statutory minimum [3]"], "remarks": []}
+    ai = Ai(first, {"value": said, "remarks": []})
+    got = short(ai, benefit("other_leave", value))
+    assert "of fact [3] no line says 98 days" in ai.asked[1]
+    assert lines(got)[2] == "Maternity leave: the statutory minimum of 98 days"
 
 
 def test_a_benefit_is_not_named_twice_in_its_own_row() -> None:

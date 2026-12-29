@@ -33,14 +33,15 @@ _COUNT = re.compile(rf"\b(?:{'|'.join(sorted(_COUNTED, key=len, reverse=True))})
 _CLAUSE = re.compile(
     r"[,;()]|\.\s|\s(?:and|but|or|which|who|provided|unless|if|dan|atau|jika)\s", re.IGNORECASE
 )
-_HOW_TO = re.compile(  # to claim, apply, book, report or prove something; and the law's own least
+_HOW_TO = re.compile(  # to claim, apply, book, report or prove something
     r"\b(?:claims? (?:must|shall|should|are|is|to be|will|need|older)|claim forms?|submi\w+|in advance|"
     r"prior to|appl(?:y|ied|ications?)\b|advance notice|notice(?! period)|notif\w+|inform\w*|"
     r"report(?:ed|ing)?\b|receipts?|certificates?|approv\w+|request\w*|book(?:ed|ing)|produc\w+|proof|"
     r"evidence|invoices?|bills?|forms?\b|process\w*|repl(?:y|ies)|respon\w+|register\w*|enrol\w*|"
-    r"statutory minimum|act(?:'s)? minimum|permohonan|tuntutan|dikemukakan|borang|resit|sijil)",
+    r"permohonan|tuntutan|dikemukakan|borang|resit|sijil)",
     re.IGNORECASE,
 )
+_BY_LAW = re.compile(r"\b(?:statutory|act(?:['\u2019]s)?|legal) minimum\b", re.IGNORECASE)
 _REFUSED = re.compile(  # to someone, or of something: "not applicable to S Pass holders", "scaling excluded"
     r"\bnot (?:be )?(?:\w+ )?(?:covered|eligible|entitled|applicable|payable|included|insured)\b|"
     r"\bnot (?:cover|apply|include)\b|\bexclud(?:ed|es|ing)\b|\bineligible\b|"
@@ -247,16 +248,18 @@ def _made_up(line: Line, item: Item, place: str) -> list[str]:
     return out + [f"{n:g}" for n in sorted(numbers_in(line.text) - every - {f.number for f in typed})]
 
 
-def _to_say(text: str) -> list[Figure]:
+def _to_say(fact: Fact) -> list[Figure]:
     """The figures of a fact that a short line must say: all but how long there is to claim, apply or
-    report ("within 30 days", "14 days in advance"), wherever they are said."""
-    text = in_digits(text)
+    report ("within 30 days", "14 days in advance"), wherever they are said, and what a remark says the
+    law gives anyway ("the Employment Act minimum is 7 days")."""
+    text = in_digits(fact.text)
     left, start = "", 0
     for end in [*(m.start() for m in _CLAUSE.finditer(text)), len(text)]:
-        clause = text[start:end]
-        how_to = _HOW_TO.search(clause) and not _KEPT.search(clause)
-        left += _DEADLINE.sub(" ", clause) if how_to else clause
-        start = end
+        clause, start = text[start:end], end
+        if _KEPT.search(clause):
+            left += clause
+        elif fact.place != REMARKS or not _BY_LAW.search(clause):
+            left += _DEADLINE.sub(" ", clause) if _HOW_TO.search(clause) else clause
     return facts_in(left)
 
 
@@ -286,7 +289,7 @@ def _lost(fact: Fact, item: Item, lines: Lines) -> str | None:
     ]
     said, own = (" ; ".join(ln.text for ln in ls) for ls in (near, [ln for ln in near if fact.n in ln.of]))
     read, uncounted, names = figures(said), _uncounted(own), names_in(fact.text)
-    must = [f for f in _to_say(fact.text) if f.number and f.number not in uncounted]
+    must = [f for f in _to_say(fact) if f.number and f.number not in uncounted]
     gone = [f.said for f in must if not given(f, read)]
     gone += [name for name in names if not _known(name, fact, item, said, own)]
     if len(fact.text) <= MOST_REFUSED and _REFUSED.search(fact.text) and not _LIMITED.search(own):

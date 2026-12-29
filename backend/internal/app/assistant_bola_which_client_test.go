@@ -1,9 +1,15 @@
 package app_test
 
 import (
+	"fmt"
+	"net/http"
 	"testing"
+	"time"
 
+	"github.com/oapi-codegen/nullable"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 )
@@ -105,4 +111,50 @@ func TestBolaTakesNoClientsNameForABenefit(t *testing.T) {
 		c.answered(t, a, `No client in HyPlug is called "`+name+`". Ask me with the name as it is in HyPlug, or open the client's page and ask again.`, "")
 		assert.Empty(t, a.Actions)
 	}
+}
+
+// All that belongs under one answer is kept with it, the most there can be:
+// five offers of the AI's, five companies to pitch the candidate to, and the
+// terms and the benefits of three clients.
+func TestBolaKeepsAllThatIsShownUnderOneAnswer(t *testing.T) {
+	t.Parallel()
+	d := newPitchDesk(t, bolaOn)
+	conn, rec := aiConnFor(t), d.rec.Token
+	c := clientele{a: d.testApp, token: rec}
+	for _, name := range []string{"Harmoni Health", "Cahaya Pharma", "Rimbun Digital"} {
+		c.put(t, c.add(t, name, "20"), "benefits", benefitsOf("18 days", "Panel clinics", ""))
+	}
+	aina := d.person(rec, "Aina", "Yusof", "Senior Recruiter", "Contoh Berhad")
+	for _, name := range []string{"Northwind Trading", "Maju Foods", "Bluewater Logistics", "Pelangi Retail", "Suria Elektronik", "Contoh Logistik"} {
+		d.lead(name, "Recruiter")
+	}
+	d.readPeople(conn)
+	d.whomTo(conn, rec, "Who can I pitch Aina to?", nil) // the first question has the ads read
+	require.NotZero(t, d.readAds())
+
+	res := d.ask(rec, map[string]any{"subjectType": "chat", "subjectId": "me", "kind": "question", "candidateId": aina.Id,
+		"question": "Who can I pitch her to, and what are our rates and the benefits of Harmoni, Cahaya and Rimbun?"})
+	require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+	var asked api.AssistantAnswer
+	res.JSON(&asked)
+	kinds := func(a api.AssistantAnswer) map[api.AssistantActionKind]int {
+		out := map[api.AssistantActionKind]int{}
+		for _, x := range a.Actions {
+			out[x.Kind]++
+		}
+		return out
+	}
+	byHyPlug := map[api.AssistantActionKind]int{api.AssistantActionKindPitch: 5, api.AssistantActionKindClientTerms: 3, api.AssistantActionKindClientBenefits: 3}
+	require.Equal(t, byHyPlug, kinds(asked))
+
+	due, offers := openapi_types.Date{Time: time.Now().AddDate(0, 0, 3)}, make([]api.AssistantProposal, 6)
+	for i := range offers {
+		offers[i] = api.AssistantProposal{Kind: api.AssistantActionKindRemindMe, Text: fmt.Sprintf("Call client %d", i+1), Due: &due}
+	}
+	aiAnswers(t, d.testApp, conn, asked.Id, api.AssistantAnsweredJob{Answer: nullable.NewNullableWithValue("Harmoni first."), Model: nullable.NewNullableWithValue("m"), Actions: &offers})
+	got := d.answers(rec, "chat", "me")[0]
+	assert.Equal(t, api.AssistantAnswerStatusDone, got.Status)
+	byHyPlug[api.AssistantActionKindRemindMe] = 5
+	assert.Equal(t, byHyPlug, kinds(got))
+	assert.Len(t, got.Actions, 16)
 }

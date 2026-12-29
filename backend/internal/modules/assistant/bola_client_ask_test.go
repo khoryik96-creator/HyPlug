@@ -215,6 +215,8 @@ func TestANameIsNoSlipOfTyping(t *testing.T) {
 		"rate with Baker Contoh LLP":                 "terms + baker contoh",
 		"our rate and their benifits":                "terms benefits points",
 		"what is the medcal limit":                   "benefits (medical)",
+		"annul leave at northwind":                   "benefits (annual_leave)" + nw,
+		"what are the befits of northwind":           "benefits" + nw,
 		"what is the amount of allowence":            "benefits (allowance)",
 		"what does northwind pay for insurence":      "benefits (medical)" + nw,
 		"does northwind's package come with dentall": "benefits (dental_optical)" + nw + " + come",

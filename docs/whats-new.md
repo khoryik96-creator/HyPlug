@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.299.1
+
+- Bola keeps clients of almost the same name apart (a Sdn Bhd and a Pte Ltd, say), asks which one you mean when it is not clear, and still knows what you asked once you say it.
+- Benefits: what you are typing in the form stays when Bola finishes reading a document, waiting times no longer get lost in its short lines, and benefits by grade download as PDF again.
+
 ## 1.299.0
 
 - Ask Bola what was signed with a client, or what they give: "what rate did we sign with Northwind?", "what are the benefits at Bluewater?", "annual leave at Bluewater". It shows what is saved at once, with a link to the client's page, and works with the AI off too.

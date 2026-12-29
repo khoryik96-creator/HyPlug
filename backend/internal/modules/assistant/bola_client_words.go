@@ -161,7 +161,7 @@ var commonSlips = strings.Fields(`benefits benefit guarantee percentage replacem
 
 // ownWords are words as near to one of those that are no slip of it: "the
 // rate with Alliance" asks for no allowance.
-var ownWords = wordSet(`alliance allowable annul befits commissioned commissioner compassion denial enticement guarantor issuance maturity medial medica modernity parentage percentile`)
+var ownWords = wordSet(`alliance allowable commissioned commissioner compassion denial enticement guarantor issuance maturity medica modernity parentage percentile`)
 
 // swapped are such words too short for that: only two letters the wrong way
 // round ("rtae"), never another word ("change" for "charge").
