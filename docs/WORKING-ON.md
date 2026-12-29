@@ -28,10 +28,3 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: "what rate did we sign with X" and "what are X's benefits" recognised on the server and answered at once, the figures drawn live from the client's page data (never sent to the AI); tests, docs, What's new, own review, PR.
 
-### Benefits read by Bola come out in short (1.298.0)
-- Who: Claude (account A), session "HyPlug pipeline"
-- Branch: claude/benefits-in-short
-- Touches: ai/src/hiringplug_ai/jobs/benefits_*.py, read_benefits.py and terms_prompt.py, web/src/components/facts.ts, CompanyBenefits*, docs
-- Started: 29 Dec 2026    Last update: 29 Dec 2026
-- State: in progress
-- Next: unit tests of the second AI step (benefits_short*.py), the web's lines of one name, docs, What's new, own review, PR.
