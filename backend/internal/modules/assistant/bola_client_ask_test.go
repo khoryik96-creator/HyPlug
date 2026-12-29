@@ -266,6 +266,14 @@ func TestClientsNamedTellsNamesApart(t *testing.T) {
 	assert.Empty(t, of("what are the benefits at a global company", named("Global Contoh Berhad", "global contoh")), "a common first word names no one")
 	assert.Empty(t, of("their medical insurance", named("Medical Supplies", "medical supplies")), "a word of the question names no one")
 	assert.Equal(t, []string{"DHX"}, of("dhx fee", named("DHX", "dhx")), "short names count whole")
+	qx, million, plain := named("QX Contoh Sdn Bhd", "qx contoh"), named("5M Contoh Berhad", "5m contoh"), named("2 Contoh Sdn Bhd", "2 contoh")
+	for q, want := range map[string]string{ // a name's first word of one or two letters
+		"what is the rate we signed with QX?": "QX Contoh Sdn Bhd", "QX's benefits": "QX Contoh Sdn Bhd", "qx rate": "QX Contoh Sdn Bhd", "fee for the client QX": "QX Contoh Sdn Bhd",
+		"show me qx terms": "QX Contoh Sdn Bhd", "what rate did we sign with 5M": "5M Contoh Berhad", "5M's fee": "5M Contoh Berhad", "fee for a 5m salary": "", "fee for 2 placements": "",
+	} {
+		assert.Equal(t, want, strings.Join(of(q, qx, million, plain), ", "), q)
+	}
+	assert.Empty(t, of("fee for IT", named("IT Contoh Sdn Bhd", "it contoh")), "a short word of its own names no one")
 
 	saved := trading
 	saved.HasTerms = true

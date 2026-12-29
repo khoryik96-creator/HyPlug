@@ -36,14 +36,29 @@ func (a ClientAsk) runs() []wordRun {
 // more is left over, or it stands elsewhere ("is our fee normal?").
 func (f *clientFacts) nameLeft() (wordRun, bool) {
 	runs := f.ask.runs()
-	if len(runs) != 1 || runs[0].to-runs[0].from != len(f.ask.Rest) || utf8.RuneCountInString(strings.Trim(strings.Join(f.ask.Rest, ""), "0123456789")) < 3 {
+	if len(runs) != 1 || runs[0].to-runs[0].from != len(f.ask.Rest) {
 		return wordRun{}, false
 	}
-	before := runs[0].from - 1
-	if before >= 0 && isOneOf(f.said[before], "the", "a", "client", "company", "syarikat") {
+	at := runs[0].from
+	if short := len(f.ask.Rest) == 1 && utf8.RuneCountInString(f.said[at]) < 3; short && !shortClient(f.said, at) || !short && !slices.ContainsFunc(f.ask.Rest, func(w string) bool { return !isAmount(w) }) {
+		return wordRun{}, false
+	}
+	before := at - 1
+	for before >= 0 && isOneOf(f.said[before], "the", "a", "client", "company", "syarikat") {
 		before--
 	}
 	return runs[0], before < 0 || isOneOf(f.said[before], "with", "at", "for", "from", "of", "by", "to", "in", "about", "and", "does", "do", "did", "has", "have", "is", "s", "charge", "dengan", "untuk", "bagi", "dari", "di", "kat")
+}
+
+// shortClient reports that said[at], of one or two letters, may be a client's
+// name or the beginning of it ("the rate with HP", "3M's fee"): no word that
+// is short itself, nor an amount ("for 8k", "2 placements").
+func shortClient(said []string, at int) bool {
+	w := said[at]
+	if notAName[w] || clientFiller[w] || !strings.ContainsFunc(w, unicode.IsLetter) {
+		return false
+	}
+	return !isAmount(w) || at > 0 && isOneOf(said[at-1], "with", "dengan") || at+1 < len(said) && said[at+1] == "s"
 }
 
 // asTyped are words of the question as they were typed: "Nothwind".

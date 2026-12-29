@@ -189,6 +189,10 @@ func TestBolaKnowsWhichClientIsMeant(t *testing.T) {
 	res := c.a.request(http.MethodPost, "/v1/bin", c.tenant.Users[api.RoleOwner].Token, map[string]any{"kind": "company", "id": oslo.Id})
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 	c.answered(t, c.ask(t, "northwind rate?"), "Here are the terms of business saved for "+nw+":", "terms "+nw)
+
+	c.a.createCompany(c.token, map[string]any{"name": "QX Contoh Sdn Bhd"})
+	c.answered(t, c.ask(t, "what is the rate we signed with QX?"), "No terms of business are saved for QX Contoh Sdn Bhd yet.", "terms QX Contoh Sdn Bhd")
+	c.answered(t, c.ask(t, "what is the rate we signed with X company"), `No client in HyPlug is called "X". Ask me with the name as it is in HyPlug, or open the client's page and ask again.`, "")
 }
 
 // A question that asks more goes to the AI: it is told the benefits' words

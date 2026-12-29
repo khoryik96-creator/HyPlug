@@ -135,7 +135,7 @@ export const WORK_TOURS: readonly WrittenTour[] = [
       { at: { role: "tab", name: "Terms & benefits" }, press: true, say: "A client's benefits are under Terms & benefits. You can give them a file, give it to me, or type." },
       { at: { role: "box", name: "Drop a benefits document here*" }, maybe: true, say: "One: drop their file in this box, or press it to choose one. PDF, Word or a picture. I read it, and the form opens filled in." },
       { say: "Two: from any page, drop the file on me, or paste the benefits into my chat. I ask which company they are for, then read them in." },
-      { at: { role: "button", name: ["Fill in", "Edit"], near: ".benefits" }, say: "Three: type them in yourself here. Whichever way, check each one: nothing is saved until you press Save." }],
+      { at: { role: "button", name: ["Fill in", "Edit"], near: ".benefits" }, say: "Three: type them in yourself here. Whichever way, check each one: nothing is saved until you press Save. After that, just ask me what they give." }],
   },
   {
     id: "find-hr", title: "Find the HR people of a company", on: "company", needs: ["companies:read", "companion:use"],
@@ -222,7 +222,7 @@ export const WORK_TOURS: readonly WrittenTour[] = [
       { at: { role: "tab", name: "Terms & benefits" }, press: true, say: "What you agreed with the client is under Terms & benefits. Drop the signed terms in their box, give them to me, or type them in." },
       { at: { role: "box", name: "Drop the signed terms here" }, maybe: true, say: "One: drop the signed terms in this box, or press it to choose the file. I read the fee, guarantee and payment days, and the form opens filled in. The file is kept." },
       { say: "Two: from any page, drop the file on me, or paste the terms into my chat. I ask which company they are for, then read them in." },
-      { at: { role: "button", name: ["Add terms", "Edit"] }, maybe: true, say: "Three: type them in yourself here. Nothing is saved until you press Save terms, and a placement's fee then starts from them." }],
+      { at: { role: "button", name: ["Add terms", "Edit"] }, maybe: true, say: "Three: type them in yourself here. Nothing is saved until you press Save terms, and a placement's fee then starts from them. After that, just ask me what rate we signed." }],
   },
   {
     id: "job-stages", title: "Change the stages of a job", on: "job", needs: ["jobs:update"],

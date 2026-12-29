@@ -10,6 +10,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // NamedClient is a client a question may mean, and what is saved of them.
@@ -286,7 +287,7 @@ func ClientsNamed(said []string, found []NamedClient) ([]clientSpan, []bool) {
 			for k < len(core) && i+k < len(said) && core[k] == said[i+k] {
 				k++
 			}
-			if k == 0 || !tellsAClient(core[:k], k == len(core)) {
+			if k == 0 || !tellsAClient(core[:k], k == len(core)) || k == 1 && k < len(core) && utf8.RuneCountInString(core[0]) < 3 && !shortClient(said, i) {
 				continue
 			}
 			switch w := k == len(core); {
@@ -329,7 +330,7 @@ func tellsAClient(w []string, whole bool) bool {
 	if whole || !own {
 		return own
 	}
-	return len(w) > 1 || len([]rune(w[0])) >= 3 && !slices.Contains(commonWords, w[0])
+	return len(w) > 1 || !slices.Contains(commonWords, w[0])
 }
 
 // oneOf are the clients a span may mean, those with what is asked for saved

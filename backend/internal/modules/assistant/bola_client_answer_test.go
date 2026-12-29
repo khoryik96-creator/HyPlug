@@ -97,6 +97,12 @@ func TestBolaAsksWhichClientIsMeant(t *testing.T) {
 		"draft an email about our fee to the new client": {false, false},
 		"is our fee normal?":                             {false, false},
 		"what are the benefits at Foobar?":               {false, true},
+		"what is the rate we signed with X company":      {false, true},
+		"what are the benefits with x company":           {false, true},
+		"what is the rate for a placement at 8k":         {false, false},
+		"what is the rate we signed with 3M":             {false, true},
+		"what is the fee for HR":                         {false, false},
+		"rate with the client QX":                        {false, true},
 	} {
 		f := factsOf(q)
 		assert.Equal(t, want, [2]bool{f.settled(false), f.settled(true)}, q)
