@@ -77,4 +77,4 @@ export async function search(name: string) {
 }
 export const found = async () => within(await screen.findByRole("list", { name: "Found on LinkedIn" }, { timeout: 3000 }));
 export const rows = (list: Awaited<ReturnType<typeof found>>) => list.getAllByRole("button").map((b) => b.textContent);
-export const allOfLinkedin = () => screen.getByRole("link", { name: "Search all of LinkedIn" });
+export const allOfLinkedin = () => screen.getByRole("link", { name: /^search all of LinkedIn$/i });

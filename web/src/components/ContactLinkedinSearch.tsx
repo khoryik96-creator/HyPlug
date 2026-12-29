@@ -86,9 +86,12 @@ export function ContactLinkedinSearch({ firstName, lastName, company, value, onP
           )}
         </div>
       )}
-      {found.length === 0 && notThis && <p className="full muted small contact-linkedin-else">HyPlug looked at {at.chosen?.name} on LinkedIn. {notThis}</p>}
       {(listing || at.people || at.error) && picked.length === 0 && (
-        <p className="full muted small contact-linkedin-else">{listing && "Not there? "}{onLinkedin("Search all of LinkedIn")} in a new tab{!listing && " instead"}.</p>
+        <p className="full muted small contact-linkedin-else">
+          {listing ? <>Not there? {onLinkedin("Search all of LinkedIn")} in a new tab.</>
+            : notThis ? <>HyPlug looked at {at.chosen?.name} on LinkedIn. {notThis} Or {onLinkedin("search all of LinkedIn")} in a new tab.</>
+            : <>{onLinkedin("Search all of LinkedIn")} in a new tab instead.</>}
+        </p>
       )}
     </>
   );

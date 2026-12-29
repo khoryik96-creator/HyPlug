@@ -47,11 +47,13 @@ describe("the company whose people are looked for", () => {
     expect(allOfLinkedin()).toBeTruthy();
   });
 
-  it.each<[string, Reply, RegExp]>([
-    ["nobody is found there", { result: { people: [], has_next: false } }, /found nobody by this name/],
-    ["others are found there", { result: { people: [DANA_TWO], has_next: false } }, /at Northwind Trading: pick the right one/],
-    ["its people cannot be read", { error: "LinkedIn did not finish loading the page." }, /could not look them up just now/],
-  ])("a company of the same name taken for theirs can be changed, for this search and the next (%s)", async (_, answer, said) => {
+  const lookedAt = "HyPlug looked at Northwind Trading on LinkedIn. Not this company? Or search all of LinkedIn in a new tab.";
+  const others = "Not there? Search all of LinkedIn in a new tab.";
+  it.each<[string, Reply, RegExp, string]>([
+    ["nobody is found there", { result: { people: [], has_next: false } }, /found nobody by this name/, lookedAt],
+    ["others are found there", { result: { people: [DANA_TWO], has_next: false } }, /at Northwind Trading: pick the right one/, others],
+    ["its people cannot be read", { error: "LinkedIn did not finish loading the page." }, /could not look them up just now/, lookedAt],
+  ])("a company of the same name taken for theirs can be changed, for this search and the next (%s)", async (_, answer, said, below) => {
     serve({ page: null });
     const elsewhere = "https://www.linkedin.com/company/northwind-trading-oslo/";
     const fake = companion({
@@ -63,10 +65,11 @@ describe("the company whose people are looked for", () => {
     form();
     await search("Dana Lim");
     expect(await screen.findByText(said, undefined, { timeout: 3000 })).toBeTruthy();
+    expect(allOfLinkedin().closest("p")?.textContent).toBe(below);
     fireEvent.click(screen.getByRole("button", { name: "Not this company?" }));
     expect(screen.queryByText(said), "what was said of the wrong one goes").toBeNull();
     expect((await found()).getByRole("button", { pressed: true }).textContent).toBe("Northwind TradingShipping · Oslo");
-    expect(allOfLinkedin().closest("p")?.textContent).toBe("Not there? Search all of LinkedIn in a new tab.");
+    expect(allOfLinkedin().closest("p")?.textContent).toBe(others);
     fireEvent.click(screen.getByRole("button", { name: /Northwind Group/ }));
     expect(await screen.findByText(/for “Dana Lim” at Northwind Group: pick the right one/, undefined, { timeout: 3000 })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Not this company?" })).toBeTruthy(); // still theirs to change
