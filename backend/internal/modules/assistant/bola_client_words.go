@@ -102,6 +102,8 @@ var bonusItems = []string{"fixed_bonus", "performance_bonus", "other_bonus"}
 
 // clientFiller are the words such a question is made of besides: they ask
 // for nothing more.
+//
+//nolint:misspell // "teh" is how it is typed.
 var clientFiller = wordSet(`a about actual actually again agree agreed all allow allows also ah am an and any anything are as ask asking at available be been before being bola but by can check company confirm
 	correct could current currently customer de detail details did do does doing done each earlier every everything exactly existing fetch for from full get gets getting give given gives giving got had has have having
 	hello hey hi how i if in info information into is it just kindly know last latest let lets like list look looking lookup long many may me mean might much my need no not now of offer offered offering offers ok okay

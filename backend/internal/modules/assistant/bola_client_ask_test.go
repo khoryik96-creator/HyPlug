@@ -158,6 +158,7 @@ func howAnswered(q string) string {
 
 func TestQuestionsAreUnderstoodHoweverTheyAreTyped(t *testing.T) {
 	t.Parallel()
+	//nolint:misspell // Slips as a recruiter types them.
 	for want, questions := range map[string][]string{
 		"terms": {
 			"wat is teh rate we signed wit northwind", "gaurantee period for northwind", "percantage with northwind", "trems with northwind", "northwind rtae", "northwind agrement",

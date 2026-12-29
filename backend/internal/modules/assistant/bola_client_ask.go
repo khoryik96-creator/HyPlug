@@ -111,7 +111,7 @@ func AskOfClient(said []string, taken []bool) ClientAsk {
 			weak = true
 		case pointing[w]:
 			a.Points = true
-		case weakTerms[w] && !(w == "contract" && isOneOf(at(i+1), "staff", "workers", "role", "roles", "job", "jobs", "position", "positions")):
+		case weakTerms[w] && (w != "contract" || !isOneOf(at(i+1), "staff", "workers", "role", "roles", "job", "jobs", "position", "positions")):
 			weak = true
 		case w == "deal" && we:
 			weak = true

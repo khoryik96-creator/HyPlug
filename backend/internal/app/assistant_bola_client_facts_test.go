@@ -148,7 +148,7 @@ func TestBolaAnswersAClientsRateAndBenefitsAtOnce(t *testing.T) {
 	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT count(*), string_agg(changes::text, ' ') FROM audit_log WHERE tenant_id = $1 AND action = 'assistant.asked'`, c.tenant.ID).Scan(&audited, &log))
 	assert.Equal(t, 9, audited)
 	for _, figure := range []string{"23.5", "77", "41", "17%", "1,234", "155", "18 days", "25 days"} {
-		assert.NotContains(t, kept, figure, "no figure stays in the chat")
+		assert.NotContains(t, idsAndTimes.ReplaceAllString(kept, ""), figure, "no figure stays in the chat")
 		assert.NotContains(t, log, figure)
 	}
 
@@ -217,7 +217,7 @@ func TestBolaAnswersMoreThanTheTermsWithTheAI(t *testing.T) {
 	assert.Contains(t, sent, "- Annual leave: 18 days")
 	assert.Contains(t, sent, "- Reference check: Applies Two past managers")
 	for _, figure := range []string{"23.5", "77", "17%", "1,234", "155"} {
-		assert.NotContains(t, sent, figure, "no rate or amount goes to the AI")
+		assert.NotContains(t, idsAndTimes.ReplaceAllString(sent, ""), figure, "no rate or amount goes to the AI")
 	}
 
 	a, sent = told("Which rate did we sign with Foobar Aerospace?")

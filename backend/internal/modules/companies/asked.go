@@ -72,7 +72,7 @@ func (m *Module) AskedByID(ctx context.Context, tx pgx.Tx, companyID string) (a 
 // SavedOf says what is saved of each of these companies.
 func (m *Module) SavedOf(ctx context.Context, tx pgx.Tx, companyIDs []string) (map[string]Saved, error) {
 	if len(companyIDs) == 0 {
-		return nil, nil
+		return map[string]Saved{}, nil
 	}
 	rows, err := store.New(tx).CompaniesSaved(ctx, companyIDs)
 	out := make(map[string]Saved, len(rows))
