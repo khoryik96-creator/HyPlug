@@ -714,12 +714,14 @@ main.candidates-page { max-width: 1600px; margin-left: auto; margin-right: auto;
 @media (max-width: 760px) { .benefits, .terms-panel { scroll-margin-top: 11rem; } } /* two rows each on a phone */
 .benefits h3 { margin-bottom: 0.1rem; }
 .benefits h4 { margin: 0.9rem 0 0.5rem; font-size: 0.78rem; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
-.benefit-grid { display: grid; grid-template-columns: minmax(11rem, 1.1fr) minmax(9rem, 1fr) minmax(12rem, 1.4fr); gap: 0.45rem 0.75rem; align-items: start; }
+.benefit-grid { display: grid; grid-template-columns: minmax(9rem, 14rem) minmax(0, 1.4fr) minmax(0, 1fr); gap: 0.45rem 0.75rem; align-items: start; } /* the values widest: a line a fact (1.298.0) */
+.benefit-grid.steps { grid-template-columns: minmax(9rem, 14rem) auto minmax(0, 1fr); }
 .benefit-grid input, .benefit-grid textarea { width: 100%; }
 .benefit-grid textarea { resize: vertical; min-height: 2.35rem; field-sizing: content; }
 .benefit-value-edit > textarea { flex: 1 1 100%; } /* a long value (1.254.1) wraps onto as many lines as it needs, as the remarks do */
 /* 1.249.0: a field Bola filled in from the client's own benefits, with what it said before */
 .bola-filled { display: flex; flex-direction: column; gap: 3px; padding: 4px 6px; margin: -4px -6px; border-radius: 8px; background: color-mix(in srgb, var(--accent-soft) 70%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
+.bola-filled.kept { background: none; box-shadow: inset 3px 0 0 #f59e0b; } /* not Bola's: what was there, and the text read says nothing of (1.298.0) */
 .bola-was { font-size: 11.5px; color: var(--muted); }
 .bola-was s { color: var(--muted); }
 .bola-tag { display: inline-block; font-size: 10.5px; font-weight: 650; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #fff; }
@@ -732,7 +734,7 @@ main.candidates-page { max-width: 1600px; margin-left: auto; margin-right: auto;
 .benefit-head { font-size: 0.72rem; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
 .benefit-item { display: flex; flex-direction: column; gap: 0.1rem; font-weight: 600; color: var(--ink); padding-top: 0.45rem; }
 .benefit-item small { font-weight: 400; line-height: 1.3; }
-@media (max-width: 760px) { .benefit-grid { grid-template-columns: 1fr; } .benefit-head { display: none; } .benefit-item { padding-top: 0.6rem; } }
+@media (max-width: 760px) { .benefit-grid, .benefit-grid.steps { grid-template-columns: 1fr; } .benefit-head { display: none; } .benefit-item { padding-top: 0.6rem; } }
 .segmented { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; margin-top: 0.15rem; }
 .segmented button { border: 0; border-radius: 0; background: var(--surface); color: var(--text); padding: 0.4rem 0.7rem; font-size: 0.85rem; box-shadow: none; }
 .segmented button + button { border-left: 1px solid var(--line-strong); }
@@ -801,6 +803,7 @@ fieldset.invoicing .check { display: block; }
 .terms-table.editing td.bola-cell { background: var(--accent-soft); }
 .terms-table.editing td.bola-cell :is(input, select, textarea) { border-color: var(--accent); }
 .terms-form > .form-grid { margin-top: 0.75rem; }
+.terms-form > .form-grid textarea { field-sizing: content; min-height: 4.2rem; } /* the notes as long as they are (1.298.0) */
 
 /* A file shown in the app (invoice preview, documents). */
 .file-viewer { width: min(64rem, 94vw); height: min(56rem, 92vh); padding: 0; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28); display: flex; flex-direction: column; overflow: hidden; }

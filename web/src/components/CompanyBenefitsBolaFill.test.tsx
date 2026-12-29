@@ -79,6 +79,39 @@ describe("Bola's reading in the Benefits form", () => {
     expect(sentBody(put)).toMatchObject({ version: 4 });
   });
 
+  it("keeps a remark the text says nothing for, says so, and takes it away on a press (1.298.0)", async () => {
+    const before = { ...saved, benefits: [{ key: "annual_leave", label: "Annual leave", value: "14 days", remarks: "An old clause nobody needs" }] };
+    vi.spyOn(api, "GET").mockImplementation((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok(before)));
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(before));
+    renderWithClient(<CompanyBenefits companyId="comp_1" companyName="Northwind" permissions={["companies:read", "companies:update"]} />);
+    await screen.findByText("14 days");
+    act(() => { offerFill({ ...reading, benefits: [{ key: "annual_leave", value: "18 days" }], preOffer: [] }); });
+    const form = await screen.findByRole("form", { name: "Benefits form" });
+    expect(within(form).getByRole("status").textContent, "only what Bola filled in is counted").toContain("Bola filled in 1 field from what you gave it");
+    const left = within(form).getByTestId("bola-kept Annual leave: remarks");
+    expect(left.textContent).toContain("Not in what it read");
+    fireEvent.click(within(left).getByRole("button", { name: "Clear Annual leave: remarks" }));
+    expect(within(form).getByLabelText<HTMLTextAreaElement>("Annual leave: remarks").value).toBe("");
+    expect(within(form).getByTestId("bola-filled Annual leave: remarks").textContent).toContain("Was: An old clause nobody needs");
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(put).toHaveBeenCalled(); });
+    expect((sentBody(put) as { benefits: unknown[] }).benefits[0]).toMatchObject({ key: "annual_leave", value: "18 days", remarks: null });
+  });
+
+  it("shows only the beginning of a long text it takes the place of, and all of it on a press (1.298.0)", async () => {
+    const before = `Medical: ${"covers the employee and the family at any panel clinic; ".repeat(12)}the end`;
+    const long = { ...saved, benefits: [{ key: "medical", label: "Medical", value: before, remarks: null }] };
+    vi.spyOn(api, "GET").mockImplementation((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok(long)));
+    renderWithClient(<CompanyBenefits companyId="comp_1" companyName="Northwind" permissions={["companies:read", "companies:update"]} />);
+    await screen.findByText(/the end/);
+    act(() => { offerFill({ ...reading, benefits: [{ key: "medical", value: "Panel clinics: with family" }] }); });
+    const was = (await screen.findByTestId(/bola-filled Medical/)).querySelector("s");
+    expect(was?.textContent).toBe(`${before.slice(0, 160).trimEnd()}…`);
+    fireEvent.click(screen.getByRole("button", { name: /Show all of what was there: Medical/ }));
+    expect(was?.textContent).toBe(before);
+    expect(screen.getByRole("button", { name: /Show less of what was there: Medical/ }).getAttribute("aria-expanded")).toBe("true");
+  });
+
   it("is not opened for someone who may not edit companies", async () => {
     vi.spyOn(api, "GET").mockImplementation((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok(saved)));
     renderWithClient(<CompanyBenefits companyId="comp_1" companyName="Northwind" permissions={["companies:read"]} />);

@@ -2546,6 +2546,22 @@ for each of their jobs, with **Score fit** / **Score again**.
   these**, for the recruiter to compare; nothing doubtful is moved or dropped
   by a guess. Salaries in the text are "Not placed", never in an item or in
   Check these (`ai/.../jobs/benefits_*.py`).
+  **Written in short (1.298.0):** those checks look at everything that was
+  read; the form gets it in short. An item with a long fact or long remarks
+  goes to the AI once more, in a second, small call, to be written as a line a
+  fact ("Dental: RM 400 a year"), with who it is for and its conditions and
+  without how to claim, definitions and legal wording. Each line names the
+  facts it is taken from, and plain rules compare it with them: a figure that
+  is not in them, or an amount, a length of time, a benefit, or what is not
+  covered and for whom not, that no line says any more, is asked for once more,
+  and what is still missing comes back as it was read. When that call fails,
+  all of it stays as it was read
+  (`ai/.../jobs/benefits_short*.py`). A text saved before changes only when its
+  document is read again: the star beside a kept file (**Read with Bola**)
+  fills in the form above from it. In the form, a long text the new one takes
+  the place of is folded ("Was: … Show all"), and a remark the document says
+  nothing for, beside a value it changed, stays with "Not in what it read" and
+  **Clear** (`benefitsFill.ts`, `BolaMarked.tsx`).
 - **Terms of business read by Bola** ✅ (1.270.0): signed terms dropped under
   Documents in a client's terms of business are kept and read by the AI, and
   the Terms of business form above opens filled in; or they are given to Bola
@@ -2573,11 +2589,12 @@ for each of their jobs, with **Score fit** / **Score again**.
   small print in three columns is read column by column; a long file is cut
   between lines, its fee table kept whole. The rates read take the
   place of the saved ones (listed as "Before: …"); what the document does not
-  say keeps what was saved; notes are added under the recruiter's own; every
-  field changed is marked, and nothing is saved until **Save terms** (with
-  its version check). Changes being typed in the form are never replaced
-  unasked. A reading is its asker's own, and its text is never kept, logged
-  or audited, as for benefits (`companies/terms_read*.go`,
+  say keeps what was saved; notes are added under the recruiter's own (a line
+  that is there already is not said twice, and **Keep only what Bola read**
+  takes the others away: 1.298.0); every field changed is marked, and nothing
+  is saved until **Save terms** (with its version check). Changes being typed
+  in the form are never replaced unasked. A reading is its asker's own, and its
+  text is never kept, logged or audited, as for benefits (`companies/terms_read*.go`,
   `ai/.../jobs/read_terms.py` and `terms_*.py`,
   `ai/.../extraction/pictures.py` and `many_columns.py`, `web/src/components/termsFill.ts`,
   `CompanyTermsForm.tsx`, `TermsDropReading.tsx`, `bola/BolaReadingAnswer.tsx`).
@@ -2591,7 +2608,8 @@ for each of their jobs, with **Score fit** / **Score again**.
 - **Terms and benefits documents** ✅: under a client's terms of business
   and under its benefits, drop or choose files to keep there (the signed
   terms, a benefits brochure: PDF, Word, text or a picture), each with who
-  added it and when, to download. Anyone who may edit companies can add
+  added it and when, to download, or to be read again by Bola into the form
+  above (the star, 1.298.0). Anyone who may edit companies can add
   them; deleting is a permission of its own (`companies.documents:delete`,
   owners and admins to start with), which an owner can give to any role in
   Settings, Roles and access.

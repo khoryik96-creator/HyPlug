@@ -54,6 +54,21 @@ describe("Bola's reading in the Terms of business form", () => {
     await waitFor(() => { expect(screen.queryByRole("form", { name: "Terms of business form" }), "closed once saved, and not opened again").toBeNull(); });
   });
 
+  it("keeps only the notes Bola read on a press: a document read again leaves no old wording behind (1.298.0)", async () => {
+    const { put } = show();
+    await screen.findByText("Payment terms");
+    act(() => { offerTerms(reading()); });
+    const form = await theForm();
+    fireEvent.click(within(form).getByRole("button", { name: "Keep only what Bola read: Notes" }));
+    expect(within(form).getByLabelText<HTMLTextAreaElement>(/^Notes/).value).toBe("Late payment: 1.5% a month.");
+    const mark = within(form).getByTestId("bola-filled Notes");
+    expect(mark.textContent).toContain("Was: Exclusive for sales.");
+    expect(within(mark).queryByRole("button", { name: /Keep only/ })).toBeNull();
+    fireEvent.click(within(form).getByRole("button", { name: "Save terms" }));
+    await waitFor(() => { expect(put).toHaveBeenCalled(); });
+    expect(sentBody(put)).toMatchObject({ notes: "Late payment: 1.5% a month." });
+  });
+
   it("never takes the place of a rate the recruiter just added or removed", async () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));

@@ -68,10 +68,19 @@ _EACH = re.compile(  # "a year" and "annual" give one year
     r"\b(?:ann)(ually|ual)\b",
     re.IGNORECASE,
 )
-_WORDS = {
+_ONES = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
-    "ten": 10, "eleven": 11, "twelve": 12, "fourteen": 14, "fifteen": 15, "sixteen": 16, "eighteen": 18,
-    "twenty": 20, "thirty": 30, "sixty": 60, "ninety": 90,
+}  # fmt: skip
+_TENS = {
+    "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80,
+    "ninety": 90,
+}  # fmt: skip
+NUMBER_WORDS = {
+    **_ONES,
+    "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
+    "seventeen": 17, "eighteen": 18, "nineteen": 19,
+    **_TENS,
+    **{f"{ten}{gap}{one}": t + o for ten, t in _TENS.items() for one, o in _ONES.items() for gap in "- "},
     "satu": 1, "dua": 2, "tiga": 3, "empat": 4, "lima": 5, "enam": 6, "tujuh": 7, "lapan": 8, "sembilan": 9,
     "sepuluh": 10,
 }  # fmt: skip
@@ -79,7 +88,7 @@ _SPELT = re.compile(
     r"\b(?:[A-Za-z]+(?:[ -][a-z]+)?)\s*\((\d{1,3})\)(?=\s*-?\s*[A-Za-z])"
 )  # "sixteen (16) weeks"
 _IN_WORDS = re.compile(
-    rf"\b({'|'.join(_WORDS)})(?=\s*-?\s*(?:(?:working|calendar|consecutive|paid|unpaid|full)\s+)?"
+    rf"\b({'|'.join(NUMBER_WORDS)})(?=\s*-?\s*(?:(?:working|calendar|consecutive|paid|unpaid|full)\s+)?"
     r"(?:days?|weeks?|months?|years?|hours?|hari|minggu|bulan|tahun|jam)\b)",
     re.IGNORECASE,
 )
@@ -122,7 +131,7 @@ def numbers_in(text: str) -> set[float]:
 def in_digits(text: str) -> str:
     """The text with its counts in digits: "three (3) days" and "three days" are "3 days"."""
     text = _SPELT.sub(lambda m: m.group(1), text)
-    return each_in_full(_IN_WORDS.sub(lambda m: str(_WORDS[m.group(1).lower()]), text))
+    return each_in_full(_IN_WORDS.sub(lambda m: str(NUMBER_WORDS[m.group(1).lower()]), text))
 
 
 def each_in_full(text: str) -> str:

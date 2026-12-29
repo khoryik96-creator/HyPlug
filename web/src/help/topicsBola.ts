@@ -78,6 +78,8 @@ const BOLA: HelpTopic = {
         "Bola reads it into your benefits template and says how many items it found, with what fits no item under Not placed (not saved anywhere). Items it cannot find stay as they are. A table keeps its columns, whether pasted, in a PDF or Word file, or in a scan or picture with lines drawn round its cells, so each grade gets its own figures. A long handbook is read in parts, up to 60,000 characters; Bola says so when a file is longer than it reads.",
         "Bola then checks its reading against the text: an amount, percentage, number of days or a benefit the text names that is in no item, or a single and married pair split apart, is listed under Check these, beside Not placed. A benefit it missed at first is filled in with its name alone and listed there too. A scan or a picture is always listed there too: compare its figures with the file before you save.",
         "Press Review and save: the company's Benefits form opens filled in, each change marked with what it said before. Check it and press Save; nothing is saved until you do. Also keep the file keeps a dropped file with the benefits documents.",
+        "Bola writes it in short: a line for each leave, cover or allowance, with its amounts, days, grades and conditions, and without how to claim and legal wording. Every amount and number of days is checked against the text; what a line would lose stays as the text has it.",
+        "To shorten benefits saved before, press the star beside the file under Documents (Read with Bola), check the form and press Save. A remark the file says nothing about stays, marked \"Not in what it read\": press Clear to take it away.",
       ],
     },
     { // after the benefits part, so the parts before keep their numbers
@@ -128,8 +130,8 @@ const BOLA: HelpTopic = {
       needs: ["companies:read"],
       points: [
         "Under Terms of business on the company's page, drop the signed terms (PDF, Word, text or a picture) in the box under Documents. The file is kept, Bola reads it, and the form above opens filled in: a row for each salary band with its fee, guarantee, payment days and remarks, the date signed, the currency and notes.",
-        "Or give them to Bola from any page: drop the file on it, paste the terms into its chat, or type them in one line (\"Northwind terms: 18%, 3 months guarantee, 30 days\"). It asks which company, as for benefits. If it takes them for benefits, press No, these are its terms of business; when a file's name does not tell, choose which on the card.",
-        "Each field Bola filled in is shaded, and the rates before are listed at the top. What the document does not say stays as it was. Your own notes stay, with what it read under them. Nothing is saved until you press Save terms.",
+        "The star beside a file kept there (Read with Bola) reads it again. Or give the terms to Bola from any page: drop the file on it, paste the terms into its chat, or type them in one line (\"Northwind terms: 18%, 3 months guarantee, 30 days\"). It asks which company, as for benefits. If it takes them for benefits, press No, these are its terms of business; when a file's name does not tell, choose which on the card.",
+        "Each field Bola filled in is shaded, and the rates before are listed at the top. What the document does not say stays as it was. Your own notes stay, with what it read under them; Keep only what Bola read takes the old ones away. Nothing is saved until you press Save terms.",
         "Check these lists what to compare with the document: a percentage it could not place, a guarantee or payment days it did not find, a date that can be read two ways, fees by level and not by salary, and every scan or picture. A figure that is not in the document is left empty, never guessed.",
         "Your role must be able to change companies, and the AI must be on.",
       ],

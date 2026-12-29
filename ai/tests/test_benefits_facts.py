@@ -24,6 +24,7 @@ def found(text: str) -> list[tuple[str, float]]:
         ("sixteen (16) weeks", [("week", 16)]),
         ("tiga (3) bulan, 14 hari", [("month", 3), ("day", 14)]),
         ("one week off", [("week", 1)]),
+        ("twenty-five working days, thirteen weeks", [("day", 25), ("week", 13)]),  # it read 5 days
         ("a 9-month term", [("month", 9)]),
         ("14 / 18 / 22 days", [("day", 14), ("day", 18), ("day", 22)]),
         ("EPF 13% or 12 per cent", [("percent", 13), ("percent", 12)]),

@@ -19,6 +19,8 @@ export type TermsFill = {
   /** The rates saved before, a line each, when the read ones take their place. */
   was: string[];
   changed: { currency?: Mark; signedOn?: Mark; notes?: Mark };
+  /** The notes Bola read alone, to keep in the place of those that were there. */
+  readNotes: string;
   /** How many fields Bola changed; 0: all it read is saved already. */
   count: number;
 };
@@ -28,6 +30,20 @@ type Field = keyof typeof FIELDS;
 const same = (a: string | number | null, b: string | number | null) =>
   a === b || (a !== null && b !== null && a !== "" && b !== "" && Number(a) === Number(b)); // "18.00" is "18"
 const sameRange = (a: Tier, b: Tier) => same(a.salaryFrom, b.salaryFrom) && same(a.salaryBelow, b.salaryBelow);
+const linesOf = (notes: string | null) => (notes ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+/** A line to compare: without its bullet, its capital letters and the full stop at its end. */
+const plain = (line: string) => line.toLowerCase().replace(/^[-–—•*·▪\s]+|[\s.;,]+$/g, "").replace(/\s+/g, " ");
+/** The notes read, under those there (a line that is there already is not said twice), and how many had no room: none is cut in two. */
+function notesUnder(had: string, read: string[]): { notes: string; left: number } {
+  const there = new Set(linesOf(had).map(plain));
+  let notes = had, left = 0;
+  for (const line of read.filter((l) => !there.has(plain(l)))) {
+    const next = notes ? `${notes}\n${line}` : line;
+    if (next.length <= NOTES_MAX) notes = next;
+    else left++;
+  }
+  return { notes, left };
+}
 /** What every saved rate has alike, for a field the document says nothing of. */
 function alike(saved: Tier[], k: "guaranteeDays" | "paymentTermsDays"): number | null {
   const first = saved[0]?.[k] ?? null;
@@ -70,13 +86,13 @@ export function fillTerms(reading: Reading, terms: Terms): TermsFill {
   const signedOn = reading.signedOn ?? terms.signedOn ?? "";
   if (signedOn !== (terms.signedOn ?? "")) changed.signedOn = { was: terms.signedOn ? formatDay(terms.signedOn) : null };
   // The notes read are added under those the recruiter has, never in their place.
-  const had = terms.notes?.trim() ?? "", read = reading.notes?.trim() ?? "";
-  const notes = !read || had.includes(read) ? had : [had, read].filter(Boolean).join("\n").slice(0, NOTES_MAX);
-  if (notes !== had) changed.notes = had ? { was: had, added: true } : { was: null };
+  const had = terms.notes?.trim() ?? "", read = linesOf(reading.notes);
+  const { notes, left } = notesUnder(had, read);
+  if (notes !== had || left > 0) changed.notes = had ? { was: had, added: true, ...(left > 0 && { left }) } : { was: null };
   const rates = tiers.length > 0 && (fields > 0 || gone);
   return {
     rows: (tiers.length > 0 ? tiers : saved).map(rowFromTier), marks: tiers.length > 0 ? marks : [],
-    currency, signedOn, notes, changed,
+    currency, signedOn, notes, changed, readNotes: read.join("\n"),
     was: rates ? saved.map((t) => rateWords(t, terms.salaryCurrency)) : [],
     count: fields + Object.keys(changed).length + (rates && fields === 0 ? 1 : 0),
   };

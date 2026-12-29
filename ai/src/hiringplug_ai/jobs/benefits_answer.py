@@ -13,9 +13,10 @@ Nothing the AI read is dropped quietly (1.254.1):
   text; a grade cell that is only a dash ("not eligible") is left out. A
   value written out one grade after another is values per grade
   (benefits_grades.py).
-- A value longer than the form takes moves its last facts to the remarks;
-  what still runs past a limit is cut at the end of a fact, and the recruiter
-  is told what is missing (the notes, shown as "Check these").
+- A value longer than the form takes, once the reading is put in short
+  (benefits_short.py), moves its last facts to the remarks; what still runs
+  past a limit is cut at the end of a fact, and the recruiter is told what is
+  missing (the notes, shown as "Check these").
 - Remarks repeating the value, or a grade's own value when they name that
   grade ("max 18 days (Executive)"), and a not-placed fact already in an
   item, are left out. So is what only says that the text does not say
@@ -33,7 +34,7 @@ from typing import TYPE_CHECKING, Any
 from .benefits_facts import numbers_in
 from .benefits_grades import by_grade_of
 from .benefits_names import only_named
-from .benefits_parts import JOIN, cut_at, joined, parts, within, without_placeholders, words
+from .benefits_parts import JOIN, between, cut_at, joined, parts, within, without_placeholders, words
 from .benefits_remarks import unsaid, without_repeats
 from .benefits_rows import in_their_rows, pay_apart
 from .benefits_steps import applied
@@ -173,14 +174,28 @@ def _benefit(key: str, name: str, entries: list[dict[str, Any]], grades: list[st
     return found
 
 
-def _fitted(benefit: dict[str, Any], name: str, notes: _Notes) -> None:
+def _in_the_form(benefit: dict[str, Any], name: str, notes: _Notes) -> dict[str, Any]:
     """The benefit within the form's limits: a value too long gives its last facts to the remarks."""
-    if benefit["value"] and len(benefit["value"]) > VALUE_MAX:
-        benefit["value"], rest = cut_at(benefit["value"], VALUE_MAX)
-        benefit["remarks"] = "; ".join(t for t in (rest, benefit["remarks"]) if t)
-    benefit["remarks"] = notes.cut(benefit["remarks"], REMARKS_MAX, f"{name}: the remarks")
-    for x in benefit.get("byGrade", []):
-        x["value"] = notes.cut(x["value"], VALUE_MAX, f"{name}: {x['grade']}'s value") or ""
+    out = dict(benefit)
+    if out["value"] and len(out["value"]) > VALUE_MAX:
+        out["value"], rest = cut_at(out["value"], VALUE_MAX)
+        out["remarks"] = between(out["value"]).join(t for t in (rest, out["remarks"]) if t)
+    out["remarks"] = notes.cut(out["remarks"], REMARKS_MAX, f"{name}: the remarks")
+    if out.get("byGrade"):
+        cut = [notes.cut(x["value"], VALUE_MAX, f"{name}: {x['grade']}'s value") for x in out["byGrade"]]
+        out["byGrade"] = [{**x, "value": v or ""} for x, v in zip(out["byGrade"], cut, strict=True)]
+    return out
+
+
+def fitted(found: dict[str, Any], labels: dict[str, str]) -> tuple[dict[str, Any], list[str]]:
+    """The reading within the form's limits, and what was cut (to check)."""
+    notes = _Notes()
+    benefits = [_in_the_form(b, labels[b["key"]], notes) for b in found["benefits"]]
+    steps = [
+        {**s, "remarks": notes.cut(s["remarks"], STEP_REMARKS_MAX, f"{labels[s['key']]}: the remarks")}
+        for s in found["preOffer"]
+    ]
+    return {**found, "benefits": benefits, "preOffer": steps}, notes.said
 
 
 def _step(
@@ -190,7 +205,6 @@ def _step(
     said = [e["applies"] for e in entries if isinstance(e.get("applies"), bool)]
     applies, unsure = applied(name, said, f"{text}\n{remarks or ''}")
     notes.said += [unsure] if unsure else []
-    remarks = notes.cut(remarks, STEP_REMARKS_MAX, f"{name}: the remarks")
     if applies is None and remarks is None:
         return None
     return {"key": key, "applies": applies, "remarks": remarks}
@@ -232,7 +246,7 @@ def _not_placed(facts: list[Any], placed: list[str], notes: _Notes) -> list[str]
 def mapped(
     answer: dict[str, Any], payload: CompanyReadBenefitsJob, text: str = ""
 ) -> tuple[dict[str, Any], list[str]]:
-    """The reading as the contract has it, and what did not fit the form (to check)."""
+    """The reading as the contract has it, in full (fitted() cuts it to the form), and what to check."""
     notes = _Notes()
     labels = {it.key: it.label for it in [*payload.benefits, *payload.preOffer]}
     saved = [_one_line(g) for g in payload.grades if _one_line(g)]
@@ -257,8 +271,6 @@ def mapped(
     benefits = in_their_rows(benefits, payload.benefits, seen if isinstance(seen, dict) else None)
     pay = pay_apart(benefits, payload.benefits)
     benefits = [b for b in benefits if b["value"] or b["remarks"] or b.get("byGrade")]
-    for b in benefits:
-        _fitted(b, labels[b["key"]], notes)
     if not any("byGrade" in b for b in benefits):
         grades = []  # no value differs by grade: no grades to add to the company's
     steps = [

@@ -86,6 +86,7 @@ _CLAUSE = re.compile(  # a row of a list of contents, or a clause laid out as a 
     r"\d{1,3}(?:\.\d{1,3})+\.?$",
     re.IGNORECASE,
 )
+_SECTION = re.compile(r"(\d{1,2}(?:\.\d{1,2})+)\.?\s+(?=[A-Z])")  # "4.6 Working hours", a heading
 _TABLE = " | "
 _PAY_PERIOD = re.compile(
     r"\b(?:each|every|per|a) (?:pay period|pay\s?check|pay cycle|fortnight)\b|"
@@ -121,14 +122,31 @@ def _columns(line: str) -> bool:
     return len(amounts) >= 3 and len(re.sub(r"[^A-Za-z]", "", MONEY.sub("", line))) <= COLUMNS
 
 
+def _sections(lines: list[str]) -> set[str]:
+    """The numbers that count the text's headings, not hours or days: "4.6 Working hours" after "4.5 ..."."""
+    found = {m.group(1) for line in lines if (m := _SECTION.match(line))}
+
+    def beside(said: str) -> set[str]:
+        front, _, last = said.rpartition(".")
+        return {f"{front}.{int(last) - 1}", f"{front}.{int(last) + 1}"}
+
+    return {said for said in found if beside(said) & found}
+
+
+def _unnumbered(line: str, sections: set[str]) -> str:
+    m = _SECTION.match(line)
+    return line[m.end() :] if m and m.group(1) in sections else line
+
+
 def _segments(text: str) -> list[_Segment]:
     """The text in pieces to check, each with what to show of where it is: a line (a table's row is
-    one), a long paragraph in sentences, and a line carried on from the one above (a wrapped cell,
-    starting in small letters) shown after it."""
+    one) without its heading's number, a long paragraph in sentences, and a line carried on from the one
+    above (a wrapped cell, starting in small letters) shown after it."""
     out: list[_Segment] = []
     before, table, in_table = "", 0, False
-    for raw in text.splitlines():
-        line = " ".join(raw.split())
+    lines = [" ".join(raw.split()) for raw in text.splitlines()]
+    sections = _sections(lines)
+    for line in lines:
         if not line:
             before, in_table = "", False
             continue
@@ -140,7 +158,7 @@ def _segments(text: str) -> list[_Segment]:
             if piece:
                 carried = bool(before) and piece[0].islower() and len(pieces) == 1 and not row
                 shown = f"{before} {piece}" if carried else piece
-                out.append(_Segment(piece, shown, table if row else None))
+                out.append(_Segment(_unnumbered(piece, sections), shown, table if row else None))
         before = line
     return out
 

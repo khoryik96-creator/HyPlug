@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.298.0
+
+- Bola now writes a client's benefits in short: a line for each leave, cover or allowance, with its amounts, days, grades and conditions, without how to claim and legal wording. Every amount and number of days is checked against the document.
+- To shorten benefits or terms you saved before, press the star beside the file under Documents (Read with Bola), check the form and Save. An old remark the file says nothing about can be cleared with one press.
+
 ## 1.297.0
 
 - A client's terms of business and benefits are easier to read: the rate as a few clear figures, a line for each condition, leave or cover with its amounts and days in dark blue, and grades side by side. Very long lists fold behind Show all.

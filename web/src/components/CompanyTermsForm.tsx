@@ -36,6 +36,9 @@ export function CompanyTermsForm({ companyId, terms, fill: read, onTyped, onRelo
   });
   const [f, setF] = useState(fill ? { currency: fill.currency, signedOn: fill.signedOn, notes: fill.notes }
     : { currency: terms.salaryCurrency, signedOn: terms.signedOn ?? "", notes: terms.notes ?? "" });
+  // The notes that were there taken away, for those Bola read alone (a document read again, 1.298.0).
+  const [onlyRead, setOnlyRead] = useState(false);
+  const notesMark = fill?.changed.notes;
   const save = useMutation({
     mutationFn: async () => unwrap(await api.PUT("/v1/companies/{companyId}/terms", {
       params: { path: { companyId } },
@@ -129,9 +132,10 @@ export function CompanyTermsForm({ companyId, terms, fill: read, onTyped, onRelo
           </Field>
         </BolaMarked>
         <div className="full">
-          <BolaMarked mark={fill?.changed.notes} label="Notes">
+          <BolaMarked mark={notesMark && onlyRead ? { was: notesMark.was } : notesMark} label="Notes"
+            onDrop={() => { onTyped(); setF({ ...f, notes: fill?.readNotes ?? "" }); setOnlyRead(true); }}>
             <Field label="Notes (replacement, exclusivity, anything else)" error={errors.notes}>
-              <textarea rows={fill?.changed.notes ? 6 : 2} maxLength={2000} value={f.notes} onChange={(e) => { setF({ ...f, notes: e.target.value }); }} />
+              <textarea rows={notesMark ? 6 : 2} maxLength={2000} value={f.notes} onChange={(e) => { setF({ ...f, notes: e.target.value }); }} />
             </Field>
           </BolaMarked>
         </div>
