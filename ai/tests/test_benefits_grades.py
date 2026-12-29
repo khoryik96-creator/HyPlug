@@ -40,3 +40,30 @@ def test_a_value_not_sure_to_be_by_grade_is_left_as_written() -> None:
         "14 days for all staff",
     ):
         assert by_grade_of(value, GRADES) is None, value
+
+
+def test_a_value_with_each_facts_grades_in_brackets_is_a_value_for_each() -> None:
+    value = (
+        "Dental: RM240 (Executive), RM410 (Manager), as charged (Director); Optical: RM160 (executive) / "
+        "RM190 (for Manager (M1-M2)); RM12 (Manager) and RM20 (Director); Parking: free (all grades)"
+    )
+    assert by_grade_of(value, GRADES) == (
+        {
+            "Executive (E1-E3)": "Dental: RM240; Optical: RM160",
+            "Manager (M1-M2)": "Dental: RM410; Optical: RM190; RM12",
+            "Director": "Dental: as charged; RM20",
+        },
+        "Parking: free (all grades)",
+    )
+
+
+def test_a_grade_in_brackets_that_is_not_sure_is_left_as_written() -> None:
+    for value in (
+        "Dental: RM240 (Executive), RM410 (Executive)",  # a grade twice
+        "Dental: RM240 (Executive), RM410 (Manager), with receipts",  # of whom?
+        "Dental: RM240 for Executive and Manager (Director), RM90 (Manager)",
+        "Dental: (Executive), RM410 (Manager)",  # nothing said of the Executive
+        "Car allowance: RM900 (Manager)",  # one grade, among what everyone gets
+        "Dental: RM240 (Executive), RM410 (Manager); Parking: free; Lunch: RM9 a day; Gym",
+    ):
+        assert by_grade_of(value, GRADES) is None, value

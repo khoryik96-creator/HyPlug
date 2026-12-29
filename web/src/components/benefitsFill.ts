@@ -14,6 +14,11 @@ export type Mark = { was: string | null; /** what it said before is still there,
 export type Marks = Record<string, Mark>;
 
 const lower = (s: string) => s.trim().toLowerCase();
+/** The same facts, however they stand apart: by "; ", or a line each as Bola writes them since 1.298.0. */
+const sameFacts = (a: string | null | undefined, b: string | null | undefined) => {
+  const [x, y] = [a, b].map((s) => (s ?? "").split(/;\s+|\s*\n\s*/).join("; ").trim());
+  return x === y;
+};
 const APPLIES_WORD = (a: boolean | null | undefined) => (a === true ? "Yes" : a === false ? "No" : null);
 
 /** A benefit's value as one line: its value, or its values by grade. */
@@ -56,12 +61,12 @@ export function fillFrom(reading: Reading, savedGrades: string[], benefits: Row<
     if (byGrade.length > 0 || f.value != null) {
       const next = byGrade.length > 0 ? { value: null, byGrade } : { value: f.value ?? null, byGrade: [] };
       const was = valueWords(row.item);
-      if (was !== valueWords(next)) {
+      if (!sameFacts(was, valueWords(next))) {
         marks[`b:${item.key}:value`] = { was };
         Object.assign(item, next);
       }
     }
-    if (f.remarks != null && f.remarks !== row.item.remarks) {
+    if (f.remarks != null && !sameFacts(f.remarks, row.item.remarks)) {
       marks[`b:${item.key}:remarks`] = { was: row.item.remarks ?? null };
       item.remarks = f.remarks;
     }
@@ -76,7 +81,7 @@ export function fillFrom(reading: Reading, savedGrades: string[], benefits: Row<
       marks[`p:${item.key}:applies`] = { was: APPLIES_WORD(row.item.applies) };
       item.applies = f.applies;
     }
-    if (f.remarks != null && f.remarks !== row.item.remarks) {
+    if (f.remarks != null && !sameFacts(f.remarks, row.item.remarks)) {
       marks[`p:${item.key}:remarks`] = { was: row.item.remarks ?? null };
       item.remarks = f.remarks;
     }

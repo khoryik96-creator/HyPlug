@@ -3,7 +3,7 @@
 // Marriage leave: 12 working days") reads as lines, each with its name, and
 // its figures stand out. Pure: unit tested.
 
-/** One line: what it is of ("Sick leave"), when it says so, and what it says; `goesOn`: more of the named one before it. */
+/** One line: what it is of ("Sick leave"), when it says so, and what it says; `goesOn`: more of the named one before it, whose name is not said again. */
 export type Fact = { name: string | null; text: string; goesOn?: true };
 
 /** "Sick leave: ...", "Executive (E1-E3): ...", "[Plan A] ...": a name, then a space ("9:00" has none). */
@@ -45,16 +45,24 @@ export function factOf(line: string): Fact {
 
 const nameAlone = (s: string) => NAME_ALONE.test(s) && s.split(/\s+/).length <= NAME_ALONE_WORDS;
 
-/** A text's facts in its own order; benefits it only names, one after the other, as one line. */
+/**
+ * A text's facts in its own order; benefits it only names, one after the other, as one line. A name said again
+ * on the next line ("Breaks: 1 hour unpaid", "Breaks: 15 minutes paid", as Bola writes them since 1.298.0) stands once.
+ */
 export function factsOf(text: string | null | undefined): Fact[] {
   const out: Fact[] = [];
   let names = false;
+  let of: string | null = null; // the name the lines are under
   for (const part of partsOf(text ?? "")) {
     const last = out.at(-1);
     const alone = nameAlone(part);
     const fact = factOf(part);
     if (alone && names && last) last.text += ` · ${part}`;
-    else out.push(!fact.name && (last?.name ?? last?.goesOn) && amountAlone(part) ? { ...fact, goesOn: true } : fact);
+    else if (of !== null && (fact.name ? fact.name.toLowerCase() === of : amountAlone(part))) out.push({ name: null, text: fact.text, goesOn: true });
+    else {
+      out.push(fact);
+      of = fact.name?.toLowerCase() ?? null;
+    }
     names = alone;
   }
   return out;

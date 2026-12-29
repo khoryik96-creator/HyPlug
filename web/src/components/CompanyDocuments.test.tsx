@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api, type Schemas } from "../api/client";
+import { api, type Permission, type Schemas } from "../api/client";
 import { ok, renderWithClient } from "../test-utils";
 import { clearFill, clearTerms, offeredAt, termsOfferedAt } from "./bola/bolaFill";
 import { CompanyDocuments } from "./CompanyDocuments";
@@ -93,6 +93,39 @@ describe("documents kept with a client's terms or benefits", () => {
     expect(screen.getByText("Business travel reimbursed")).toBeTruthy();
     const checks = screen.getByRole("region", { name: "Check these" });
     expect(within(checks).getByText("RM 600 in \u201cDental: RM 400 single / RM 600 married\u201d"), "what Bola's own check found (1.254.1)").toBeTruthy();
+    clearFill("comp_1");
+  });
+
+  it("a document kept there is read again on a press, without being added twice (1.298.0)", async () => {
+    clearFill("comp_1");
+    const reading = {
+      id: "brd_2", companyId: "comp_1", status: "done", source: "file", fileName: "Benefits brochure.pdf", error: null, items: 12, found: 1,
+      grades: [], benefits: [{ key: "annual_leave", value: "18 days", remarks: null }], preOffer: [], notPlaced: [], checkThese: [], createdAt: "2026-12-29T01:00:00Z",
+    };
+    const sheet = { ...doc("cdoc_3", "benefits", "Benefits.xlsx"), contentType: "application/octet-stream" };
+    vi.spyOn(api, "GET").mockImplementation((path: string) => Promise.resolve(ok(path.includes("readings") ? reading : { items: [...listed, sheet] })));
+    let kept = new Response("%PDF-1.4 the brochure", { status: 200 });
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation((url) => Promise.resolve(
+      (url as string).endsWith("/readings") ? new Response(JSON.stringify({ ...reading, status: "reading" }), { status: 201 }) : kept));
+    const show = (permissions: Permission[]) => renderWithClient(<CompanyDocuments companyId="comp_1" companyName="Northwind Trading" section="benefits" permissions={permissions} />);
+    show(["companies:read", "companies:update"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Read Benefits brochure.pdf with Bola" }));
+    expect(await screen.findByText(/Found 1 of 12 items for Northwind Trading/)).toBeTruthy();
+    expect(fetch.mock.calls.map(([u]) => u as string)).toEqual(["/v1/companies/comp_1/documents/cdoc_2/file", "/v1/companies/comp_1/benefits/readings"]);
+    const sent = ((fetch.mock.calls[1]?.[1] as RequestInit).body as FormData).get("file") as File;
+    expect([sent.name, sent.type, await sent.text()]).toEqual(["Benefits brochure.pdf", "application/pdf", "%PDF-1.4 the brochure"]);
+    expect(offeredAt("comp_1")).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Read Benefits.xlsx with Bola" }), "a file Bola does not read").toBeNull();
+
+    // One that cannot be opened says so, and the next press tries again.
+    kept = new Response(JSON.stringify({ error: { code: "NOT_FOUND", message: "This document is no longer there." } }), { status: 404 });
+    fireEvent.click(screen.getByRole("button", { name: "Read Benefits brochure.pdf with Bola" }));
+    expect((await screen.findByText(/Bola could not read the benefits in Benefits brochure.pdf/)).textContent).toContain("no longer there");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Read Benefits brochure.pdf with Bola" }).disabled).toBe(false);
+    cleanup();
+    show(["companies:read"]);
+    await screen.findByRole("button", { name: "Benefits brochure.pdf" });
+    expect(screen.queryByRole("button", { name: /with Bola/ }), "filling in the form needs companies:update").toBeNull();
     clearFill("comp_1");
   });
 

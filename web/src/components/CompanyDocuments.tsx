@@ -6,10 +6,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Permission, type Schemas, throwFor, unwrap } from "../api/client";
-import { downloadFrom, readCompanyBenefits, readCompanyTerms } from "../api/files";
+import { downloadFrom, fetchFile, readCompanyBenefits, readCompanyTerms } from "../api/files";
 import { getToken } from "../auth";
 import { formatWhen } from "../labels";
-import { DownloadIcon, IconButton, TrashIcon, ViewIcon } from "./ActionIcons";
+import { DownloadIcon, IconButton, SparkIcon, TrashIcon, ViewIcon } from "./ActionIcons";
 import { BenefitsDropReading } from "./BenefitsDropReading";
 import { CV_TYPES, DropZone } from "./DropZone";
 import { ErrorMessage } from "./ErrorMessage";
@@ -57,14 +57,20 @@ export function CompanyDocuments({ companyId, companyName = "", section, permiss
     // It is also read into the form above for review: benefits (1.252.3), or terms (1.270.0). The first one dropped. Another file is only kept.
     onSuccess: (_, files) => {
       const file = files[0];
-      if (!file || section === "other") return;
-      setReading({ fileName: file.name });
-      (section === "terms" ? readCompanyTerms : readCompanyBenefits)(companyId, { file })
-        .then((r) => { setReading({ fileName: file.name, id: r.id }); })
-        .catch((e: unknown) => { setReading({ fileName: file.name, error: e instanceof Error ? e.message : "Bola could not read this file." }); });
+      if (file && section !== "other") void read(file.name, () => Promise.resolve(file));
     },
   });
   const [reading, setReading] = useState<{ fileName: string; id?: string; error?: string } | null>(null);
+  /** Bola reads a document into the form above: one just dropped, or one kept here (1.298.0). */
+  const read = async (fileName: string, open: () => Promise<File>) => {
+    setReading({ fileName });
+    try {
+      const r = await (section === "terms" ? readCompanyTerms : readCompanyBenefits)(companyId, { file: await open() });
+      setReading({ fileName, id: r.id });
+    } catch (e) {
+      setReading({ fileName, error: e instanceof Error ? e.message : "Bola could not read this file." });
+    }
+  };
   const remove = useMutation({
     mutationFn: async (d: Doc) => {
       unwrap(await api.DELETE("/v1/companies/{companyId}/documents/{documentId}", { params: { path: { companyId, documentId: d.id } } }));
@@ -72,16 +78,18 @@ export function CompanyDocuments({ companyId, companyName = "", section, permiss
     onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
   });
   const download = useMutation({
-    mutationFn: (d: Doc) => downloadFrom(`/v1/companies/${companyId}/documents/${d.id}/file`, d.fileName, d.contentType),
+    mutationFn: (d: Doc) => downloadFrom(path(d), d.fileName, d.contentType),
   });
 
   const [viewing, setViewing] = useState<Doc | null>(null);
   const viewable = (d: Doc) => browserShows(d.contentType);
+  const path = (d: Doc) => `/v1/companies/${companyId}/documents/${d.id}/file`;
   const mine = (docs.data ?? []).filter((d) => d.section === section);
   const canAdd = permissions.includes("companies:update");
   const canDelete = permissions.includes("companies.documents:delete");
   const words = WORDS[section];
   const what = section === "terms" ? "terms" : "benefits";
+  const busy = reading !== null && !reading.id && !reading.error;
   const DropReading = section === "terms" ? TermsDropReading : BenefitsDropReading;
 
   return (
@@ -99,6 +107,10 @@ export function CompanyDocuments({ companyId, companyName = "", section, permiss
                 <div className="doc-meta">{fileSize(d.sizeBytes)} · added {formatWhen(d.createdAt)}{d.createdByName ? ` by ${d.createdByName}` : ""}</div>
               </div>
               <div className="doc-buttons">
+                {canAdd && section !== "other" && d.contentType !== "application/octet-stream" && (
+                  <IconButton label={`Read ${d.fileName} with Bola`} tip="Bola reads it and fills in the form above for you to check" icon={<SparkIcon />}
+                    className="icon-outline" disabled={busy} onClick={() => { void read(d.fileName, async () => new File([await fetchFile(path(d), d.contentType)], d.fileName, { type: d.contentType })); }} />
+                )}
                 {viewable(d) && <IconButton label={`View ${d.fileName}`} tip="View file" icon={<ViewIcon />} className="icon-outline"
                   onClick={() => { setViewing(d); }} />}
                 <IconButton label={`Download ${d.fileName}`} tip="Download file" icon={<DownloadIcon />} className="icon-outline"
@@ -115,7 +127,7 @@ export function CompanyDocuments({ companyId, companyName = "", section, permiss
         !canAdd && <p className="muted small">No documents.</p>
       )}
       {viewing && (
-        <FileViewer title={viewing.fileName} path={`/v1/companies/${companyId}/documents/${viewing.id}/file`} type={viewing.contentType}
+        <FileViewer title={viewing.fileName} path={path(viewing)} type={viewing.contentType}
           onClose={() => { setViewing(null); }} actions={<button type="button" onClick={() => { download.mutate(viewing); }}>Download</button>} />
       )}
       {canAdd && (
@@ -124,7 +136,7 @@ export function CompanyDocuments({ companyId, companyName = "", section, permiss
           hint="PDF, Word, text or a picture" onFiles={(files) => { upload.mutate(files); }} />
       )}
       {reading?.id && <DropReading key={reading.id} companyId={companyId} companyName={companyName} readingId={reading.id} fileName={reading.fileName} />}
-      {reading && !reading.id && !reading.error && <p className="small muted" role="status">Bola is reading the {what} in {reading.fileName}…</p>}
+      {busy && <p className="small muted" role="status">Bola is reading the {what} in {reading.fileName}…</p>}
       {reading?.error && <p className="warning">Bola could not read the {what} in {reading.fileName}: {reading.error} The file is kept.</p>}
     </div>
   );

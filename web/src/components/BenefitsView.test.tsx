@@ -59,6 +59,11 @@ describe("a client's benefits, to read at a glance", () => {
     expect(screen.getByText("By contract")).toBeTruthy();
   });
 
+  it("show short values of two lines as short values too (Bola writes a line a fact since 1.298.0)", () => {
+    view([row("Annual leave", null, null, [{ grade: "Executive", value: "18 days\n21 days after 5 years" }, { grade: "Manager", value: "24 days" }])], ["Executive", "Manager"]);
+    expect([...document.querySelectorAll(".grade-value")].map((v) => v.textContent)).toEqual(["Executive18 days; 21 days after 5 years", "Manager24 days"]);
+  });
+
   it("say when a benefit is not for the grade chosen", () => {
     view([row("Car", null, null, [{ grade: "Director", value: "Company car" }])], ["Executive", "Director"]);
     fireEvent.click(screen.getByRole("button", { name: "Executive" }));

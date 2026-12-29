@@ -130,6 +130,34 @@ def _by_grade(said: Any, item: Item) -> Lines:
     return out
 
 
+def _of_plans(whose: list[tuple[str, Line]], plans: int) -> Line:
+    """One line for the plans that give the same: "Room: Plan 1 & Plan 2 RM300 a night"."""
+    line, of = whose[0][1], frozenset(n for _, ln in whose for n in ln.of)
+    own = list(dict.fromkeys(plan for plan, _ in whose))
+    if len(own) == plans:  # all of them
+        return Line(line.text, of)
+    name, what = label(line.text), unlabelled(line.text)
+    said = " & ".join([", ".join(own[:-1]), own[-1]]) if own[1:] else own[0]
+    said += ":" if name is None or what[:1].isdigit() else ""
+    return Line(f"{name}: {said} {what}" if name else f"{said} {what}", of)
+
+
+def _plan_by_plan(said: list[Any], place: str) -> list[Line]:
+    """The lines of an item that is not given by grade, when they come plan by plan all the same (an
+    insurer's schedule): a line for each benefit and amount, saying whose it is."""
+    plans = [
+        (" ".join(g["grade"].split()), _read(g.get(place)))
+        for g in said
+        if isinstance(g, dict) and isinstance(g.get("grade"), str)
+    ]
+    found: dict[str, dict[str, list[tuple[str, Line]]]] = {}  # whose each amount is, by its benefit
+    for plan, lines in plans:
+        for ln in lines:
+            of_it = found.setdefault((label(ln.text) or ln.text).lower(), {})
+            of_it.setdefault(unlabelled(ln.text), []).append((plan, ln))
+    return [_of_plans(whose, len(plans)) for of_it in found.values() for whose in of_it.values()]
+
+
 def _sourced(line: Line, item: Item) -> Line:
     """A line that names no facts, with those that say each of its words."""
     said = set(words(line.text))
@@ -156,8 +184,15 @@ def written(answer: dict[str, Any] | None, items: dict[str, Item]) -> dict[str, 
         item = items.get(one["id"]) if isinstance(one, dict) and isinstance(one.get("id"), str) else None
         if item is None or item.id in out:
             continue
-        own = _by_grade(one.get("byGrade"), item) if item.grades else {VALUE: _read(one.get("value"))}
-        out[item.id] = _in_place({**own, REMARKS: _read(one.get("remarks"))}, item)
+        value, notes, plans = _read(one.get("value")), _read(one.get("remarks")), one.get("byGrade")
+        if item.grades:
+            own = _by_grade(plans, item)
+        elif isinstance(plans, list) and not value:
+            own = {VALUE: _plan_by_plan(plans, VALUE)}
+            notes += _plan_by_plan(plans, REMARKS)
+        else:
+            own = {VALUE: value}
+        out[item.id] = _in_place({**own, REMARKS: notes}, item)
     return out
 
 

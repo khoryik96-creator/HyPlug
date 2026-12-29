@@ -36,6 +36,18 @@ describe("the facts of a benefit", () => {
     expect(goesOn("22 days; 5 days more")).toEqual([false, false]);
   });
 
+  it("say a name once over the lines that are of it (1.298.0)", () => {
+    const lines = "Breaks: 1 hour unpaid\nBreaks: 15 minutes, twice a day\nup to 30 minutes on Fridays\nbreaks: Not kept for later\nRoster: 14 days ahead\nBreaks: By rota";
+    expect(factsOf(lines)).toEqual([
+      { name: "Breaks", text: "1 hour unpaid" }, { name: null, text: "15 minutes, twice a day", goesOn: true },
+      { name: null, text: "up to 30 minutes on Fridays", goesOn: true }, { name: null, text: "Not kept for later", goesOn: true },
+      { name: "Roster", text: "14 days ahead" }, { name: "Breaks", text: "By rota" },
+    ]);
+    expect(named("Breaks: 1 hour\nAsk the manager\nBreaks: 15 minutes"), "after a line of its own it is said again").toEqual([
+      ["Breaks", "1 hour"], [null, "Ask the manager"], ["Breaks", "15 minutes"],
+    ]);
+  });
+
   it("have a name of a sentence's length at most, and none for a time", () => {
     expect(factOf("9:00 am to 6:00 pm")).toEqual({ name: null, text: "9:00 am to 6:00 pm" });
     expect(factOf(`${"long ".repeat(30)}: value`).name).toBeNull();
