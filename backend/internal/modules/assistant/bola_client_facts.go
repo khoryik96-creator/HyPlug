@@ -20,7 +20,6 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/assistant/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/findquery"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
 
@@ -75,7 +74,7 @@ type clientFacts struct {
 // (nil: nothing of the kind).
 func (s *Service) clientFactsOf(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question) (*clientFacts, error) {
 	question, book := deref(q.Question), s.deps.Clientele
-	said := findquery.Words(question)
+	said := askWords(question)
 	if book == nil || q.Editing != "" || q.Dropped || len(said) == 0 || len(said) > clientAskWords || AsksToExport(question) || len(q.HowTo) > 0 && ExplainsHow(question) {
 		return nil, nil //nolint:nilnil // no such question
 	}
@@ -108,7 +107,8 @@ func (s *Service) clientFactsOf(ctx context.Context, tx pgx.Tx, p authz.Principa
 	}
 	ask = AskOfClient(said, taken)
 	if !ask.Any() { // "and Bluewater?", or only the name after "Which client?"
-		if len(named) > 0 && len(ask.Rest) > 0 || len(named) == 0 && (!before.which || len(ask.Rest) == 0 && !ask.Points && !ask.Here) {
+		goesOn := len(named) > 0 && len(ask.Rest) == 0 && (before.which || onlyNames(said, taken)) || len(named) == 0 && before.which && (len(ask.Rest) > 0 || ask.Points || ask.Here)
+		if !goesOn { // "how many placements at Northwind?"
 			return nil, nil //nolint:nilnil // no such question
 		}
 		asks := before.ask
@@ -128,20 +128,46 @@ func (s *Service) clientFactsOf(ctx context.Context, tx pgx.Tx, p authz.Principa
 		if !ask.Outright && !ask.Points && !ask.Here { // "hybrid", "insurance": of no client
 			return nil, nil //nolint:nilnil // about a job or a person
 		}
-		if err = f.find(ctx, tx, p, book, q, before, rows); err == nil && len(f.of) == 0 && !ask.Outright {
-			return nil, nil //nolint:nilnil // no client is known that "do they do hybrid?" can mean
+		if err = f.find(ctx, tx, p, book, q, before, rows); err == nil && len(f.of) == 0 && len(f.pick) == 0 && !f.settled(false) && f.unknown() == "" {
+			return nil, nil //nolint:nilnil // about no client: "is 18% a normal fee?", "what is the EPF percentage?"
 		}
 	}
-	if err != nil || !ask.Benefits {
-		return f, err
+	if err != nil {
+		return nil, err
 	}
-	f.saved = make(map[string]ClientSaved, len(f.of))
-	for _, c := range f.of {
-		if f.saved[c.ID], err = book.Benefits(ctx, tx, c.ID); err != nil {
-			return nil, err
+	if ask.Benefits {
+		f.saved = make(map[string]ClientSaved, len(f.of))
+		for _, c := range f.of {
+			if f.saved[c.ID], err = book.Benefits(ctx, tx, c.ID); err != nil {
+				return nil, err
+			}
 		}
 	}
-	return f, nil
+	return f.sure(), nil
+}
+
+// sure leaves out what the question may not have meant, now that the clients
+// are known (nil: all of it). A word that may be about a job or a person
+// ("training") counts beside others only where a client's benefits have it;
+// an amount asks nothing more, nor does a comparison of terms: the AI sees none.
+func (f *clientFacts) sure() *clientFacts {
+	if len(f.of) == 0 {
+		return f
+	}
+	if f.ask.Terms && !f.ask.Benefits {
+		f.ask.leaveOut(func(w string) bool { return isAmount(w) || besideCompared[w] && len(f.of) > 1 })
+	} else if !slices.ContainsFunc(f.ask.Rest, func(w string) bool { return !isAmount(w) }) { // "is it 13% EPF?"
+		f.ask.leaveOut(isAmount)
+	}
+	if f.ask.Outright || len(f.ask.Rest) == 0 {
+		return f
+	}
+	f.ask.Terms = false
+	f.of = slices.DeleteFunc(f.of, func(c NamedClient) bool { return len(f.rowsAsked(c)) == 0 })
+	if len(f.of) == 0 {
+		return nil
+	}
+	return f
 }
 
 // take adds the clients named, each once; where a name may be more than one
@@ -173,7 +199,7 @@ func (f *clientFacts) oneOf(ctx context.Context, tx pgx.Tx, book Clientele, span
 }
 
 // typed are words of the question as they were typed: "Nothwind".
-func (f *clientFacts) typed(run wordRun) string { return asTyped(f.question, f.said, run) }
+func (f *clientFacts) typed(run wordRun) string { return asTyped(withPercent(f.question), f.said, run) }
 
 // find looks for the client a question means without naming one HyPlug
 // knows: one of those just asked to pick from, one spelt much like the name,
@@ -185,7 +211,7 @@ func (f *clientFacts) find(ctx context.Context, tx pgx.Tx, p authz.Principal, bo
 		if err != nil {
 			return err
 		}
-		if named, _ := ClientsNamed(findquery.Words(*r.Question), found); len(named) == 1 {
+		if named, _ := ClientsNamed(askWords(*r.Question), found); len(named) == 1 {
 			earlier = append(earlier, named[0])
 		}
 	}
@@ -199,23 +225,25 @@ func (f *clientFacts) find(ctx context.Context, tx pgx.Tx, p authz.Principal, bo
 			return f.take(ctx, tx, book, clientSpan{of: one})
 		}
 	}
+	if f.ask.Many { // "the rates of all our clients"
+		return nil
+	}
 	if f.ask.Points || f.ask.Here || len(f.ask.Rest) == 0 {
 		return f.meant(ctx, tx, p, book, q, before, earlier)
 	}
-	for _, run := range f.ask.runs() {
-		called := strings.Join(f.said[run.from:run.to], " ")
-		near, err := book.SpeltLike(ctx, tx, called)
-		if err != nil {
-			return err
-		}
-		if near = spelt(called, near); len(near) > 0 {
-			f.called = f.typed(run)
-			n := run.at + run.to - run.from
-			f.ask.Rest, f.ask.restAt = slices.Delete(f.ask.Rest, run.at, n), slices.Delete(f.ask.restAt, run.at, n)
-			return f.take(ctx, tx, book, clientSpan{of: near})
-		}
+	run, ok := f.nameLeft()
+	if !ok { // never the one whose page is open: "the rate we signed with Foobar"
+		return nil
 	}
-	return nil // never the one whose page is open: "the rate we signed with Foobar"
+	called := strings.Join(f.said[run.from:run.to], " ")
+	near, err := book.SpeltLike(ctx, tx, called)
+	if err != nil {
+		return err
+	}
+	if near = spelt(called, near); len(near) > 0 {
+		f.called, f.ask.Rest, f.ask.restAt = f.typed(run), nil, nil
+	}
+	return f.take(ctx, tx, book, clientSpan{of: near})
 }
 
 // meant takes the client whose page is open or, for "their" and "and the
@@ -271,7 +299,7 @@ func askedBefore(rows []store.AssistantAnswer) askedOfClient {
 	}
 	r := rows[0]
 	if r.Model == nil && r.Status == "done" && strings.HasPrefix(deref(r.Answer), whichClient) {
-		out.which, out.ask = true, AskOfClient(findquery.Words(deref(r.Question)), nil)
+		out.which, out.ask = true, AskOfClient(askWords(deref(r.Question)), nil)
 		return out
 	}
 	var of []string

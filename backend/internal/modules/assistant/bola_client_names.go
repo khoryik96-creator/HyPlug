@@ -13,27 +13,37 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/findquery"
 )
 
-// wordRun is words of a question that stand together: said[from:to], from
-// the at-th of the left-over words on.
-type wordRun struct{ from, to, at int }
+// wordRun is words of a question that stand together: said[from:to].
+type wordRun struct{ from, to int }
 
-const (
-	clientNameWords = 5 // words of a name looked up
-	clientNameRuns  = 3 // names looked up
-)
+const clientNameWords = 5 // words of a name looked up
 
 // runs are the left-over words that stand together, as a name would.
 func (a ClientAsk) runs() []wordRun {
 	var out []wordRun
-	for i, at := range a.restAt {
+	for _, at := range a.restAt {
 		if n := len(out); n > 0 && out[n-1].to == at {
 			out[n-1].to++
 			continue
 		}
-		out = append(out, wordRun{from: at, to: at + 1, at: i})
+		out = append(out, wordRun{at, at + 1})
 	}
-	out = slices.DeleteFunc(out, func(r wordRun) bool { return r.to-r.from > clientNameWords })
-	return out[:min(len(out), clientNameRuns)]
+	return slices.DeleteFunc(out, func(r wordRun) bool { return r.to-r.from > clientNameWords })
+}
+
+// nameLeft is the one run of left-over words that stands where a client's
+// name does ("the rate we signed with Nothwind", "nothwind rate"); false when
+// more is left over, or it stands elsewhere ("is our fee normal?").
+func (f *clientFacts) nameLeft() (wordRun, bool) {
+	runs := f.ask.runs()
+	if len(runs) != 1 || runs[0].to-runs[0].from != len(f.ask.Rest) || utf8.RuneCountInString(strings.Trim(strings.Join(f.ask.Rest, ""), "0123456789")) < 3 {
+		return wordRun{}, false
+	}
+	before := runs[0].from - 1
+	if before >= 0 && isOneOf(f.said[before], "the", "a", "client", "company", "syarikat") {
+		before--
+	}
+	return runs[0], before < 0 || isOneOf(f.said[before], "with", "at", "for", "from", "of", "by", "to", "in", "about", "and", "does", "do", "did", "has", "have", "is", "s", "charge", "dengan", "untuk", "bagi", "dari", "di", "kat")
 }
 
 // asTyped are words of the question as they were typed: "Nothwind".
@@ -46,7 +56,8 @@ func asTyped(question string, said []string, run wordRun) string {
 }
 
 // spelt are the clients of near whose name, or the words it begins with, is
-// called but for a letter or two: the closest only.
+// called but for a letter or two, or that have called in their name: the
+// closest only.
 func spelt(called string, near []NamedClient) []NamedClient {
 	c := strings.ReplaceAll(called, " ", "")
 	allowed := 0
@@ -59,17 +70,22 @@ func spelt(called string, near []NamedClient) []NamedClient {
 		allowed = 1
 	}
 	var out []NamedClient
+	closest := 0
+	part := " " + called + " "
 	for _, client := range near {
 		name, least := "", allowed+1
 		for _, w := range strings.Fields(client.Core) {
 			name += w
 			least = min(least, findquery.Slips(c, name))
 		}
+		if strings.Contains(" "+client.Core+" ", part) && tellsAClient(strings.Fields(called), false) { // "Bintang" of Agensi Pekerjaan Bintang
+			least = 0
+		}
 		switch {
 		case least > allowed || allowed == 0:
-		case least < allowed || len(out) == 0:
-			allowed, out = max(least, 1), []NamedClient{client}
-		default:
+		case len(out) == 0 || least < closest:
+			closest, out = least, []NamedClient{client}
+		case least == closest:
 			out = append(out, client)
 		}
 	}
@@ -92,6 +108,16 @@ func pickedFrom(rest []string, choice []NamedClient) []NamedClient {
 		core := strings.Fields(c.Core)
 		return slices.ContainsFunc(rest, func(w string) bool { return !slices.Contains(core, w) })
 	})
+}
+
+// onlyNames reports a message that says no more than whose: "and Bluewater?".
+func onlyNames(said []string, taken []bool) bool {
+	for i, w := range said {
+		if !taken[i] && !goesOn[w] && !slices.Contains(legalWords, w) {
+			return false
+		}
+	}
+	return true
 }
 
 // follows reports a question that goes on from the one before: "and the

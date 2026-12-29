@@ -51,11 +51,11 @@ func TestBolaSaysWhatIsSavedOfAClient(t *testing.T) {
 		"northwind's benefits?":                      "Here is all that is saved of the benefits at Northwind Trading Sdn Bhd:",
 		"the rate and the benefits with northwind":   "Here are the terms of business and the benefits saved for Northwind Trading Sdn Bhd:",
 		"annual leave at northwind":                  "Annual leave at Northwind Trading Sdn Bhd:",
-		"annual leave and medical at northwind":      "Annual leave and medical and insurance at Northwind Trading Sdn Bhd:",
+		"annual leave and medical at northwind":      "Annual leave and medical cover at Northwind Trading Sdn Bhd:",
 		"does northwind give parking":                "Parking at Northwind Trading Sdn Bhd:",
 		"sick leave at northwind":                    "Sick leave at Northwind Trading Sdn Bhd:",
 		"what is the pre-offer process at northwind": "The steps before an offer at Northwind Trading Sdn Bhd:",
-		"dental at northwind":                        "Nothing saved for Northwind Trading Sdn Bhd says anything about dental and optical. Here is all that is saved of the benefits at Northwind Trading Sdn Bhd:",
+		"dental at northwind":                        "Nothing saved for Northwind Trading Sdn Bhd says anything about dental & optical. Here is all that is saved of the benefits at Northwind Trading Sdn Bhd:",
 		"does northwind give a bonus or gym":         "Nothing saved for Northwind Trading Sdn Bhd says anything about bonus and gym. Here is all that is saved of the benefits at Northwind Trading Sdn Bhd:",
 		"the rate and annual leave with northwind":   "Here are the terms of business saved for Northwind Trading Sdn Bhd: Annual leave at Northwind Trading Sdn Bhd:",
 	} {
@@ -95,6 +95,8 @@ func TestBolaAsksWhichClientIsMeant(t *testing.T) {
 		"what are the benefits?":                         {false, false},
 		"what are their benefits?":                       {true, true},
 		"draft an email about our fee to the new client": {false, false},
+		"is our fee normal?":                             {false, false},
+		"what are the benefits at Foobar?":               {false, true},
 	} {
 		f := factsOf(q)
 		assert.Equal(t, want, [2]bool{f.settled(false), f.settled(true)}, q)
@@ -129,7 +131,7 @@ func TestAMisspeltClientIsFoundAndSaidSo(t *testing.T) {
 		assert.Equal(t, want, strings.Join(got, ", "), called)
 	}
 	f := factsOf("rate with nothwind", withSaved(all[0], true, false))
-	f.called = "Nothwind"
+	f.called, f.ask.Rest = "Nothwind", nil
 	assert.Equal(t, `No client is called "Nothwind". The closest name is Northwind Trading Sdn Bhd. Here are the terms of business saved for Northwind Trading Sdn Bhd:`, f.answer())
 }
 
@@ -197,7 +199,7 @@ func TestTheAIIsToldWhatIsSavedWithoutAnyAmount(t *testing.T) {
 		f.saved[c.ID] = ClientSaved{Benefits: append(f.saved[c.ID].Benefits, SavedOfClient{Key: "k", Label: "Row", Text: strings.Repeat("a long text ", 90+i)})}
 	}
 	assert.Less(t, len(f.section().Text), clientSaidMax+1500, "a long list is cut")
-	assert.Contains(t, factsOf("draft a mail to foobar about our fee").section().Text, "no client in HyPlug has the name it uses")
+	assert.Contains(t, factsOf("our fee with foobar?").section().Text, `No client in HyPlug is called "foobar".`)
 	f = factsOf("draft a mail to northwind about our fee")
 	f.pick = choiceOfTwo()
 	assert.Contains(t, f.section().Text, "Northwind Air or Northwind Oslo. Ask which one.")

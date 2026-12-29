@@ -2,10 +2,12 @@ package assistant
 
 // What a chat question asks of what is saved of a client (1.299.0): "what
 // rate did we sign with Northwind?", "what are Northwind's benefits?", "how
-// many days of annual leave do they give?". Pure: the words of such a
-// question, and which client it names. bola_client_facts.go answers it.
+// many days of annual leave do they give?". Pure: what the words of such a
+// question mean (bola_client_words.go holds them), and which client it
+// names. bola_client_facts.go answers it.
 
 import (
+	"maps"
 	"slices"
 	"strings"
 )
@@ -27,6 +29,7 @@ type ClientAsk struct {
 	Points          bool     // "their": the one asked about just before, or the one open
 	Here            bool     // "this client", "this job": the one open
 	Ours            bool     // "we", "our", "client": about a client, though none is named
+	Many            bool     // "all our clients": not one of them
 	Rest            []string // the words that are more than such a question: HyPlug alone does not answer it
 	restAt          []int    // where each of Rest stands in the question
 }
@@ -40,136 +43,6 @@ func (a ClientAsk) Clear() bool {
 	return a.Any() && (a.Outright || !slices.ContainsFunc(a.Rest, func(w string) bool { return aboutAJob[w] }))
 }
 
-// The words of such a question, a line for each thing asked: a benefit or
-// step by its key in HyPlug's own list; "thing" is any other that a client
-// may give (clientThings), looked for in what is saved.
-var clientPhrases = phrasesOf(map[string]string{
-	"terms": `terms of business, business terms, terms and conditions, terms, tob, rate, rates, rate card, fee, fees, placement fee, placement fees, recruitment fee,
-		recruitment fees, agency fee, agency fees, service fee, service fees, success fee, professional fee, professional fees, search fee, fee structure, fee percentage,
-		commission rate, commission rates, retainer, retainer fee, percentage, percentages, percent, pricing, price,
-		charge, charges, charged, charging, guarantee, guarantees, guarantee period, guaranteed period, replacement, replacement period, warranty, warranty period,
-		rebate, payment, payment terms, payment term, credit terms, credit term, credit period, payment period, payment days, kadar, yuran, caj, terma, jaminan, tempoh jaminan, tempoh bayaran`,
-	"benefits": `benefits, benefit, staff benefits, employee benefits, company benefits, perks, perk, entitlement, entitlements, faedah, manfaat, kemudahan,
-		offer their staff, offer staff, offer their employees, offer employees, give their staff, give staff, give their employees, give employees`,
-	"annual_leave": `annual leave, annual leaves, annual leave days, al, al days, leave days, days of leave, days leave, leave entitlement, leave policy, leave,
-		leaves, vacation, vacation days, days off, pto, cuti tahunan, cuti`,
-	"other_leave": `other leave, other leaves, miscellaneous leave`,
-	"medical": `medical, medical card, medical coverage, medical cover, medical insurance, medical benefits, medical benefit, medical claim, medical claims, insurance,
-		insurance coverage, insurance cover, health insurance, health coverage, health cover, hospitalisation, hospitalization, outpatient, panel clinic, panel clinics,
-		clinic, gp, guarantee letter, coverage, perubatan, insurans, insuran`,
-	"work_mode": `work mode, working mode, work arrangement, working arrangement, work arrangements, hybrid, wfh, wfo, work from home, work from office, working from home,
-		remote, onsite, on site, office days, days in office, days in the office, kerja dari rumah`,
-	"working_hours":     `working hours, work hours, office hours, working hour, working time, working days, flexi hours, flexible hours, flexi, flexitime, hours, waktu kerja, waktu bekerja, masa kerja`,
-	"dental_optical":    `dental, optical, dentist, dental benefits, dental coverage, dental and optical, glasses, spectacles, gigi`,
-	"fixed_bonus":       `fixed bonus, contractual bonus, guaranteed bonus, 13th month, thirteenth month, aws`,
-	"performance_bonus": `performance bonus, variable bonus`,
-	"other_bonus":       `other bonus, miscellaneous bonus, sign on bonus, signing bonus, joining bonus, retention bonus, referral bonus`,
-	"bonus":             `bonus, bonuses, annual bonus, yearly bonus, bonus structure`,
-	"commission":        `commission, commissions, commission structure, incentive, incentives, komisen`,
-	"special":           `special benefits, special benefit, other benefits, other perks`,
-	"reference_check":   `reference check, reference checks, reference checking`,
-	"background_check":  `background check, background checks, background screening, background checking`,
-	"health_screening":  `health screening, medical check up, medical checkup, medical check, health check, pre employment medical`,
-	"payslips":          `payslip, payslips, pay slips, pay slip, slip gaji`,
-	"identity":          `nric, passport copy`,
-	"education":         `education certificate, education certificates, highest education certificate, certificates`,
-	"pre_offer":         `pre offer, pre offer process, pre offer steps, preoffer, process before an offer, process before offer, steps before an offer, steps before offer, before an offer, before offer, offer process`,
-})
-
-// clientThings are other things a client may give, by the word asked with,
-// and what to look for in what is saved: words that begin so.
-var clientThings = map[string][]string{
-	"parking": {"park", "season pass"}, "car park": {"park", "season pass"},
-	"allowance": {"allowance"}, "allowances": {"allowance"}, "elaun": {"allowance", "elaun"},
-	"meal": {"meal", "lunch", "food"}, "meals": {"meal", "lunch", "food"}, "lunch": {"meal", "lunch", "food"},
-	"phone": {"phone", "mobile", "handphone"}, "handphone": {"phone", "mobile", "handphone"}, "mobile": {"phone", "mobile", "handphone"},
-	"laptop": {"laptop", "computer"}, "transport": {"transport", "travel", "petrol", "mileage", "toll"}, "transportation": {"transport", "travel", "petrol", "mileage", "toll"},
-	"petrol": {"petrol", "fuel", "mileage"}, "mileage": {"mileage", "petrol"}, "toll": {"toll"}, "travel": {"travel", "transport"}, "travelling": {"travel", "transport"},
-	"gym": {"gym", "fitness", "wellness", "sport"}, "wellness": {"wellness", "gym", "fitness"},
-	"epf": {"epf", "kwsp"}, "kwsp": {"epf", "kwsp"}, "pension": {"pension", "epf", "retire"},
-	"esop": {"esop", "esos", "share", "stock"}, "esos": {"esop", "esos", "share", "stock"}, "shares": {"esop", "esos", "share", "stock"},
-	"training": {"training", "course", "learning"}, "overtime": {"overtime", "ot"}, "ot": {"overtime", "ot"},
-	"shift": {"shift"}, "shifts": {"shift"}, "relocation": {"relocat"}, "housing": {"housing", "accommodation"}, "accommodation": {"housing", "accommodation"},
-	"childcare": {"childcare", "child", "nursery"}, "public holiday": {"public holiday"}, "public holidays": {"public holiday"},
-	"sick leave": {"sick", "medical leave", "mc"}, "medical leave": {"sick", "medical leave", "mc"}, "mc": {"sick", "medical leave", "mc"}, "cuti sakit": {"sick", "medical leave", "mc", "sakit"},
-	"hospitalisation leave": {"hospitali"}, "hospitalization leave": {"hospitali"}, "maternity": {"matern"}, "maternity leave": {"matern"}, "cuti bersalin": {"matern", "bersalin"},
-	"paternity": {"patern"}, "paternity leave": {"patern"}, "parental leave": {"parental", "matern", "patern"}, "compassionate leave": {"compassion", "bereave"},
-	"marriage leave": {"marri", "wedding"}, "birthday leave": {"birthday"}, "study leave": {"study", "exam"}, "unpaid leave": {"unpaid"}, "replacement leave": {"replacement", "in lieu"},
-}
-
-// maybeAJob are single words that may as well be about a job or a candidate
-// ("find medical sales managers", "is she ok with hybrid?"): alone, they do
-// not make a question one about a client.
-var maybeAJob = wordSet(`medical hybrid remote onsite hours phone mobile handphone laptop training travel travelling shift shifts clinic gp coverage certificates shares transport
-	transportation housing accommodation pension meal meals lunch commission commissions incentive incentives payslip payslips nric mc petrol mileage toll gym wellness price price percent
-	percentage percentages warranty replacement payment charge charges relocation childcare flexi hospitalisation hospitalization outpatient glasses spectacles maternity paternity insurance insurans insuran`)
-
-// bonusItems are what "the bonus" asks for.
-var bonusItems = []string{"fixed_bonus", "performance_bonus", "other_bonus"}
-
-// clientFiller are the words such a question is made of besides: they ask
-// for nothing more.
-var clientFiller = wordSet(`a about actually again agree agreed all allow allows also ah am an and any anything are as ask asking at available bagi be been before being berapa bisa boleh bola
-	but by can check company confirm could current currently customer dan dapat de dengan details di did do does doing done each earlier exactly existing find for from full get gets getting
-	give given gives giving got had has have having hello hey hi how i if in info information into is it its just kami kasi kat ke kindly kita know lah last latest let lets like list la
-	look looking lookup long many may me mean might much my need no not now of offer offered offering offers ok okay on one or our ours out over pay paying per perm permanent placement placements period please pls plz provide provided
-	provides quick quickly re right s saved say says see set share short should show shows sini so some staff employee employees employer still summarise summarize summary sure syarikat tell
-	thank thanks that the their theirs them then there these they thing things this those to today told total type u under until up us use usually wanna want was we were what whats when where
-	whether which who will with work working would yang year years yearly month monthly months day days d don dont doesn isn ll m t ve yes yet you your client clients klien apa ada adakah pelanggan mereka saya nak tahu tolong`)
-
-// weakTerms ask for the terms when nothing else is asked ("what did we sign with Northwind?").
-var weakTerms = wordSet(`sign signed signing agreement agreements contract contracts deal perjanjian kontrak`)
-
-// otherRates are rates that are no fee ("fill rate"), said just before the word.
-var otherRates = wordSet(`fill success conversion hit acceptance placement response exchange win retention turnover interview submission hourly daily day offer reply open click drop interest
-	tax attrition closing growth show pass failure completion churn market salary going heart placed filled hiring rejection dropout inflation base`)
-
-// moneyEarned are words of a question about fees earned, not agreed: the
-// Revenue page's, or the AI's to say so.
-var moneyEarned = wordSet(`earn earned earning earnings bill billed billing invoice invoices invoiced revenue collect collected owe owed owes owing outstanding forecast overdue unpaid paid received made profit hasil`)
-
-// aboutAJob are words of a question about jobs or people, in which a word
-// such as "medical" or "hybrid" names no benefit.
-var aboutAJob = wordSet(`job jobs role roles position positions vacancy vacancies opening openings candidate candidates cv cvs resume resumes experience experienced skill skills
-	find search source sourcing shortlist hire interview interviews him her he she his`)
-
-// pointing are the words that mean a client named before, or the one open.
-var pointing = wordSet(`their theirs they them mereka its`)
-
-func wordSet(s string) map[string]bool {
-	out := map[string]bool{}
-	for _, w := range strings.Fields(s) {
-		out[w] = true
-	}
-	return out
-}
-
-// clientPhrase is one way to ask for something.
-type clientPhrase struct {
-	words []string
-	asks  string
-}
-
-// phrasesOf are the phrases by their first word, the longest first.
-func phrasesOf(in map[string]string) map[string][]clientPhrase {
-	out := map[string][]clientPhrase{}
-	for thing := range clientThings {
-		w := strings.Fields(thing)
-		out[w[0]] = append(out[w[0]], clientPhrase{words: w, asks: "thing"})
-	}
-	for asks, list := range in {
-		for _, one := range strings.Split(list, ",") {
-			if w := strings.Fields(one); len(w) > 0 {
-				out[w[0]] = append(out[w[0]], clientPhrase{words: w, asks: asks})
-			}
-		}
-	}
-	for _, list := range out {
-		slices.SortFunc(list, func(a, b clientPhrase) int { return len(b.words) - len(a.words) })
-	}
-	return out
-}
-
 // phraseAt is the longest phrase that begins at i, none of its words taken.
 func phraseAt(said []string, taken []bool, i int) (clientPhrase, bool) {
 	for _, p := range clientPhrases[said[i]] {
@@ -180,11 +53,17 @@ func phraseAt(said []string, taken []bool, i int) (clientPhrase, bool) {
 	return clientPhrase{}, false
 }
 
-// AskOfClient is what the words of a question (findquery.Words) ask of what
-// is saved of a client; taken are those of the clients' names.
+// AskOfClient is what the words of a question (askWords) ask of what is
+// saved of a client; taken are those of the clients' names.
 func AskOfClient(said []string, taken []bool) ClientAsk {
 	if taken == nil {
 		taken = make([]bool, len(said))
+	}
+	said = slices.Clone(said)
+	for i, w := range said {
+		if !taken[i] {
+			said[i] = asMeant(w)
+		}
 	}
 	at := func(i int) string {
 		switch {
@@ -195,41 +74,21 @@ func AskOfClient(said []string, taken []bool) ClientAsk {
 		}
 		return said[i]
 	}
+	has := func(of ...string) bool {
+		return slices.ContainsFunc(said, func(w string) bool { return isOneOf(w, of...) })
+	}
 	var a ClientAsk
-	we := slices.ContainsFunc(said, func(w string) bool {
-		return w == "we" || w == "our" || w == "us" || w == "ours" || w == "kita" || w == "kami"
-	})
-	a.Ours = we || slices.ContainsFunc(said, func(w string) bool { return w == "client" || w == "customer" || w == "klien" || w == "pelanggan" })
-	weak := false
+	we := has("we", "our", "us", "ours", "kita", "kami")
+	a.Ours = we || has("client", "clients", "customer", "customers", "klien", "pelanggan")
+	a.Many = has("clients", "customers", "companies")
+	weak, soon := false, has("when") || slices.Equal(followedBy(said, "how"), []string{"long"}) || slices.Equal(followedBy(said, "how"), []string{"soon"})
 	for i := 0; i < len(said); i++ {
 		if taken[i] || slices.Contains(legalWords, said[i]) {
 			continue
 		}
 		p, ok := phraseAt(said, taken, i)
 		if ok && !meansOther(p, at, i) {
-			said, asks := strings.Join(p.words, " "), p.asks
-			if asks == "commission" && we { // "what commission do we get from Northwind?": our fee
-				asks = "terms"
-			}
-			switch asks {
-			case "terms":
-				a.Terms = true
-			case "benefits":
-				a.Benefits = true
-			case "bonus":
-				a.Benefits = true
-				a.add(bonusItems...)
-			case "thing":
-				a.Benefits = true
-				if !slices.Contains(a.Things, said) {
-					a.Things = append(a.Things, said)
-				}
-			default:
-				a.Benefits = true
-				a.add(asks)
-			}
-			a.Outright = a.Outright || !maybeAJob[said]
-			a.Fee = a.Fee || asks == "terms" && !maybeAJob[said]
+			a.asksFor(p, we)
 			i += len(p.words) - 1
 			continue
 		}
@@ -242,27 +101,79 @@ func AskOfClient(said []string, taken []bool) ClientAsk {
 			i++
 		case w == "here" || w == "sini":
 			a.Here = true
+		case isOneOf(w, "all", "every", "each") && isOneOf(at(i+1), "client", "customer", "company", "our", "my"):
+			a.Many = true
 		case w == "remind" && at(i+1) == "me" && isOneOf(at(i+2), "what", "whats", "how", "which", "of"): // never "remind me to send them the terms"
 			i++
+		case w == "terms": // "what do they offer in terms of leave?"
+		case isOneOf(w, "role", "roles", "hires", "positions") && isOneOf(at(i-1), "perm", "permanent", "contract", "temp", "temporary", "all", "any", "every"):
+		case w == "pay" && (soon || at(i+1) == "us") && !has("staff", "employees", "salary", "salaries"): // "when do they pay?"
+			weak = true
 		case pointing[w]:
 			a.Points = true
-		case weakTerms[w]:
+		case weakTerms[w] && !(w == "contract" && isOneOf(at(i+1), "staff", "workers", "role", "roles", "job", "jobs", "position", "positions")):
+			weak = true
+		case w == "deal" && we:
 			weak = true
 		case clientFiller[w]:
 		default:
 			a.Rest, a.restAt = append(a.Rest, w), append(a.restAt, i)
 		}
 	}
-	if weak && !a.Any() && len(a.Rest) == 0 && (a.Ours || slices.Contains(taken, true)) {
+	if weak && !a.Any() && len(a.Rest) == 0 && !has("offer", "offers") && (a.Ours || a.Points || slices.Contains(taken, true)) {
 		a.Terms, a.Outright, a.Fee = true, true, true
+	}
+	if !a.Any() && has("cover", "covers", "covered") && has(slices.Collect(maps.Keys(familyWords))...) { // "do they cover the family?"
+		a.Benefits = true
+		a.add("medical")
+	}
+	if !a.Any() && has("time") && has("start", "starts", "finish", "finishes", "end", "ends", "open", "opens", "close", "closes") { // "what time do they start work?"
+		a.Benefits = true
+		a.add("working_hours")
 	}
 	if a.Terms && slices.ContainsFunc(said, func(w string) bool { return moneyEarned[w] }) { // "what fees did we earn from Northwind?"
 		a.Terms, a.Fee = false, false
 	}
+	if a.Benefits && !a.Fee { // "EPF 13%"
+		a.Terms = false
+	}
 	if slices.ContainsFunc(a.Rest, func(w string) bool { return isOneOf(w, "remind", "reminder", "ingatkan", "note") }) { // "remind me to send them our terms": something to do, for the AI
 		a.Terms, a.Benefits, a.Fee, a.Outright = false, false, false, false
 	}
+	a.leaveOutBeside()
 	return a
+}
+
+// followedBy is the word after the first w.
+func followedBy(said []string, w string) []string {
+	if i := slices.Index(said, w); i >= 0 && i+1 < len(said) {
+		return said[i+1 : i+2]
+	}
+	return nil
+}
+
+// asksFor adds what a phrase asks for; we: it is asked of the agency's side.
+func (a *ClientAsk) asksFor(p clientPhrase, we bool) {
+	said, asks := strings.Join(p.words, " "), p.asks
+	if asks == "commission" && we { // "what commission do we get from Northwind?": our fee
+		asks = "terms"
+	}
+	a.Outright = a.Outright || !maybeAJob[said]
+	switch asks {
+	case "terms":
+		a.Terms, a.Fee = true, a.Fee || !maybeAJob[said] || we && strings.HasPrefix(said, "charg")
+		return
+	case "benefits":
+	case "bonus":
+		a.add(bonusItems...)
+	case "thing":
+		if !slices.Contains(a.Things, said) {
+			a.Things = append(a.Things, said)
+		}
+	default:
+		a.add(asks)
+	}
+	a.Benefits = true
 }
 
 func (a *ClientAsk) add(items ...string) {
@@ -273,6 +184,35 @@ func (a *ClientAsk) add(items ...string) {
 	}
 }
 
+// leaveOutBeside takes from the left-over words those that only go with what
+// is asked: "what time do they start?", "the fee for salaries above 10k".
+func (a *ClientAsk) leaveOutBeside() {
+	has := func(items ...string) bool {
+		return slices.ContainsFunc(items, func(it string) bool { return slices.Contains(a.Items, it) })
+	}
+	if a.Fee {
+		a.leaveOut(func(w string) bool { return besideTerms[w] })
+	}
+	if a.Benefits {
+		a.leaveOut(func(w string) bool {
+			return a.Outright && besideBenefits[w] || besideMedical[w] && has("medical") || besideHours[w] && has("working_hours") ||
+				besideSteps[w] && has(preOfferSteps, "reference_check", "background_check", "health_screening", "payslips", "identity", "education")
+		})
+	}
+}
+
+// leaveOut takes words from those left over.
+func (a *ClientAsk) leaveOut(drop func(string) bool) {
+	var rest []string
+	var at []int
+	for i, w := range a.Rest {
+		if !drop(w) {
+			rest, at = append(rest, w), append(at, a.restAt[i])
+		}
+	}
+	a.Rest, a.restAt = rest, at
+}
+
 // nameWord stands for a word of a client's name.
 const nameWord = "\x00name"
 
@@ -281,24 +221,41 @@ func isOneOf(w string, of ...string) bool { return w != "" && slices.Contains(of
 // meansOther reports words that mean something else here: "fill rate", "rate
 // this candidate", "in terms of", "who is in charge", "why did she leave?".
 func meansOther(p clientPhrase, at func(int) string, i int) bool {
+	before, after := at(i-1), at(i+len(p.words))
+	if isOneOf(before, "this", "that", "these", "those") { // "is this fee normal?": the one just talked about, or pasted
+		return true
+	}
 	if len(p.words) > 1 {
 		return false
 	}
-	before, after := at(i-1), at(i+1)
 	switch p.words[0] {
 	case "rate", "rates":
-		if otherRates[before] || isOneOf(before, "you", "to", "please", "would", "should", "could", "can", "i", "they", "client", "clients", "did", "u") {
+		if otherRates[before] || p.words[0] == "rate" && isOneOf(before, "you", "to", "please", "would", "should", "could", "can", "i", "they", "clients", "did", "u") {
 			return true
 		}
 		return isOneOf(after, "this", "that", "these", "him", "her", "them", "my", "the", "candidate", "candidates", "cv", "of")
+	case "fee", "fees":
+		return otherFees[before]
 	case "terms":
-		return before == "in" && after == "of"
+		return before == "in" && after == "of" || isOneOf(before, "search", "key")
 	case "charge", "charges":
-		return before == "in" || after == "of"
+		return isOneOf(before, "in", "take", "takes", "took") || after == "of"
+	case "guarantee":
+		return isOneOf(before, "to", "you", "i", "can", "cannot", "t")
+	case "payment":
+		return after == "from"
+	case "percent", "percentage", "percentages": // "percentage of candidates placed"
+		return after == "of" && !isOneOf(at(i+2), "salary", "the", "annual", "package", "their", "basic", "gross", "base", "pay", "first", "monthly", "yearly", "a", nameWord)
+	case "phone", "mobile", "handphone":
+		return isOneOf(after, "number", "numbers", "no", "call", "calls", "screen", "screening", "interview")
+	case "hours":
+		return isAmount(before) || isOneOf(before, "few", "couple", "two", "three", "half")
+	case "al", "aws", "ot", "gp", "pto": // "Al Amin", "AWS engineers"
+		return after != "" && after != nameWord && !clientFiller[after] && len(clientPhrases[after]) == 0 && !isAmount(after)
 	case "leave", "leaves": // "why did she leave Northwind?"
-		return isOneOf(before, "to", "did", "does", "do", "they", "people", "who", "why", "he", "she", "i", "we", "you", "will", "would", "can", "could", "not", "staff", "employees", "it") ||
+		return isOneOf(before, "on", "to", "did", "does", "do", "they", "people", "who", "why", "he", "she", "i", "we", "you", "will", "would", "can", "could", "not", "staff", "employees", "it") ||
 			after == nameWord && !isOneOf(before, "much", "many", "the", "of", "paid", "what", "which") ||
-			after != "" && after != nameWord && !clientFiller[after] || isOneOf(after, "the", "my", "a", "their", "this", "it", "here")
+			after != "" && after != nameWord && !clientFiller[after] && len(clientPhrases[after]) == 0 || isOneOf(after, "the", "my", "a", "their", "this", "it", "here")
 	}
 	return false
 }
@@ -360,7 +317,7 @@ func ClientsNamed(said []string, found []NamedClient) ([]clientSpan, []bool) {
 }
 
 // notAName are words that begin many names, or stand for none.
-var notAName = wordSet(`hr kumpulan syarikat pt cv it ai kl my sg job jobs role one new top best the of and for`)
+var notAName = wordSet(`hr kumpulan syarikat pt cv it ai kl my sg job jobs role one new top best the of and for standard usual normal average minimum maximum good great perfect prime fair senior junior`)
 
 // tellsAClient reports words that name a client: never only words such a
 // question is made of ("Medical Supplies" in "their medical cover"), and for

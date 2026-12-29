@@ -182,3 +182,23 @@ func TestWorksAtMatchesWholeWords(t *testing.T) {
 		t.Error("a company with no words matches nothing")
 	}
 }
+
+func TestSlipsCountsAsAPersonMistypes(t *testing.T) {
+	for _, c := range []struct {
+		a, b string
+		want int
+	}{
+		{"suria", "suria", 0},
+		{"suira", "suria", 1},        // two letters the wrong way round: one slip
+		{"nothwind", "northwind", 1}, // one missing
+		{"bluewatter", "bluewater", 1},
+		{"beenftis", "benefits", 2},
+		{"rates", "dates", 1},
+		{"", "abc", 3},
+		{"cafe", "café", 1},
+	} {
+		if got, back := Slips(c.a, c.b), Slips(c.b, c.a); got != c.want || back != c.want {
+			t.Errorf("%q and %q: %d and %d slips, want %d", c.a, c.b, got, back, c.want)
+		}
+	}
+}

@@ -26,29 +26,76 @@ const (
 
 // clientItemWords are the benefits and steps of HyPlug's own list, in words.
 var clientItemWords = map[string]string{
-	"annual_leave": "annual leave", "other_leave": "other leave", "medical": "medical and insurance", "work_mode": "work mode", "working_hours": "working hours",
-	"dental_optical": "dental and optical", "fixed_bonus": "fixed bonus", "performance_bonus": "performance bonus", "other_bonus": "other bonuses", "commission": "commission",
+	"annual_leave": "annual leave", "other_leave": "other leave", "medical": "medical cover", "work_mode": "work mode", "working_hours": "working hours",
+	"dental_optical": "dental & optical", "fixed_bonus": "fixed bonus", "performance_bonus": "performance bonus", "other_bonus": "other bonuses", "commission": "commission",
 	"special": "special benefits", "reference_check": "reference check", "background_check": "background check", "health_screening": "health screening",
 	"payslips": "payslips", "identity": "NRIC or passport", "education": "education certificates", preOfferSteps: "the steps before an offer",
 }
 
-// asked is what is asked of a client's benefits, in words: "annual leave and parking".
-func (a ClientAsk) asked() string {
-	items := slices.Clone(a.Items)
-	var out []string
-	if !slices.ContainsFunc(bonusItems, func(b string) bool { return !slices.Contains(items, b) }) {
-		items = slices.DeleteFunc(items, func(it string) bool { return slices.Contains(bonusItems, it) })
-		out = append(out, "bonus")
-	}
-	for _, it := range items {
-		if w := clientItemWords[it]; w != "" {
-			out = append(out, w)
-		}
-	}
-	return listOf(append(out, a.Things...), "and")
+// askedUnit is one thing asked of a client's benefits: rows by their keys, or
+// a thing that the rows may mention.
+type askedUnit struct {
+	words string // "annual leave", "MC"
+	keys  []string
+	thing string
 }
 
-func (a ClientAsk) some() bool { return len(a.Items) > 0 || len(a.Things) > 0 }
+// units are the things asked of a client's benefits, in the question's order.
+func (a ClientAsk) units() []askedUnit {
+	var out []askedUnit
+	bonus := !slices.ContainsFunc(bonusItems, func(b string) bool { return !slices.Contains(a.Items, b) })
+	for _, it := range a.Items {
+		switch {
+		case !bonus || !slices.Contains(bonusItems, it):
+			out = append(out, askedUnit{words: clientItemWords[it], keys: []string{it}})
+		case it == bonusItems[0]:
+			out = append(out, askedUnit{words: "bonus", keys: bonusItems})
+		}
+	}
+	for _, th := range a.Things {
+		words := th
+		if shortNames[th] {
+			words = strings.ToUpper(th)
+		}
+		out = append(out, askedUnit{words: words, thing: th})
+	}
+	return out
+}
+
+// shortNames are things written in capitals.
+var shortNames = wordSet(`mc ot epf kwsp socso esop esos`)
+
+func wordsOf(units []askedUnit) string {
+	out := make([]string, len(units))
+	for i, u := range units {
+		out[i] = u.words
+	}
+	return listOf(out, "and")
+}
+
+// in reports a row that answers it; step: the row is a step before an offer.
+func (u askedUnit) in(r SavedOfClient, step bool) bool {
+	if slices.Contains(u.keys, r.Key) || step && slices.Contains(u.keys, preOfferSteps) {
+		return true
+	}
+	words := " " + strings.Join(findquery.Words(r.Label+" "+r.Text), " ") + " "
+	return slices.ContainsFunc(clientThings[u.thing], func(stem string) bool { return strings.Contains(words, " "+stem) })
+}
+
+// rowsOf are the keys of the benefits and steps of a client that are filled
+// in and answer one of units.
+func (f *clientFacts) rowsOf(c NamedClient, units ...askedUnit) []string {
+	out := []string{}
+	saved := f.saved[c.ID]
+	for i, r := range slices.Concat(saved.Benefits, saved.Steps) {
+		if !slices.Contains(out, r.Key) && slices.ContainsFunc(units, func(u askedUnit) bool { return u.in(r, i >= len(saved.Benefits)) }) {
+			out = append(out, r.Key)
+		}
+	}
+	return out
+}
+
+func (f *clientFacts) rowsAsked(c NamedClient) []string { return f.rowsOf(c, f.ask.units()...) }
 
 // listOf is "A, B and C".
 func listOf(of []string, last string) string {
@@ -58,40 +105,11 @@ func listOf(of []string, last string) string {
 	return strings.Join(of[:len(of)-1], ", ") + " " + last + " " + of[len(of)-1]
 }
 
-// rowsAsked are the keys of the benefits and steps of a client that are
-// filled in and asked for: by name, or by a thing they mention.
-func (f *clientFacts) rowsAsked(c NamedClient) []string {
-	out := []string{}
-	add := func(key string) {
-		if !slices.Contains(out, key) {
-			out = append(out, key)
-		}
-	}
-	saved := f.saved[c.ID]
-	for _, r := range slices.Concat(saved.Benefits, saved.Steps) {
-		if slices.Contains(f.ask.Items, r.Key) {
-			add(r.Key)
-		}
-		words := " " + strings.Join(findquery.Words(r.Label+" "+r.Text), " ")
-		for _, thing := range f.ask.Things {
-			if slices.ContainsFunc(clientThings[thing], func(stem string) bool { return strings.Contains(words, " "+stem) }) {
-				add(r.Key)
-			}
-		}
-	}
-	if slices.Contains(f.ask.Items, preOfferSteps) {
-		for _, r := range saved.Steps {
-			add(r.Key)
-		}
-	}
-	return out
-}
-
-// unknown is the name of a client asked about that HyPlug does not know,
-// when the question has only it besides what is asked ("").
+// unknown is the name of a client asked about that HyPlug does not know
+// ("the rate we signed with Foobar"), "" when the question has none.
 func (f *clientFacts) unknown() string {
-	if runs := f.ask.runs(); len(f.of) == 0 && len(f.pick) == 0 && f.ask.Outright && len(runs) == 1 && runs[0].to-runs[0].from == len(f.ask.Rest) {
-		return f.typed(runs[0])
+	if run, ok := f.nameLeft(); ok && len(f.of) == 0 && len(f.pick) == 0 && !f.notRead && f.ask.Outright {
+		return f.typed(run)
 	}
 	return ""
 }
@@ -107,7 +125,7 @@ func (f *clientFacts) settled(aiOff bool) bool {
 	case f.notRead:
 		return len(f.ask.Rest) == 0 && (f.ask.Fee || f.ask.Ours)
 	case len(f.ask.Rest) == 0: // "what is the rate?", never "what is the EPF percentage?"
-		return f.ask.Fee || f.ask.Ours || f.ask.Points || f.ask.Here
+		return f.ask.Fee || f.ask.Ours || f.ask.Many || f.ask.Points || f.ask.Here
 	}
 	return aiOff && f.unknown() != ""
 }
@@ -132,54 +150,73 @@ func (f *clientFacts) answer() string {
 		switch name := f.unknown(); {
 		case len(pick) > 0:
 			return whichClient + ": " + listOf(pick, "or") + "?"
+		case f.ask.Many:
+			return whichClient + "? I show up to three at a time: tell me their names."
 		case name != "":
 			return `No client in HyPlug is called "` + name + `". Ask me with the name as it is in HyPlug, or open the client's page and ask again.`
 		}
 		return whichClient + "? Tell me the name, or open the client's page and ask again."
 	}
-	var says, missing []string
+	var says []string
 	who := func(of []NamedClient) string { return listOf(names(of), "and") }
+	if len(f.ask.Rest) > 0 { // it asks more, and only the AI could do it
+		says = append(says, "Without the AI (it is off, or its allowance is used up) I can only show what is saved.")
+	}
 	if f.called != "" {
 		says = append(says, `No client is called "`+f.called+`". The closest name is `+f.of[0].Name+".")
 	}
-	var terms, all, some, none, other []NamedClient
+	var terms, without, all, none []NamedClient
+	var some, lacking []saidOf
 	for _, c := range f.of {
-		if f.ask.Terms && c.HasTerms {
-			terms = append(terms, c)
-		}
 		switch {
-		case !f.ask.Benefits:
-		case !c.HasBenefits:
-			none = append(none, c)
-		case !f.ask.some():
-			all = append(all, c)
-		case len(f.rowsAsked(c)) > 0:
-			some = append(some, c)
+		case !f.ask.Terms:
+		case c.HasTerms:
+			terms = append(terms, c)
 		default:
-			other = append(other, c)
+			without = append(without, c)
+		}
+		if !f.ask.Benefits {
+			continue
+		}
+		if !c.HasBenefits {
+			none = append(none, c)
+			continue
+		}
+		var has, not []askedUnit
+		for _, u := range f.ask.units() {
+			if len(f.rowsOf(c, u)) > 0 {
+				has = append(has, u)
+			} else {
+				not = append(not, u)
+			}
+		}
+		if len(not) > 0 {
+			lacking = sayOf(lacking, wordsOf(not), c)
+		}
+		if len(has) > 0 {
+			some = sayOf(some, wordsOf(has), c)
+		} else {
+			all = append(all, c)
 		}
 	}
-	if f.ask.Terms && len(terms) < len(f.of) {
-		without := slices.DeleteFunc(slices.Clone(f.of), func(c NamedClient) bool { return c.HasTerms })
-		missing = append(missing, "No terms of business are saved for "+who(without)+" yet.")
+	if len(without) > 0 {
+		says = append(says, "No terms of business are saved for "+who(without)+" yet.")
 	}
 	if len(none) > 0 {
-		missing = append(missing, "No benefits are saved for "+who(none)+" yet.")
+		says = append(says, "No benefits are saved for "+who(none)+" yet.")
 	}
-	if len(other) > 0 {
-		missing = append(missing, "Nothing saved for "+who(other)+" says anything about "+f.ask.asked()+".")
-		all = append(all, other...)
+	for _, l := range lacking {
+		says = append(says, "Nothing saved for "+who(l.of)+" says anything about "+l.what+".")
 	}
-	says = append(says, missing...)
 	switch {
 	case len(terms) > 0 && slices.Equal(terms, all):
 		says = append(says, "Here are the terms of business and the benefits saved for "+who(terms)+":")
 	case len(terms) > 0:
 		says = append(says, "Here are the terms of business saved for "+who(terms)+":")
 	}
-	if len(some) > 0 {
-		what := []rune(f.ask.asked())
-		says = append(says, strings.ToUpper(string(what[:1]))+string(what[1:])+" at "+who(some)+":")
+	for _, s := range some {
+		what := []rune(s.what)
+		says = append(says, strings.ToUpper(string(what[:1]))+string(what[1:])+" at "+who(s.of)+":")
 	}
 	if len(all) > 0 && !slices.Equal(terms, all) {
 		says = append(says, "Here is all that is saved of the benefits at "+who(all)+":")
@@ -191,6 +228,23 @@ func (f *clientFacts) answer() string {
 		says = append(says, "Another client you named may be "+listOf(pick, "or")+": ask me again with the full name.")
 	}
 	return strings.Join(says, " ")
+}
+
+// saidOf is what is said of some clients.
+type saidOf struct {
+	what string
+	of   []NamedClient
+}
+
+// sayOf adds a client to those the same is said of.
+func sayOf(list []saidOf, what string, c NamedClient) []saidOf {
+	for i := range list {
+		if list[i].what == what {
+			list[i].of = append(list[i].of, c)
+			return list
+		}
+	}
+	return append(list, saidOf{what, []NamedClient{c}})
 }
 
 // offers are the terms and benefits shown under the answer, a card each,
@@ -235,7 +289,7 @@ func (f *clientFacts) section() Section {
 		}
 		line("The question may mean more than one client: " + listOf(names, "or") + ". Ask which one.")
 	case len(f.of) == 0:
-		line("The question seems to ask for a client's terms of business (the fee agreed, the guarantee, when they pay) or the benefits they give, and no client in HyPlug has the name it uses, or it names none. If so, say that you find no such client, and that they can ask with the client's name as it is in HyPlug or with its page open. Never guess a fee or a benefit.")
+		line(`No client in HyPlug is called "` + f.unknown() + `". If the question asks for the terms of business agreed with a client of that name or the benefits they give, say so, and that they can ask with the name as it is in HyPlug or with the client's page open: never guess a fee or a benefit. Any other question, answer as usual.`)
 	default:
 		line("HyPlug shows these to the recruiter itself, right under your answer, with every figure: do not repeat them line by line. You are not told any fee, rate or amount: never give, guess or work out one; say it is shown below.")
 	}

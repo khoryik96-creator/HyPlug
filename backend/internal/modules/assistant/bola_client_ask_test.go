@@ -26,7 +26,7 @@ func clientAskIn(q string, of ...NamedClient) string {
 	if len(of) == 0 {
 		of = someClients
 	}
-	said := findquery.Words(q)
+	said := askWords(q)
 	spans, taken := ClientsNamed(said, of)
 	a := AskOfClient(said, taken)
 	var out []string
@@ -110,12 +110,12 @@ func TestAskOfClientKnowsHowRecruitersAsk(t *testing.T) {
 		"is Northwind hybrid or onsite?":                                  "benefits (work_mode)" + nw,
 		"does northwind allow wfh":                                        "benefits (work_mode)" + nw,
 		"what are the working hours at Northwind?":                        "benefits (working_hours)" + nw,
-		"does Northwind give parking or a meal allowance?":                "benefits (parking, meal, allowance)" + nw,
+		"does Northwind give parking or a meal allowance?":                "benefits (parking, meal allowance)" + nw,
 		"does Northwind do background checks?":                            "benefits (background_check)" + nw,
 		"what is the pre-offer process at Northwind?":                     "benefits (pre_offer)" + nw,
 		"sick leave and maternity at Northwind":                           "benefits (sick leave, maternity)" + nw,
 		"other leave at northwind":                                        "benefits (other_leave)" + nw,
-		"cuti tahunan northwind berapa hari":                              "benefits (annual_leave)" + nw + " + hari",
+		"cuti tahunan northwind berapa hari":                              "benefits (annual_leave)" + nw,
 		"what are the benefits here?":                                     "benefits here",
 		"and their benefits?":                                             "benefits points",
 		"what is the medical cover at Medical Supplies?":                  "benefits (medical) of Medical Supplies Sdn Bhd",
@@ -128,6 +128,72 @@ func TestAskOfClientKnowsHowRecruitersAsk(t *testing.T) {
 		"what is the guarantee letter for Northwind's hospital admission": "benefits (medical)" + nw + " + hospital admission",
 	} {
 		assert.Equal(t, want, clientAskIn(q), q)
+	}
+}
+
+// howAnswered is who answers a question about clients that have terms and
+// benefits saved: "terms" or "benefits" (HyPlug, at once), "ai+" (the AI, with
+// them under its answer) or "ai" (the AI alone).
+func howAnswered(q string) string {
+	said := askWords(q)
+	spans, taken := ClientsNamed(said, someClients)
+	f := &clientFacts{question: q, said: said, ask: AskOfClient(said, taken), saved: map[string]ClientSaved{}}
+	for _, s := range spans {
+		c := withSaved(s.of[0], true, true)
+		f.of, f.saved[c.ID] = append(f.of, c), northwindSaved
+	}
+	if len(f.of) == 0 || !f.ask.Any() || !f.ask.Clear() || f.sure() == nil {
+		return "ai"
+	}
+	switch {
+	case !f.settled(false):
+		return "ai+"
+	case f.ask.Terms && f.ask.Benefits:
+		return "both"
+	case f.ask.Terms:
+		return "terms"
+	}
+	return "benefits"
+}
+
+func TestQuestionsAreUnderstoodHoweverTheyAreTyped(t *testing.T) {
+	t.Parallel()
+	for want, questions := range map[string][]string{
+		"terms": {
+			"wat is teh rate we signed wit northwind", "gaurantee period for northwind", "percantage with northwind", "trems with northwind", "northwind rtae", "northwind agrement",
+			"how much are we charging northwind for perm roles", "fee for northwind if salary above 10k?", "what's the fee on a 10k salary for northwind", "does northwind have a replacement guarantee",
+			"how long does northwind have to pay us", "when does northwind pay", "how many days credit for northwind", "is northwind 20 percent or 25 percent", "are we on 20% with northwind",
+			"we agreed 20% with northwind right?", "do we have a signed agreement with northwind", "is there a TOB with northwind", "pull up the terms for northwind", "northwind punya rate berapa",
+			"berapa fee untuk northwind", "what rate should i quote northwind", "what's our deal with northwind", "compare rates northwind bluewater", "is northwind's fee higher than bluewater's",
+			"what's the difference between our rates with northwind and bluewater", "how much does northwind pay us", "northwind contract",
+		},
+		"benefits": {
+			"what are the beenftis with northwind", "northwind benifits", "whats the benfits at northwind", "is northwind hybird", "does northwind have insurence", "northwind anual leave", "northwind allowence",
+			"what does northwind offer in terms of benefits", "compensation and benefits at northwind", "northwind benefits package", "northwind MC days", "do northwind staff get free parking",
+			"what grade gets car allowance at northwind", "how many days a week in the office for northwind", "wfh policy for northwind", "what time does northwind start work", "does northwind work on saturdays",
+			"5 day week at northwind?", "does northwind cover spouse and children", "does northwind's insurance cover family", "is spouse covered at northwind", "what documents does northwind need before offer",
+			"notice period at northwind", "probation period at northwind", "epf contribution at northwind", "travel allowance at northwind", "how much is the medical claim limit at northwind", "does northwind pay overtime",
+			"how many days paid leave at northwind", "is it 13% epf at northwind",
+		},
+		"both": {"rate and benefits for northwind", "what do we charge northwind and what are their benefits"},
+		"ai+": {
+			"summarise the benefits at northwind for a candidate", "difference between northwind and bluewater benefits", "email northwind our terms", "update northwind's rate to 22%", "change northwind's terms",
+			"if i place her at RM8000 at northwind what's our fee", "why is northwind's fee so low", "when does the guarantee for dana at northwind end", "what should i tell dana about the leave at northwind",
+			"northwind medical for managers", "remind me what northwind's rate is tomorrow",
+		},
+		"ai": {
+			"change northwind address", "teams link for northwind meeting", "dates for northwind interviews", "northwind packing jobs", "northwind rental department", "what's the phone number of northwind",
+			"phone interview with northwind", "northwind family business", "call northwind in 2 hours", "aws engineers for northwind", "send al amin's cv to northwind", "can you guarantee northwind a shortlist",
+			"take charge of northwind", "northwind said 80% match for dana", "what's the deal with northwind", "contract staff at northwind", "signed offer from northwind", "did dana sign the offer from northwind",
+			"when does northwind pay salaries", "what's the payment status of northwind", "how is our payment from northwind", "has northwind paid us", "percentage of candidates placed at northwind",
+			"how many placements at northwind", "what do we know about northwind", "tell me about northwind", "how do you rate northwind", "rate of pay at northwind", "interest rate northwind",
+			"who is the replacement for dana at northwind", "leave a note for northwind", "reminder to send northwind the tob", "log that northwind pays 20%", "candidates from northwind with hybrid preference",
+			"who is the training manager at northwind", "northwind salary range", "what's the salary range for the auditor job at northwind", "northwind search terms",
+		},
+	} {
+		for _, q := range questions {
+			assert.Equal(t, want, howAnswered(q), q)
+		}
 	}
 }
 
@@ -147,14 +213,16 @@ func TestAskOfClientLeavesOtherQuestionsAlone(t *testing.T) {
 		"find finance managers in KL",
 		"what fees did we earn from Northwind this year?",
 		"how much fee is outstanding from Northwind",
-		"notice period?",
 		"what is new in HyPlug",
 		"what's her expected salary",
 		"what did she sign",
+		"is this fee normal?",
+		"explain these benefits",
+		"who is on leave today",
 		"remind me to send Northwind our terms",
 		"add a note to Northwind that they want longer payment terms",
 	} {
-		said := findquery.Words(q)
+		said := askWords(q)
 		_, taken := ClientsNamed(said, someClients)
 		assert.False(t, AskOfClient(said, taken).Any(), q)
 	}
@@ -166,7 +234,7 @@ func TestOutrightAsksShowUnderTheAIsAnswerToo(t *testing.T) {
 	for _, q := range []string{"what fee do we charge them for a contractor", "explain the benefits to a candidate", "annual leave for a manager", "compare the payment terms"} {
 		assert.True(t, outright(q), q)
 	}
-	for _, q := range []string{"find medical sales managers", "is she ok with hybrid work", "remote jobs for him", "candidates with insurance experience"} {
+	for _, q := range []string{"find medical sales managers", "is she ok with hybrid work", "remote jobs for him", "candidates with insurance experience", "notice period?"} {
 		assert.False(t, outright(q), q)
 	}
 }
