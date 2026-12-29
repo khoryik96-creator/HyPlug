@@ -54,14 +54,14 @@ export function useLinkedinCompanySearch(name: string, page: string) {
   return { search, look, found, why, stop, byHand };
 }
 
-/** The companies found, to pick one of; the one chosen (value) is pressed. */
-export function LinkedinFoundList({ found, value, disabled = false, onPick }: {
-  found: LinkedinCompanyFound[]; value: string; disabled?: boolean; onPick: (company: LinkedinCompanyFound) => void;
+/** The companies found, to pick one of; the one chosen (value) is pressed. page: how a link is read (people: profilePage). */
+export function LinkedinFoundList<T extends LinkedinCompanyFound>({ found, value, disabled = false, onPick, page = companyPage }: {
+  found: T[]; value: string; disabled?: boolean; onPick: (one: T) => void; page?: (link: string) => string;
 }) {
   return (
     <ul className="linkedin-found" aria-label="Found on LinkedIn">
       {found.map((c) => {
-        const chosen = companyPage(value) === c.url;
+        const chosen = page(value) === c.url;
         return (
           <li key={c.url}>
             <button type="button" aria-pressed={chosen} disabled={disabled} onClick={() => { onPick(c); }}>

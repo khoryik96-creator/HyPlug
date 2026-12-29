@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.295.0
+
+- Adding a contact? Choose the company, type the person's name in Search LinkedIn for the contact and press Search: the people LinkedIn finds there are now listed right in the form. Pick the right one and their name, title and LinkedIn link are filled in. It needs the LinkedIn companion.
+
 ## 1.294.0
 
 - Recorded calls in Malay, Mandarin or Cantonese are written within seconds too, as English ones are. Set EN, BM or 中 beside the microphone in the Call notes to what is mostly spoken: words in the other languages are kept as they were said.

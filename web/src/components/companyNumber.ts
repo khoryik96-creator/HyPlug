@@ -9,6 +9,7 @@
 // a client's pull), where that name is used too.
 import { api, type Schemas, unwrap } from "../api/client";
 import { companionCall, operationId } from "../companion";
+import type { LinkedinAsk } from "./linkedin/linkedinAsk";
 import { companyPage } from "./linkedinCompany";
 
 /** The companion reads a company's page within 80 seconds (1.24.0); this waits 90 at most, for an older one. */
@@ -55,32 +56,37 @@ export async function keptNumber(companyId: string, page: string): Promise<Schem
  * LinkedIn's number for the company with this LinkedIn page; null once Stop was pressed. onRead: the company's page
  * is being opened (say so). again: read it from the page even when one is kept. withName: LinkedIn's name for the
  * company is used too (Find HR and Apollo, a contact's role that links to no page), not the number alone (jobs).
+ * companyId null: a page HyPlug does not have for the company, so nothing is kept. ask: how the companion is asked
+ * where a person waits at a form (linkedinAsk.ts), null when they stopped it.
  */
-export async function companyNumber({ companyId, linkedinUrl, run, withName, onRead, again = false }: {
-  companyId: string; linkedinUrl: string; run: Stoppable; withName: boolean; onRead?: () => void; again?: boolean;
+export async function companyNumber({ companyId, linkedinUrl, run, withName, onRead, again = false, ask }: {
+  companyId: string | null; linkedinUrl: string; run: Stoppable; withName: boolean; onRead?: () => void; again?: boolean; ask?: LinkedinAsk["ask"];
 }): Promise<CompanyNumber | null> {
   const page = companyPage(linkedinUrl); // as the companion opens it, whatever way it was saved (1.178.1)
   if (!page) throw new Error("The LinkedIn address in HyPlug is not a company page (linkedin.com/company/…): fix it on the company's page.");
-  const kept = again ? null : await keptNumber(companyId, page);
+  const kept = again || companyId === null ? null : await keptNumber(companyId, page);
   if (isStopped(run)) return null;
   const known = kept && { id: kept.linkedinCompanyId, name: kept.linkedinCompanyName ?? "", kept: true };
   if (known && !kept.due && (known.name || !withName)) return known;
   onRead?.();
-  let read: { company_url?: string; company_id: string; company_name?: string };
+  let read: { company_url?: string; company_id: string; company_name?: string } | null;
   try {
-    read = await companionCall("companyId", { operation_id: run.operation, company_url: page }, START_WAIT_MS);
+    read = await (ask ? ask("companyId", { company_url: page })
+      : companionCall("companyId", { operation_id: run.operation, company_url: page }, START_WAIT_MS));
   } catch (e) {
-    if (gaveUp(e)) await cancelRead(run.operation); // an older companion reads on: stopped, so it is not left busy
+    if (!ask && gaveUp(e)) await cancelRead(run.operation); // an older companion reads on: stopped, so it is not left busy
     if (isStopped(run)) return null;
     if (known) return known;
     throw e;
   }
-  if (isStopped(run)) return null;
+  if (!read || isStopped(run)) return null;
   const name = read.company_name ?? "";
-  try {
-    unwrap(await api.PUT("/v1/companies/{companyId}/linkedin-number", { params: { path: { companyId } }, body: {
-      companyUrl: read.company_url ?? page, linkedinCompanyId: read.company_id, ...(name ? { linkedinCompanyName: name } : {}),
-    } }));
-  } catch { /* read, though not kept: this search goes on, the next one reads it again */ }
+  if (companyId !== null) {
+    try {
+      unwrap(await api.PUT("/v1/companies/{companyId}/linkedin-number", { params: { path: { companyId } }, body: {
+        companyUrl: read.company_url ?? page, linkedinCompanyId: read.company_id, ...(name ? { linkedinCompanyName: name } : {}),
+      } }));
+    } catch { /* read, though not kept: this search goes on, the next one reads it again */ }
+  }
   return isStopped(run) ? null : { id: read.company_id, name, kept: false };
 }

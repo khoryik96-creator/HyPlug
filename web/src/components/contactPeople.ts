@@ -1,0 +1,137 @@
+// The people LinkedIn finds by a name at a company, for the contact form's
+// search (1.295.0). The companion reads LinkedIn's people search, held to the
+// company by LinkedIn's number for it, in the recruiter's own browser: the
+// first page of what Find HR reads (its peoplePage), so it works with the
+// companion people have. The company's LinkedIn page is the one in HyPlug;
+// without one there, the company is looked for by its name, and the recruiter
+// says which it is where that is not plain.
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+
+import type { PickedCompany } from "./CompanyPicker";
+import { companyNumber, type CompanyNumber, maybeTheNumber, newStarting } from "./companyNumber";
+import { shortName } from "./contactLinkedin";
+import { withoutCountry } from "./CountryTag";
+import { foundNoPage, type LinkedinWhy } from "./linkedin/byHandWords";
+import { GIVE_UP_MS, useLinkedinAsk } from "./linkedin/linkedinAsk";
+import { companyPage } from "./linkedinCompany";
+import { type LinkedinCompanyFound, plainName } from "./LinkedinPageFinder";
+import { companyQuery } from "./ofCompany";
+
+/** The companion that holds a people search to a company by its number alone, whatever LinkedIn's filter bar calls it. */
+export const PEOPLE_NEEDS = "1.24.0";
+
+export interface PersonFound { url: string; name: string; title: string; location: string }
+
+// The companion gives only the people whose headline has one of the words asked for, each as a word of its own. Find HR
+// asks for HR's; here anyone is meant, so these are the words nearly every headline has one of ("… at …", "Head of …",
+// "HR | Talent"). Titles first: a page that could not be read is kept without its first forty words (pagesample.js),
+// which must not be "of" and "the".
+const HEADLINE_WORDS = ("manager,head,director,executive,officer,lead,leader,senior,junior,assistant,associate,specialist,consultant,engineer," +
+  "analyst,developer,designer,administrator,coordinator,supervisor,president,partner,founder,chief,recruiter,recruitment,talent,human,people," +
+  "business,sales,marketing,finance,accountant,operations,project,product,technician,advisor,student,professional,acquisition,intern,trainee," +
+  "graduate,teacher,lecturer,nurse,banker,lawyer,legal,audit,admin,architect,scientist,secretary,trainer,planner,buyer,owner,expert,strategist," +
+  "hr,hrbp,it,vp,avp,svp,ceo,cfo,coo,cto,cio,chro,gm,md,pa,at,of,and,in,for,the,to,with,a,&,|,-,–,—,•,·,/,@,:,--,+," +
+  "经理,經理,总监,總監,主管,招聘,人力,人事,工程,销售,顾问,专员,助理").split(",");
+/** The companion takes this much. */
+const WORDS_LIMIT = 800;
+
+/** The words asked for in a headline: those nearly every one has, and the company's own name. */
+export function headlineWords(company: string): string {
+  const words = [...HEADLINE_WORDS];
+  for (const w of shortName(company).toLowerCase().split(/[\s,]+/)) {
+    if (w && !words.includes(w) && [...words, w].join(",").length <= WORDS_LIMIT) words.push(w);
+  }
+  return words.join(",");
+}
+
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/**
+ * Those whose name has most of the words typed first, as LinkedIn also finds people by what stands in their profile;
+ * when somebody's name has one, those whose name has none are left out. Nobody's has (a job title was typed): as found.
+ */
+export function nearestFirst(people: PersonFound[], typed: string): PersonFound[] {
+  const words = plain(typed).split(/\s+/).filter(Boolean);
+  const hits = (p: PersonFound) => words.filter((w) => plain(p.name).includes(w)).length;
+  const named = people.filter((p) => hits(p) > 0);
+  return named.length > 0 ? named.sort((a, b) => hits(b) - hits(a)) : people;
+}
+
+interface Looking { name: string; company: PickedCompany; page: string; again: boolean }
+/** people, at the company as LinkedIn calls it; or which: the companies LinkedIn has, when nothing says which it is. */
+type Answer = { at: string; people: PersonFound[] } | { which: LinkedinCompanyFound[] };
+
+/** Looks for `query` at `company`. page: the LinkedIn profile in the form, if any (then the search is over). */
+export function useContactPeople(query: string, company: PickedCompany | null, page: string) {
+  const queryClient = useQueryClient();
+  const { ask, stop, slow, hand, byHand } = useLinkedinAsk(GIVE_UP_MS.search);
+  const pages = useRef(new Map<string, string>()); // a company HyPlug has no LinkedIn page of: the one it is, while this form is open
+  const numbers = useRef(new Map<string, CompanyNumber>()); // by page
+  const usedKept = useRef(false);
+
+  const search = useMutation({
+    mutationFn: async ({ name, company, again }: Looking): Promise<Answer | null> => {
+      const record = await queryClient.query({ ...companyQuery(company.id), staleTime: 30_000 });
+      const inHyplug = companyPage(record.linkedinUrl ?? "");
+      let at = inHyplug || pages.current.get(company.id);
+      if (!at) {
+        let named: { companies: LinkedinCompanyFound[] } | null;
+        try {
+          named = await ask("companySearch", { name: shortName(record.name).slice(0, 200) || record.name });
+        } catch (e) {
+          if (!foundNoPage(e)) throw e;
+          named = { companies: [] };
+        }
+        if (!named) return null; // stopped
+        const same = named.companies.filter((c) => plainName(c.name) === plainName(record.name));
+        if (same.length !== 1 || !same[0]) return { which: named.companies };
+        at = same[0].url;
+        pages.current.set(company.id, at);
+      }
+      const number = (again ? undefined : numbers.current.get(at)) ??
+        await companyNumber({ companyId: inHyplug ? company.id : null, linkedinUrl: at, run: newStarting(), withName: true, again, ask });
+      if (!number) return null;
+      numbers.current.set(at, number);
+      usedKept.current = number.kept;
+      const firm = number.name || record.name;
+      const found = await ask<{ people: PersonFound[] }>("peoplePage", {
+        company_id: number.id, company_name: firm.slice(0, 200), query: name, keywords: headlineWords(firm), page: 1,
+      });
+      return found && { at: firm, people: nearestFirst(found.people, name) };
+    },
+  });
+
+  // Another name or company: what was found for the last one goes (and a search for it still running stops).
+  const { reset } = search;
+  const about = `${query.trim()}\n${company?.id ?? ""}`;
+  const was = useRef(about);
+  useEffect(() => {
+    if (was.current === about) return;
+    was.current = about;
+    stop();
+    reset();
+  }, [about, stop, reset]);
+  // A profile put in the form while LinkedIn looks: the companion is free to read that one.
+  useEffect(() => { if (page) stop(); }, [page, stop]);
+
+  const data = search.data ?? undefined; // null: stopped
+  const people = data && "people" in data ? data.people : undefined;
+  const settled = page !== "" && search.variables?.page !== page;
+  const why: LinkedinWhy | null = hand || settled ? null : slow ? "slow" : search.error ? "failed" : people?.length === 0 ? "none" : null;
+  const look = (again = false) => {
+    if (company) search.mutate({ name: query.trim().slice(0, 200), company, page, again });
+  };
+  return {
+    look, stop, byHand, why, people,
+    busy: search.isPending, error: search.error,
+    /** Once it was searched: nothing more needs saying of how it works. */
+    searched: !search.isIdle,
+    firm: data && "at" in data ? data.at : withoutCountry(company?.name ?? ""),
+    which: data && "which" in data ? data.which : undefined,
+    /** The company LinkedIn has that this one is: its people are looked for at once. */
+    choose: (url: string) => { if (company) { pages.current.set(company.id, url); look(); } },
+    /** Once more; a number kept from before that LinkedIn did not take is read from the company's page again. */
+    retry: () => { look(usedKept.current && maybeTheNumber(search.error?.message ?? "")); },
+  };
+}

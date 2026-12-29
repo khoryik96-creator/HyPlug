@@ -2,20 +2,22 @@
 // words; a reason only when the person can do something about it.
 import { companionAtLeast, type CompanionState } from "../../companion";
 
-/** What LinkedIn was asked for: a company's page by its name, a company's page read, a contact's profile, a candidate's PDF. */
-export type LinkedinWhat = "find" | "company" | "contact" | "candidate";
+/** What LinkedIn was asked for: a company's page by its name, a company's page read, people by a name, a contact's profile, a candidate's PDF. */
+export type LinkedinWhat = "find" | "company" | "people" | "contact" | "candidate";
 /** Why it is said: LinkedIn is taking long, could not do it, knows no such company, or the companion is missing or too old. */
 export type LinkedinWhy = "slow" | "failed" | "none" | "missing" | "old";
 
 const FAILED: Record<LinkedinWhat, string> = {
   find: "LinkedIn could not look this company up just now.",
   company: "LinkedIn did not show this company’s page just now.",
+  people: "LinkedIn could not look them up just now.",
   contact: "LinkedIn did not show their profile just now.",
   candidate: "LinkedIn did not give us their profile just now.",
 };
 const NEEDS: Record<LinkedinWhat, string> = {
   find: "Finding a company on LinkedIn needs",
   company: "Filling this in from LinkedIn needs",
+  people: "Seeing the people LinkedIn finds needs",
   contact: "Filling this in from their profile needs",
   candidate: "Saving a profile from its link needs",
 };
@@ -24,7 +26,7 @@ const NEEDS: Record<LinkedinWhat, string> = {
 export function whatHappened(what: LinkedinWhat, why: LinkedinWhy): string {
   switch (why) {
     case "slow": return what === "candidate" ? "LinkedIn is still at it: a long profile can take a minute." : "LinkedIn is slow just now.";
-    case "none": return "LinkedIn found no company by this name.";
+    case "none": return what === "people" ? "LinkedIn found nobody by this name at this company." : "LinkedIn found no company by this name.";
     case "missing": return `${NEEDS[what]} the HyPlug LinkedIn companion in this browser.`;
     case "old": return `${NEEDS[what]} a newer version of the HyPlug LinkedIn companion.`;
     case "failed": return FAILED[what];

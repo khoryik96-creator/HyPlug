@@ -14,6 +14,9 @@ export function withCountry(name: string, country: string | null | undefined): s
   return code ? `${name} [${code}]` : name;
 }
 
+/** The name alone, without the country withCountry put after it (LinkedIn does not know it by "[MY]"). */
+export const withoutCountry = (name: string) => name.replace(/ \[[A-Z]{2}\]$/, "");
+
 export function CountryTag({ country }: { country: string | null | undefined }) {
   const code = countryCode(country);
   if (!code) return null;

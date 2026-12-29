@@ -44,7 +44,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
         heading: "Contacts",
         needs: ["contacts:read"],
         points: [
-          "Contacts › Add contact, or add one from the company's page. Their LinkedIn link fills in their name and title; when LinkedIn cannot show them, Fill it in by hand: nothing you typed is lost.",
+          "Contacts › Add contact, or add one from the company's page. Choose the company, type their name in Search LinkedIn for the contact and press Search: the people LinkedIn finds there are listed in the form, and the one you pick fills in the name, title and link (this needs the LinkedIn companion; without it the search opens in a new tab). You can also paste their LinkedIn link. When LinkedIn cannot show them, Fill it in by hand: nothing you typed is lost.",
           "Verify email checks whether an address would receive mail; a contact who left the company is flagged.",
           "Each contact has an owner too, whoever added them, changeable on their page; Owner in the Contacts search bar filters by one or more owners.",
           "A contact's page has Emails: write to them with your templates and see what was sent.",

@@ -1534,6 +1534,7 @@ table.hr-people tbody tr.have td { color: var(--muted); }
 p.company-linkedin-edit { display: flex; align-items: center; }
 .company-linkedin-results { display: grid; gap: 0.35rem; max-width: 44rem; }
 .company-linkedin-results p { margin: 0; }
+.company-linkedin-results > button.link { justify-self: start; }
 .linkedin-found { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
 .linkedin-found li { display: flex; align-items: center; gap: 0.4rem; }
 .linkedin-found button { flex: 1; min-width: 0; display: grid; justify-items: start; gap: 0.05rem; text-align: left; padding: 0.4rem 0.65rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; box-shadow: none; font-weight: 400; }
