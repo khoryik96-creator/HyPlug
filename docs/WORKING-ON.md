@@ -20,3 +20,10 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Tell colleagues tagged on a client meeting or internal interview
+- Who: Claude (account A), the owner's long-running HyPlug session
+- Branch: claude/meeting-told
+- Touches: notes module (who joined: note_attendee, attendees.go, edit.go), notifications module (the kind mention), the client meeting and internal interview forms (CallNoteForm, AttendeePicker), Help
+- Started: 2026-12-29    Last update: 2026-12-29
+- State: in progress
+- Next: migration 00381 (who added them), the bell and the morning email, "@" in the boxes of both forms, tests, pictures, review, merge as 1.296.0
