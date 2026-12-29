@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission, type Schemas } from "../api/client";
 import { ok, renderWithClient } from "../test-utils";
-import { clearFill, clearTerms, offeredAt, termsOfferedAt } from "./bola/bolaFill";
+import { clearFill, clearTerms, offeredAt, offerFill, termsOfferedAt } from "./bola/bolaFill";
 import { CompanyDocuments } from "./CompanyDocuments";
 
 afterEach(() => {
@@ -93,7 +93,14 @@ describe("documents kept with a client's terms or benefits", () => {
     expect(screen.getByText("Business travel reimbursed")).toBeTruthy();
     const checks = screen.getByRole("region", { name: "Check these" });
     expect(within(checks).getByText("RM 600 in \u201cDental: RM 400 single / RM 600 married\u201d"), "what Bola's own check found (1.254.1)").toBeTruthy();
-    clearFill("comp_1");
+    expect(checks.textContent).toContain("compare them with the form before you save");
+
+    // The form was saved, or put aside: only what is left to look at stays, and says so (1.299.0).
+    act(() => { clearFill("comp_1"); });
+    expect(screen.queryByText(/Nothing is saved until you press Save/)).toBeNull();
+    expect(screen.getByText("Found 3 of 12 items for Northwind Trading")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Check these" }).textContent).toContain("compare them with what is saved");
+    expect(screen.getByText("Business travel reimbursed")).toBeTruthy();
   });
 
   it("a document kept there is read again on a press, without being added twice (1.298.0)", async () => {
@@ -116,6 +123,10 @@ describe("documents kept with a client's terms or benefits", () => {
     expect([sent.name, sent.type, await sent.text()]).toEqual(["Benefits brochure.pdf", "application/pdf", "%PDF-1.4 the brochure"]);
     expect(offeredAt("comp_1")).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Read Benefits.xlsx with Bola" }), "a file Bola does not read").toBeNull();
+
+    // Nothing left to look at: the note goes once the form is filled in with a later reading, saved or put aside (1.299.0).
+    act(() => { offerFill({ ...reading, id: "brd_3", status: "done", source: "text" }); });
+    expect(screen.queryByText(/Found 1 of 12 items/)).toBeNull();
 
     // One that cannot be opened says so, and the next press tries again.
     kept = new Response(JSON.stringify({ error: { code: "NOT_FOUND", message: "This document is no longer there." } }), { status: 404 });
@@ -152,16 +163,24 @@ describe("documents kept with a client's terms or benefits", () => {
     expect(termsOfferedAt("comp_1"), "handed to the Terms form, which opens filled in: nothing saved yet").toBeGreaterThan(0);
     expect(screen.getByText(/Nothing is saved until you press Save terms/)).toBeTruthy();
     expect(within(screen.getByRole("region", { name: "Check these" })).getByText("No signing date found")).toBeTruthy();
-    clearTerms("comp_1");
+    act(() => { clearTerms("comp_1"); }); // saved, or put aside
+    expect(screen.queryByText(/Nothing is saved until you press Save terms/)).toBeNull();
+    expect(screen.getByRole("region", { name: "Check these" }).textContent).toContain("compare them with what is saved");
+    cleanup();
+    vi.restoreAllMocks();
+    await dropTerms({ ...termsRead, id: "trd_2", checkThese: [] });
+    expect(await screen.findByText("Found 1 rate for Northwind Trading")).toBeTruthy();
+    act(() => { clearTerms("comp_1"); });
+    expect(screen.queryByText("Found 1 rate for Northwind Trading"), "nothing left to look at").toBeNull();
   });
 
   it("terms with nothing in them, or that could not be read, are kept and open no form (1.270.0)", async () => {
-    await dropTerms({ ...termsRead, tiers: [], checkThese: [] });
+    await dropTerms({ ...termsRead, id: "trd_3", tiers: [], checkThese: [] });
     expect(await screen.findByText("Found no terms of business for Northwind Trading")).toBeTruthy();
     expect(termsOfferedAt("comp_1")).toBe(0);
     cleanup();
     vi.restoreAllMocks();
-    await dropTerms({ ...termsRead, status: "failed", error: "the file has no text in it", tiers: [] });
+    await dropTerms({ ...termsRead, id: "trd_4", status: "failed", error: "the file has no text in it", tiers: [] });
     expect((await screen.findByText(/Bola could not read the terms in Signed TOB 2027.pdf/)).textContent).toContain("The file is kept.");
     expect(termsOfferedAt("comp_1")).toBe(0);
   });

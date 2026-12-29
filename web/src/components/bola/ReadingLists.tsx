@@ -4,14 +4,15 @@
 // facts that fit no item ("Not placed"). Shown in Bola's answer and under a benefits file dropped on
 // Documents. Neither is saved anywhere.
 
-export function ReadingLists({ checkThese = [], notPlaced }: { checkThese?: readonly string[]; notPlaced: readonly string[] }) {
+/** over: the form it was filled into is closed again (saved, or put aside). */
+export function ReadingLists({ checkThese = [], notPlaced, over = false }: { checkThese?: readonly string[]; notPlaced: readonly string[]; over?: boolean }) {
   if (checkThese.length === 0 && notPlaced.length === 0) return null;
   return (
     <div className="reading-lists small">
       {checkThese.length > 0 && (
         <section className="reading-check" aria-label="Check these">
           <strong>Check these</strong>
-          <span className="muted"> (in the client&apos;s text but not found whole in what Bola read, or hard to read: compare them with the form before you save):</span>
+          <span className="muted"> (in the client&apos;s text but not found whole in what Bola read, or hard to read: compare them with {over ? "what is saved" : "the form before you save"}):</span>
           <ul>{checkThese.map((c) => <li key={c}>{c}</li>)}</ul>
         </section>
       )}
