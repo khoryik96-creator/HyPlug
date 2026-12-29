@@ -24,13 +24,12 @@ const LONG = 40;
 
 /** A text of several lines in one, cut where it gets too long. */
 function flat(text: string): string {
-  const one = text.split("\n").map((l) => l.trim().replace(/^[-–—•*·▪]\s*/, "").replace(/;$/, "")).filter(Boolean).join("; ");
+  const lines = text.split("\n").map((l) => l.trim().replace(/^[-–—•*·▪]\s*/, "").replace(/;$/, "")).filter(Boolean);
+  const one = lines.reduce((all, l) => (all === "" ? l : `${all}${/[.!?]$/.test(all) ? "" : ";"} ${l}`), "");
   if (one.length <= MOST) return one;
   const at = one.lastIndexOf(" ", MOST);
   return `${one.slice(0, at > 0 ? at : MOST)}… (the rest is in HyPlug)`;
 }
-
-const listed = (parts: (string | false | null)[], between: string) => parts.filter(Boolean).join(between);
 
 /** What one rate says: its fee, guarantee and payment terms, each with its name. */
 const rateParts = (r: Tier): [string, string][] => [
@@ -50,7 +49,10 @@ export function rateLines(t: Terms): string[] {
       ...(one.remarks ? [`Remarks: ${flat(one.remarks)}`] : []),
     ];
   }
-  return t.tiers.map((r) => `${rangeLabel(r, t.salaryCurrency)}: ${listed([...rateParts(r).map(([name, value]) => `${name} ${value}`), r.remarks && flat(r.remarks)], ", ") || "no rate yet"}`);
+  return t.tiers.map((r) => {
+    const parts = rateParts(r).map(([name, value]) => `${name} ${value}`).join(", ") || "no rate yet";
+    return `${rangeLabel(r, t.salaryCurrency)}: ${parts}${r.remarks ? ` (${flat(r.remarks)})` : ""}`;
+  });
 }
 
 /** The conditions kept with them, a line for each thing they are about. */
@@ -63,7 +65,7 @@ function benefitLines(b: Benefit): string[] {
     return [...values.map((v) => `${b.label} (${v.grades}): ${v.value}`), ...(remarks ? [`${b.label}: ${remarks}`] : [])];
   }
   const value = values.length > 0 ? values.map((v) => `${v.grades}: ${v.value}`).join("; ") : flat(b.value ?? "");
-  return [`${b.label}: ${listed([remarks ? value.replace(/\.$/, "") : value, remarks], ". ")}`];
+  return [`${b.label}: ${[remarks ? value.replace(/\.$/, "") : value, remarks].filter(Boolean).join(". ")}`];
 }
 
 const stepLine = (s: Step) => `${s.label}: ${s.applies === null ? "not known" : s.applies ? "yes" : "no"}${s.remarks ? ` (${flat(s.remarks)})` : ""}`;

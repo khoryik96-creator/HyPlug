@@ -6,6 +6,7 @@ import { ok } from "../../test-utils";
 import { ROWS } from "../today/todayFixtures";
 import type { TodayItem } from "../today/todayModel";
 import { button, card, EDITOR, openBola, pageOf, paste, serve, type } from "./benefitsChatFixture";
+import { answered, benefits, shows } from "./clientFixtures";
 import { B, N } from "./benefitsMessagesFixtures";
 import { B_EN } from "./benefitsTextsFixtures";
 
@@ -17,7 +18,7 @@ const VIEW = 400, YOU = 40, LINE = 40, ROW = 80;
 let scrolled = 0;
 const count = (el: Element, what: string) => el.querySelectorAll(what).length;
 /** How high one of Bola's messages is. */
-const messageHigh = (el: Element) => LINE * (el.querySelector(".bola-benefits-ask") ? 5 + 2 * count(el, "input:not([type=radio])") + count(el, ".picker-results button")
+const messageHigh = (el: Element) => LINE * (el.querySelector(".bola-client[aria-busy=false]") ? 15 : el.querySelector(".bola-benefits-ask") ? 5 + 2 * count(el, "input:not([type=radio])") + count(el, ".picker-results button")
   : el.querySelector(".bola-benefits") ? 6 : Math.max(1, count(el, ".ad-text p, p:not(.bola-typing)")));
 const high = (el: Element): number => el.matches(".bola-nudges") ? ROW * count(el, "li") : el.matches(".bola-turn") ? YOU + messageHigh(el) : 0;
 const inChat = (body: Element) => [...body.children].reduce((sum, el) => sum + high(el), 0);
@@ -30,6 +31,7 @@ function laid(el: Element): { top: number; height: number } {
   const message = piece.querySelector(".bola-msg.bola");
   if (el === piece || !message || !piece.matches(".bola-turn") || !message.contains(el)) return { top, height: high(piece) };
   if (el === message) return { top: top + YOU, height: messageHigh(piece) };
+  if (el.matches(".bola-client")) return { top: top + YOU + LINE, height: messageHigh(piece) - LINE }; // under the sentence
   const end = top + high(piece); // in the card: the question first, the box and what it found, the buttons last
   if (el.matches(".row button, .bola-benefits button")) return { top: end - LINE, height: LINE };
   return { top: top + YOU + (el.matches("input, label") ? 2 * LINE : 0), height: LINE };
@@ -117,6 +119,27 @@ describe("what was asked last stays in view, over what needs the recruiter", () 
     const again = await openBola(MAY, pageOf(N));
     await within(again).findByRole("region", { name: "Needs you now" });
     expect(atEnd(again)).toBe(true);
+  });
+});
+
+describe("a client's benefits under an answer (1.299.0)", () => {
+  it("are read from their start: once they are in, the question stands at the top with them under it, longer than the chat or not", async () => {
+    const { get } = serve();
+    const was = get.getMockImplementation() as unknown as (...a: unknown[]) => unknown;
+    let give: (() => void) | undefined;
+    get.mockImplementation(((path: string, o?: object) => path === "/v1/companies/{companyId}/benefits" ? new Promise((r) => { give = () => { r(ok(benefits())); }; }) : was(path, o)) as never);
+    const chat = await openBola(EDITOR, pageOf(N));
+    for (const n of [1, 2, 3, 4, 5]) { type(chat, `Question ${String(n)}?`); await waitFor(() => { expect(within(chat).getAllByText("Noted.")).toHaveLength(n); }); }
+    vi.spyOn(api, "POST").mockResolvedValue(ok(answered("What are the benefits?", "Here is all that is saved of the benefits:", [shows("client_benefits", "comp_0", N)], { createdAt: new Date().toISOString() })));
+    type(chat, "What are the benefits?");
+    const client = await within(chat).findByRole("group", { name: `${N}: benefits` });
+    await waitFor(() => { expect(give).toBeTruthy(); });
+    const top = laid(client.closest(".bola-turn") as Element).top;
+    expect(atEnd(chat) && scrolled < top - 100, "as far as the chat goes while they are read").toBe(true);
+    give?.();
+    await within(client).findByText("Dental & optical");
+    expect(laid(client).height, "longer than what is seen of the chat").toBeGreaterThan(VIEW);
+    await waitFor(() => { expect(scrolled).toBe(top - 10); });
   });
 });
 

@@ -5,6 +5,7 @@ import { api } from "../../api/client";
 import { answerOwl } from "../../companion";
 import { howToFor } from "../../help/howTo";
 import { failure, ok, sentBody } from "../../test-utils";
+import { answered, benefits, clientele, NO_TERMS, shows, terms } from "../bola/clientFixtures";
 import { owlAsk, owlChat, owlFind, owlListen, owlRate } from "./owlAsks";
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -63,6 +64,28 @@ describe("Owl, answered for the companion's side panel (1.162.0)", () => {
           { kind: "move", label: "Candidate 1", candidateId: "can_1", text: "", stage: "Interview", job: "Finance Manager" }] })] }))) as never);
     expect(await owlChat(client())).toMatchObject({ messages: [{ answer: "I can note that for Dana Lim.\n\nPress in HyPlug's Bola chat to:\n"
       + "- Add a note to Dana Lim: Dana Lim prefers calls after 6pm.\n- Move Dana Lim to Interview on Finance Manager" }] });
+  });
+
+  it("gives a client's rate or benefits as points under the answer, no card and nothing to press (1.299.0)", async () => {
+    const note = { kind: "note" as const, label: "", candidateId: "can_1", text: "Asked for the rate." };
+    const chat = (items: unknown[]) => clientele({ comp_1: { terms: terms(), benefits: benefits() }, comp_2: { terms: NO_TERMS } },
+      { "/v1/assistant": () => ok({ enabled: true, usedPercent: 10 }), "/v1/assistant/answers": () => ok({ items }) });
+    const said = async () => (await owlChat(client()) as { messages: { answer: string | null }[] }).messages.map((m) => m.answer);
+    const rate = answered("rate?", "Here are the terms of business saved for Northwind:", [shows("client_terms", "comp_1", "Northwind")]);
+    chat([
+      rate, answered("both?", "Two points.", [shows("client_benefits", "comp_1", "Northwind", ["dental_optical"]), note], { model: "m" }),
+      answered("b?", "No terms of business are saved for Bluewater yet.", [shows("client_terms", "comp_2", "Bluewater")]), { ...rate, status: "queued", answer: "Dana Lim" }, { ...rate, status: "failed", answer: null },
+    ]);
+    const points = "\n\n- Fee: 20%\n- Guarantee: 3 months\n- Payment terms: 30 days";
+    expect(await said()).toEqual([
+      `Here are the terms of business saved for Northwind:${points}`,
+      "Two points.\n\n- Dental & optical: RM 600 a year\n\nPress in HyPlug's Bola chat to:\n- Add a note to a candidate: Asked for the rate.",
+      "No terms of business are saved for Bluewater yet.", "Dana Lim", null,
+    ]);
+    chat(Array.from({ length: 7 }, () => ({ ...rate })));
+    expect((await said()).map((a) => a?.slice(rate.answer?.length)), "the five newest").toEqual([...Array.from({ length: 5 }, () => points), ...Array.from({ length: 2 }, () => "\n\nAsk again to see what is saved now.")]);
+    vi.spyOn(api, "POST").mockResolvedValue(ok(rate));
+    expect(await owlAsk(client(), { question: "rate?" })).toMatchObject({ message: { status: "done", answer: `Here are the terms of business saved for Northwind:${points}` } });
   });
 
   it("/find searches only what the person may read, with links into this HyPlug", async () => {
