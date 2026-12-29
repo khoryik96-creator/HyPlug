@@ -4664,8 +4664,8 @@ sourcers, hiring managers): speak instead of typing.
   waiting (as long as the AI email help waits). Names (the person it is to,
   the candidates in it, the sender's, however the speech reader writes them),
   email addresses, phone numbers, links, fields, **every number** and
-  **amounts said in words** ("six hundred", "lapan ribu", "八千五") reach the
-  AI only as placeholders and are put back; nothing goes before the sender's
+  **amounts said in words** ("six hundred", "lapan ribu", "八千五", a rough
+  "十几万") reach the AI only as placeholders and are put back; nothing goes before the sender's
   name is known. Without the AI (off, the role may not use it, its limit
   reached or it failing) the words stay as said. Counted in Settings › AI
   usage with the AI email help (`assistant:use`).
@@ -4725,7 +4725,7 @@ sourcers, hiring managers): speak instead of typing.
   what it answers, all the notes within about 8,000 characters so the call
   saves; no greetings or small talk); amounts said in
   words ("eight thousand two hundred", "eight to nine k", "lapan ribu",
-  "八千五") are hidden from the AI like figures. The call is kept, folded
+  "八千五", "十几万") are hidden from the AI like figures. The call is kept, folded
   above Save, as **Full call · N min**: saved with the call as its own
   **sensitive note** (kind *transcript*, up to 100,000 characters) unless
   *Keep the full call* is unticked; only roles that see both

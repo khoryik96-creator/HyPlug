@@ -151,6 +151,77 @@ def test_the_english_in_between_is_the_english_readers_where_it_held_it() -> Non
         assert whose(unsure, malaysian, chinese).text == "我的老板 very stric notis 所以我想走"
 
 
+def test_english_the_chinese_reader_wrote_nothing_for_is_the_english_readers() -> None:
+    """It writes nothing for much of the English beside its own words."""
+    words = said("我 现在 在 做@2.8 了 三 年", -0.05)
+    noise = "war@0~-0.9 sen@0.4~-0.9 sigh@1~-0.9 {} sore@2.8~-0.9 sun@3.6~-0.9"
+    for likely, text in (
+        (-0.03, "我现在在 Shopee Singapore 做了三年"),
+        (-0.6, f"我现在在{COMMA}做了三年"),  # it guessed
+    ):
+        there = f"Shopee@1.7~{likely} Singapore@2.1~{likely}"
+        got = whose(said(noise.format(there)), words, Chinese(words), always=True)
+        assert (got.text, got.foreign) == (text, True)
+    # Not what it made of the Chinese right before and after, nor a sound alone.
+    there = "eye@1.5~-0.9 Shopee@1.8~-0.03 zoe@2.3~-0.9"
+    assert whose(said(noise.format(there)), words, Chinese(words)).text == "我现在在 Shopee 做了三年"
+    assert whose(said(noise.format("uh@1.8~-0.03")), words, Chinese(words)).text == f"我现在在{COMMA}做了三年"
+
+
+def test_english_before_and_after_the_chinese_is_not_lost() -> None:
+    words = said("我@1.6 下 个 月 可以 开始", -0.05)
+    english = said("Yes@0.4 sure@0.8 war@1.6~-0.9 sir@2~-0.9 thank@5.2 you@5.6", -0.03)
+    assert whose(english, words, Chinese(words)).text == "Yes sure 我下个月可以开始 thank you"
+
+
+def test_english_in_a_pause_of_a_passage_is_not_lost_nor_the_passage_for_it() -> None:
+    malaysian = said("I told him 我 在 那 then@6.4 he said okay")
+    chinese = Chinese(said("I to him 我@1.2 而家 喺 度@5.2 做嘢 then@6.4 he", -0.05))
+    english = said("I told him work@2.8 at@3.2 Maybank@3.6 since@4 March@4.4 then@6.4 he said okay", -0.05)
+    text = "I told him 我而家喺 work at Maybank since March 度做嘢 then he said okay"
+    assert whose(english, malaysian, chinese).text == text
+
+
+def test_english_beside_much_chinese_is_the_english_readers_where_it_was_surer() -> None:
+    """Of a stretch mostly Chinese the Malaysian reader's words stand, its English with them."""
+    malaysian = said("公司 给 了 我 fifty@2 pieces of coal~-0.9 然后@4 我 就 走 了")
+    chinese = Chinese(said("公司 给 了 我 fifty@2~-0.9 pies~-0.9 of~-0.9 good~-0.9 然后@4 我 就 走 了"))
+    for likely, last in ((-0.02, "gold"), (-0.7, "coal")):
+        got = whose(said("fifty@2 pieces of gold", likely), malaysian, chinese)
+        assert (got.text, got.foreign) == (f"公司给了我 fifty pieces of {last} 然后我就走了", True)
+
+
+def test_english_the_malaysian_reader_took_for_chinese_is_the_english_readers() -> None:
+    """As read: "So your expected is fifteen thousand six hundred and ten" was
+    所有在地里早 15,600 足 10, with Chinese after it."""
+    english = said(
+        "So@0.3 your~-0.6 expected is fifteen@1.5 thousand@1.9 six@2.2 hundred@2.5 and@2.7 ten@2.9", -0.03
+    )
+    malaysian = said(
+        "所@0.4 有@0.6 在@0.8 地@1 里@1.2 sifting@1.4 早@1.9 足@2 itz@2.2 因为@6.7 我 下 个 月 要 走~-0.1",
+        -0.7,
+    )
+    after = "因@6.8 为 我 下 个 月 要 走"
+    chinese = Chinese(said(f"soyour@0.4~-1 expected@0.8 is fifteen@1.6~-0.5 thousand@2 {after}", -0.1))
+    text = "So your expected is fifteen thousand six hundred and ten 因为我下个月要走"
+    assert whose(english, malaysian, chinese).text == text
+    # The Chinese reader heard some there too, or the English one was guessing: it stays.
+    heard = Chinese(said(f"所@0.4 有@0.6 在@0.8 地@1 里@1.2 fifteen@1.6~-0.5 thousand@2 {after}", -0.1))
+    assert "所有在地里" in whose(english, malaysian, heard).text
+    guessed = said("So@0.3 your expected is fifteen@1.5 thousand@1.9", -0.9)
+    assert "所有在地里" in whose(guessed, malaysian, chinese).text
+
+
+def test_a_number_longer_than_its_place_is_not_written_twice() -> None:
+    """Put in whole where the Malaysian reader wrote one short word for it, it
+    goes on past the character after that word."""
+    english = said("fifteen@1.5 thousand@1.9 six@2.2 hundred@2.5 and@2.7 ten@2.9", -0.01)
+    malaysian = said("sifting@1.4~-0.7 足@2~-0.4 itz@2.9~-1 因为@6.7 我 下 个 月 要 走", -0.1)
+    chinese = Chinese(said("fifteen@1.6~-0.5 足@2 ten@3~-0.5 因@6.8 为 我 下 个 月 要 走", -0.1))
+    got = whose(english, malaysian, chinese).text
+    assert (got.count("six hundred"), got.count("fifteen")) == (1, 1), got
+
+
 def test_what_was_heard_at_a_short_character_is_not_written_on_both_its_sides() -> None:
     malaysian = said("我 的 哎取 的@1.2 慢呢之@1.32 很@2.6 不 好 所以 我 想 走")
     chinese = Chinese(said("我 的 HR@0.8 的@1.2 manager@1.32 很@1.8 不 好 所以 我 想 走"))
@@ -168,6 +239,19 @@ def test_cantonese_is_heard_where_neither_of_the_others_knew_a_word() -> None:
     guesses = said("我 易 加 hai~-0.4 do~-0.4 zo ye dan", -0.4)
     assert whose(noise, guesses, Chinese(said(cantonese))).text == "我而家喺度做嘢但系好远"
     assert not whose(noise, said("no ini kai", -0.8), Chinese(None)).foreign, "it is not there"
+
+
+def test_the_chinese_reader_is_asked_where_the_others_wrote_hardly_anything() -> None:
+    """As read: ten seconds of Cantonese, with an English "for the boy" in the
+    middle and noise the English reader held here and there, were "内给", and
+    were left to Whisper."""
+    once = "They@{}~-0.9 gagots~-0.9 ito~-0.7 build~-0.1 up~-0.4 undo~-0.2 Osen~-0.9 gong~-0.5 see~-0.2 "
+    noise = said(once.format(0.2) + "for@4.8~-0.4 the~-0.1 boy~-0.1 " + once.format(6.4))
+    cantonese = "呢 几 个 字 都 表 达 唔 到 我 想 讲"
+    chinese = Chinese(said(f"{cantonese} 呢@6.4 几 个 字 都 表 达 唔 到 我 想 讲", -0.05))
+    got = whose(noise, said("内 给", -0.4), chinese)
+    assert (chinese.asked, got.foreign) == (1, True)
+    assert got.text.startswith("呢几个字都表达唔到我想讲")
 
 
 def test_clear_english_costs_nothing_more_and_a_call_set_to_chinese_is_always_asked_about() -> None:

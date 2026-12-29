@@ -42,6 +42,7 @@ func TestLessonTextKeepsNoNumberHoweverWritten(t *testing.T) {
 		"Expects RM 8 500.":                 {"8", "500", "RM"},
 		"She has five years and one month.": {"five", "one"},
 		"一万五":                               {"一万五"},
+		"她现在十几万":                            {"十", "万"},
 	} {
 		got := LessonText(in, LessonNames{}, MaxLessonCorrection)
 		assert.False(t, anyDigit.MatchString(got), "%q: %q", in, got)

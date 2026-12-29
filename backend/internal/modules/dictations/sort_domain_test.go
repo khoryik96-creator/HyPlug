@@ -137,11 +137,12 @@ func TestAnAmountSaidInMalayOrChineseInAnEnglishCallIsHidden(t *testing.T) {
 		"now 兩千五百, last time 千五":                                     "now ⟨1⟩, last time ⟨2⟩",
 		"about 三点五k, or 八 thousand":                                  "about ⟨1⟩, or ⟨2⟩",
 		"薪水二十五, dulu lapan point five k":                             "薪水⟨1⟩, dulu ⟨2⟩",
+		"我现在十几万, 要二十多万, last time 几千块":                               "我现在⟨1⟩, 要⟨2⟩, last time ⟨3⟩块",
 	} {
 		masked, _ := Mask(in, false)
 		assert.Equal(t, want, masked, in)
 	}
-	for _, kept := range []string{"notis dua bulan, 三个月 also can", "一点点 only, 我们一起去", "万一 cannot, 千万不要"} {
+	for _, kept := range []string{"notis dua bulan, 三个月 also can", "一点点 only, 我们一起去", "万一 cannot, 千万不要", "几个月 notice, 几点 call you"} {
 		masked, amounts := Mask(kept, false)
 		assert.Equal(t, kept, masked, "small ones, and words that hold a numeral, stay to read")
 		assert.Empty(t, amounts)

@@ -68,6 +68,14 @@ class Took:
     def slower(self) -> bool:
         return self.seconds_before is not None and self.seconds > SLOWER * self.seconds_before
 
+    def cost(self, sums: float) -> float:
+        """In the English model's own sums for the piece (seconds)."""
+        return self.seconds / sums
+
+    def looks_slow(self, sums: float, limit: float) -> bool:
+        """So far: than the version before, or for what it may cost."""
+        return self.slower or self.cost(sums) > limit
+
 
 class Version:
     """checkout: where its code is; urls: its database, with nothing else on the queue."""
@@ -97,8 +105,12 @@ class Version:
     def reads_itself(self) -> bool:
         """Waits until it takes calls: whether its fast readers read them on
         this machine, or it leaves them all to Whisper."""
-        self._until(self._ready.exists, READY_SECONDS)
-        return self._ready.read_text(encoding="utf-8") == "parakeet"
+        says: str = self._until(self._says, READY_SECONDS)
+        return says == "parakeet"
+
+    def _says(self) -> str:
+        """Who reads, once it is written: the file is there, empty, a moment before."""
+        return self._ready.read_text(encoding="utf-8") if self._ready.exists() else ""
 
     def reads(self, *languages: str) -> Read:
         """A piece of a call set to each of these, all sent at the same moment."""

@@ -28,11 +28,12 @@ SCRIPTS = ("update-server.sh", "update-from-github.sh", "github-update-setup.sh"
 # old_1, runs when SPEECH_RUNNING names its image; asked for two, new_1 is
 # there too (LEFT_OVER: another from an update cut off). Each says how it is
 # (OLD_STATE, NEW_STATE; UP_STATE after the restart), who reads in it
-# (OLD_READS, NEW_READS), its database password (OLD_LOGIN, NEW_LOGIN) and
-# another setting of the new one (NEW_SETS).
+# (OLD_READS, NEW_READS; UP_READS), its database password (OLD_LOGIN,
+# NEW_LOGIN) and another setting of the new one (NEW_SETS; UP_SETS).
 FAKE_DOCKER = """#!/bin/sh
 echo "docker $*" >>"$CALLS"
 gone() { grep -qE "^docker rm (-f )?$1\\$" "$CALLS"; }
+restarted() { grep -q -e "up -d --remove-orphans" "$CALLS"; }
 case " $* " in
   *" ps -a -q speech "*)
     [ -z "${LEFT_OVER:-}" ] || gone left_1 || echo left_1
@@ -40,7 +41,9 @@ case " $* " in
     if grep -q -e "--scale speech=2" "$CALLS" && [ -z "${NOT_MADE:-}" ]; then gone new_1 || echo new_1; fi
     exit 0 ;;
   *" inspect -f {{.State.Status}} "*)
-    if grep -q -e "up -d --remove-orphans" "$CALLS"; then echo "${UP_STATE-running healthy}"; exit 0; fi ;;
+    if restarted; then echo "${UP_STATE-running healthy}"; exit 0; fi ;;
+  *" cat /tmp/speech-ready "*) if [ -n "${UP_READS:-}" ] && restarted; then echo "$UP_READS"; exit 0; fi ;;
+  *" inspect -f {{range .Config.Env}}"*) if [ -n "${UP_SETS:-}" ] && restarted; then echo "$UP_SETS"; exit 0; fi ;;
 esac
 case " $* " in
   *" inspect -f {{.State.Status}} "*" old_1 "*) echo "${OLD_STATE-running healthy}"; exit 0 ;;
@@ -291,6 +294,19 @@ class UpdateToACommit(Server):
         self.assertEqual(self.update(**self.READER), ["build", *self.SWAP, "up -d --remove-orphans"])
         (self.dir / "meminfo").unlink()
         self.assertEqual(self.update(**self.READER), ROUTINE_STEPS, "Linux says nothing: up as before")
+
+    def test_one_that_reads_worse_than_the_one_it_replaced_is_said(self):
+        # With too little memory for two, nobody has seen it read before "up" replaces the old one.
+        self.update()
+        self.memory(3.5)
+        for reads, why in (("whisper", "reads wrong on this server"), ("off", "came without the fast readers")):
+            self.calls.unlink()
+            done = subprocess.run(["sh", "deploy/update-server.sh"], cwd=self.server, capture_output=True, text=True,
+                                  env={**self.env, **self.READER, "UP_READS": reads})
+            self.assertEqual((done.returncode, self.compose_steps()), (1, ROUTINE_STEPS), done.stdout + done.stderr)
+            self.assertIn(f"The new reader of recorded calls {why}: HyPlug runs, but Whisper reads every call", done.stderr)
+        self.assertEqual(self.update(**self.READER, UP_READS="off", UP_SETS="HP_AI_DICTATION_PARAKEET=off"), ROUTINE_STEPS, "as asked for")
+        self.assertEqual(self.update(**self.READER, OLD_READS="whisper", UP_READS="whisper"), ROUTINE_STEPS, "no worse than before")
 
     def test_a_new_database_password_comes_with_the_restart_as_before(self):
         # The database gets it from "up": a new reader beside the old one
