@@ -27,14 +27,13 @@ export interface PersonFound { url: string; name: string; title: string; locatio
 // Chinese, a part of one). Find HR asks for HR's; here anyone is meant, so these are the words nearly every headline has
 // one of: a level ("Senior …", "Head of …"), a field alone ("Procurement"), or what joins them ("… at …", "HR | Talent").
 // Someone whose headline has none ("Geologist") is not given, nor said to be left out: so LinkedIn's own search is always
-// offered beside the list. Levels first: a page that could not be read is kept without its first forty words
-// (pagesample.js), which must not be "of" and "the".
-const HEADLINE_WORDS = ("manager,head,director,executive,officer,lead,leader,senior,assistant,associate,specialist,consultant,engineer,analyst," +
-  "developer,designer,admin,administrator,coordinator,supervisor,president,partner,founder,chief,principal,recruiter,accountant,advisor," +
-  "counsel,lawyer,scientist,doctor,trainee,owner," +
-  "human,talent,people,recruitment,hiring,payroll,rewards,business,sales,marketing,finance,accounts,audit,tax,treasury,legal," +
-  "compliance,risk,operations,project,product,procurement,supply,logistics,quality,safety,engineering,technology,software,data," +
-  "digital,security,customer,client,corporate,strategy,development," +
+// offered beside the list. The first forty are blanked in the sample kept of a page that could not be read
+// (pagesample.js): none of LinkedIn's own words there, such as "People" and "Hiring", which say what changed.
+const HEADLINE_WORDS = ("manager,director,executive,officer,lead,leader,senior,assistant,specialist,consultant,engineer,analyst,developer," +
+  "designer,admin,administrator,coordinator,supervisor,president,partner,founder,chief,principal,accountant,advisor,counsel,lawyer," +
+  "scientist,doctor,trainee,owner,human,talent,recruitment,payroll,rewards,business,sales,marketing,finance,accounts,audit,tax," +
+  "treasury,legal,compliance,risk,operations,project,product,procurement,supply,logistics,quality,safety,engineering,technology," +
+  "software,data,digital,security,customer,client,corporate,strategy,development,head,associate,recruiter,people,hiring," +
   "ceo,cfo,cto,coo,cio,chro,vp,md,gm,hr,hrbp,it,at,of,and,in,for,the,to,with,&,|,-,–,—,•,·,/,@,:,--,+,di," +
   "理,监,監,管,师,師,员,員,长,長,总,總,问,問,人,官").split(",");
 /** The companion takes this much. */

@@ -1,6 +1,9 @@
 // Search LinkedIn for the contact (1.295.0): the people LinkedIn finds at the
 // company chosen are listed in the form, to pick the right one, as a company's
 // search lists the companies found.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -276,12 +279,14 @@ describe("the people asked for", () => {
     expect(given(headlineWords("Northwind Trading Sdn Bhd [MY]"), headline)).toBe(true);
   });
 
-  it("asks no more words than the companion takes, titles before the small ones", () => {
+  it("asks no more words than the companion takes; the first forty, blanked in a failed page's sample, are none of LinkedIn's own", () => {
     const words = headlineWords(`${"Contoh Logistik Antarabangsa ".repeat(12)}Berhad`);
     expect(words.length).toBeLessThanOrEqual(800);
     expect(words).toContain("contoh");
-    expect(words.split(",").slice(0, 40).every((w) => /^[a-z]{4,}$/.test(w))).toBe(true);
     expect(words.split(",").some((w) => !w.trim())).toBe(false);
+    const { words: linkedins } = JSON.parse(readFileSync(join(process.cwd(), "../backend/internal/modules/companion/samplewords.json"), "utf8")) as { words: string[] };
+    expect(linkedins).toContain("people");
+    expect(words.split(",").slice(0, 40).filter((w) => w.length < 4 || linkedins.some((own) => own.includes(w)))).toEqual([]);
   });
 
   it("the nearest name comes first, whatever its accents, and nobody is left out", () => {
