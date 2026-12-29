@@ -20,10 +20,3 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Add contact: LinkedIn's hits shown in the form (1.295.0)
-- Who: Claude (owner's account)
-- Branch: claude/contact-search
-- Touches: `web/src/components/ContactLinkedinSearch.tsx`, `ContactForm.tsx`, `ContactFromLinkedin.tsx`, `LinkedinPageFinder.tsx`
-- Started: 29 Dec 2026, 01:30 UTC. Last update: 29 Dec 2026, 01:45 UTC
-- State: being built (as Search LinkedIn for the company does it).
-- Next: tests, pictures, push, CI, merge once green.
