@@ -295,12 +295,16 @@ def test_a_job_lost_to_another_worker_holds_up_no_other(db: Database) -> None:
 
 
 def test_a_short_lease_is_renewed_while_its_job_runs(db: Database) -> None:
-    one = queued(db)
+    """Told by its end, which moves on, not by a job that outlasts a lease of
+    one second: that was over whenever the machine stood still for most of it."""
+    one, work, ends = queued(db), Held(), set[object]()
 
-    def work(queue: Queue, claimed: ClaimedJob) -> None:
-        time.sleep(2.5)
-        finish(queue, claimed)
+    def renewed_twice() -> bool:
+        ends.update(end for (end,) in execute(db, "SELECT locked_until FROM job WHERE id = %s", one) if end)
+        return len(ends) > 2
 
-    with running(db["ai"], work, lease=1):
+    with running(db["ai"], work, lease=6):  # renewed every 2 seconds: 4 to spare
+        until(renewed_twice)
+        work.go_on.set()
         until(lambda: state(db, one)[0] == "done")
     assert state(db, one) == ("done", 1), "taken once"
