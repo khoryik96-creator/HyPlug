@@ -323,6 +323,10 @@ func (s *Service) ExportBenefits(ctx context.Context, p authz.Principal, company
 	if err != nil {
 		return BenefitsExport{}, err
 	}
+	if b.UpdatedAt != nil && s.zone != nil { // "As at" is the agency's day, as in every export
+		at := b.UpdatedAt.In(s.zone)
+		b.UpdatedAt = &at
+	}
 	doc := BenefitsDoc(name, b)
 	out := BenefitsExport{FileName: fileSafe(name) + " - Benefits." + format}
 	if format == "pdf" {
