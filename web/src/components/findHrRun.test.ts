@@ -79,5 +79,6 @@ describe("Find HR's run", () => {
   it("splits a name for a new contact", () => {
     expect(splitName("Farah binti Aziz")).toEqual({ firstName: "Farah binti", lastName: "Aziz" });
     expect(splitName("Madonna")).toEqual({ firstName: "Madonna", lastName: "" });
+    expect(splitName("Farah Aziz, CHRP")).toEqual({ firstName: "Farah", lastName: "Aziz" }); // as the contact form does
   });
 });

@@ -6,6 +6,7 @@
 import { api, type Contact, type Schemas, unwrap } from "../api/client";
 import { companionCall } from "../companion";
 import { companyNumber, newStarting } from "./companyNumber";
+import { withoutCountry } from "./CountryTag";
 import { companyPage } from "./linkedinCompany";
 
 export interface Role { company_url: string; company_name: string; title: string; since: string }
@@ -61,6 +62,10 @@ export async function companiesNamed(name: string, page = ""): Promise<CompanyMa
     .map((c) => ({ id: c.id, name: c.name, detail: c.city, samePage: !!page && companyPage(c.linkedinUrl ?? "") === page }));
 }
 
+/** A company's name to search LinkedIn by: without its legal suffixes, the dots and commas they leave, and HyPlug's "[MY]" after it. */
+export const shortName = (company: string) =>
+  withoutCountry(company).replace(SUFFIX, " ").split(/\s+/).filter((w) => /[\p{L}\p{N}&]/u.test(w)).join(" ");
+
 /**
  * LinkedIn's people search for a contact: the name (or whatever was typed in
  * the search box), then the company unless already typed (its legal suffixes
@@ -69,8 +74,7 @@ export async function companiesNamed(name: string, page = ""): Promise<CompanyMa
 export function peopleSearch(name: string, company = ""): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (!words.length) return "";
-  // Only words: the dots and commas a suffix leaves ("Sdn. Bhd.") go too.
-  const firm = company.replace(SUFFIX, " ").split(/\s+/).filter((w) => /[\p{L}\p{N}&]/u.test(w));
+  const firm = shortName(company).split(" ").filter(Boolean);
   const typed = ` ${words.join(" ").toLowerCase()} `;
   const keywords = [...words, ...(firm.length && !typed.includes(` ${firm.join(" ").toLowerCase()} `) ? firm : [])].join(" ");
   return `https://www.linkedin.com/search/results/people/?${new URLSearchParams({ keywords }).toString()}`;
@@ -79,10 +83,53 @@ export function peopleSearch(name: string, company = ""): string {
 /** The same search from a contact's first and last name. */
 export const peopleSearchUrl = (firstName: string, lastName: string, company = "") => peopleSearch(`${firstName} ${lastName}`, company);
 
-/** "Farah binti Aziz" -> first "Farah binti", last "Aziz". */
+// Letters people write after their name, known ones only: a family name in capitals ("Mei Ling LIM") is no such thing.
+const LETTERS_AFTER = new Set(("acca fcca cpa fcpa cfa cima acma fcma cgma mba emba dba phd msc bsc llb llm pmp prince2 cissp cisa cism itil csm"
+  + " chrp chrm mihrm cipd mcipd fcipd shrm shrm-cp shrm-scp phr sphr gphr ihrp-cp ihrp-sp").split(" "));
+
+const noName = (w: string) => !/\p{L}/u.test(w) || LETTERS_AFTER.has(w.toLowerCase().replace(/[().]/g, ""));
+
+/** The words of a name as LinkedIn shows it, without what is no part of it: ", ACCA", "| Hiring", "(She/Her)", "MBA", an emoji. "Dato'" and "Dr" stay. */
+function nameWords(full: string): string[] {
+  const wordsOf = (s = "") => s.split(/\s+/).filter(Boolean);
+  const said = full.replace(/\((?:she|he|they|her|him)\b[^)]*\)/gi, " ").replace(/^[^\p{L}(]+/u, "");
+  const before = wordsOf(said.split(/[,|]|\s[-–—•·]\s/)[0]);
+  const words = before.length > 1 ? before : wordsOf(said).map((w) => w.replace(/,+$/, "")); // "Lim, Dana" is all of it
+  while (words.length > 1 && noName(words.at(-1) ?? "")) words.pop();
+  return words;
+}
+
+/** "Farah binti Aziz, ACCA" -> first "Farah binti", last "Aziz". */
 export function nameParts(full: string): { firstName: string; lastName: string } {
-  const words = full.trim().split(/\s+/);
+  const words = nameWords(full);
   return words.length < 2 ? { firstName: words[0] ?? "", lastName: "" } : { firstName: words.slice(0, -1).join(" "), lastName: words.at(-1) ?? "" };
+}
+
+/** The boxes of a contact's form a profile fills in. */
+export interface ProfileBoxes { firstName: string; lastName: string; title: string }
+
+/** The rest of a name beside a part of it at its start or end ("Dana Lim Mei Ling" beside "Dana": "Lim Mei Ling"); null when it is not there. */
+function restOfName(full: string, part: string): string | null {
+  const words = full.split(" "), asked = part.toLowerCase().trim().split(/\s+/);
+  const same = (some: string[]) => some.join(" ").toLowerCase() === asked.join(" ");
+  return same(words.slice(0, asked.length)) ? words.slice(asked.length).join(" ")
+    : same(words.slice(-asked.length)) ? words.slice(0, -asked.length).join(" ") : null;
+}
+
+/**
+ * The boxes once a profile is taken in. What was typed stays; what another profile put there (was) goes. With one
+ * name box typed in, the other gets the rest of the name, never a part of it twice.
+ */
+export function filledIn(now: ProfileBoxes, was: ProfileBoxes, profile: ProfileBoxes): ProfileBoxes {
+  const typed = (k: keyof ProfileBoxes) => (now[k] === was[k] ? "" : now[k].trim());
+  const first = typed("firstName"), last = typed("lastName");
+  const full = `${profile.firstName} ${profile.lastName}`.trim();
+  const beside = (part: string) => (part ? restOfName(full, part) : null);
+  return {
+    firstName: first ? now.firstName : beside(last) ?? profile.firstName,
+    lastName: last ? now.lastName : beside(first) ?? profile.lastName,
+    title: typed("title") ? now.title : profile.title,
+  };
 }
 
 /**

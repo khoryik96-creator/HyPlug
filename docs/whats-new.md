@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.295.0
+
+- Adding a contact? Choose the company, type the person's name in Search LinkedIn for the contact and press Search: the people LinkedIn finds there are now listed right in the form. Pick the right one and their name, title and LinkedIn link are filled in. It needs the LinkedIn companion.
+
 ## 1.294.1
 
 - Recorded calls that change between English and Chinese keep every English sentence, and an amount said in them is written whole and once. Cantonese in a call set to EN is no longer missed, and hours, weekdays and months said in Chinese are written as they were meant.

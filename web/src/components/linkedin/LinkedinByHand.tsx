@@ -16,7 +16,7 @@ const isEmpty = (el: Element): el is HTMLInputElement | HTMLSelectElement | HTML
   return (el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) && !el.disabled && el.value.trim() === "";
 };
 
-/** Marks a form's box for the company's LinkedIn page: the one thing LinkedIn could not find is not asked of the person first. */
+/** Marks a form's box for the company's (or the contact's) LinkedIn page: the one thing LinkedIn could not find is not asked of the person first. */
 export const LINKEDIN_PAGE_BOX = { "data-linkedin-page": "" } as const;
 
 /**
@@ -74,7 +74,7 @@ export function LinkedinByHand({ what, why, error, button = "Fill it in by hand"
             const form = box.current?.closest("form"); // before onHand: this goes away with it
             onHand();
             if (goTo) { goTo.current?.focus(); goTo.current?.select(); return; }
-            toFirstEmptyBox(form, what === "find" ? "[data-linkedin-page]" : undefined);
+            toFirstEmptyBox(form, what === "find" || what === "people" ? "[data-linkedin-page]" : undefined);
           }}>{button}</button>
         )}
         {said === "slow" && onStop && <button type="button" className="link small" onClick={onStop}>Stop</button>}

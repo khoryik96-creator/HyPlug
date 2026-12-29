@@ -156,15 +156,15 @@ def test_english_the_chinese_reader_wrote_nothing_for_is_the_english_readers() -
     words = said("我 现在 在 做@2.8 了 三 年", -0.05)
     noise = "war@0~-0.9 sen@0.4~-0.9 sigh@1~-0.9 {} sore@2.8~-0.9 sun@3.6~-0.9"
     for likely, text in (
-        (-0.03, "我现在在 Shopee Singapore 做了三年"),
+        (-0.03, "我现在在 Northwind Singapore 做了三年"),
         (-0.6, f"我现在在{COMMA}做了三年"),  # it guessed
     ):
-        there = f"Shopee@1.7~{likely} Singapore@2.1~{likely}"
+        there = f"Northwind@1.7~{likely} Singapore@2.1~{likely}"
         got = whose(said(noise.format(there)), words, Chinese(words), always=True)
         assert (got.text, got.foreign) == (text, True)
     # Not what it made of the Chinese right before and after, nor a sound alone.
-    there = "eye@1.5~-0.9 Shopee@1.8~-0.03 zoe@2.3~-0.9"
-    assert whose(said(noise.format(there)), words, Chinese(words)).text == "我现在在 Shopee 做了三年"
+    there = "eye@1.5~-0.9 Northwind@1.8~-0.03 zoe@2.3~-0.9"
+    assert whose(said(noise.format(there)), words, Chinese(words)).text == "我现在在 Northwind 做了三年"
     assert whose(said(noise.format("uh@1.8~-0.03")), words, Chinese(words)).text == f"我现在在{COMMA}做了三年"
 
 
@@ -177,8 +177,8 @@ def test_english_before_and_after_the_chinese_is_not_lost() -> None:
 def test_english_in_a_pause_of_a_passage_is_not_lost_nor_the_passage_for_it() -> None:
     malaysian = said("I told him 我 在 那 then@6.4 he said okay")
     chinese = Chinese(said("I to him 我@1.2 而家 喺 度@5.2 做嘢 then@6.4 he", -0.05))
-    english = said("I told him work@2.8 at@3.2 Maybank@3.6 since@4 March@4.4 then@6.4 he said okay", -0.05)
-    text = "I told him 我而家喺 work at Maybank since March 度做嘢 then he said okay"
+    english = said("I told him work@2.8 at@3.2 Northwind@3.6 since@4 March@4.4 then@6.4 he said okay", -0.05)
+    text = "I told him 我而家喺 work at Northwind since March 度做嘢 then he said okay"
     assert whose(english, malaysian, chinese).text == text
 
 

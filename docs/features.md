@@ -3731,12 +3731,27 @@ the ad you are viewing, and AI-suggested titles.
   before saying "LinkedIn showed no name on this profile".
   **Search LinkedIn for the contact** (1.211.0; a search bar at the top of
   the form since 1.212.1) takes the name, the First and Last name until
-  something is typed in it, and opens LinkedIn's people search for it and
-  the chosen company (its legal suffix left out, and not added twice) in a
-  new tab, to copy the right profile's link back; Enter searches, never
-  saving the form. Editing a contact with no profile offers it too, and a
-  contact's card shows a Search LinkedIn link in place of a missing LinkedIn
-  link. Nothing is read or kept by HyPlug.
+  something is typed in it; Enter searches, never saving the form. With the
+  company chosen, the people LinkedIn finds there are listed in the form
+  (1.295.0; companion 1.24.0 or later), the nearest name first, each with
+  their headline and place: picking one puts their link and name in, their
+  title follows from their profile, and picking another replaces what the
+  first one filled in, never what was typed. What people write after their
+  name (", ACCA", "MBA", "(She/Her)") is left out of the name boxes, here
+  and in Find HR; "Dato'" and "Dr" stay. They are found by LinkedIn's
+  number for the company, as Find HR finds its people; a company without a
+  LinkedIn page in HyPlug is looked up by its name, and asked for when
+  LinkedIn has several. The companion gives those whose headline has one of
+  the words nearly every headline has (a level, a field, "at", "of"), so
+  someone with an unusual one may be missing: LinkedIn's own people search is
+  offered under the list. When nobody is found, LinkedIn is slow or fails, or
+  no company is chosen, or there is no companion, that search, for the name
+  and the company (its legal suffix and country left out, and not added
+  twice), opens in a new tab, to copy the right profile's link back. Editing
+  a contact with no profile offers it too, and a contact's card shows a
+  Search LinkedIn link in place of a missing LinkedIn link. HyPlug keeps
+  nothing of the people listed; only LinkedIn's number for a company whose
+  page it has, as for Find HR.
 - **Find HR** ✅ (a company's tab): its people in HR on LinkedIn, read by
   the LinkedIn companion in the recruiter's own browser. You choose the
   country (your starred ones first, then every other; 1.254.12), the job titles

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type InputHTMLAttributes, useEffect, useState } from "react";
+import { type InputHTMLAttributes, useEffect, useRef, useState } from "react";
 
 import { api, type Contact, unwrap } from "../api/client";
 import { contactKey, contactsKey } from "../api/keys";
@@ -10,12 +10,13 @@ import { withCountry } from "./CountryTag";
 import { AddCompanyDialog } from "./QuickAddDialog";
 import { ContactFromLinkedin } from "./ContactFromLinkedin";
 import { ContactLinkedinSearch } from "./ContactLinkedinSearch";
-import { afterContactAdded } from "./contactLinkedin";
+import { afterContactAdded, filledIn, nameParts, type ProfileBoxes } from "./contactLinkedin";
 import { useCan } from "./useCan";
 import { CONTACT_PATHS, contactFields, type ContactFormState, contactProblems, formFromContact } from "./contactFormState";
 import { Field } from "./Field";
 import { labelFor, useFieldSettings } from "./useFieldSettings";
 import { fieldErrors, FormInvalid, sameBody } from "./forms";
+import { LINKEDIN_PAGE_BOX } from "./linkedin/LinkedinByHand";
 import { SaveError } from "./SaveError";
 import { keepSaved } from "../api/keepSaved";
 import { phoneBox, phonesRead } from "../phonePlus";
@@ -79,6 +80,13 @@ export function ContactForm({ contact, company = null, companyFixed = false, onD
   const set = <K extends keyof ContactFormState>(key: K, value: ContactFormState[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
   };
+  // A profile taken in: what was typed stays, what another person's profile put in goes (filledIn).
+  const given = useRef<ProfileBoxes>({ firstName: "", lastName: "", title: "" });
+  const takeIn = (profile: ProfileBoxes & { linkedinUrl: string }) => {
+    const was = given.current;
+    given.current = profile;
+    setForm((f) => ({ ...f, ...filledIn(f, was, profile), linkedinUrl: profile.linkedinUrl }));
+  };
   /** A label with " *" when the company made the field mandatory (Settings). */
   const req = (label: string, field: string) => labelFor(label, fs.mandatory("contact", field));
   const text = (key: TextKey, label: string, extra: InputHTMLAttributes<HTMLInputElement> = {}) => (
@@ -97,7 +105,8 @@ export function ContactForm({ contact, company = null, companyFixed = false, onD
       }}
     >
       {(!opened.id || !opened.form.linkedinUrl) && (
-        <ContactLinkedinSearch firstName={form.firstName} lastName={form.lastName} company={form.company?.name} fill={!opened.id} />
+        <ContactLinkedinSearch firstName={form.firstName} lastName={form.lastName} company={form.company} fill={!opened.id}
+          value={form.linkedinUrl} onPick={(p) => { takeIn({ ...nameParts(p.name), title: "", linkedinUrl: p.url }); }} />
       )}
       {companyFixed && form.company ? (
         <div className="field">
@@ -115,12 +124,8 @@ export function ContactForm({ contact, company = null, companyFixed = false, onD
           onSaved={(c) => { set("company", { id: c.id, name: withCountry(c.name, c.country) }); }} />
       )}
       {!opened.id && <>
-        {text("linkedinUrl", "LinkedIn profile", { placeholder: "linkedin.com/in/name" })}
-        <ContactFromLinkedin url={form.linkedinUrl} company={form.company}
-          onRead={(fill) => {
-            setForm((f) => ({ ...f, firstName: f.firstName || fill.firstName, lastName: f.lastName || fill.lastName,
-              title: f.title || fill.title, linkedinUrl: fill.linkedinUrl }));
-          }}
+        {text("linkedinUrl", "LinkedIn profile", { placeholder: "linkedin.com/in/name", ...LINKEDIN_PAGE_BOX })}
+        <ContactFromLinkedin url={form.linkedinUrl} company={form.company} onRead={takeIn}
           onCompany={(c) => { if (!companyFixed) set("company", c); }} />
       </>}
       {text("firstName", "First name")}
@@ -135,7 +140,7 @@ export function ContactForm({ contact, company = null, companyFixed = false, onD
       )}
       {text("phone", "Office phone", phoneBox((v) => { set("phone", v); }))}
       {text("mobile", "Mobile", phoneBox((v) => { set("mobile", v); }))}
-      {opened.id && text("linkedinUrl", "LinkedIn", { placeholder: "linkedin.com/in/name" })}
+      {opened.id && text("linkedinUrl", "LinkedIn", { placeholder: "linkedin.com/in/name", ...LINKEDIN_PAGE_BOX })}
       {opened.id && (
         // Update from LinkedIn: their job title there now replaces this one, unless it was typed since the click; a name already here stays.
         <ContactFromLinkedin update title={form.title} url={form.linkedinUrl} company={form.company}

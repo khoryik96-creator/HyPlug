@@ -44,7 +44,8 @@ export function ContactFromLinkedin({ url, company, onRead, onCompany, update = 
   const able = companion.ready === true && !lacks;
   const page = profilePage(url);
   const asked = useLinkedinAsk(GIVE_UP_MS.contact);
-  const [read, setRead] = useState<ProfileRead | null>(null);
+  const [last, setLast] = useState<{ link: string; profile: ProfileRead } | null>(null);
+  const read = last?.link === page ? last.profile : null; // another person's is not shown beside the link there now
   const [matches, setMatches] = useState<CompanyMatch[] | null>(null);
   const [at, setAt] = useState<string | null>(null); // the chosen company's LinkedIn page
   const titleThen = useRef<string | null>(null); // as Update from LinkedIn was pressed, until an answer comes (Try again keeps it)
@@ -59,7 +60,7 @@ export function ContactFromLinkedin({ url, company, onRead, onCompany, update = 
     },
     onSuccess: (done, link) => {
       if (!done || link !== page) return; // stopped, or another link is there now
-      setRead(done.profile); setAt(done.linkedin);
+      setLast({ link, profile: done.profile }); setAt(done.linkedin);
       const role = roleAt(done.profile.roles, done.linkedin);
       const typed = update && title !== titleThen.current && title !== role?.title;
       titleThen.current = null;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { peopleSearch, peopleSearchUrl } from "./contactLinkedin";
+import { nameParts, peopleSearch, peopleSearchUrl } from "./contactLinkedin";
 
 const keywords = (url: string) => new URL(url).searchParams.get("keywords");
 
@@ -35,5 +35,36 @@ describe("LinkedIn people search for a contact", () => {
     expect(keywords(peopleSearch("Dana Lim northwind trading", "Northwind Trading Sdn Bhd"))).toBe("Dana Lim northwind trading");
     expect(keywords(peopleSearch("Dana Northwinds", "Northwind"))).toBe("Dana Northwinds Northwind");
     expect(peopleSearch("   ", "Northwind")).toBe("");
+  });
+});
+
+describe("a name as LinkedIn shows it, in the First and Last name boxes", () => {
+  it.each([
+    ["Farah binti Aziz", "Farah binti", "Aziz"],
+    ["  Dana   Lim ", "Dana", "Lim"],
+    ["Dana", "Dana", ""],
+    ["Dana Lim, ACCA", "Dana", "Lim"],
+    ["Dana Lim, MBA, SHRM-SCP", "Dana", "Lim"],
+    ["Dana Lim Mei Ling MBA", "Dana Lim Mei", "Ling"],
+    ["Dana Lim (CHRP)", "Dana", "Lim"],
+    ["Dana Lim Ph.D. PMP", "Dana", "Lim"],
+    ["Dana Lim (She/Her)", "Dana", "Lim"],
+    ["Dana Lim | Talent Acquisition", "Dana", "Lim"],
+    ["Dana Lim - We are hiring", "Dana", "Lim"],
+    ["🌟 Dana Lim 🌟 MBA", "Dana", "Lim"],
+    ["Dana, CPA", "Dana", ""],
+    // Kept: a family name in capitals, a double name, a name in brackets, a title people are addressed by.
+    ["Mei Ling LIM", "Mei Ling", "LIM"],
+    ["DANA LIM", "DANA", "LIM"],
+    ["Wei MA", "Wei", "MA"],
+    ["Ana O'Neil-Ng", "Ana", "O'Neil-Ng"],
+    ["Lim Mei Ling (Dana)", "Lim Mei Ling", "(Dana)"],
+    ["Lim Mei Ling @ Dana", "Lim Mei Ling @", "Dana"],
+    ["Dato' Arif Rahman", "Dato' Arif", "Rahman"],
+    ["Lim, Dana", "Lim", "Dana"],
+    ["林美玲", "林美玲", ""],
+    ["", "", ""],
+  ])("“%s” is “%s” and “%s”", (full, firstName, lastName) => {
+    expect(nameParts(full)).toEqual({ firstName, lastName });
   });
 });
