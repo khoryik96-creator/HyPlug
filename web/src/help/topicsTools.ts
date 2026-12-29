@@ -102,7 +102,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
     id: "whatsapp",
     title: "WhatsApp",
     summary: "Message a candidate or contact on WhatsApp, from a template.",
-    words: "whatsapp chat message text phone mobile wa me template private",
+    words: "whatsapp chat message text phone mobile wa me template private jd job description link expired",
     needs: ["emails:send"],
     links: [{ label: "WhatsApp templates", href: "#/whatsapp-templates" }],
     sections: [
@@ -110,6 +110,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
         heading: "Send a WhatsApp message",
         points: [
           "The green chat button beside a candidate's phone or a contact's mobile opens a message: blank or from a template, filled in with their name and the job.",
+          "\"JD link\" puts in a link to the job's description: your ad on the careers page, or a private link to the original JD (it may name the client). The private link opens for at least 90 days, and for 90 more each time it is opened; it ends sooner if you delete that JD or its job.",
           "\"Open in WhatsApp\" opens your own WhatsApp with the message typed in, and keeps it on their timeline as a WhatsApp note.",
           "HyPlug sends nothing itself, so no WhatsApp Business account is needed. Salary is never filled in.",
           "Settings › WhatsApp templates holds your own templates (three to start with). Only you see and use them; colleagues have theirs.",

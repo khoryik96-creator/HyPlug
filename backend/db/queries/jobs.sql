@@ -313,10 +313,11 @@ INSERT INTO job_shared_file (tenant_id, jd_file_id, ad_id, token_hash, created_b
 VALUES (app_current_tenant(), sqlc.narg(jd_file_id), sqlc.narg(ad_id), @token_hash, @created_by, @expires_at)
 RETURNING id, expires_at;
 
--- Opens a link still valid, counting it: its JD or ad, while the job is not
--- in the bin (job_order's policy hides a binned job).
+-- Opens a link still valid, counting it and moving its end on (one in use
+-- never ends): its JD or ad, while the job is not in the bin (job_order's
+-- policy hides a binned job).
 -- name: OpenSharedFile :one
-UPDATE job_shared_file s SET opened = s.opened + 1, last_opened_at = now()
+UPDATE job_shared_file s SET opened = s.opened + 1, last_opened_at = now(), expires_at = greatest(s.expires_at, @open_until::timestamptz)
 WHERE s.token_hash = @token_hash AND s.expires_at > now()
   AND EXISTS (
     SELECT 1 FROM job_order j
@@ -324,7 +325,7 @@ WHERE s.token_hash = @token_hash AND s.expires_at > now()
     LEFT JOIN job_ad a ON a.id = s.ad_id
     WHERE j.id = coalesce(f.job_id, a.job_order_id)
   )
-RETURNING s.id, s.jd_file_id, s.ad_id;
+RETURNING s.id, s.jd_file_id, s.ad_id, s.expires_at;
 
 -- name: JdFileJob :one
 SELECT job_id, file_name FROM job_description_file WHERE id = @id;

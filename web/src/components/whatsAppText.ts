@@ -110,7 +110,9 @@ export const valueToField = (text: string, value: string, key: string) =>
  * Puts text in a message box where its cursor is (over any selected text), then
  * leaves the cursor just after it with the box still focused. A box that has
  * not been in focus yet has no cursor of the person's own (browsers report the
- * start), so the text goes at the end, as it does without a box.
+ * start), so the text goes at the end, as it does without a box. A link keeps a
+ * space on each side: a word straight after it would become part of it, and the
+ * link would not open.
  */
 export function useInsertAtCursor(box: RefObject<HTMLTextAreaElement | null>, current: string, onChange: (next: string) => void) {
   const caret = useRef<number | null>(null);
@@ -130,12 +132,15 @@ export function useInsertAtCursor(box: RefObject<HTMLTextAreaElement | null>, cu
     node.focus();
     node.setSelectionRange(at, at);
   });
-  return (text: string) => {
+  return (text: string, link = false) => {
     const node = box.current;
     const cursor = node && (focused.has(node) || document.activeElement === node) ? node : null;
     const start = Math.min(cursor?.selectionStart ?? current.length, current.length);
     const end = Math.max(start, Math.min(cursor?.selectionEnd ?? start, current.length));
-    caret.current = start + text.length;
-    onChange(current.slice(0, start) + text + current.slice(end));
+    const before = current.slice(0, start);
+    const after = current.slice(end);
+    const put = link ? `${/(?:^|\s)$/u.test(before) ? "" : " "}${text}${/^\s/u.test(after) ? "" : " "}` : text;
+    caret.current = start + put.length;
+    onChange(before + put + after);
   };
 }

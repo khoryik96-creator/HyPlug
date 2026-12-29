@@ -6448,8 +6448,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * A private link to the job's original JD or an ad's blind JD, for 14 days
-         * @description For a message that cannot carry files (WhatsApp). Anyone with the link opens the file until it expires: the original JD as uploaded (it may name the client), or the ad's blind version as a PDF. Give jdFileId or adId, one of the job's own.
+         * A private link to the job's original JD or an ad's blind JD, for at least 90 days
+         * @description For a message that cannot carry files (WhatsApp). Anyone with the link opens the file: the original JD as uploaded (it may name the client), or the ad's blind version as a PDF. It ends 90 days after it was made or last opened, or with its JD or ad. Give jdFileId or adId, one of the job's own.
          */
         post: operations["shareJobFile"];
         delete?: never;
@@ -6469,7 +6469,7 @@ export interface paths {
         };
         /**
          * Open a shared JD (the private link sent to a candidate)
-         * @description A PDF opens in the browser; another file downloads. A link expired, unknown, or whose job is in the bin gets a short page saying so.
+         * @description A PDF opens in the browser; another file downloads. Each opening moves the link's end on, to 90 days from then. A link that ended, is unknown, or whose job is in the bin gets a short page saying so.
          */
         get: operations["openSharedJobFile"];
         put?: never;
@@ -16875,7 +16875,10 @@ export interface components {
             /** @description The private link. */
             url: string;
             fileName: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When it ends if nobody opens it; each opening moves this on.
+             */
             expiresAt: string;
         };
         /** @example ad_01jbz6w0m0k8q9x2r3s4t5v6w7 */

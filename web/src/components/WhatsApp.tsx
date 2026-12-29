@@ -121,11 +121,12 @@ export function WhatsAppDialog({ subject, start, applicationId: forApplication, 
   const missing = unfilledKeys(text, [...fields.map((f) => f.key), ...(draft.data?.missing ?? [])]);
   // A field's value goes in where the cursor is; the message then counts as typed.
   const insert = useInsertAtCursor(box, text, setEdited);
-  // A private link to the job's JD, put in at the cursor; it opens for 14 days.
+  // A private link to the job's JD, put in at the cursor: it opens for at least
+  // 90 days, longer while it is used (a message saved as a template keeps it).
   const [pickingJd, setPickingJd] = useState(false);
   const jdLink = useMutation({
     mutationFn: jobFileLink,
-    onSuccess: (link) => { setPickingJd(false); insert(`Job description: ${link.url}`); },
+    onSuccess: (link) => { setPickingJd(false); insert(`Job description: ${link.url}`, true); },
   });
   const appJob = jobs.data?.items.find((a) => a.id === applicationId)?.jobId;
   const numbers = draft.data?.numbers ?? [];
@@ -219,10 +220,10 @@ export function WhatsAppDialog({ subject, start, applicationId: forApplication, 
             if (choice.kind === "original") { jdLink.mutate(choice); return; }
             setPickingJd(false);
             jdLink.reset(); // no longer about an earlier private link
-            insert(`${choice.title}: ${choice.url}`); // the ad on the careers page: a lasting link
+            insert(`${choice.title}: ${choice.url}`, true); // the ad on the careers page: a lasting link
           }} onClose={() => { setPickingJd(false); }} /></div>}
         {jdLink.data && <p className="full muted small" role="status">
-          Link to {jdLink.data.fileName} put in: it opens until {new Date(jdLink.data.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}.
+          Link to {jdLink.data.fileName} put in: it opens until {new Date(jdLink.data.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}, and longer while people keep opening it.
         </p>}
         {saved && <p className="full muted small" role="status">Saved as the &ldquo;{saved}&rdquo; template.</p>}
         {missing.length > 0 && (

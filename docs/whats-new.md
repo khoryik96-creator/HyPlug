@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.295.1
+
+- The link to a job description you send on WhatsApp now opens for at least 90 days instead of 14, and for 90 more each time someone opens it. Links you already sent open again too, unless that job description or its job was deleted.
+- A word or a full stop typed straight after that link no longer breaks it: that, too, made a new link say it had expired.
+
 ## 1.295.0
 
 - Adding a contact? Choose the company, type the person's name in Search LinkedIn for the contact and press Search: the people LinkedIn finds there are now listed right in the form. Pick the right one and their name, title and LinkedIn link are filled in. It needs the LinkedIn companion.
