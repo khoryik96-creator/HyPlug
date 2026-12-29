@@ -12,8 +12,11 @@ const BULLET = /^(?:[-–—•*·▪]|\d{1,2}[.)])\s+/;
 /** Named without a word more ("Casual leave"): several of them read as one line. */
 const NAME_ALONE = /^\p{Lu}[^\d:;,.]*$/u;
 const NAME_ALONE_WORDS = 4;
+const CURRENCY = "RM|MYR|SGD|USD|HKD|AUD|NZD|EUR|GBP|IDR|THB|PHP|VND|INR|JPY|CNY|TWD|KRW|CHF|AED";
+const SIGN = String.raw`(?:US|S|HK|A|NZ|NT)?\$|[€£¥₹]`;
 /** An amount and nothing it is of ("up to 60 days with a hospital stay"): it is of what the line before names. */
-const AMOUNT_ALONE = /^(?:(?:and|or|plus|then|another|a further|further|additional|extra|up to|at least|max(?:imum)?\.?|min(?:imum)?\.?|half|full)\s+)*(?:\+\s?)?(?:[A-Z]{0,3}[$€£¥₹]\s?|[A-Z]{2,3}\s?)?\d/i;
+const AMOUNT_ALONE = new RegExp(String.raw`^(?:(?:and|or|plus|then|another|a|further|additional|extra|up to|at least|max(?:imum)?\.?|min(?:imum)?\.?|half|full)\s+)*\+?\s?(?:(?:${CURRENCY}|${SIGN})\s?)?\d`);
+const amountAlone = (s: string) => AMOUNT_ALONE.test(s.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()));
 
 /** The parts of a text: apart at each "; " or new line that is not inside brackets (as benefits_parts.py joins them). */
 function partsOf(text: string): string[] {
@@ -51,7 +54,7 @@ export function factsOf(text: string | null | undefined): Fact[] {
     const alone = nameAlone(part);
     const fact = factOf(part);
     if (alone && names && last) last.text += ` · ${part}`;
-    else out.push(!fact.name && (last?.name ?? last?.goesOn) && AMOUNT_ALONE.test(part) ? { ...fact, goesOn: true } : fact);
+    else out.push(!fact.name && (last?.name ?? last?.goesOn) && amountAlone(part) ? { ...fact, goesOn: true } : fact);
     names = alone;
   }
   return out;
@@ -60,7 +63,7 @@ export function factsOf(text: string | null | undefined): Fact[] {
 const NUMBER = String.raw`\d+(?:,\d{2,3})*(?:\.\d+)?`;
 const UNIT = String.raw`(?:days?|weeks?|months?|years?|hours?|hrs?|times|hari|minggu|bulan|tahun|jam)`;
 const FIGURE = new RegExp([
-  String.raw`(?:\b(?:RM|MYR|SGD|USD|HKD|AUD|NZD|EUR|GBP|IDR|THB|PHP|VND|INR|JPY|CNY|TWD|KRW|CHF|AED)|(?:US|S|HK|A|NZ|NT)?\$|[€£¥₹])\s?${NUMBER}(?:\s?(?:k|mil(?:lion)?|m)\b)?`,
+  String.raw`(?:\b(?:${CURRENCY})|${SIGN})\s?${NUMBER}(?:\s?(?:k|mil(?:lion)?|m)\b)?`,
   String.raw`\b${NUMBER}(?:\s?(?:-|–|to)\s?${NUMBER})?\s?%`,
   String.raw`\b${NUMBER}(?:\s?(?:-|–|to)\s?${NUMBER})?[\s-](?:(?:consecutive|calendar|working|business)\s){0,2}${UNIT}\b`,
 ].join("|"), "gi");

@@ -2468,13 +2468,18 @@ for each of their jobs, with **Score fit** / **Score again**.
   there are grades, "Values for: All grades | Executive | Manager…" above the
   benefits fills in one grade's own values: each starts as the value for all
   grades, and changing it gives that grade its own (the other grades keep the
-  value for all). A benefit that differs by grade has a value per grade, shown as
-  chips (a grade chosen at the top shows only its values), and the Word/PDF
-  has a column per grade. Word and PDF download from icons beside the title,
+  value for all). A benefit that differs by grade has a value per grade: short
+  ones as chips, longer ones that name the same things side by side in a small
+  table, others a grade at a time (a grade chosen at the top shows only its
+  values), and the Word/PDF has a column per grade. Word and PDF download from icons beside the title,
   and **Edit template** (owners and admins) opens the template in Settings. Filled in as one form, each item with a value and remarks
   and a hint saying what to write; each pre-offer step Yes, No or Not known
-  with remarks. It reads as cards, says which items are not recorded yet,
-  and downloads as Word or PDF in two tables. The template is in Settings,
+  with remarks. It reads as rows (1.297.0): each benefit's name at the left and
+  a line for each of its facts ("Sick leave" · "28 days"), amounts and days
+  standing out, the remarks quieter under them, more than 14 lines folded
+  behind **Show all**; then which items are not recorded yet, and the
+  pre-offer steps side by side. It downloads as Word or PDF in two tables, a
+  line for each fact there too, a long row going on over the pages. The template is in Settings,
   General (Company benefits template): rename, reorder, hide or add items and
   change their hints; an item taken out keeps what was recorded for it. The
   audit log says which items changed, not what they say.
@@ -2576,6 +2581,13 @@ for each of their jobs, with **Score fit** / **Score again**.
   `ai/.../jobs/read_terms.py` and `terms_*.py`,
   `ai/.../extraction/pictures.py` and `many_columns.py`, `web/src/components/termsFill.ts`,
   `CompanyTermsForm.tsx`, `TermsDropReading.tsx`, `bola/BolaReadingAnswer.tsx`).
+- **Terms of business at a glance** ✅ (1.297.0): one rate stands as its
+  figures side by side (fee, guarantee, payment terms, and the salaries it is
+  for when it has a limit), several as a table by salary; the conditions kept
+  with them (the notes) are a line each, in their own order, beside what they
+  are about: Fee, Payment, Replacement or refund, Tax, Introductions, Contract
+  staff, Cancellation, The agreement, Other (`TermsView.tsx`,
+  `termsNotes.ts`).
 - **Terms and benefits documents** ✅: under a client's terms of business
   and under its benefits, drop or choose files to keep there (the signed
   terms, a benefits brochure: PDF, Word, text or a picture), each with who

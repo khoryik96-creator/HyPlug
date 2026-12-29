@@ -209,11 +209,12 @@ func docxRow(b Block) string {
 	return row.String() + `</w:tr>`
 }
 
-// pdfRow draws one table row, as tall as its tallest cell.
+// pdfRow draws one table row, as tall as its tallest cell. A short one is kept
+// whole on a page; a tall one goes on over the next pages.
 func pdfRow(pdf *fpdf.Fpdf, tr func(string) string, b Block) {
-	const line = 5.0
-	pageW, _ := pdf.GetPageSize()
-	left, _, right, _ := pdf.GetMargins()
+	const line, pad = 5.0, 2.0
+	pageW, pageH := pdf.GetPageSize()
+	left, top, right, bottom := pdf.GetMargins()
 	width := pageW - left - right
 	style := ""
 	if b.Kind == HeaderRow {
@@ -223,32 +224,44 @@ func pdfRow(pdf *fpdf.Fpdf, tr func(string) string, b Block) {
 	pdf.SetTextColor(31, 41, 55)
 	widths := make([]float64, len(b.Cells))
 	lines := make([][]string, len(b.Cells))
-	height := line
+	tallest := 1
 	for i, c := range b.Cells {
 		widths[i] = width * float64(colWidth(1000, len(b.Cells), i)) / 1000
 		for _, para := range strings.Split(tr(c), "\n") {
 			lines[i] = append(lines[i], pdf.SplitText(para, widths[i]-3)...)
 		}
-		height = max(height, float64(len(lines[i]))*line+2)
+		tallest = max(tallest, len(lines[i]))
 	}
-	_, pageH := pdf.GetPageSize()
-	_, _, _, bottom := pdf.GetMargins()
-	if pdf.GetY()+height > pageH-bottom {
+	room := func() float64 { return pageH - bottom - pdf.GetY() }
+	height := float64(tallest)*line + pad
+	if height > room() && (height <= (pageH-top-bottom)/3 || room() < 5*line) {
 		pdf.AddPage()
 	}
-	x, y := pdf.GetX(), pdf.GetY()
-	for i := range b.Cells {
-		fill := "D"
-		if b.Kind == HeaderRow {
-			pdf.SetFillColor(243, 244, 246)
-			fill = "FD"
+	for from := 0; from < tallest; {
+		n := min(tallest-from, max(1, int((room()-pad)/line)))
+		pdfRowPart(pdf, b.Kind, widths, lines, from, n)
+		if from += n; from < tallest {
+			pdf.AddPage()
 		}
-		pdf.SetDrawColor(209, 213, 219)
-		pdf.Rect(x, y, widths[i], height, fill)
-		for j, l := range lines[i] {
-			pdf.Text(x+1.5, y+1+line*float64(j+1)-1.2, l)
+	}
+}
+
+// pdfRowPart draws n lines of a row's cells, those from line `from` on, in their boxes.
+func pdfRowPart(pdf *fpdf.Fpdf, kind Kind, widths []float64, lines [][]string, from, n int) {
+	const line, pad = 5.0, 2.0
+	left, y := pdf.GetX(), pdf.GetY()
+	x, height, fill := left, float64(n)*line+pad, "D"
+	if kind == HeaderRow {
+		pdf.SetFillColor(243, 244, 246)
+		fill = "FD"
+	}
+	pdf.SetDrawColor(209, 213, 219)
+	for i, w := range widths {
+		pdf.Rect(x, y, w, height, fill)
+		for j := from; j < min(from+n, len(lines[i])); j++ {
+			pdf.Text(x+1.5, y+1+line*float64(j-from+1)-1.2, lines[i][j])
 		}
-		x += widths[i]
+		x += w
 	}
 	pdf.SetXY(left, y+height)
 }

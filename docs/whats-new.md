@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.297.0
+
+- A client's terms of business and benefits are easier to read: the rate as a few clear figures, a line for each condition, leave or cover with its amounts and days standing out, and grades side by side. Very long lists fold behind Show all.
+- Benefits downloaded as Word or PDF have a line for each item too, and a long one now goes on over the next page: before, its end was cut off in the PDF.
+
 ## 1.296.0
 
 - Pick a colleague under Colleagues who joined on a client meeting or an internal interview, and they are told now: in their bell, and in the morning email if they have it on, with your name and who it was with. One click opens the meeting.

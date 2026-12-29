@@ -28,6 +28,7 @@ export function BenefitsView({ grades, benefits, steps, empty }: { grades: strin
   // A grade chosen at the top shows only its values.
   const [grade, setGrade] = useState<string | null>(null);
   if (empty) return <p className="muted">Record this client's leave, medical, bonuses and more, and what it checks before an offer.</p>;
+  const recorded = benefits.filter((r) => filled(r.item));
   const missing = benefits.filter((r) => !filled(r.item));
   return (
     <>
@@ -37,8 +38,8 @@ export function BenefitsView({ grades, benefits, steps, empty }: { grades: strin
           {grades.map((g) => <button key={g} type="button" aria-pressed={grade === g} onClick={() => { setGrade(g); }}>{g}</button>)}
         </div>
       )}
-      <dl className="client-facts">
-        {benefits.filter((r) => filled(r.item)).map(({ item, retired }) => {
+      {recorded.length > 0 && <dl className="client-facts">
+        {recorded.map(({ item, retired }) => {
           const differs = (item.byGrade ?? []).length > 0;
           return (
             <div key={item.key}>
@@ -50,7 +51,7 @@ export function BenefitsView({ grades, benefits, steps, empty }: { grades: strin
             </div>
           );
         })}
-      </dl>
+      </dl>}
       {missing.length > 0 && <p className="muted small">Not recorded yet: {missing.map((r) => r.item.label).join(" · ")}</p>}
       <h4>Pre-offer process</h4>
       <ul className="pre-offer-list">

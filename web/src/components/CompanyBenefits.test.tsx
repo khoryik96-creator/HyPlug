@@ -56,7 +56,7 @@ describe("a client's benefits", () => {
     });
   });
 
-  it("shows a long value whole: it wraps in the form, and a grade's long value has a line of its own (1.254.1)", async () => {
+  it("shows a long value whole: it wraps in the form, and a grade's long value has lines of its own (1.254.1)", async () => {
     const long = "Outpatient: RM 1,200 (single) / RM 2,000 (married, incl. spouse & children); Specialist: within the outpatient limit";
     answer({
       ...saved, grades: ["Executive", "Manager"],
@@ -67,9 +67,9 @@ describe("a client's benefits", () => {
     });
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(saved));
     renderWithClient(<CompanyBenefits companyId="comp_1" companyName="Maju Foods" permissions={["companies:read", "companies:update"]} />);
-    const pill = (await screen.findByText(long)).closest(".grade-value");
-    expect(pill?.classList.contains("long"), "a line of its own, not a pill").toBe(true);
-    expect(screen.getByText("As charged").closest(".grade-value")?.classList.contains("long")).toBe(false);
+    const executiveLines = (await screen.findByText("Executive", { selector: "i" })).closest("li") as HTMLElement;
+    expect(within(executiveLines).getAllByRole("listitem").map((l) => l.textContent.replace(/\s/g, " ")), "a line for each fact, none cut").toEqual(long.split("; "));
+    expect(screen.getByText("As charged").closest("li")?.closest(".grade-lines")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     const benefits = screen.getByRole("group", { name: "Benefits" });
     const executive = within(benefits).getByLabelText("Medical and insurance: Executive");
@@ -88,13 +88,13 @@ describe("a client's benefits", () => {
     answer(saved);
     renderWithClient(<CompanyBenefits companyId="comp_1" companyName="Maju Foods" permissions={["companies:read"]} />);
     expect(await screen.findByText("18 days")).toBeTruthy();
-    expect(screen.getByText("21 after 3 years")).toBeTruthy();
+    expect(screen.getByText("Annual leave").closest("div")?.textContent).toBe("Annual leave18 days21 after 3 years");
     expect(screen.getByText(/Car allowance/).textContent).toContain("(not in the template)");
     expect(screen.getByText(/Not recorded yet:/).textContent).toBe("Not recorded yet: Dental & optical · Fixed bonus");
     expect(screen.getByText(/2 of 4 benefits recorded/)).toBeTruthy();
-    const steps = screen.getByRole("list");
-    expect(steps.textContent).toContain("YesReference check2 referees");
-    expect(steps.textContent).toContain("Not knownHealth screening");
+    const steps = screen.getByRole("heading", { name: "Pre-offer process" }).nextElementSibling;
+    expect(steps?.textContent).toContain("Reference check Yes2 referees");
+    expect(steps?.textContent).toContain("Health screening Not known");
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     expect(screen.getByRole("button", { name: "Download as Word" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Download as PDF" })).toBeTruthy();
@@ -141,7 +141,7 @@ describe("benefits by grade", () => {
     const leave = (await screen.findByText("Annual leave")).closest("div") as HTMLElement;
     expect(leave.textContent).toContain("Executive14 days");
     expect(leave.textContent).toContain("Manager18 days");
-    expect(screen.getByText("Medical leave").closest("div")?.textContent).toContain("14 days · all grades");
+    expect(screen.getByText("Medical leave").closest("div")?.textContent).toBe("Medical leave (not in the template) All grades14 days");
     fireEvent.click(within(screen.getByRole("group", { name: "Grades" })).getByRole("button", { name: "Manager" }));
     expect(leave.textContent).not.toContain("Executive");
     expect(leave.textContent).toContain("Manager18 days");
