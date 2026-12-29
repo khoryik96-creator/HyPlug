@@ -13,14 +13,15 @@ import { companyBenefitsKey } from "../api/keys";
 import { formatWhen } from "../labels";
 import { EditIcon, IconButton, PdfDownloadIcon, PlusIcon, WordDownloadIcon } from "./ActionIcons";
 import { BolaMarked as Marked } from "./BolaMarked";
-import { type Benefit, blankBenefit, blankStep, filled, type Row, rowsFor, type Step, templateOf } from "./benefitRows";
+import { type Benefit, filled, type Row, type Step } from "./benefitRows";
 import { fillFrom, markNow, type Marks } from "./benefitsFill";
 import { BenefitsView } from "./BenefitsView";
 import { clearFill, offeredAt, useBenefitsFill } from "./bola/bolaFill";
 import type { Reading } from "./bola/benefitsIntent";
 import { CompanyDocuments } from "./CompanyDocuments";
 import { ErrorMessage } from "./ErrorMessage";
-import { useFieldSettings } from "./useFieldSettings";
+import { benefitsQuery } from "./ofCompany";
+import { useBenefitRows } from "./useBenefitRows";
 import { useSavedSince } from "./useSavedSince";
 
 const TYPES = { docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pdf: "application/pdf" } as const;
@@ -42,23 +43,15 @@ export function CompanyBenefits({ companyId, companyName, permissions }: { compa
     const el = panel.current;
     if (taken && el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [taken]);
-  const saved = useQuery({
-    queryKey: companyBenefitsKey(companyId),
-    queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}/benefits", { params: { path: { companyId } } })),
-  });
+  const saved = useQuery(benefitsQuery(companyId));
   // The form opens with the benefits as saved since Bola's reading was handed over, never an older copy:
   // a colleague's save meanwhile is what the form starts from (and its version what Save checks).
   const fresh = useSavedSince(fill ? offeredAt(companyId) : 0, saved);
-  // The agency's template; HyPlug's own once that read was refused (a role without settings:read) or failed.
-  const fs = useFieldSettings();
-  const template = (name: "company_benefits" | "pre_offer_process", had: { key: string; label: string }[]) =>
-    (fs.loaded ? fs.list(name) : templateOf(fs.options(name), had));
-  const data = saved.data;
-  if (!data || !(fs.loaded || fs.failed)) {
+  const data = saved.data, rows = useBenefitRows(data);
+  if (!data || !rows) {
     return <section className="panel" aria-label="Benefits"><h3>Benefits &amp; pre-offer process</h3><ErrorMessage error={saved.error} /></section>;
   }
-  const benefits = rowsFor(template("company_benefits", data.benefits), data.benefits, blankBenefit);
-  const steps = rowsFor(template("pre_offer_process", data.preOffer), data.preOffer, blankStep);
+  const { benefits, steps } = rows;
   const canEdit = permissions.includes("companies:update");
   if (fill && fill !== taken && canEdit && fresh) { setTaken(fill); setEditing(true); }
   const bola = taken ? fillFrom(taken, data.grades, benefits, steps) : null;

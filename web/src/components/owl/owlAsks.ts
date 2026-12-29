@@ -11,11 +11,15 @@
 //   speech reader (Whisper) as dictation is, in the language last chosen;
 // - owlRate: a thumbs up or down on an answer, with an optional correction, or
 //   taken back (Bola learns, 1.244.0), as under Bola's answers.
+// A client's rate or benefits asked for (1.299.0) come as a card in Bola's chat,
+// which reads them as the recruiter; the companion gets them as points.
 import type { QueryClient } from "@tanstack/react-query";
 
 import { api, ApiError, type Schemas, unwrap } from "../../api/client";
 import { offerWords } from "../bola/bolaOffers";
 import { withNames } from "../bola/bolaNames";
+import { showsClient } from "../bola/clientCards";
+import { clientPoints } from "../bola/clientSaid";
 import { readText, savedLanguage, uploadPiece } from "../dictation/useDictation";
 import { BOXES } from "../searchSources";
 import { link } from "../whatsapp/whatsappImports";
@@ -29,25 +33,35 @@ export type OwlFound = { label: string; hits: { name: string; detail: string; ur
 const NOT_ALLOWED = "Your role cannot use the AI assistant in HyPlug.";
 const why = (e: unknown, fallback: string) => ({ error: e instanceof ApiError && e.code === "FORBIDDEN" ? NOT_ALLOWED : e instanceof Error ? e.message : fallback });
 
+type Answer = Schemas["AssistantAnswer"];
 /** Bola's offers (1.232.0) as points after the answer: the companion shows no cards, so it says where to press them. */
-const offers = (a: Schemas["AssistantAnswer"]) => a.actions.length === 0 ? ""
-  : `\n\nPress in HyPlug's Bola chat to:\n${a.actions.map((x) => `- ${offerWords(x, a.people)}`).join("\n")}`;
+const offers = (a: Answer) => {
+  const all = a.actions.filter((x) => !showsClient(x));
+  return all.length === 0 ? "" : `\n\nPress in HyPlug's Bola chat to:\n${all.map((x) => `- ${offerWords(x, a.people)}`).join("\n")}`;
+};
 
-const message = (a: Schemas["AssistantAnswer"]): OwlMessage =>
-  ({ id: a.id, question: a.question ?? "", status: a.status, answer: a.answer === null ? null : withNames(a.answer, a.people) + offers(a), error: a.error, at: a.createdAt,
+/** So many answers about a client, the newest ones, say what is saved now; those before them say to ask again. */
+const CLIENTS_READ = 5;
+/** What is saved of the clients an answer is about (1.299.0). */
+const clients = async (client: QueryClient, a: Answer, nth: number) =>
+  a.status !== "done" || !a.actions.some(showsClient) ? "" : nth < CLIENTS_READ ? clientPoints(client, a.actions) : "\n\nAsk again to see what is saved now.";
+
+const message = async (client: QueryClient, a: Answer, nth = 0): Promise<OwlMessage> =>
+  ({ id: a.id, question: a.question ?? "", status: a.status, answer: a.answer === null ? null : withNames(a.answer, a.people) + await clients(client, a, nth) + offers(a), error: a.error, at: a.createdAt,
     ...(a.feedback ? { feedback: a.feedback } : {}) });
 
 /** The chat as it is now, and whether the AI is on. */
-export async function owlChat(): Promise<object> {
+export async function owlChat(client: QueryClient): Promise<object> {
   try {
     const status = unwrap(await api.GET("/v1/assistant"));
-    const list = unwrap(await api.GET("/v1/assistant/answers", { params: { query: { subjectType: "chat", subjectId: "me" } } }));
-    return { enabled: status.enabled, usedPercent: status.usedPercent, messages: list.items.map(message) };
+    const { items } = unwrap(await api.GET("/v1/assistant/answers", { params: { query: { subjectType: "chat", subjectId: "me" } } }));
+    const ofClients = items.filter((a) => a.actions.some(showsClient));
+    return { enabled: status.enabled, usedPercent: status.usedPercent, messages: await Promise.all(items.map((a) => message(client, a, ofClients.indexOf(a)))) };
   } catch (e) { return why(e, "HyPlug could not read the chat."); }
 }
 
 /** One question, with the page when Read page sent it. */
-export async function owlAsk(ask: { question: string; page?: Schemas["AssistantPage"] }): Promise<object> {
+export async function owlAsk(client: QueryClient, ask: { question: string; page?: Schemas["AssistantPage"] }): Promise<object> {
   try {
     const page = ask.page && ask.page.text.trim() ? {
       url: ask.page.url.slice(0, 2000), text: ask.page.text.slice(0, 20000),
@@ -57,7 +71,7 @@ export async function owlAsk(ask: { question: string; page?: Schemas["AssistantP
     const asked = unwrap(await api.POST("/v1/assistant/answers", { body: {
       subjectType: "chat", subjectId: "me", kind: "question", question: ask.question.slice(0, 1000), ...(page ? { page } : {}), ...(howTo ? { howTo } : {}),
     } }));
-    return { message: message(asked) };
+    return { message: await message(client, asked) };
   } catch (e) { return why(e, "HyPlug could not ask the AI."); }
 }
 

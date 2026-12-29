@@ -18,7 +18,9 @@ export type Found = { id: string; place: Place; q: string; groups: OwlFound[]; s
   /** 1.266.0: what Bola showed (a tutorial, or the way to a page), in words. */
   shown?: Tour;
   /** 1.268.0: asked to dance; asked to be caught up on a record, with no AI. */
-  danced?: true; caughtUp?: RecordOpen };
+  danced?: true; caughtUp?: RecordOpen;
+  /** 1.299.0: why the question (said) could not be asked (the month's allowance used up, no connection), said where it was typed; with caughtUp, answered from the record all the same. */
+  notAsked?: unknown };
 
 /** A speaker, with sound waves when answers are read aloud, crossed out when not. */
 export function speaker(on: boolean) {

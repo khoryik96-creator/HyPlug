@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type KeyboardEvent, type SyntheticEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type SyntheticEvent, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../../api/client";
 import { assistantKey } from "../../api/keys";
 import { goTo } from "../../leaveGuard";
 import { CloseIcon } from "../ActionIcons";
 import { BolaActions } from "./BolaActions";
+import { EmptyChatNote, NoAiNote } from "./BolaChatNotes";
+import { BolaClientCards } from "./BolaClientCards";
 import { BolaSearch } from "./BolaSearch";
 import { nameOf, plainSearch } from "./bolaFound";
 import { BolaFeedback } from "./BolaFeedback";
@@ -20,6 +22,8 @@ import type { About, DropAsk } from "./bolaDrop";
 import type { Nudges } from "./nudgeRows";
 import { BolaNudges } from "./BolaNudges";
 import { type OpenAsk, openAsk, pickOpen } from "./bolaOpen";
+import { askedWithoutAi, asksNotOpens } from "./clientAsk";
+import { clientAloud } from "./clientSaid";
 import { chatKey, inOrder, newestOf, placeNow } from "./bolaTimeline";
 import { onCandidatePage, onScreenPage } from "./bolaScreen";
 import { askBola } from "./bolaAsk";
@@ -41,6 +45,8 @@ import { AiError } from "../AiError";
 const AI_OFF_PASTE = "The AI is off, so Bola cannot answer about the pasted text.";
 
 type Answer = Schemas["AssistantAnswer"];
+/** A question to Bola; instead: what its words do where only the AI could answer it, and there is none. */
+type Asking = { question: string; about?: About; instead?: () => void };
 
 /** While an answer is written, asked again this often (1.243.0: its sentences show and are read as they come; was 2 s). */
 export const ASK_EVERY_MS = 400;
@@ -79,29 +85,39 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   const chat = useBolaChat(true);
   const [text, setText] = useState("");
   const [found, setFound] = useState<Found[]>([]);
+  /** Adds what this tab alone keeps, after the answers there are now. */
+  const add = (q: string, turn: Partial<Found>) => { setFound((f) => [...f, { id: `find-${String(f.length)}`, place: placeNow(client), q, groups: [], searched: [], ...turn }]); };
   const box = useRef<HTMLTextAreaElement>(null);
   // 1.223.0: answers read aloud, as the recruiter reads them (with the names), when switched on.
   const voice = useBolaVoice(chat.data, (id) => { const a = chat.data?.find((x) => x.id === id); return a ? withNames(a.answer ?? "", a.people) : ""; });
   const ask = useMutation({
-    mutationFn: async ({ question, about }: { question: string; about?: About }) => {
+    mutationFn: async ({ question, about }: Asking) => {
       // A dropped record (1.225.0) is the only context; else the page open, read from the address:
       // the candidate on it (1.220.0: "is this candidate a fit?"), or the job, company or contact (1.224.0).
       const candidateId = onCandidatePage(), onScreen = onScreenPage();
       return askBola(question.slice(0, 1000), about ?? { ...(candidateId ? { candidateId } : {}), ...(onScreen ? { onScreen } : {}) });
     },
-    onSuccess: (a) => { client.setQueryData<Answer[]>(chatKey, (old) => [a, ...(old ?? [])]); },
-    onError: (e, { question, about }) => { if (noAI(e) && !about) catchUp(question); }, // from the record itself instead
+    onSuccess: (a) => {
+      client.setQueryData<Answer[]>(chatKey, (old) => [a, ...(old ?? [])]);
+      // HyPlug's own answer, there at once (1.299.0): read out with the figures under it.
+      if (a.status === "done") voice.tell(a.id, async () => `${withNames(a.answer ?? "", a.people)}\n${await clientAloud(client, a.actions)}`);
+    },
+    onError: (e, { question, about, instead }) => {
+      if (instead && noAI(e)) { instead(); return; }
+      const here = noAI(e) && !about ? catchUpHere(question) : null; // from the record itself instead
+      add(question, { said: question, notAsked: e, ...(here ? { caughtUp: here } : {}) });
+    },
   });
   const catchUp = (q: string) => {
     const about = catchUpHere(q);
-    if (about) setFound((f) => [...f, { id: `find-${String(f.length)}`, place: placeNow(client), q, groups: [], searched: [], said: q, caughtUp: about }]);
+    if (about) add(q, { said: q, caughtUp: about });
     return about !== null;
   };
   const find = useMutation({
     mutationFn: async (q: string) => ({ q, result: await owlFind(client, q) }),
     onSuccess: ({ q, result }) => {
       const got = result as { groups?: OwlFound[]; searched?: string[]; error?: string };
-      setFound((f) => [...f, { id: `find-${String(f.length)}`, place: placeNow(client), q, groups: got.groups ?? [], searched: got.searched ?? [], ...(got.error ? { error: got.error } : {}) }]);
+      add(q, { groups: got.groups ?? [], searched: got.searched ?? [], ...(got.error ? { error: got.error } : {}) });
     },
   });
   const foldOnPhone = () => { if (typeof window.matchMedia === "function" && window.matchMedia("(max-width: 520px)").matches) onMinimise(true); }; // the chat covers the page there
@@ -117,11 +133,12 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
         const loose = pickOpen(result.groups ?? [], { ...o, soft: false });
         pick.choices = loose.go ? [loose.go] : loose.choices;
       }
-      if (!pick.go && pick.choices.length === 0 && enabled) { ask.mutate({ question: said }); return; }
+      // "pull up the terms for Northwind" (1.299.0): the client's, no record of that name.
+      const asks = canRead && asksNotOpens(o.q, pick);
+      if (enabled && (asks || (!pick.go && pick.choices.length === 0))) { ask.mutate({ question: said }); return; }
       // Through the leave guard: a page that must stay (a call being recorded) asks once, and may keep it.
       const went = pick.go && goTo(new URL(pick.go.url).hash);
-      setFound((f) => [...f, { id: `find-${String(f.length)}`, place: placeNow(client), q: o.q, groups: [], searched: result.searched ?? [],
-        said, ...(result.error ? { error: result.error } : {}), ...(pick.go ? { went: pick.go, stayed: !went } : { choices: pick.choices }) }]);
+      add(o.q, { searched: result.searched ?? [], said, ...(result.error ? { error: result.error } : {}), ...(pick.go ? { went: pick.go, stayed: !went } : { choices: pick.choices }) });
       if (went) foldOnPhone();
     },
   });
@@ -155,7 +172,8 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   useEffect(() => { (minimised ? restore.current : box.current)?.focus(); }, [minimised]);
   // Asked since the chat opened: that is kept in view, not the end of the chat, where "Needs you now" stands (1.259.0).
   const asked = newestOf(chat.data) !== first || found.length > 0 || benefits.turns.length > 0;
-  const body = useNewestInView({ asked, count, newest, written, minimised });
+  const [read, cardRead] = useReducer((n: number) => n + 1, 0); // a client's terms or benefits under an answer came in (1.299.0)
+  const body = useNewestInView({ asked, count, newest, written, minimised, read });
   // Folded to a bar, an answer that comes in shows as "New answer" until the chat is opened again.
   const [seen, setSeen] = useState({ newest, minimised, unseen: false }); // worked out while rendering, as React advises
   if (seen.newest !== newest || seen.minimised !== minimised) {
@@ -166,7 +184,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
   const busy = ask.isPending || find.isPending || open.isPending;
   const canShow = (words: string) => showAsk(words, window.location.hash, permissions);
   const showable = useMemo(() => !enabled && (asksDance(text) || catchUpHere(text) !== null || showAsk(text, "#/", permissions) !== null), [enabled, text, permissions]);
-  const isFind = /^\/find\b/i.test(text.trim()) || openAsk(text) !== null || showable || (!enabled && plainSearch(text) !== null);
+  const isFind = /^\/find\b/i.test(text.trim()) || openAsk(text) !== null || showable || (!enabled && (plainSearch(text) !== null || (canRead && askedWithoutAi(text, chat.data?.[0], true))));
   const drop = useBolaDrop(take ?? { onRecord: () => undefined, onRefused: () => undefined });
   const fromDrop = useDroppedAsk(dropped, { known: !!status.data, enabled, busy, done: onDropDone,
     ask: (q, asked, settled) => { voice.hush(); ask.mutate(q, { onSuccess: (a) => { asked(a.id); }, onSettled: settled }); } });
@@ -193,19 +211,25 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
     const dance = asksDance(q), could = findMatch || dance ? null : canShow(q), show = could?.unsure && enabled ? null : could;
     const o = findMatch || dance || show ? null : openAsk(q);
     const plain = findMatch || show || o || enabled ? null : plainSearch(q); // without the AI: a plain search (1.250.0)
+    const without = () => { // a record to open, or a plain search
+      if (o) open.mutate({ said: q, o });
+      else if (plain) add(q, { said: q, search: plain });
+    };
     if (findMatch) {
       if (findMatch[1]?.trim()) find.mutate(findMatch[1].trim());
     } else if (dance) {
-      setFound((f) => [...f, { id: `find-${String(f.length)}`, place: placeNow(client), q, groups: [], searched: [], said: q, danced: true }]);
+      add(q, { said: q, danced: true });
       onDance();
     } else if (show) {
-      setFound((f) => [...f, { id: `find-${String(f.length)}`, place: placeNow(client), q, groups: [], searched: [], said: q, shown: show }]);
+      add(q, { said: q, shown: show });
       onShow(show);
     } else if (!enabled && catchUp(q)) { /* said from the record, without the AI */
-    } else if (o) open.mutate({ said: q, o });
+    } else if (!enabled && canRead && askedWithoutAi(q, chat.data?.[0], !o && !plain)) { // what is saved of a client: HyPlug answers that itself (1.299.0)
+      ask.mutate({ question: q, ...(o || plain ? { instead: without } : {}) });
+    } else if (o) without();
     else if (waiting && benefits.reply(waiting, q)) { /* yes, no or a company's name: Bola's card has it */ }
     else if (enabled) { if (!canRead || !benefits.fromTyped(q)) ask.mutate({ question: q }); }
-    else if (plain) setFound((f) => [...f, { id: `find-${String(f.length)}`, place: placeNow(client), q, groups: [], searched: [], said: q, search: plain }]);
+    else if (plain) without();
     else { if (said) setText(q); return; }
     if (!said) setText("");
   };
@@ -244,23 +268,12 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
         <button type="button" className="icon-action" aria-label="Back to a ball" data-tip="Back to a ball" onClick={(e) => { e.stopPropagation(); onClose(); }}><CloseIcon /></button>
       </header>
       <div ref={body} className="bola-chat-body" aria-live="polite" hidden={minimised}>
-        <ErrorMessage error={status.error ?? chat.error ?? ask.error} />
+        <ErrorMessage error={status.error ?? chat.error} />
         {voice.missing && <p className="bola-note" role="status">This computer has no voice of its own to read answers aloud with, so Bola stays silent. (An online voice would send candidates&apos; names away.)</p>}
-        {status.data && !enabled && (
-          <p className="bola-note">Bola needs the AI to answer questions: no AI provider is set up.
-            {permissions.includes("aiproviders:manage") && <> <a href="#/ai-provider">Set one up</a></>} <em>/find</em> and <em>open</em> a name still work, <em>how do I…</em> is still shown, and <em>search</em> some words (<em>search data engineer snowflake</em>) searches your candidates for them.</p>
-        )}
+        {status.data && !enabled && <NoAiNote permissions={permissions} />}
         {dropSays && <p className="bola-note" role="status">{dropSays}</p>}
         {pasteNote && <p className="bola-note" role="status">{pasteNote}</p>}
-        {count === 0 && enabled && (
-          <p className="bola-note">Ask <em>how do I…</em> or <em>where is…</em> and I fly there and show you (<button type="button" className="link" onClick={() => { send(undefined, "Show me around"); }}>show me around</button>).
-            Ask me anything about your recruiting, or about a candidate by name (or the one you have open),
-            drop a candidate, a CV, a job, a company or a contact on me to ask about it,
-            give me a client's benefits or terms of business (paste or type them, or drop their file on me) and I ask before I fill in its form,
-            say <em>open</em> and a name to go to a candidate, job, company or contact,
-            or type <em>/find</em> and a name, email or phone to search HyPlug.
-            This is Owl&apos;s chat too: what you ask here shows in the LinkedIn companion.</p>
-        )}
+        {count === 0 && enabled && <EmptyChatNote permissions={permissions} onShowAround={() => { send(undefined, "Show me around"); }} />}
         {timeline.map(({ m, f, b }) => b ? (
           <div key={b.id} className="bola-turn">
             <p className="bola-msg you">{b.chip && <span className="bola-chip">{b.chip}</span>}{b.said}</p>
@@ -272,16 +285,17 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
             <BolaSays>
               {m.status === "queued" && m.answer && <BolaFold text={withNames(m.answer, m.people)} />}
               {m.status === "queued" && <p className="bola-typing" role="status"><span className="visually-hidden">{m.answer ? "Still writing…" : "Thinking…"}</span><i /><i /><i /></p>}
-              {m.status === "failed" && <p className="warning">No answer: <AiError text={m.error} /></p>}
-              {m.status === "done" && <><BolaFold text={withNames(m.answer ?? "", m.people)} /><BolaActions answer={m} permissions={permissions} />
-                <BolaShowMe question={m.question} permissions={permissions} onShow={onShow} /><BolaFeedback answer={m} /></>}
+              {m.status === "failed" && <><p className="warning">No answer: <AiError text={m.error} /></p><BolaClientCards actions={m.actions} permissions={permissions} onRead={cardRead} onOpen={foldOnPhone} /></>}
+              {m.status === "done" && <><BolaFold text={withNames(m.answer ?? "", m.people)} /><BolaActions answer={m} permissions={permissions} onRead={cardRead} onOpen={foldOnPhone} />
+                <BolaShowMe question={m.question} permissions={permissions} onShow={onShow} />{m.model !== null && <BolaFeedback answer={m} />}</>}
             </BolaSays>
           </div>
         ) : (
           <div key={f.id} className="bola-turn">
             <p className="bola-msg you">{f.said ?? `/find ${f.q}`}</p>
             <BolaSays>
-              {f.search ? <BolaSearch turn={`find ${String(f.place.turn)}`} spec={f.search} name={nameOf(f.search)} permissions={permissions} onSaved={() => undefined} />
+              {f.notAsked !== undefined && <ErrorMessage error={f.notAsked} />}
+              {f.notAsked !== undefined && !f.caughtUp ? null : f.search ? <BolaSearch turn={`find ${String(f.place.turn)}`} spec={f.search} name={nameOf(f.search)} permissions={permissions} onSaved={() => undefined} />
                 : f.shown ? <BolaShown tour={f.shown} onAgain={() => { onShow(canShow(f.q) ?? f.shown as Tour); }} onAsk={enabled && !busy ? () => { ask.mutate({ question: f.q }); } : undefined} />
                 : f.danced ? <Danced onAgain={onDance} /> : f.caughtUp ? <CaughtUp about={f.caughtUp} permissions={permissions} /> : f.said ? <Opened f={f} /> : f.error ? <p className="warning">{f.error}</p> : f.groups.length === 0
                 ? <p>Nothing found for “{f.q}” in {f.searched.join(", ") || "HyPlug"}.</p>

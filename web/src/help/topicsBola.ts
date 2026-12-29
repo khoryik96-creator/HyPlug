@@ -9,7 +9,7 @@ const BOLA: HelpTopic = {
   id: "bola",
   title: "Ask Bola",
   summary: "HyPlug's assistant: ask about your work, a candidate or how to do something; drop a record on it.",
-  words: "bola owl terms of business tob fee agreement assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder calendar placeholder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill parse ats which company client file photo screenshot search shortlist folder save check these not placed table grade show me around tutorial tour guide where is navigate fly sparkle catch me up speed gaps red flags dance disco trick edit formatted cv beside look looks colour color design theme trail aurora northern lights silk liquid pearl classic",
+  words: "bola owl terms of business tob fee rate signed agreement assistant chat ai ask ball orb icon handle grip drag drop talk mic microphone voice read aloud find open remind reminder calendar placeholder note move how to help switch off hide thumbs up down correct correction teach learn feedback wrong answer paste pasted benefits benefit fill parse ats which company client file photo screenshot search shortlist folder save check these not placed table grade show me around tutorial tour guide where is navigate fly sparkle catch me up speed gaps red flags dance disco trick edit formatted cv beside look looks colour color design theme trail aurora northern lights silk liquid pearl classic",
   needs: ["assistant:use"],
   links: [],
   sections: [
@@ -139,6 +139,18 @@ const BOLA: HelpTopic = {
     {
       heading: "Bola dances",
       points: ["Say \"dance\": Bola flies to the middle of the page and turns into a disco ball for a few seconds. There is no sound. Press anywhere, or Escape, to stop it."],
+    },
+    { // after the others, so they keep their numbers
+      heading: "Ask what we signed with a client, or what benefits they give",
+      needs: ["companies:read"],
+      points: [
+        "Ask from any page, typed or spoken: \"what is the rate we signed with Northwind?\", \"payment terms with Northwind\", \"what are the benefits at Bluewater?\", \"annual leave at Bluewater\". A part of the client's name is enough, and a small slip in it does not matter. Malay works too.",
+        "Bola answers at once, with what is saved for the client drawn under it as on their page: the fee, guarantee and payment terms, or the benefits you asked about, grade by grade. Of a long list the first five show; Show all has the rest. What is not saved yet, it says so.",
+        "Open Terms & benefits under it opens the client's page there, to change something or to see the documents.",
+        "On a client's page, or on one of their jobs, \"what is the rate?\" is enough. After an answer, \"and the benefits?\" or \"and Bluewater?\" goes on from it. Name up to three clients at a time to see them one under the other.",
+        "The AI never sees a client's rate: HyPlug shows it to you itself, so these questions work with the AI off too. Ask for more than what is saved (\"email Northwind our terms\") and the AI answers that, with what is saved under its answer.",
+        "What you see is what is saved now, also when you open the chat again later. With the speaker on, Bola reads the figures aloud.",
+      ],
     },
   ],
 };

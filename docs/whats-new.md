@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.299.0
+
+- Ask Bola what was signed with a client, or what they give: "what rate did we sign with Northwind?", "what are the benefits at Bluewater?", "annual leave at Bluewater". It shows what is saved at once, with a link to the client's page, and works with the AI off too.
+- On a client's page or one of their jobs, "what is the rate?" is enough, and "and the benefits?" goes on from it. The AI never sees a client's rate: HyPlug shows it to you itself.
+
 ## 1.298.0
 
 - Bola now writes a client's benefits in short: a line for each leave, cover or allowance, with its amounts, days, grades and conditions, without how to claim and legal wording. Every amount and number of days is checked against the document.

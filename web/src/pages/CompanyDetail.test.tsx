@@ -58,6 +58,20 @@ describe("company pages", () => {
     expect(selected(), "another company: its own").toBe("Details");
   });
 
+  it("opens Terms & benefits for Bola's link, with the page open already too (1.299.0)", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(answers[path] ?? { items: [], nextCursor: null }))) as never);
+    const selected = () => screen.getByRole("tab", { selected: true }).textContent;
+    const link = `#/companies/${company.id}?tab=terms`;
+    window.location.hash = link;
+    renderWithClient(<CompanyDetail id={company.id} permissions={RECRUITER} />);
+    await screen.findByRole("tab", { name: "Terms & benefits" });
+    expect(selected()).toBe("Terms & benefits");
+    fireEvent.click(screen.getByRole("tab", { name: "Details" }));
+    expect(selected()).toBe("Details");
+    act(() => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    expect(selected()).toBe("Terms & benefits");
+  });
+
   it("opens the contacts, or a new job, that the companies list's row asked for (1.287.0)", async () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(answers[path] ?? { items: [], nextCursor: null }))) as never);
     window.location.hash = `#/companies/${company.id}?tab=contacts`;

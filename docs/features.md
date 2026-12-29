@@ -1621,6 +1621,31 @@ large agency; one who sees only their own (or their team's) candidates is told
 the counts are theirs, not the agency's. Jobs go by the day they opened, so an
 imported archive keeps its order. So "what did we do for Bluewater?", "what is our fill rate
 with Northwind?" or "which client fills fastest?" get real answers.
+Bola **shows a client's rate and benefits** (1.299.0, asked by the owner: "bola
+shud be able to answer questions like, what is the rate we signed with X
+company, or what are the benefits with x company"): a question that asks only
+for what is saved of a client is answered by HyPlug itself, at once and with
+the AI off or its allowance used up too (`assistant/bola_client_*.go`). The
+answer is a sentence ("Here are the terms of business saved for …:", "Annual
+leave at …:"), and under it a card for each client asked about, up to three,
+with its terms of business, all its benefits or only those asked for, drawn as
+on the client's page (`bola/BolaClientCards.tsx`; of more than seven benefits
+the first five, then Show all) and a link to its Terms & benefits. The client
+is named by its name without the legal words, by a first word, or with a slip
+in it; without a name it is the client of the page open or the one the chat was
+about ("and the benefits?", "and Bluewater?"). Two that could be meant are asked
+about, a name no client has says so with the closest one, and what is not saved
+is said for each. English and Malay ("berapa kadar yuran dengan Northwind?",
+"cuti tahunan di Bluewater").
+**No fee reaches the AI, the chat's stored text, the audit or the logs**: an
+answer keeps only which client and which rows it shows (`client_terms` and
+`client_benefits` actions), and the web app reads them as they are saved now,
+as the person looking (`companies:read`). A question that asks for more ("email
+Northwind our terms") goes to the AI with the same cards under its answer; the
+AI is given the words of the benefits asked about, without amounts of money, and
+is told that HyPlug shows the rate itself. The companion's chat, which draws text only, gets the
+figures as points from the HyPlug page that answers for it (`owl/owlAsks.ts`),
+and the voice reads them out (`bola/clientSaid.ts`).
 Bola **finds candidates for a job** (1.217.0), its first skill: a chat question
 that asks to find, source or shortlist ("candidates for", "cari" too), or to
 match, suggest or recommend someone or who fits, and names one of the open jobs

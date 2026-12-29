@@ -1,13 +1,24 @@
-// A company, its jobs and its contacts, as its own page and what is beside a
-// list read them (the same questions to the server, so each is asked once).
+// A company, its jobs, its contacts, its terms and its benefits, as its own
+// page, what is beside a list and Bola's answers (1.299.0) read them (the same
+// questions to the server, so each is asked once).
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { api, type JobOrderSummary, unwrap } from "../api/client";
-import { companyKey, contactsKey, jobsKey } from "../api/keys";
+import { companyBenefitsKey, companyKey, companyTermsKey, contactsKey, jobsKey } from "../api/keys";
 
 export const companyQuery = (id: string) => queryOptions({
   queryKey: companyKey(id),
   queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}", { params: { path: { companyId: id } } })),
+});
+
+export const termsQuery = (companyId: string) => queryOptions({
+  queryKey: companyTermsKey(companyId),
+  queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}/terms", { params: { path: { companyId } } })),
+});
+
+export const benefitsQuery = (companyId: string) => queryOptions({
+  queryKey: companyBenefitsKey(companyId),
+  queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}/benefits", { params: { path: { companyId } } })),
 });
 
 export function useJobsOf(companyId: string) {

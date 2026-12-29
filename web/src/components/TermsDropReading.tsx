@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 
 import { api, unwrap } from "../api/client";
 import type { DropReadingProps } from "./BenefitsDropReading";
-import { offerTerms } from "./bola/bolaFill";
+import { offerTerms, useTermsOver } from "./bola/bolaFill";
 import { ReadingLists } from "./bola/ReadingLists";
 import { DropReadingState } from "./DropReadingState";
 import { anyTerms, foundTerms } from "./termsFill";
@@ -20,11 +20,13 @@ export function TermsDropReading({ companyId, companyName, readingId, fileName }
   useEffect(() => {
     if (r?.status === "done" && anyTerms(r) && !handed.current) { handed.current = true; offerTerms(r); }
   }, [r]);
+  const over = useTermsOver(companyId, readingId); // as for benefits
   if (r?.status !== "done") return <DropReadingState read={read} what="terms" fileName={fileName} />;
+  if (over && r.checkThese.length === 0) return null;
   return (
     <div className="small" role="status">
-      <p><strong>{foundTerms(r, companyName)}</strong>{anyTerms(r) && ". The form above is filled in for you to check. Nothing is saved until you press Save terms."}</p>
-      <ReadingLists checkThese={r.checkThese} notPlaced={[]} />
+      <p><strong>{foundTerms(r, companyName)}</strong>{anyTerms(r) && !over && ". The form above is filled in for you to check. Nothing is saved until you press Save terms."}</p>
+      <ReadingLists checkThese={r.checkThese} notPlaced={[]} over={over} />
     </div>
   );
 }

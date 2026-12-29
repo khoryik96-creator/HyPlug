@@ -346,6 +346,38 @@ def test_bola_says_whom_to_pitch_a_candidate_to_of_the_companies_listed() -> Non
     assert "<<< Companies hiring someone like Candidate 1 >>>" in user
 
 
+def test_bola_never_gives_a_clients_rate_but_says_where_it_is_shown() -> None:
+    # 1.299.0: HyPlug shows a client's terms and benefits under the answer; the AI is told no figure.
+    ai = FakeProvider(
+        Completion(text="Yes: her children are covered too.", model="m", input_tokens=10, output_tokens=5)
+    )
+    title = "Clients: terms and benefits asked about"
+    job = AssistantAskJob.model_validate(
+        {
+            "answerId": ANSWER_ID,
+            "kind": "question",
+            "subjectType": "chat",
+            "question": "Does Northwind's medical suit Candidate 1, who has two children?",
+            "sections": [
+                {
+                    "title": title,
+                    "text": "Northwind Trading, benefits as saved, amounts left out:\n"
+                    "- Medical and insurance: panel clinics, spouse and children covered",
+                },
+            ],
+        }
+    )
+    out = result(assistant_ask.run(job, deps(ai)))
+    assert out.answer == "Yes: her children are covered too."
+    [(system, user)] = ai.calls
+    told = " ".join(system.split())
+    assert "A client's terms of business (the fee or rate agreed with them" in told
+    assert "are never given to you: HyPlug shows them to the recruiter itself" in told
+    assert f'When a "{title}" section comes with it, go by it' in told
+    assert "say to ask with the client's name, or with its page open, and never guess a figure" in told
+    assert f"<<< {title} >>>" in user
+
+
 def test_market_insights_may_use_market_knowledge_marked_as_estimates() -> None:
     ai = FakeProvider(Completion(text="Talent supply\n- Tight.", model="m", input_tokens=10, output_tokens=5))
     r = result(assistant_ask.run(ask("market_map"), deps(ai)))

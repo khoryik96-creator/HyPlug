@@ -64,6 +64,14 @@ describe("a client's benefits, to read at a glance", () => {
     expect([...document.querySelectorAll(".grade-value")].map((v) => v.textContent)).toEqual(["Executive18 days; 21 days after 5 years", "Manager24 days"]);
   });
 
+  it("name the steps before an offer only where there are any to show (Bola's answers, 1.299.0)", () => {
+    view([row("Annual leave", "18 days")]);
+    expect(screen.queryByRole("heading", { name: "Pre-offer process" })).toBeNull();
+    cleanup();
+    render(<BenefitsView grades={[]} benefits={[]} steps={[{ item: { key: "identity", label: "NRIC", applies: true, remarks: null }, hint: "", retired: false }]} empty={false} />);
+    expect(screen.getByRole("heading", { name: "Pre-offer process" })).toBeTruthy();
+  });
+
   it("say when a benefit is not for the grade chosen", () => {
     view([row("Car", null, null, [{ grade: "Director", value: "Company car" }])], ["Executive", "Director"]);
     fireEvent.click(screen.getByRole("button", { name: "Executive" }));

@@ -106,6 +106,9 @@ type Deps struct {
 	PitchTo interface {
 		PitchTo(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string) (PitchTo, error)
 	}
+	// Clientele finds the client a chat question asks the terms or benefits
+	// of (1.299.0). Nil: such a question goes to the AI like any other.
+	Clientele Clientele
 	// Screen reads the job, company or contact whose page is open (1.224.0),
 	// as the user may see it (nil: none to read, removed, or one they may
 	// not see). Nil: Bola reads none.

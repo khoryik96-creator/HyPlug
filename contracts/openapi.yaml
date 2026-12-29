@@ -972,6 +972,9 @@ paths:
       operationId: askAssistant
       tags: [assistant]
       summary: Ask the assistant (answered in the background)
+      description: >
+        A chat question that asks only what rate, terms or benefits are saved for a client is answered by HyPlug itself, at once and with the AI off too (1.299.0): status done, the client in actions. Any other is queued for the AI.
+
       x-permission: assistant:use
       requestBody:
         required: true
@@ -15455,7 +15458,7 @@ components:
         status: {$ref: '#/components/schemas/AssistantAnswerStatus'}
         answer: {type: string, nullable: true, description: "The answer. While a chat answer is still queued it may hold its first sentences, growing as the AI writes (1.243.0); the whole answer comes with status done."}
         error: {type: string, nullable: true}
-        model: {type: string, nullable: true, description: The AI model that answered.}
+        model: {type: string, nullable: true, description: "The AI model that answered; null while it has not, and for what HyPlug answered itself (what is saved of a client, 1.299.0)."}
         read: {type: string, nullable: true, description: "What Catch me up read, in words (\"6 notes, 2 calls, 1 interview, 4 stage moves\"); null for other kinds."}
         people:
           type: array
@@ -15466,7 +15469,7 @@ components:
           type: array
           maxItems: 10
           description: >
-            Bola (1.232.0): what Bola offers to do for a candidate in a chat answer, at most 5 of the AI's and then 5 companies to pitch them to (1.283.0). Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. Empty for other answers.
+            Bola (1.232.0): what Bola offers to do for a candidate in a chat answer, at most 5 of the AI's and then 5 companies to pitch them to (1.283.0). Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. For a question about a client's terms or benefits (1.299.0), whose they are, for the app to show as saved. Empty for other answers.
 
           items: {$ref: '#/components/schemas/AssistantAction'}
         dropped: {$ref: '#/components/schemas/AssistantDropped'}
@@ -15556,9 +15559,9 @@ components:
     AssistantActionKind:
       type: string
       description: >
-        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day. Either reminder also gets a placeholder on their calendar when they may use it (1.253.13). There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last. pitch = a company that is hiring someone like the candidate asked about ("who can I pitch her to?", 1.283.0): offered by HyPlug itself, never by the AI; its button opens the lead with the email to the company drafted.
+        note = add text as a note to the candidate; remind = a note with a reminder on a date (a task for the recruiter that day); move = move them to a stage of a job they are on; remind_me = a reminder for the recruiter on a day, about no candidate ("remind me on Thursday to talk about the Q1 plan", 1.234.0): a task of their own that day. Either reminder also gets a placeholder on their calendar when they may use it (1.253.13). There is no export, download or file kind: Bola never exports records. search = a search of the recruiter's candidates that Bola wrote from what they asked ("find data engineers with Snowflake", 1.250.0): HyPlug runs it as them (the advanced search, their permissions) and offers to save who it found to a folder of theirs; folder = put one candidate of the answer in a folder ("add Arif Rahman to that folder too"): the folder named, else the one this chat saved to last. pitch = a company that is hiring someone like the candidate asked about ("who can I pitch her to?", 1.283.0): offered by HyPlug itself, never by the AI; its button opens the lead with the email to the company drafted. client_terms and client_benefits = what is saved of a client ("what rate did we sign with Northwind?", "what are Northwind's benefits?", 1.299.0): put there by HyPlug itself, never by the AI, with nothing to press. The app reads the client's terms or benefits itself (companies:read) and shows them there as they are saved now: no figure is kept with the chat.
 
-      enum: [note, remind, move, remind_me, search, folder, pitch]
+      enum: [note, remind, move, remind_me, search, folder, pitch, client_terms, client_benefits]
     AssistantSearch:
       type: object
       additionalProperties: false
@@ -15575,14 +15578,22 @@ components:
       required: [kind, label, candidateId, text]
       properties:
         kind: {$ref: '#/components/schemas/AssistantActionKind'}
-        label: {type: string, maxLength: 20, description: "\"Candidate 2\": who it is for, as in the answer's people (empty for remind_me and search)."}
-        candidateId: {type: string, maxLength: 40, description: "Empty for remind_me and search."}
+        label: {type: string, maxLength: 20, description: "\"Candidate 2\": who it is for, as in the answer's people (empty for remind_me, search and what is saved of a client)."}
+        candidateId: {type: string, maxLength: 40, description: "Empty for remind_me, search and what is saved of a client."}
         text: {type: string, maxLength: 2000, description: "The note (note, remind), what to be reminded of (remind_me); for move, why (may be empty); for search, a name for a new folder of them (\"Data engineers – Snowflake\"); for pitch, what is known of the ad (\"Your client · posted 3 days ago\", may be empty)."}
         due: {type: string, format: date, description: "remind, remind_me: the day of the reminder."}
         at: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: "remind, remind_me: the time of day, when one was said (24-hour, the recruiter's own time zone); left out for a whole day."}
         stage: {type: string, maxLength: 80, description: "move: the stage's name, as Bola wrote it (matched to the job's stages)."}
         job: {type: string, maxLength: 200, description: "move: the job's title, as Bola wrote it; left out when they are on one open job. pitch: the ad's title."}
-        company: {type: string, maxLength: 200, description: "pitch: the company that is hiring (1.283.0)."}
+        company: {type: string, maxLength: 200, description: "pitch: the company that is hiring (1.283.0). client_terms, client_benefits: the client's name when asked."}
+        companyId:
+          description: "client_terms, client_benefits: the client (1.299.0)."
+          allOf: [{$ref: '#/components/schemas/CompanyId'}]
+        items:
+          type: array
+          maxItems: 12
+          description: "client_benefits: the benefits or steps asked for, each by its key (\"annual_leave\"); left out: all of them."
+          items: {type: string, maxLength: 60}
         leadId:
           description: "pitch: the lead that holds the company's ad (1.283.0)."
           allOf: [{$ref: '#/components/schemas/JobLeadId'}]

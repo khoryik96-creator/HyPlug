@@ -66,6 +66,49 @@ func (q *Queries) ClearSuggestions(ctx context.Context, companyID string) error 
 	return err
 }
 
+const companiesBegunIn = `-- name: CompaniesBegunIn :many
+SELECT c.id, c.name, c.name_core::text AS core
+FROM company c
+JOIN (SELECT app_company_name_core($1::text) AS core) me ON split_part(c.name_core, ' ', 1) = ANY (string_to_array(me.core, ' '))
+WHERE c.binned_at IS NULL AND c.name_core <> ''
+ORDER BY strpos(' ' || me.core || ' ', ' ' || c.name_core || ' ') > 0 DESC, c.updated_at DESC, c.id
+LIMIT $2
+`
+
+type CompaniesBegunInParams struct {
+	Said    string
+	MaxRows int32
+}
+
+type CompaniesBegunInRow struct {
+	ID   string
+	Name string
+	Core string
+}
+
+// Bola answers a client's rate and benefits (1.299.0): the companies whose
+// name begins with a word of what was asked, those named in full first. core
+// is the name as compared: small letters, no accents, the legal form left out.
+func (q *Queries) CompaniesBegunIn(ctx context.Context, arg CompaniesBegunInParams) ([]CompaniesBegunInRow, error) {
+	rows, err := q.db.Query(ctx, companiesBegunIn, arg.Said, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CompaniesBegunInRow
+	for rows.Next() {
+		var i CompaniesBegunInRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Core); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const companiesFromLeadsSince = `-- name: CompaniesFromLeadsSince :many
 SELECT id, name, created_at FROM company
  WHERE created_by = $1 AND made_from = 'lead' AND created_at >= $2
@@ -221,6 +264,86 @@ func (q *Queries) CompaniesOfNames(ctx context.Context, names []string) ([]Compa
 	return items, nil
 }
 
+const companiesSaved = `-- name: CompaniesSaved :many
+SELECT c.id,
+       EXISTS (SELECT 1 FROM company_terms t WHERE t.company_id = c.id
+               AND (jsonb_array_length(t.tiers) > 0 OR t.notes IS NOT NULL OR t.signed_on IS NOT NULL)) AS has_terms,
+       EXISTS (SELECT 1 FROM company_benefits b, jsonb_array_elements(b.benefits || b.pre_offer) x WHERE b.company_id = c.id
+               AND (x ->> 'value' IS NOT NULL OR x ->> 'remarks' IS NOT NULL OR x ->> 'applies' IS NOT NULL OR x ->> 'byGrade' IS NOT NULL)) AS has_benefits
+FROM company c
+WHERE c.id = ANY ($1::text[])
+`
+
+type CompaniesSavedRow struct {
+	ID          string
+	HasTerms    bool
+	HasBenefits bool
+}
+
+// What is saved of these companies: terms of business, and any benefit or
+// step before an offer (a list saved with every row blank is nothing).
+func (q *Queries) CompaniesSaved(ctx context.Context, ids []string) ([]CompaniesSavedRow, error) {
+	rows, err := q.db.Query(ctx, companiesSaved, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CompaniesSavedRow
+	for rows.Next() {
+		var i CompaniesSavedRow
+		if err := rows.Scan(&i.ID, &i.HasTerms, &i.HasBenefits); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const companiesSpeltLike = `-- name: CompaniesSpeltLike :many
+SELECT c.id, c.name, c.name_core::text AS core
+FROM company c
+JOIN (SELECT app_company_name_core($1::text) AS core) me ON me.core <% c.name_core
+WHERE c.binned_at IS NULL
+ORDER BY word_similarity(me.core, c.name_core) DESC, similarity(me.core, c.name_core) DESC, c.id
+LIMIT $2
+`
+
+type CompaniesSpeltLikeParams struct {
+	Name    string
+	MaxRows int32
+}
+
+type CompaniesSpeltLikeRow struct {
+	ID   string
+	Name string
+	Core string
+}
+
+// The companies spelt much like a name none is called: like the whole of
+// theirs or some words of it, the closest first.
+func (q *Queries) CompaniesSpeltLike(ctx context.Context, arg CompaniesSpeltLikeParams) ([]CompaniesSpeltLikeRow, error) {
+	rows, err := q.db.Query(ctx, companiesSpeltLike, arg.Name, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CompaniesSpeltLikeRow
+	for rows.Next() {
+		var i CompaniesSpeltLikeRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Core); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const companiesToPutOn = `-- name: CompaniesToPutOn :many
 SELECT id, name, website FROM company
 WHERE binned_at IS NULL AND CASE WHEN $1::boolean THEN id = ANY($2::text[])
@@ -267,6 +390,23 @@ func (q *Queries) CompaniesToPutOn(ctx context.Context, arg CompaniesToPutOnPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const companyAsked = `-- name: CompanyAsked :one
+SELECT id, name, name_core::text AS core FROM company WHERE id = $1 AND binned_at IS NULL
+`
+
+type CompanyAskedRow struct {
+	ID   string
+	Name string
+	Core string
+}
+
+func (q *Queries) CompanyAsked(ctx context.Context, id string) (CompanyAskedRow, error) {
+	row := q.db.QueryRow(ctx, companyAsked, id)
+	var i CompanyAskedRow
+	err := row.Scan(&i.ID, &i.Name, &i.Core)
+	return i, err
 }
 
 const companyCategories = `-- name: CompanyCategories :many
@@ -2220,6 +2360,17 @@ SELECT set_config('pg_trgm.similarity_threshold', '0.6', true)
 // the transaction only.
 func (q *Queries) SetNamedLikeThreshold(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, setNamedLikeThreshold)
+	return err
+}
+
+const setSpeltLikeThreshold = `-- name: SetSpeltLikeThreshold :exec
+SELECT set_config('pg_trgm.word_similarity_threshold', '0.4', true)
+`
+
+// How alike a word must be for CompaniesSpeltLike ("Nothwind" is 0.58 like
+// "Northwind Trading"), for the rest of the transaction only.
+func (q *Queries) SetSpeltLikeThreshold(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, setSpeltLikeThreshold)
 	return err
 }
 

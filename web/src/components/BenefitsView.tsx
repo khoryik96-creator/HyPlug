@@ -1,6 +1,7 @@
 // A client's benefits and what it checks before an offer, to read at a glance
 // (1.297.0): a row for each benefit, its facts on lines of their own, and the
-// checks side by side under them.
+// checks side by side under them. Bola's answers show the ones asked about
+// (1.299.0).
 import { useState } from "react";
 
 import { type Benefit, filled, type Row, type Step } from "./benefitRows";
@@ -31,7 +32,7 @@ export function BenefitsView({ grades, benefits, steps, empty }: { grades: strin
   const recorded = benefits.filter((r) => filled(r.item));
   const missing = benefits.filter((r) => !filled(r.item));
   return (
-    <>
+    <div className="client-room">
       {grades.length > 0 && (
         <div className="grade-chips" role="group" aria-label="Grades">
           <button type="button" aria-pressed={grade === null} onClick={() => { setGrade(null); }}>All grades</button>
@@ -53,10 +54,12 @@ export function BenefitsView({ grades, benefits, steps, empty }: { grades: strin
         })}
       </dl>}
       {missing.length > 0 && <p className="muted small">Not recorded yet: {missing.map((r) => r.item.label).join(" · ")}</p>}
-      <h4>Pre-offer process</h4>
-      <ul className="pre-offer-list">
-        {steps.map(({ item }) => <PreOffer key={item.key} step={item} />)}
-      </ul>
-    </>
+      {steps.length > 0 && <>
+        <h4>Pre-offer process</h4>
+        <ul className="pre-offer-list">
+          {steps.map(({ item }) => <PreOffer key={item.key} step={item} />)}
+        </ul>
+      </>}
+    </div>
   );
 }

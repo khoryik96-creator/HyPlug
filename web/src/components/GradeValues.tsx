@@ -15,7 +15,7 @@ const SHORT_CELL = 30;
 type Same = { grades: string; value: string };
 
 /** Grades with the same value together, in the grades' order. */
-function sameTogether(byGrade: { grade: string; value: string }[]): Same[] {
+export function sameTogether(byGrade: { grade: string; value: string }[]): Same[] {
   const out: Same[] = [];
   for (const { grade, value } of byGrade) {
     const same = out.find((x) => x.value === value);

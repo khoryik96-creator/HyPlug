@@ -15,6 +15,10 @@ const MinNameScore = 0.55
 // is "Amirul Hakim".
 var connectors = map[string]bool{"bin": true, "binti": true, "binte": true, "bte": true, "bt": true, "ibn": true}
 
+// Words is s as words to compare: lower case, accents and punctuation out
+// ("What's Café Contoh's fee?": what s cafe contoh s fee).
+func Words(s string) []string { return fold(s) }
+
 // fold is s in lower case with accents and punctuation out, in words.
 func fold(s string) []string {
 	var b strings.Builder
@@ -83,11 +87,17 @@ func tokenScore(a, b string) float64 {
 	if strings.HasPrefix(b, a) || strings.HasPrefix(a, b) {
 		return 0.9*float64(short)/float64(long) + 0.1
 	}
-	return max(0, 1-float64(editDistance(s, t))/float64(long))
+	return max(0, 1-float64(editDistance(s, t, false))/float64(long))
 }
 
-// editDistance is the Levenshtein distance between s and t.
-func editDistance(s, t []rune) int {
+// Slips is how many slips of typing make b of a: a letter too many, one
+// missing, another one, or two the wrong way round ("Suira" for "Suria": 1).
+func Slips(a, b string) int { return editDistance([]rune(a), []rune(b), true) }
+
+// editDistance is the Levenshtein distance between s and t; with swaps, two
+// letters the wrong way round count as one change, not two.
+func editDistance(s, t []rune, swaps bool) int {
+	before := make([]int, len(t)+1) // the row before prev
 	prev := make([]int, len(t)+1)
 	cur := make([]int, len(t)+1)
 	for j := range prev {
@@ -101,8 +111,11 @@ func editDistance(s, t []rune) int {
 				cost = 0
 			}
 			cur[j] = min(cur[j-1]+1, prev[j]+1, prev[j-1]+cost)
+			if swaps && i > 1 && j > 1 && s[i-1] == t[j-2] && s[i-2] == t[j-1] {
+				cur[j] = min(cur[j], before[j-2]+1)
+			}
 		}
-		prev, cur = cur, prev
+		before, prev, cur = prev, cur, before
 	}
 	return prev[len(t)]
 }

@@ -8,6 +8,13 @@ VALUES (app_current_tenant(), app_current_user(), @subject_type, @subject_id, @k
         @focus::jsonb, sqlc.narg(dropped), sqlc.narg(question_ai), @actions::jsonb)
 RETURNING *;
 
+-- An answer HyPlug gives itself, at once (1.299.0): no AI, so no model or tokens.
+-- name: InsertOwnAnswer :one
+INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, focus, question_ai, actions, status, answer, answered_at)
+VALUES (app_current_tenant(), app_current_user(), @subject_type, @subject_id, @kind, sqlc.narg(question),
+        @focus::jsonb, sqlc.narg(question_ai), @actions::jsonb, 'done', @answer, now())
+RETURNING *;
+
 -- The user's own answers about one subject, newest first.
 -- name: ListAnswers :many
 SELECT * FROM assistant_answer

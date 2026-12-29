@@ -22,6 +22,8 @@ export const LEARN_NOTE = "Bola uses this for your own questions at once, and fo
  * the CV", "Say it shorter"). Pressing the thumb pressed takes it back. Kept
  * cleaned by HyPlug, which shows what it kept: used for the giver's own
  * questions at once, for colleagues' once the agency owner approves it.
+ * Not under what HyPlug answered itself (a client's terms, 1.299.0): the AI
+ * has nothing to learn from that.
  */
 export function BolaFeedback({ answer }: { answer: Answer }) {
   const client = useQueryClient();

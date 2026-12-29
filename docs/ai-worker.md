@@ -741,6 +741,16 @@ beside a page): answer how-to and what-is-this questions from that section
 only, in a few steps with the screens' own names, never inventing one, and
 say so when it does not cover the question.
 
+A chat question about a client's terms of business or benefits that asks more
+than what is saved ("is that normal?", "email them our terms"; 1.299.0) comes
+with the section `Clients: terms and benefits asked about` (Go's
+`assistant/bola_client_answer.go`): of each client meant, whether its terms and
+its benefits are saved, and the words of the benefits asked about, without
+amounts of money. No rate, guarantee or payment term is in it: HyPlug shows
+those itself, as cards under the answer, and `DESK` in `jobs/assistant_ask.py`
+tells the model so. A question that asks only for what is saved never becomes a
+job: Go answers it at once.
+
 Bola learns (1.244.0): a chat question may come with `lessons`, the
 corrections it may use (the asker's own and those the owner approved; at
 most 10 of each person and 40 in all, none older than 180 days), already

@@ -7,14 +7,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
-import { api, type Permission, type Schemas, unwrap } from "../api/client";
-import { companyTermsKey } from "../api/keys";
+import type { Permission, Schemas } from "../api/client";
 import { formatDay, formatWhen } from "../labels";
 import { EditIcon, IconButton, PlusIcon } from "./ActionIcons";
 import { clearTerms, termsOfferedAt, useTermsFill } from "./bola/bolaFill";
 import { CompanyDocuments } from "./CompanyDocuments";
 import { CompanyTermsForm } from "./CompanyTermsForm";
 import { ErrorMessage } from "./ErrorMessage";
+import { termsQuery } from "./ofCompany";
 import { fillTerms } from "./termsFill";
 import { TermsView } from "./TermsView";
 import { useSavedSince } from "./useSavedSince";
@@ -29,10 +29,7 @@ export function CompanyTerms({ companyId, companyName, permissions }: { companyI
     const el = panel.current;
     if (taken && el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [taken]);
-  const terms = useQuery({
-    queryKey: companyTermsKey(companyId),
-    queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}/terms", { params: { path: { companyId } } })),
-  });
+  const terms = useQuery(termsQuery(companyId));
   const t = terms.data;
   const canEdit = permissions.includes("companies:update");
   // The form opens with the terms as saved since the reading was handed over, never an older copy (as Benefits does).
