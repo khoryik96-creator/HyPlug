@@ -20,11 +20,3 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Code review of 1.294.1 to 1.295.1, findings fixed as 1.295.2
-- Who: Claude (account A), "HyPlug" session
-- Branch: claude/review-1295
-- Touches: the contact form's LinkedIn search (web/src/components/contactLinkedin.ts, contactPeople.ts, ContactForm.tsx, ContactLinkedinSearch.tsx, linkedin/linkedinAsk.ts), CompanyLinkedinFind.tsx, hiding Chinese amounts from the AI (platform/redact/numbers.go, aiEmail/mask.ts)
-- Started: 2026-12-29    Last update: 2026-12-29
-- State: in progress
-- Next: eight findings to fix with tests, then the pull request
-
