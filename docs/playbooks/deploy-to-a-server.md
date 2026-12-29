@@ -190,6 +190,8 @@ Notes:
   wrong on this processor, so Whisper reads everything). An update whose reader
   says one of the last two where the one before says *parakeet* ends before
   anything restarts, unless you turned it off: calls never get slower with it.
+  (With under 4 GB of memory free it cannot be tried beside the old one: the
+  update goes on, and says so at its end.)
   The image also carries whisper.cpp (built once when the image is, a few
   minutes more, with half the CPUs and at most 4, so the app goes on
   serving): the same model read at full speed on AMD processors. As it starts,
@@ -350,7 +352,8 @@ it, checks and loads its models, and the old one stops once the new one
 reads. One that does not get ready in five minutes, or reads wrong on this
 server, is taken away again and the update ends there, with nothing
 restarted; with under 4 GB of memory free there is no room for two, and calls
-wait about half a minute instead. Tabs left open show "HyPlug …
+wait about half a minute instead (one that reads wrong is then in use, and the
+update ends with a failure that says so). Tabs left open show "HyPlug …
 is ready: reload to use it" within a few minutes, and a page they had not
 opened yet asks them to reload; nothing reloads by itself.
 

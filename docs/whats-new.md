@@ -23,6 +23,11 @@ number is not the top one here.
 
 - Adding a contact? Choose the company, type the person's name in Search LinkedIn for the contact and press Search: the people LinkedIn finds there are now listed right in the form. Pick the right one and their name, title and LinkedIn link are filled in. It needs the LinkedIn companion.
 
+## 1.294.1
+
+- Recorded calls that change between English and Chinese keep every English sentence, and an amount said in them is written whole and once. Cantonese in a call set to EN is no longer missed, and hours, weekdays and months said in Chinese are written as they were meant.
+- Rough amounts in Chinese, such as 十几万 or 几千, are now hidden from the AI as exact ones are, in notes, recorded calls and emails you speak.
+
 ## 1.294.0
 
 - Recorded calls in Malay, Mandarin or Cantonese are written within seconds too, as English ones are. Set EN, BM or 中 beside the microphone in the Call notes to what is mostly spoken: words in the other languages are kept as they were said.

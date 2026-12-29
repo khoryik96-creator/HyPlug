@@ -7,10 +7,11 @@ heard in between (mixed.py). But
 - a stretch in Malay is the Malaysian reader's alone: there the English one
   writes words and amounts nobody said;
 - Chinese is the Chinese reader's (chinese_reader.py), and the English around
-  it the English one's. It is asked where a passage of Chinese was heard, and
-  where neither of the others knew the words: Cantonese is noise to both. So
-  clear English costs no more than before. In a call set to Chinese it is
-  asked for everything.
+  it the English one's, also where the Chinese one wrote nothing for it. It is
+  asked where a passage of Chinese was heard, and where neither of the others
+  knew the words, or wrote hardly any: Cantonese is noise to both. So clear
+  English costs no more than before. In a call set to Chinese it is asked for
+  everything.
 
 Pure: what the readers wrote in, the words out. The numbers were measured on
 public recordings of Malay, Mandarin, Cantonese, and English with each."""
@@ -21,7 +22,8 @@ import dataclasses
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from itertools import pairwise
+from itertools import groupby, pairwise
+from operator import itemgetter
 
 from ..cvstudio_blind_guard import ordinary_word
 from .malay_words import chinese
@@ -30,7 +32,7 @@ from .mixed_numbers import can_be, figures_in
 from .mixed_rude import without_rude
 from .mixed_words import COMMA, LAST_SECONDS, WORD_SECONDS, Tokens, Word, likely, text_of, words_of
 from .places import places_in
-from .sure import CHARACTERS_A_WORD
+from .sure import CHARACTERS_A_WORD, enough
 
 # How likely a reader held what it wrote (the mean log probability of it).
 UNSURE = -0.25  # the English reader, under it: guessing
@@ -92,19 +94,28 @@ def spoken(
     said, other = heard_by_both(english, malaysian, names)
     neither = _sure(english) < LOST and _sure(malaysian) < LOST_TOO  # knew the language
     lost = neither and seconds >= SECONDS_UNKNOWN
-    worth = lost or _passages(other, CHARACTERS_IN_A_ROW) or _unknown(said, other, seconds) >= SECONDS_UNKNOWN
-    read = ask() if always or worth else None
     malay = _in_malay(said, other, english)
+    words = malay.words if malay else with_malay_and_chinese(said, other)
+    worth = (
+        lost
+        or _passages(other, CHARACTERS_IN_A_ROW)
+        or _unknown(said, other, seconds) >= SECONDS_UNKNOWN
+        or not enough(text_of(words), seconds)
+    )
+    read = ask() if always or worth else None
     if read is None or _characters(read.text) < FEWEST or _sure(read) < HELD:
-        return malay or Spoken(with_malay_and_chinese(said, other))
+        return malay or Spoken(words)
     # In a call set to Chinese a short answer is enough ("三个月"), where its reader held it.
     lost = lost or (neither and always and _sure(read) >= PASSAGE_HELD)
     theirs = _with_commas(without_rude(words_of(read), said))
     if _share(theirs) >= CHINESE_MOST and _in_chinese(other, malaysian, theirs, lost=lost):
-        return Spoken(_with_english(theirs, said), foreign=True)
-    words = malay.words if malay else with_malay_and_chinese(said, other)
+        return Spoken(_with_missed(_with_english(theirs, said), said), foreign=True)
     put_in = _with_passages(words, _passages(theirs, PASSAGE), said, other)
-    return Spoken(put_in, foreign=True) if put_in else malay or Spoken(words)
+    if not put_in:
+        return malay or Spoken(words)
+    if malay:
+        return Spoken(put_in, foreign=True)
+    return Spoken(_with_missed(_with_surer(put_in, said, other, theirs), said), foreign=True)
 
 
 def may_be_chinese(malaysian: Tokens, seconds: float) -> bool:
@@ -156,13 +167,43 @@ def _with_heard_alone(other: Sequence[Word], said: Sequence[Word]) -> list[Word]
         words += [before] if before else []
         begins = before.start + _spoken_in(before) * WORD_SECONDS if before else 0.0
         there = [w for w in said if w.start >= begins and (after is None or w.end <= after.start)]
-        beside = {w.key for w in (before, after) if w}
-        if not {w.key for w in there} - SOUNDS - beside:
-            continue
-        silent = (after.start if after else there[-1].end) - (begins if before else there[0].start)
-        if likely(there) >= (UNSURE if silent >= SILENT_SECONDS else SURE):
+        if _heard_alone(there, before, after, begins):
             words += there
     return words
+
+
+def _with_missed(words: Sequence[Word], said: Sequence[Word]) -> list[Word]:
+    """Words with Chinese in them, with the English one's in each pause and
+    before and after: the Chinese reader writes nothing for much of the English
+    beside its own (a whole "I worked at Shopee"). What that one guessed at
+    first and last is what it made of the Chinese."""
+    out: list[Word] = []
+    for before, after in pairwise([None, *words, None]):
+        out += [before] if before else []
+        if before and after and after.start - before.start < PAUSE_SECONDS:
+            continue
+        begins = min(before.end, before.start + _spoken_in(before) * WORD_SECONDS) if before else 0.0
+        there = [w for w in said if w.start >= begins and (after is None or w.end <= after.start)]
+        there = [w for w in there if w not in words]  # a number put in whole, a character early
+        while there and there[0].likely < GUESSED:
+            there = there[1:]
+        while there and there[-1].likely < GUESSED:
+            there = there[:-1]
+        if _heard_alone(there, before, after, begins):
+            if before:  # no comma where words come in
+                out[-1] = dataclasses.replace(before, text=before.text.removesuffix(COMMA))
+            out += there
+    return out
+
+
+def _heard_alone(there: Sequence[Word], before: Word | None, after: Word | None, begins: float) -> bool:
+    """Whether the English reader's words between two of another reader's, from
+    when the first was over, were said: more than a sound or a word beside them
+    again, and it was sure of them, or in more than a pause held them."""
+    if not {w.key for w in there} - SOUNDS - {w.key for w in (before, after) if w}:
+        return False
+    silent = (after.start if after else there[-1].end) - (begins if before else there[0].start)
+    return likely(there) >= (UNSURE if silent >= SILENT_SECONDS else SURE)
 
 
 def _in_chinese(other: Sequence[Word], malaysian: Tokens, theirs: Sequence[Word], *, lost: bool) -> bool:
@@ -194,10 +235,39 @@ def _with_english(theirs: Sequence[Word], said: Sequence[Word]) -> list[Word]:
         begins = max(theirs[i - 1].end if i else 0.0, run[0].start - 0.4)
         ends = min(theirs[j].start if j < len(theirs) else float("inf"), run[-1].end + 0.5)
         there = _beside(_between(said, begins, ends), theirs[i - 1 : i], theirs[j : j + 1])
-        as_much = sum(len(w.key) for w in there) >= ENGLISH_AS_MUCH * sum(len(w.key) for w in run)
-        out += there if there and as_much and likely(there) >= ENGLISH_HELD else run
+        out += there if there and _as_much(there, run) and likely(there) >= ENGLISH_HELD else run
         i = j
     return out
+
+
+def _with_surer(
+    words: Sequence[Word], said: Sequence[Word], other: Sequence[Word], theirs: Sequence[Word]
+) -> list[Word]:
+    """The words of a stretch with Chinese in it, with the English one's in
+    place of each run of English the Malaysian reader wrote, where that one was
+    surer: a stretch mostly Chinese is all the Malaysian reader's (mixed.py),
+    and "pieces of gold" is "pieces of coal" to it. So is what it wrote in
+    Chinese where the Chinese reader (theirs) heard none: "so your expected is"
+    was 所有在地里."""
+    known = [w for w in theirs if chinese(w.text)]
+    odd = [
+        bool(_between(known, w.start - WORD_SECONDS, w.end + WORD_SECONDS)) if chinese(w.text) else is_odd
+        for w, is_odd in zip(words, not_english(words), strict=True)
+    ]
+    out: list[Word] = []
+    its = [w in other and not is_odd for w, is_odd in zip(words, odd, strict=True)]
+    for is_its, both in groupby(zip(its, words, strict=True), key=itemgetter(0)):
+        run = [w for _, w in both]
+        there = _between(said, run[0].start, run[-1].end) if is_its else []
+        surer = there and _as_much(there, run) and likely(there) > likely(run)
+        if surer and figures_in(run) <= figures_in(there):
+            run = [w for w in there if w not in words]
+        out += run
+    return out
+
+
+def _as_much(there: Sequence[Word], run: Sequence[Word]) -> bool:
+    return sum(len(w.key) for w in there) >= ENGLISH_AS_MUCH * sum(len(w.key) for w in run)
 
 
 def _beside(there: Sequence[Word], before: Sequence[Word], after: Sequence[Word]) -> list[Word]:
@@ -221,16 +291,19 @@ def _with_passages(
     for passage in passages:
         begins, ends = _time_of(passage, said)
         there, own = _between(said, begins, ends), _between(other, begins, ends)
+        inside = [w for w in there if passage[0].start < w.start and w.end <= passage[-1].start]
+        whole = _with_missed(passage, inside)  # what was said in its pauses is not in its place
+        there = [w for w in there if w not in whole]
         english = sum(w.end - w.start for w in there) >= ENGLISH_THERE * (ends - begins)
         if likely(passage) < PASSAGE_HELD or (there and english and likely(there) >= UNSURE):
             continue
         both = any(chinese(w.text) for w in own) and any(_shows_english(w) for w in own)
         if both and likely(own) >= likely(passage) - AS_SURE and _size(own) >= AS_MUCH * _size(passage):
-            passage = own  # noqa: PLW2901 # Mandarin with English in it: that one knows it well
+            whole = own  # Mandarin with English in it: that one knows it well
         out = _between(words, begins, ends)
         words = [w for w in words if w not in out]
         at = next((n for n, w in enumerate(words) if w.middle > begins), len(words))
-        words[at:at] = passage
+        words[at:at] = whole
         put_in = True
     return words if put_in else []
 

@@ -56,6 +56,24 @@ func TestWithoutAmountsTakesOutFiguresSaidWithAScale(t *testing.T) {
 	assert.Equal(t, "now [amount removed], 想要 [amount removed] or [amount removed], last time [amount removed]; 5 years, 三个月 notice, 万一 cannot", got)
 }
 
+// A rough amount says what someone earns too: 几 ("some"), 多 and 来 ("and more").
+func TestARoughAmountInChineseIsHidden(t *testing.T) {
+	for in, want := range map[string]string{
+		"我现在十几万，之前几万":                    "我现在[amount removed]，之前[amount removed]",
+		"大概两万几，想要三千几百":                   "大概[amount removed]，想要[amount removed]",
+		"年薪二十多万 or 十来万, 十幾萬":             "年薪[amount removed] or [amount removed], [amount removed]",
+		"现在拿千多块, 萬幾蚊 last time":          "现在拿[amount removed]块, [amount removed]蚊 last time",
+		"now 几k, 十几 thousand, 20多万, 8几k": "now [amount removed], [amount removed], [amount removed], [amount removed]",
+	} {
+		assert.Equal(t, want, WithoutAmounts(in), in)
+	}
+	// What counts people and time, and words that hold one, stay to read.
+	kept := "几个月 notice, 十几个人, 几点开会, 几乎, 好几次, 十多年, 万一, 千万不要"
+	assert.Equal(t, kept, WithoutAmounts(kept))
+	// As a number is hidden where every one is (WithoutNumbers).
+	assert.Equal(t, "带[number]个人, 八点半, [number], 几个月", WithoutNumbers("带十几个人, 八点半, 八点几, 几个月"))
+}
+
 func TestWithoutMoneyTakesOutEveryCurrency(t *testing.T) {
 	got := WithoutMoney("Paid CHF 950 a day, 800 swiss francs before, AED 700, JPY 500,000 and ₩900; knows PHP 8.1 and built 3 sites.")
 	for _, leak := range []string{"950", "800", "700", "500,000", "900"} {

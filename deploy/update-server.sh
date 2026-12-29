@@ -140,6 +140,15 @@ signs_in_with() { settings_of "$1" | sed -n 's/^HP_AI_DATABASE_URL=//p'; }
 fast_not_wanted() {
   settings_of "$1" | grep -qiE '^HP_AI_DICTATION_(PARAKEET= *off|MODEL= *(small|tiny)) *$'
 }
+# Why the reader $1 leaves calls to Whisper that the one before it, where $2
+# read (who_reads), read within seconds; nothing when it does not.
+slower_reader() {
+  [ "$2" = parakeet ] || return 0
+  case "$(who_reads "$1")" in
+    whisper) echo "reads wrong on this server" ;;
+    off) fast_not_wanted "$1" || echo "came without the fast readers" ;;
+  esac
+}
 # Other settings make a new container too: Compose keeps their fingerprint on it.
 settings_changed() {
   was=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.config-hash"}}' "$1" 2>/dev/null) || return 1
@@ -163,7 +172,10 @@ if [ -n "$speech" ]; then
 fi
 # Two of them at once need the memory for it: the new one takes up to 3.3 GB
 # (docker-compose.prod.yml). With less than 4 GB free, or when none reads,
-# "up" replaces it: calls then wait about half a minute.
+# "up" replaces it: calls then wait about half a minute, and one that reads
+# worse than the one before is only seen, and said, at the end.
+read_with=""
+[ -z "$speech" ] || read_with=$(who_reads "$speech")
 memory_free=$(awk '/^MemAvailable:/ { print $2 }' "${MEMINFO:-/proc/meminfo}" 2>/dev/null || true)
 replaced=no
 if [ -n "$speech" ] && { image_changed "$speech" || settings_changed "$speech"; }; then replaced=yes; fi
@@ -186,11 +198,8 @@ if [ "$replaced" = yes ]; then
   wrong=""
   if [ -z "$beside" ] || ! it_reads "$beside"; then
     wrong="did not get ready"
-  elif [ "$(who_reads "$speech")" = parakeet ]; then
-    case "$(who_reads "$beside")" in
-      whisper) wrong="reads wrong on this server" ;;
-      off) fast_not_wanted "$beside" || wrong="came without the fast readers" ;;
-    esac
+  else
+    wrong=$(slower_reader "$beside" "$read_with")
   fi
   if [ -n "$wrong" ]; then
     [ -z "$beside" ] || docker logs --tail 15 "$beside" >&2 || true
@@ -244,6 +253,12 @@ while [ "$i" -lt 60 ]; do
       docker inspect -f 'Started again {{.RestartCount}} times, last exit code {{.State.ExitCode}}, out of memory: {{.State.OOMKilled}}' "$reader" >&2 || true
       docker logs --tail 15 "$reader" 2>&1 | grep -v '_id"' >&2 || true # why; nothing of the calls it read before
       echo "The reader of recorded calls did not get ready: HyPlug runs, and the AI worker reads calls until it does. See 'docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml logs speech'." >&2
+      exit 1
+    fi
+    wrong=""
+    [ -z "$reader" ] || wrong=$(slower_reader "$reader" "$read_with")
+    if [ -n "$wrong" ]; then
+      echo "The new reader of recorded calls $wrong: HyPlug runs, but Whisper reads every call, minutes later when several call at once. See 'docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml logs speech'." >&2
       exit 1
     fi
     exit 0
