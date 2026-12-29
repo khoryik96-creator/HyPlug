@@ -195,7 +195,7 @@ function BenefitsForm({ companyId, version: savedVersion, grades: savedGrades, b
         ))}
       </div>
       <h4>Pre-offer process</h4>
-      <div className="benefit-grid" role="group" aria-label="Pre-offer process">
+      <div className="benefit-grid steps" role="group" aria-label="Pre-offer process">
         <span className="benefit-head">Item</span><span className="benefit-head">Applies</span><span className="benefit-head">Remarks</span>
         {s.map((x, i) => (
           <BenefitLine key={x.key} label={x.label} hint={steps[i]?.hint ?? ""}>

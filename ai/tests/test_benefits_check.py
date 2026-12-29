@@ -116,6 +116,18 @@ def test_clause_numbers_and_a_list_of_contents_are_no_figures() -> None:
     ]
 
 
+def test_the_number_of_a_heading_counts_no_hours_or_days() -> None:
+    # "4.6 hours" was listed, of a handbook's "4.6 Working hours and flexible work".
+    text = (
+        "4.5 Rest days\nTwo days a week.\n4.6 Working hours and flexible work\n8 hours a day, Monday to "
+        "Friday.\n4.7 Days in lieu\nOne day for each public holiday worked."
+    )
+    assert missing(text, reading("8 hours a day; 2 days off a week; 1 day in lieu")) == []
+    # A figure at the start of a line that counts something is one, with no heading before or after it.
+    text = "Working time\n7.5 Hours a day\n37.5 Hours a week"
+    assert missing(text, reading("7.5 hours a day")) == ["37.5 Hours in “37.5 Hours a week”"]
+
+
 def test_rows_of_amounts_whose_columns_were_lost_are_one_line() -> None:
     text = "Premiums a year by age\n" + "\n".join(
         f"{a} to {a + 4} ${a * 7}.50 ${a * 5}.25 ${a * 3}.10" for a in range(31, 60, 5)

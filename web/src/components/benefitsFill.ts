@@ -14,9 +14,9 @@ export type Mark = { was: string | null; /** what it said before is still there,
 export type Marks = Record<string, Mark>;
 
 const lower = (s: string) => s.trim().toLowerCase();
-/** The same facts, however they stand apart: by "; ", or a line each as Bola writes them since 1.298.0. */
+/** The same facts, however they stand apart: by "; ", or a line each, with a capital letter, as Bola writes them since 1.298.0. */
 const sameFacts = (a: string | null | undefined, b: string | null | undefined) => {
-  const [x, y] = [a, b].map((s) => (s ?? "").split(/;\s+|\s*\n\s*/).join("; ").trim());
+  const [x, y] = [a, b].map((s) => lower((s ?? "").split(/;\s+|\s*\n\s*/).join("; ")));
   return x === y;
 };
 const APPLIES_WORD = (a: boolean | null | undefined) => (a === true ? "Yes" : a === false ? "No" : null);

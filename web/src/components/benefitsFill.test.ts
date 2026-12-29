@@ -40,17 +40,17 @@ describe("Bola's reading over the Benefits form", () => {
     });
   });
 
-  it("changes nothing where the same facts only stand apart otherwise (a line each since 1.298.0)", () => {
+  it("changes nothing where the same facts only stand apart otherwise (a line each, with a capital letter, since 1.298.0)", () => {
     const facts = ["18 days", "21 days after 5 years", "Carry forward: 5 days"];
     const read = { ...reading, grades: [],
       benefits: [{ key: "annual_leave", value: facts.join("\n"), remarks: "Pro rata\nAsk early" },
         { key: "medical", byGrade: [{ grade: "Executive", value: "Clinic: RM 900\nWard: RM 200" }] }],
       preOffer: [{ key: "reference_check", applies: true, remarks: "2 referees\nLast 5 years" }] };
     const benefits: Row<Benefit>[] = [
-      row({ key: "annual_leave", label: "Annual leave", value: facts.join("; "), remarks: "Pro rata; Ask early" }),
-      row({ key: "medical", label: "Medical", value: null, remarks: null, byGrade: [{ grade: "Executive", value: "Clinic: RM 900; Ward: RM 200" }] }),
+      row({ key: "annual_leave", label: "Annual leave", value: facts.join("; "), remarks: "Pro rata; ask early" }),
+      row({ key: "medical", label: "Medical", value: null, remarks: null, byGrade: [{ grade: "Executive", value: "clinic: RM 900; Ward: RM 200" }] }),
     ];
-    const steps: Row<Step>[] = [row({ key: "reference_check", label: "Reference check", applies: true, remarks: "2 referees; Last 5 years" })];
+    const steps: Row<Step>[] = [row({ key: "reference_check", label: "Reference check", applies: true, remarks: "2 referees; last 5 years" })];
     const got = fillFrom(read, ["Executive"], benefits, steps);
     expect(got.marks).toEqual({});
     expect([got.benefits, got.steps]).toEqual([benefits, steps]);

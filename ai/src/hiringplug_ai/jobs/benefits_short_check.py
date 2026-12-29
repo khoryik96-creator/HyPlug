@@ -40,6 +40,7 @@ _HOW_TO = re.compile(  # to claim, apply, book, report or prove something; and t
     r"statutory minimum|act(?:'s)? minimum|permohonan|tuntutan|dikemukakan|borang|resit|sijil)",
     re.IGNORECASE,
 )
+_COVER = re.compile(r" (?:cover|insurance)$")
 _CLAIMING = re.compile(r"\b(?:claims?|applications?|submissions?|approvals?|procedures?)\b", re.IGNORECASE)
 _DEADLINE = re.compile(
     r"\bwithin \d+ (?:\w+ )?(?:hours?|days?|weeks?|months?)\b|\bby the \d+|\bn(?:ot|o) later than\b|"
@@ -120,10 +121,10 @@ def _read(said: Any) -> list[Line]:
     return [line for t in texts if isinstance(t, str) and (line := _line(t)) is not None]
 
 
-def _by_grade(said: Any, item: Item) -> Lines:
+def _by_grade(said: list[Any], item: Item) -> Lines:
     known = {" ".join(g.split()).lower(): g for g in item.grades}
     out: Lines = {}
-    for g in said if isinstance(said, list) else []:
+    for g in said:
         name = known.get(" ".join(str(g.get("grade")).split()).lower()) if isinstance(g, dict) else None
         if name is not None:
             out[name] = _read(g.get("value"))
@@ -143,8 +144,8 @@ def _of_plans(whose: list[tuple[str, Line]], plans: int) -> Line:
 
 
 def _plan_by_plan(said: list[Any], place: str) -> list[Line]:
-    """The lines of an item that is not given by grade, when they come plan by plan all the same (an
-    insurer's schedule): a line for each benefit and amount, saying whose it is."""
+    """The lines that come grade by grade where the item gives one text for all, in its remarks or as an
+    insurer's schedule of plans: a line for each benefit and amount, saying whose it is."""
     plans = [
         (" ".join(g["grade"].split()), _read(g.get(place)))
         for g in said
@@ -168,7 +169,10 @@ def _in_place(lines: Lines, item: Item) -> Lines:
     """The lines with those of the value that only repeat a remark, without a figure, among the remarks:
     "alternative treatment", of what is not paid for, is no benefit."""
     notes = _n(item.of(REMARKS))
-    out: Lines = {place: [_sourced(ln, item) for ln in said] for place, said in lines.items()}
+    out: Lines = {
+        place: [_sourced(ln, item) for ln in {ln.text: ln for ln in said}.values()]
+        for place, said in lines.items()
+    }
     for place in [p for p in out if p != REMARKS]:
         only = [ln for ln in out[place] if ln.of and ln.of <= notes and not facts_in(in_digits(ln.text))]
         out[place] = [ln for ln in out[place] if ln not in only]
@@ -184,15 +188,10 @@ def written(answer: dict[str, Any] | None, items: dict[str, Item]) -> dict[str, 
         item = items.get(one["id"]) if isinstance(one, dict) and isinstance(one.get("id"), str) else None
         if item is None or item.id in out:
             continue
-        value, notes, plans = _read(one.get("value")), _read(one.get("remarks")), one.get("byGrade")
-        if item.grades:
-            own = _by_grade(plans, item)
-        elif isinstance(plans, list) and not value:
-            own = {VALUE: _plan_by_plan(plans, VALUE)}
-            notes += _plan_by_plan(plans, REMARKS)
-        else:
-            own = {VALUE: value}
-        out[item.id] = _in_place({**own, REMARKS: notes}, item)
+        plans = graded if isinstance(graded := one.get("byGrade"), list) else []
+        own = {VALUE: _read(one.get("value")) or _plan_by_plan(plans, VALUE)}
+        notes = _read(one.get("remarks")) + _plan_by_plan(plans, REMARKS)
+        out[item.id] = _in_place({**(_by_grade(plans, item) if item.grades else own), REMARKS: notes}, item)
     return out
 
 
@@ -228,9 +227,16 @@ def _how_to(figure: Figure, text: str) -> bool:
     return _HOW_TO.search(text[before[-1] if before else 0 : after.start() if after else None]) is not None
 
 
-def _known(name: str, fact: Fact, item: Item, said: str) -> bool:
-    """Whether the short lines say a benefit's name: or, for one a remark only mentions, another item."""
-    if named_in(name, f"{item.name} ; {said}"):
+def _uncounted(text: str) -> set[float]:
+    """The figures that leave what they count to the one before: "16 days, 20 after 5 years"."""
+    return numbers_in(text) - {f.number for f in facts_in(in_digits(text))}
+
+
+def _known(name: str, fact: Fact, item: Item, said: str, own: str) -> bool:
+    """Whether the short lines say a benefit's name (its own lines, a cover by its parts: "Hospital room",
+    "Hospital yearly limit"): or, for one a remark only mentions, another item."""
+    cover = _COVER.sub("", name)
+    if named_in(name, f"{item.name} ; {said}") or (cover != name and cover.lower() in own.lower()):
         return True
     return fact.place == REMARKS and (
         named_in(name, item.elsewhere) or name.lower() in item.elsewhere.lower()
@@ -245,11 +251,12 @@ def _lost(fact: Fact, item: Item, lines: Lines) -> str | None:
         if fact.place == REMARKS or place in (fact.place, REMARKS)
         for ln in ls
     ]
-    said = " ; ".join(ln.text for ln in near)
-    read, typed = figures(said), facts_in(in_digits(fact.text))
-    gone = [f.said for f in typed if f.number and not given(f, read) and not _how_to(f, fact.text)]
+    said, own = (" ; ".join(ln.text for ln in ls) for ls in (near, [ln for ln in near if fact.n in ln.of]))
+    read, typed, uncounted = figures(said), facts_in(in_digits(fact.text)), _uncounted(own)
+    missed = [f for f in typed if f.number and f.number not in uncounted and not given(f, read)]
+    gone = [f.said for f in missed if not _how_to(f, fact.text)]
     names = names_in(fact.text)
-    gone += [name for name in names if not _known(name, fact, item, said)]
+    gone += [name for name in names if not _known(name, fact, item, said, own)]
     if gone:
         return ", ".join(gone)
     if fact.place == REMARKS or typed or any(fact.n in ln.of for ln in near) or within(fact.text, said):
@@ -315,6 +322,11 @@ def _together(lines: list[str], *, grade: bool) -> list[str]:
     return out
 
 
+def _headed(line: str, name: str) -> str:
+    """A line without the name of its item, which stands beside it already: "Annual leave: 16 days"."""
+    return unlabelled(line) if (label(line) or "").lower() == name.lower() else line
+
+
 def mended(item: Item, lines: Lines | None) -> dict[str, list[str]] | None:
     """An item's short lines, with what is wrong or lost in them put back as it was read; None when it
     is better left as it was read: not answered, no shorter, or most of it put back."""
@@ -335,7 +347,7 @@ def mended(item: Item, lines: Lines | None) -> dict[str, list[str]] | None:
             at = next((i for i, ln in enumerate(kept) if ln.of and min(ln.of) > fact.n), len(kept))
             kept.insert(at, Line(fact.text, frozenset({fact.n})))
         said = [ln.text for ln in kept if place != REMARKS or not _on_claiming(ln.text)]
-        out[place] = _together(said, grade=place in item.grades)
+        out[place] = [_headed(t, item.name) for t in _together(said, grade=place in item.grades)]
         if item.of(place) and not out[place] and place != REMARKS:
             return None  # a value, or a grade's, with nothing left
     length, was = sum(len(t) for ts in out.values() for t in ts), sum(len(f.text) for f in item.facts)

@@ -14,6 +14,7 @@ read. Pure but for the call it is given: unit tested.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -23,8 +24,8 @@ from .benefits_short_prompt import prompt
 
 LONG_FACT = 90  # characters: a line of the client's page
 LONG_REMARKS = 160
-LONG_ITEM = 240  # a shorter one is read at a glance as it is
 MOST_AT_ONCE = 8000  # characters of items in one call, so that its answer is never cut off
+_SMALL = re.compile(r"^[a-z](?=[a-z]*(?:[ ,:-]|$))")  # not of "iPhone" or "e.g."
 
 Ask = Callable[[str], dict[str, Any] | None]
 
@@ -54,10 +55,9 @@ def items_of(found: dict[str, Any], labels: dict[str, str]) -> list[Item]:
 
 
 def wordy(item: Item) -> bool:
-    """Whether an item's wording is long enough to be worth a call."""
+    """Whether an item is not read at a glance as it is."""
     remarks = sum(len(f.text) for f in item.of(REMARKS))
-    long = remarks > LONG_REMARKS or any(len(f.text) > LONG_FACT for f in item.facts)
-    return long and sum(len(f.text) for f in item.facts) > LONG_ITEM
+    return remarks > LONG_REMARKS or any(len(f.text) > LONG_FACT for f in item.facts)
 
 
 def _batches(items: list[Item]) -> list[list[Item]]:
@@ -99,12 +99,17 @@ def in_short(found: dict[str, Any], labels: dict[str, str], ask: Ask) -> dict[st
     return {**found, "benefits": done[:n], "preOffer": done[n:]}
 
 
+def _under(lines: list[str]) -> str:
+    """The lines one under the other, each starting with a capital letter."""
+    return "\n".join(_SMALL.sub(lambda m: m.group(0).upper(), line) for line in lines)
+
+
 def _entry(entry: dict[str, Any], lines: dict[str, list[str]]) -> dict[str, Any]:
-    """An item with its lines in place, one under the other."""
+    """An item with its lines in place."""
     out = dict(entry)
     for name in (VALUE, REMARKS):
         if name in out:
-            out[name] = "\n".join(lines.get(name, [])) or None
+            out[name] = _under(lines.get(name, [])) or None
     if entry.get("byGrade"):
-        out["byGrade"] = [{**g, "value": "\n".join(lines[g["grade"]])} for g in entry["byGrade"]]
+        out["byGrade"] = [{**g, "value": _under(lines[g["grade"]])} for g in entry["byGrade"]]
     return out

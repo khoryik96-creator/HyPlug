@@ -18,9 +18,9 @@ TASK = """Write each item below again, short. Its facts are numbered. Reply with
 {"items": [{"id": "the item's id", "value": ["a line [the numbers of its facts]", ...],
   "remarks": ["a line [2]", ...]}]}
 An item given by grade, and no other, is answered with "byGrade": [{"grade": "as given", "value": ["a line
-[3]", ...]}, ...] instead of "value", every grade once and in the order given.
+[3]", ...]}, ...] instead of "value", every grade once and in the order given; its remarks stay beside it.
 Each line ends with the numbers of all the facts it is taken from, in square brackets: "Dental: RM400 a year
-[4]", "Sick leave: 14 days below 2 years, 18 days above [1, 2]".
+[4]", "Sick leave: 14 days below 2 years, 18 days from 2 years [1, 2]".
 
 value: what people get, one benefit a line, at most 15 words after its name:
 - "Name: amount, period, for whom when not for all": "Sick leave: 14 days a year", "Dental: RM400 a year,
@@ -30,7 +30,7 @@ value: what people get, one benefit a line, at most 15 words after its name:
   yearly limit: RM60,000 a person", "Hospital cover for: employee, spouse, 3 children below 19".
 - Every benefit in the value stays; one the facts only name stays as its name alone.
 - Tiers by service, age, joining date, plan or group of staff stand on the benefit's own line: "Sick leave: 14
-  days below 2 years, 18 days from 2 to 5 years, 22 days above 5 years", "Hospital room: Plan 1 RM300 a
+  days below 2 years, 18 days from 2 to 5 years, 22 days from 5 years", "Hospital room: Plan 1 RM300 a
   night, Plan 2 RM200". Only an item about a single benefit (annual leave) has a line for each: "Below 2
   years: 12 days".
 - A range is left out when its tiers are given.

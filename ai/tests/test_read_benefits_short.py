@@ -12,7 +12,7 @@ from hiringplug_ai.jobs import read_benefits
 from hiringplug_ai.jobs.benefits_answer import REMARKS_MAX, VALUE_MAX
 from hiringplug_ai.providers import CUT_OFF, Completion, CutOffError, ProviderError
 
-from .test_benefits_short import CLINIC, GOOD, MEDICAL, NOTES, WARD
+from .test_benefits_short import CLINIC, GOOD, MEDICAL, NOTES, WARD, capital
 from .test_read_benefits import FakeProvider, job, read
 
 TEXT = (
@@ -63,7 +63,7 @@ def test_without_a_short_answer_the_reading_stands_in_full(second: str | Provide
     got = read(ai, data=TEXT.encode())
     assert (got.status.value, got.error, len(ai.calls)) == ("done", None, calls)
     assert got.benefits[1].value == f"{WARD}\n{CLINIC}"
-    assert got.benefits[1].remarks == NOTES.replace("; ", "\n")
+    assert got.benefits[1].remarks == "\n".join(map(capital, NOTES.split("; ")))
     assert got.inputTokens == {2: 900, 3: 12900 if isinstance(second, CutOffError) else 2700}[calls]
 
 
@@ -86,7 +86,7 @@ def test_a_short_step_that_goes_wrong_costs_nothing_and_says_nothing_of_the_text
 def test_the_form_s_limit_comes_after_so_a_long_handbook_keeps_its_end() -> None:
     # Seven of 91 published documents ran past the 8,000 characters remarks take, and lost their end.
     clause = (
-        "a made-up condition of number {} that is as long as a clause of a handbook usually is written out"
+        "A made-up condition of number {} that is as long as a clause of a handbook usually is written out"
     )
     clauses = [clause.format(n) for n in range(1, 100)]
     assert len("; ".join(clauses)) > REMARKS_MAX

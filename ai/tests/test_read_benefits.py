@@ -424,7 +424,7 @@ def test_a_line_break_inside_a_value_is_read() -> None:
         FakeProvider('{"benefits": [{"key": "annual_leave", "value": "19 days;\ncarry forward 4 days"}]}'),
         data=b"Annual leave: 19 days, carry forward 4 days",
     )
-    assert (got.benefits or [])[0].value == "19 days\ncarry forward 4 days"
+    assert (got.benefits or [])[0].value == "19 days\nCarry forward 4 days"
 
 
 def test_a_benefit_the_ai_saw_and_left_out_is_filled_in_as_the_text_names_it() -> None:
