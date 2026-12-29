@@ -3736,12 +3736,15 @@ the ad you are viewing, and AI-suggested titles.
   (1.295.0; companion 1.24.0 or later), the nearest name first, each with
   their headline and place: picking one puts their link and name in, their
   title follows from their profile, and picking another replaces what the
-  first one filled in, never what was typed. What people write after their
-  name (", ACCA", "MBA", "(She/Her)") is left out of the name boxes, here
-  and in Find HR; "Dato'" and "Dr" stay. They are found by LinkedIn's
-  number for the company, as Find HR finds its people; a company without a
-  LinkedIn page in HyPlug is looked up by its name, and asked for when
-  LinkedIn has several. The companion gives those whose headline has one of
+  first one filled in, never what was typed (a name typed that was the first
+  one's and is not the other's goes too; 1.295.2). What people write after
+  their name (", ACCA", "MBA", "(She/Her)", "| HR Manager", "(Open to work)")
+  is left out of the name boxes, here and in Find HR; "Dato'" and "Dr" stay.
+  They are found by LinkedIn's number for the company, as Find HR finds its
+  people; a company without a LinkedIn page in HyPlug is looked up by its
+  name, and asked for when LinkedIn has several. **Not this company?** beside
+  what was found lists those again, to pick the right one, until the form is
+  closed (1.295.2). The companion gives those whose headline has one of
   the words nearly every headline has (a level, a field, "at", "of"), so
   someone with an unusual one may be missing: LinkedIn's own people search is
   offered under the list. When nobody is found, LinkedIn is slow or fails, or

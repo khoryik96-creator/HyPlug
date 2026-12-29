@@ -19,15 +19,19 @@ var Number = regexp.MustCompile(`\d[\d,.]*\d|\d|` +
 // scale ("八千五", "二十多万"; "千五", 1,500 as Cantonese has it, and "千多", but
 // not 万一, "in case"), before an English or Malay scale ("三点五k"), a
 // decimal, or two numerals and more ("二十五"). One by itself is mostly part
-// of a word (一起, 一点, 几个).
+// of a word (一起, 一点, 几个). A scale with no count before it is an amount too
+// where it can be nothing else: a million (百万), and about a hundred, a
+// thousand or ten thousand of money ("百来万", "千来块", "万把块"; not 千万不要,
+// "by no means").
 const (
-	hanDigit  = `零〇一二两兩三四五六七八九十几幾`
+	hanDigit  = `零〇一二两兩三四五六七八九十廿卅几幾`
 	hanScale  = `百千万萬亿億`
 	hanAbout  = `多来來余餘`
-	hanCount  = `(?:[` + hanDigit + `点點半]*[一二两兩三四五六七八九十几幾][` + hanDigit + `点點半]*|[` + hanDigit + `]*十[` + hanAbout + `])`
-	hanNumber = hanCount + `[` + hanScale + `](?:[` + hanDigit + hanScale + `点點半]|多[` + hanScale + `])*|` +
+	hanBare   = `百[万萬亿億]+|[百千万萬][来來余餘把](?:[` + hanScale + `块塊元蚊]|\s*(?i:k)\b)`
+	hanCount  = `(?:[` + hanDigit + `点點半]*[一二两兩三四五六七八九十廿卅几幾][` + hanDigit + `点點半]*|[` + hanDigit + `]*[十廿卅][` + hanAbout + `])`
+	hanNumber = hanCount + `[` + hanScale + `](?:[` + hanDigit + hanScale + `点點半]|[` + hanAbout + `][` + hanScale + `])*|` +
 		hanCount + `\s*(?i:k|grand|hundred|thousand|million|ratus|ribu|juta)\b|` +
-		`[百千万萬][二两兩三四五六七八九几幾多][` + hanDigit + hanScale + `]*|` +
+		`[百千万萬][二两兩三四五六七八九几幾多][` + hanDigit + hanScale + `]*|` + hanBare + `|` +
 		`[` + hanDigit + `]+[点點][` + hanDigit + `]+|[` + hanDigit + `]{2,}`
 )
 

@@ -90,6 +90,59 @@ describe("asking LinkedIn something a person waits for", () => {
     expect(asked.is).toEqual({ companies: [] });
   });
 
+  it("while another box of this page is being answered, waits for its turn, however long that takes", async () => {
+    let reading = "";
+    const fake = fakeCompanion((action) => {
+      if (reading) return { error: "The companion is busy with another check. Wait for it, or stop it." };
+      return action === "profile" ? null : { result: { people: [] } };
+    });
+    stopCompanion = fake.stop;
+    const picked = renderHook(() => useLinkedinAsk(GIVE_UP_MS.contact)), next = renderHook(() => useLinkedinAsk(GIVE_UP_MS.search));
+    let profile!: ReturnType<typeof outcome>, people!: ReturnType<typeof outcome>;
+    act(() => { profile = outcome(picked.result.current.ask("profile", { url: "https://www.linkedin.com/in/dana-lim" })); });
+    await pass(100);
+    reading = fake.asked[0]?.id ?? "";
+    act(() => { people = outcome(next.result.current.ask("peoplePage", { query: "Farah" })); });
+    await pass(12_000);
+    expect(people.is).toBe("waiting");
+    expect(next.result.current.slow, "said after ten seconds, as always").toBe(true);
+    fake.reply(reading, { result: { name: "Dana Lim" } });
+    reading = "";
+    await pass(1_500);
+    expect(profile.is, "the one before is read to its end").toEqual({ name: "Dana Lim" });
+    expect(people.is).toEqual({ people: [] });
+  });
+
+  it("but no longer than the limit, and not once that box is stopped", async () => {
+    const busy = "The companion is busy with another check. Wait for it, or stop it.";
+    const fake = fakeCompanion((action) => (action === "profilePdf" ? null : action === "cancel" ? { result: true } : { error: busy }));
+    stopCompanion = fake.stop;
+    const picked = renderHook(() => useLinkedinAsk(GIVE_UP_MS.pdf)), next = renderHook(() => useLinkedinAsk(GIVE_UP_MS.search));
+    act(() => { void picked.result.current.ask("profilePdf", {}); });
+    let people!: ReturnType<typeof outcome>;
+    act(() => { people = outcome(next.result.current.ask("peoplePage", { query: "Farah" })); });
+    await pass(GIVE_UP_MS.search - 1_000);
+    expect(people.is).toBe("waiting");
+    await pass(6_000);
+    expect(people.is).toBe(busy);
+    act(() => { people = outcome(next.result.current.ask("peoplePage", { query: "Farah" })); });
+    act(() => { picked.result.current.stop(); });
+    await pass(5_000);
+    expect(people.is, "someone else's check by now: a few tries, as before").toBe(busy);
+  });
+
+  it("a form closed while HyPlug itself was asked first asks LinkedIn nothing", async () => {
+    const fake = fakeCompanion(() => null);
+    stopCompanion = fake.stop;
+    const { result, unmount } = renderHook(() => useLinkedinAsk(GIVE_UP_MS.search));
+    const { ask } = result.current;
+    unmount();
+    const asked = outcome(ask("peoplePage", { query: "Dana" }));
+    await pass(100);
+    expect(asked.is).toBeNull();
+    expect(fake.asked).toEqual([]);
+  });
+
   it("another's long check: said after a few tries, and not told to stop", async () => {
     const busy = "The companion is busy with another check. Wait for it, or stop it.";
     const fake = fakeCompanion((action) => (action === "cancel" ? { result: true } : { error: busy }));

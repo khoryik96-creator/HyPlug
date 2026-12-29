@@ -121,6 +121,9 @@ describe("Add company: Find on LinkedIn", () => {
     const box = await screen.findByLabelText("Find on LinkedIn");
     fireEvent.change(box, { target: { value: "Contoh" } });
     const post = vi.spyOn(api, "POST");
+    fireEvent.keyDown(box, { key: "Enter", isComposing: true }); // takes a word typed by its sound (林, as "lin")
+    await new Promise((r) => { setTimeout(r, 20); });
+    expect(fake.asked.filter((x) => x.action === "companySearch"), "not searched for yet").toEqual([]);
     fireEvent.keyDown(box, { key: "Enter" });
     expect(post, "Enter in the search box finds, it does not add").not.toHaveBeenCalled();
     fireEvent.click(within(await screen.findByRole("list", { name: "Found on LinkedIn" })).getByRole("button", { name: /Contoh Digital/ }));

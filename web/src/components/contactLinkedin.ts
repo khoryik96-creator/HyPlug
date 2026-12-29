@@ -87,16 +87,33 @@ export const peopleSearchUrl = (firstName: string, lastName: string, company = "
 const LETTERS_AFTER = new Set(("acca fcca cpa fcpa cfa cima acma fcma cgma mba emba dba phd msc bsc llb llm pmp prince2 cissp cisa cism itil csm"
   + " chrp chrm mihrm cipd mcipd fcipd shrm shrm-cp shrm-scp phr sphr gphr ihrp-cp ihrp-sp").split(" "));
 
-const noName = (w: string) => !/\p{L}/u.test(w) || LETTERS_AFTER.has(w.toLowerCase().replace(/[().]/g, ""));
+/** Words people put beside their name on LinkedIn, or in their link, that are no part of it. A few are names as well ("My", "Asia"): asked only where it is not certain to be one. */
+export const NOT_NAMES = new Set(("mba phd msc bsc cpa cfa acca cima fcca pmp shrm cissp hr hrbp ceo cfo cto coo cmo chro vp md dr mr mrs ms prof ir ts dato datuk"
+  + " recruiter recruitment recruiting talent headhunter engineer engineering developer software data analyst manager director consultant consulting"
+  + " accountant auditor designer sales marketing finance legal lawyer coach trainer founder cofounder owner official the real its iam hello contact"
+  + " profile linkedin career careers jobs hiring sdn bhd ltd inc group asia malaysia singapore indonesia kl sg my id at in of and for with open looking").split(" "));
 
-/** The words of a name as LinkedIn shows it, without what is no part of it: ", ACCA", "| Hiring", "(She/Her)", "MBA", an emoji. "Dato'" and "Dr" stay. */
+const bare = (w: string) => w.toLowerCase().replace(/[().]/g, "");
+const isWord = (w: string) => /\p{L}/u.test(w);
+/** At the end of a name: letters after it, or no word at all (an emoji). */
+const isAfterName = (w: string) => !isWord(w) || LETTERS_AFTER.has(bare(w));
+const wordsOf = (s = "") => s.split(/\s+/).filter(Boolean);
+
+/** What stands in brackets beside a name: a note ("Open to work", "She/Her", "HR"), unless it is one word they may go by ("Dana"). */
+const isNote = (inside: string) => /^\s*(?:she|he|they|her|him)\b/i.test(inside) || wordsOf(inside).length > 1 || NOT_NAMES.has(bare(inside.trim()));
+
+/**
+ * The words of a name as LinkedIn shows it, without what is no part of it: ", ACCA", "| Hiring", "- Recruiter", "(Open to
+ * work)", "MBA", an emoji. "Dato'" and "Dr" stay, and an "@" between two names they go by.
+ */
 function nameWords(full: string): string[] {
-  const wordsOf = (s = "") => s.split(/\s+/).filter(Boolean);
-  const said = full.replace(/\((?:she|he|they|her|him)\b[^)]*\)/gi, " ").replace(/^[^\p{L}(]+/u, "");
-  const before = wordsOf(said.split(/[,|]|\s[-–—•·]\s/)[0]);
-  const words = before.length > 1 ? before : wordsOf(said).map((w) => w.replace(/,+$/, "")); // "Lim, Dana" is all of it
-  while (words.length > 1 && noName(words.at(-1) ?? "")) words.pop();
-  return words;
+  const plain = full.replace(/[([]([^()[\]]*)[)\]]/g, (all, inside: string) => (isNote(inside) ? " " : all));
+  const said = (isWord(plain) ? plain : full.replace(/[()[\]]/g, " ")).replace(/^[^\p{L}([]+/u, "");
+  const [one, two] = (said.split(/[|｜]|\s[-–—•·]\s|\s\/\s(?=\S\S)|\s#/)[0] ?? "").split(/[,，]/).map(wordsOf);
+  const words = one ?? [], after = two ?? [];
+  for (const some of [words, after]) while (some.length > 1 && isAfterName(some.at(-1) ?? "")) some.pop();
+  // "Lim, Dana" is all of it; "Mira, HR Manager" is not.
+  return words.length === 1 && after.every((w) => !isAfterName(w) && !NOT_NAMES.has(bare(w))) ? [...words, ...after] : words;
 }
 
 /** "Farah binti Aziz, ACCA" -> first "Farah binti", last "Aziz". */
@@ -107,29 +124,44 @@ export function nameParts(full: string): { firstName: string; lastName: string }
 
 /** The boxes of a contact's form a profile fills in. */
 export interface ProfileBoxes { firstName: string; lastName: string; title: string }
+/** What the profile taken in last put in each box ("" where what was typed stayed), and its person's name. */
+export interface Filled { put: ProfileBoxes; name: string }
 
-/** The rest of a name beside a part of it at its start or end ("Dana Lim Mei Ling" beside "Dana": "Lim Mei Ling"); null when it is not there. */
+const NOBODY_YET: Filled = { put: { firstName: "", lastName: "", title: "" }, name: "" };
+const sameWord = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" }) === 0; // whatever its case and accents
+
+/** The rest of a name without a part of it, wherever that stands ("Dana Lim Mei Ling" without "Lim": "Dana Mei Ling"); null when it does not hold all of that part. */
 function restOfName(full: string, part: string): string | null {
-  const words = full.split(" "), asked = part.toLowerCase().trim().split(/\s+/);
-  const same = (some: string[]) => some.join(" ").toLowerCase() === asked.join(" ");
-  return same(words.slice(0, asked.length)) ? words.slice(asked.length).join(" ")
-    : same(words.slice(-asked.length)) ? words.slice(0, -asked.length).join(" ") : null;
+  const rest = wordsOf(full);
+  for (const w of wordsOf(part)) {
+    const at = rest.findIndex((r) => sameWord(r, w));
+    if (at < 0) return null;
+    rest.splice(at, 1);
+  }
+  return rest.join(" ");
 }
 
 /**
- * The boxes once a profile is taken in. What was typed stays; what another profile put there (was) goes. With one
- * name box typed in, the other gets the rest of the name, never a part of it twice.
+ * The boxes once a profile is taken in, and what it put there (filled: for the next one). What was typed stays, but what
+ * the profile before (was) put there goes; so does a typed name that was that person's and is not this one's ("Dana"
+ * typed, Dana Lim picked, then Farah Aziz). With one name box typed in, the other gets the rest of the name, never a
+ * part of it twice.
  */
-export function filledIn(now: ProfileBoxes, was: ProfileBoxes, profile: ProfileBoxes): ProfileBoxes {
-  const typed = (k: keyof ProfileBoxes) => (now[k] === was[k] ? "" : now[k].trim());
-  const first = typed("firstName"), last = typed("lastName");
-  const full = `${profile.firstName} ${profile.lastName}`.trim();
-  const beside = (part: string) => (part ? restOfName(full, part) : null);
-  return {
-    firstName: first ? now.firstName : beside(last) ?? profile.firstName,
-    lastName: last ? now.lastName : beside(first) ?? profile.lastName,
-    title: typed("title") ? now.title : profile.title,
+export function filledIn(now: ProfileBoxes, profile: ProfileBoxes, was: Filled = NOBODY_YET): { boxes: ProfileBoxes; filled: Filled } {
+  const name = `${profile.firstName} ${profile.lastName}`.trim();
+  const isTyped = (k: keyof ProfileBoxes) => now[k].trim() !== "" && now[k] !== was.put[k];
+  const staying = (k: "firstName" | "lastName") => {
+    const theirs = restOfName(was.name, now[k]) !== null && restOfName(name, now[k]) === null;
+    return isTyped(k) && !theirs ? now[k] : "";
   };
+  const first = staying("firstName"), last = staying("lastName"), title = isTyped("title") ? now.title : "";
+  const beside = (part: string) => (part ? restOfName(name, part) : null);
+  const put = {
+    firstName: first ? "" : beside(last) ?? profile.firstName,
+    lastName: last ? "" : beside(first) ?? profile.lastName,
+    title: title ? "" : profile.title,
+  };
+  return { boxes: { firstName: first || put.firstName, lastName: last || put.lastName, title: title || put.title }, filled: { put, name } };
 }
 
 /**

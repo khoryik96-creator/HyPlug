@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { nameParts, peopleSearch, peopleSearchUrl } from "./contactLinkedin";
+import { type Filled, filledIn, nameParts, peopleSearch, peopleSearchUrl, type ProfileBoxes } from "./contactLinkedin";
 
 const keywords = (url: string) => new URL(url).searchParams.get("keywords");
 
@@ -36,6 +36,10 @@ describe("LinkedIn people search for a contact", () => {
     expect(keywords(peopleSearch("Dana Northwinds", "Northwind"))).toBe("Dana Northwinds Northwind");
     expect(peopleSearch("   ", "Northwind")).toBe("");
   });
+
+  it("LinkedIn is not asked for the company's country as HyPlug writes it", () => {
+    expect(peopleSearch("Dana Lim", "Northwind Trading Sdn. Bhd. [MY]")).toBe("https://www.linkedin.com/search/results/people/?keywords=Dana+Lim+Northwind+Trading");
+  });
 });
 
 describe("a name as LinkedIn shows it, in the First and Last name boxes", () => {
@@ -64,7 +68,66 @@ describe("a name as LinkedIn shows it, in the First and Last name boxes", () => 
     ["Lim, Dana", "Lim", "Dana"],
     ["林美玲", "林美玲", ""],
     ["", "", ""],
+    // One name alone: what follows it is no last name, unless it is one.
+    ["Nakula | HR Business Partner", "Nakula", ""],
+    ["Nakula - Recruiter", "Nakula", ""],
+    ["Nakula – We are hiring", "Nakula", ""],
+    ["Mira, HR Manager", "Mira", ""],
+    ["Farah, Talent Acquisition", "Farah", ""],
+    ["Farah, Open to work", "Farah", ""],
+    ["林美玲 | HR", "林美玲", ""],
+    ["林美玲｜人力资源", "林美玲", ""],
+    ["LIM, Dana Mei, ACCA", "LIM Dana", "Mei"],
+    ["Dana 🌟", "Dana", ""],
+    // A note in brackets, or behind a slash or a "#".
+    ["Dana Lim (Open to work)", "Dana", "Lim"],
+    ["Dana Lim [We are hiring]", "Dana", "Lim"],
+    ["Dana (HR) Lim", "Dana", "Lim"],
+    ["Dana Lim / Recruiter", "Dana", "Lim"],
+    ["Dana Lim #opentowork", "Dana", "Lim"],
+    ["Ravi a / l Kumar", "Ravi a / l", "Kumar"],
+    ["(Dana Lim)", "Dana", "Lim"],
+    ["To, Johnnie", "To", "Johnnie"],
   ])("“%s” is “%s” and “%s”", (full, firstName, lastName) => {
     expect(nameParts(full)).toEqual({ firstName, lastName });
+  });
+});
+
+describe("the name and title boxes a profile fills in", () => {
+  const none = { firstName: "", lastName: "", title: "" };
+  const mei = { firstName: "Dana Lim Mei", lastName: "Ling", title: "Talent Lead" };
+  const farah = { firstName: "Farah", lastName: "Aziz", title: "Recruiter" }, dana = { firstName: "Dana", lastName: "Aziz", title: "" };
+  /** The boxes after these profiles, one after the other, over what was typed. */
+  const after = (typed: Partial<ProfileBoxes>, ...profiles: ProfileBoxes[]) => {
+    let boxes: ProfileBoxes = { ...none, ...typed }, filled: Filled | undefined;
+    for (const p of profiles) ({ boxes, filled } = filledIn(boxes, p, filled));
+    return [boxes.firstName, boxes.lastName, boxes.title];
+  };
+
+  it.each<[string, Partial<ProfileBoxes>, string[]]>([
+    ["nothing typed", {}, ["Dana Lim Mei", "Ling", "Talent Lead"]],
+    ["a first name typed: the rest of the name goes beside it", { firstName: "dana" }, ["dana", "Lim Mei Ling", "Talent Lead"]],
+    ["a last name typed", { lastName: "Mei Ling" }, ["Dana Lim", "Mei Ling", "Talent Lead"]],
+    ["the surname typed, which stands in the middle", { lastName: "Lim" }, ["Dana Mei Ling", "Lim", "Talent Lead"]],
+    ["the given names typed, around it", { firstName: "Dana Mei Ling" }, ["Dana Mei Ling", "Lim", "Talent Lead"]],
+    ["typed with an accent", { firstName: "Dána" }, ["Dána", "Lim Mei Ling", "Talent Lead"]],
+    ["the whole name typed as the first", { firstName: "Dana Lim Mei Ling" }, ["Dana Lim Mei Ling", "", "Talent Lead"]],
+    ["another spelling typed", { firstName: "Dayna" }, ["Dayna", "Ling", "Talent Lead"]],
+    ["both typed, and a title", { firstName: "Dana", lastName: "Lim", title: "Head of HR" }, ["Dana", "Lim", "Head of HR"]],
+  ])("%s", (_, typed, boxes) => {
+    expect(after(typed, mei)).toEqual(boxes);
+    expect(after(typed, mei, mei), "read again (picked, then their profile)").toEqual(boxes);
+  });
+
+  it.each<[string, Partial<ProfileBoxes>, ProfileBoxes[], string[]]>([
+    ["nothing typed: all of the first one's goes", {}, [farah, mei], ["Dana Lim Mei", "Ling", "Talent Lead"]],
+    ["the first name typed is hers too: the rest of the first one's name goes", { firstName: "Dana" }, [mei, dana], ["Dana", "Aziz", ""]],
+    ["it was the first one's alone: it goes with them", { firstName: "Dana" }, [mei, farah], ["Farah", "Aziz", "Recruiter"]],
+    ["so does a surname", { firstName: "Dana", lastName: "Lim" }, [mei, dana], ["Dana", "Aziz", ""]],
+    ["a spelling of neither stays", { firstName: "Dayna" }, [mei, dana], ["Dayna", "Aziz", ""]],
+    ["a title typed stays", { title: "Head of HR" }, [mei, farah], ["Farah", "Aziz", "Head of HR"]],
+    ["back to the first one", { firstName: "Dana" }, [mei, dana, mei], ["Dana", "Lim Mei Ling", "Talent Lead"]],
+  ])("another person after the first: %s", (_, typed, profiles, boxes) => {
+    expect(after(typed, ...profiles)).toEqual(boxes);
   });
 });

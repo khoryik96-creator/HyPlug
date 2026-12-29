@@ -71,6 +71,9 @@ describe("an email said aloud", () => {
     // A rough amount in Chinese (platform/redact/salary_test.go).
     ["我现在十几万, 要二十多万, last time 几千块", "我现在⟦1⟧, 要⟦2⟧, last time ⟦3⟧块"],
     ["现在拿千多块, 十几k, 几个月 notice, 几点 call you", "现在拿⟦1⟧块, ⟦2⟧, 几个月 notice, 几点 call you"],
+    ["我现在年薪百万, 想要百来万, 三百来万, 年薪百萬", "我现在年薪⟦1⟧, 想要⟦2⟧, ⟦3⟧, 年薪⟦4⟧"],
+    ["一天百把块, 千来块, 万把块钱, 百来k, 廿几万", "一天⟦1⟧, ⟦2⟧, ⟦3⟧钱, ⟦4⟧, ⟦5⟧"],
+    ["千万不要, 万一, 百来个人, 百分百, 千把次", "千万不要, 万一, 百来个人, 百分百, 千把次"],
   ])("keeps an amount without a thousand in its words from the AI too: %s", (said, sent) => {
     const held = new Map<string, string>();
     expect(maskNumbers(said, held)).toBe(sent);

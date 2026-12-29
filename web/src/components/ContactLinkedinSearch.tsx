@@ -44,6 +44,8 @@ export function ContactLinkedinSearch({ firstName, lastName, company, value, onP
   const picked = found.filter((p) => p.url === page);
   // The one picked alone, so the boxes it filled in are in sight again; the others are a click away.
   const shown = all ? found : picked.length > 0 ? picked : found.slice(0, FIRST);
+  const notThis = at.another && picked.length === 0 && <button type="button" className="link small" onClick={at.another}>Not this company?</button>;
+  const listing = found.length > 0 || (at.which ?? []).length > 0;
   return (
     <>
       <div className="field full company-linkedin-find contact-linkedin-search">
@@ -51,8 +53,8 @@ export function ContactLinkedinSearch({ firstName, lastName, company, value, onP
         <div className="row tight">
           <input id={id} type="search" className="grow" placeholder="Their name, e.g. Dana Lim" value={query} maxLength={200}
             onChange={(e) => { setTyped(e.target.value); }}
-            // Enter searches; it never saves the contact form around it.
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); open(); } }} />
+            // Enter searches; it never saves the contact form around it. Not an input method's own (林, typed as "lin").
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); open(); } }} />
           {listed
             ? <button type="button" disabled={!query.trim() || at.busy} onClick={find}>{at.busy ? "Searching…" : "Search"}</button>
             : href
@@ -71,21 +73,22 @@ export function ContactLinkedinSearch({ firstName, lastName, company, value, onP
         <div className="full company-linkedin-results">
           {at.which.length > 0 ? <>
             <p className="muted small">HyPlug does not have {at.firm}’s LinkedIn page. Pick the right company to see its people:</p>
-            <LinkedinFoundList found={at.which} value="" onPick={(c) => { at.choose(c.url); }} />
+            <LinkedinFoundList found={at.which} value={at.chosen?.url ?? ""} onPick={(c) => { at.choose(c.url); }} />
           </> : <p className="muted small">LinkedIn found no company called {at.firm}. {onLinkedin("Search all of LinkedIn")} instead.</p>}
         </div>
       )}
       {found.length > 0 && (
         <div className="full company-linkedin-results">
-          <p className="muted small">Found on LinkedIn for “{query.trim()}” at {at.firm}{shown === picked ? "" : ": pick the right one"}.</p>
+          <p className="muted small">Found on LinkedIn for “{query.trim()}” at {at.firm}{shown === picked ? "" : ": pick the right one"}. {notThis}</p>
           <LinkedinFoundList found={shown} value={value} page={profilePage} onPick={(p) => { setAll(false); onPick(p); }} />
           {shown.length < found.length && (
             <button type="button" className="link small" onClick={() => { setAll(true); }}>Show {found.length - shown.length} more</button>
           )}
         </div>
       )}
-      {(at.people ?? at.error) && picked.length === 0 && (
-        <p className="full muted small contact-linkedin-else">{found.length > 0 && "Not there? "}{onLinkedin("Search all of LinkedIn")} in a new tab{found.length === 0 && " instead"}.</p>
+      {found.length === 0 && notThis && <p className="full muted small contact-linkedin-else">HyPlug looked at {at.chosen?.name} on LinkedIn. {notThis}</p>}
+      {(listing || at.people || at.error) && picked.length === 0 && (
+        <p className="full muted small contact-linkedin-else">{listing && "Not there? "}{onLinkedin("Search all of LinkedIn")} in a new tab{!listing && " instead"}.</p>
       )}
     </>
   );
