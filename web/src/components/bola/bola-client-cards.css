@@ -1,0 +1,13 @@
+/* What is saved of a client, under Bola's answer (1.299.0): as wide as the chat
+   has room for. The panel inside lays itself out by that room (client-facts.css). */
+.bola-says:has(.bola-client) { max-width: 100%; }
+.bola-says:has(.bola-client) > .bola-msg { flex: 1; }
+.bola-client { margin: 0.55rem 0 0.1rem; padding: 0.6rem 0.7rem; background: var(--surface, #fff); border: 1px solid var(--line, rgba(122, 88, 224, 0.18)); border-left: 3px solid #9b7cf0; border-radius: 12px; font-size: 0.88rem; }
+.bola-msg.bola .bola-client :is(p, ul) { margin: 0; padding: 0; }
+.bola-msg.bola .bola-client li + li { margin-top: 0; }
+.bola-msg.bola .bola-client .bola-client-name { font-weight: 650; }
+.bola-client section { margin-top: 0.45rem; }
+.bola-client section + section { margin-top: 0.8rem; }
+.bola-client h4 { margin: 0; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.bola-client h4 small { font-size: inherit; font-weight: 400; }
+.bola-client > a { display: inline-block; margin-top: 0.55rem; font-weight: 600; }

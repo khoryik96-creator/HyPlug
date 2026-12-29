@@ -17628,7 +17628,12 @@ class AssistantAnswer(BaseModel):
         ),
     ]
     error: Annotated[str | None, Field(...)]
-    model: Annotated[str | None, Field(description="The AI model that answered.")]
+    model: Annotated[
+        str | None,
+        Field(
+            description="The AI model that answered; null while it has not, and for what HyPlug answered itself (what is saved of a client, 1.299.0)."
+        ),
+    ]
     read: Annotated[
         str | None,
         Field(

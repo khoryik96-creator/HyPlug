@@ -1,5 +1,8 @@
 /* What is kept of a client, to read at a glance (its terms, its benefits): a row
-   for each thing, its name at the left, its facts on lines of their own. */
+   for each thing, its name at the left, its facts on lines of their own. Laid out
+   by the room it has: the client's page, a phone, a card in Bola's chat (1.299.0). */
+.client-room { container: client / inline-size; }
+.client-room > :last-child { margin-bottom: 0; }
 .client-facts, .term-figures, .pre-offer-list, .terms-table { --figure: #1e3a8a; } /* what stands out (amounts, days, rates): dark blue */
 .client-facts { display: block; margin: 0.5rem 0 0.6rem; }
 .client-facts > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 0.25rem 1.25rem; padding: 0.7rem 0; border-top: 1px solid var(--line); }
@@ -25,7 +28,7 @@
 
 /* A value for each grade, where one is too long for a pill beside its grade: the
    same things side by side, or a grade at a time. */
-.grade-table { border-collapse: collapse; width: 100%; margin: -0.15rem 0 0.1rem; border: 0; border-radius: 0; background: none; }
+.grade-table { border-collapse: collapse; width: 100%; margin: -0.15rem 0 0.1rem; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .grade-table th, .grade-table td { text-align: left; vertical-align: top; padding: 0.2rem 1rem 0.2rem 0; line-height: 1.45; border: 0; background: none; }
 .grade-table th { font-size: inherit; font-weight: 500; color: var(--ink); letter-spacing: normal; text-transform: none; }
 .grade-table thead td, .grade-table tbody th { width: 12rem; min-width: 7rem; }
@@ -53,11 +56,14 @@
 .term-figures dt { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
 .term-figures dd { margin: 0; overflow-wrap: anywhere; font-size: 1.15rem; font-weight: 700; color: var(--figure); }
 
-@media (max-width: 760px) {
+@container client (max-width: 650px) {
   .client-facts > div, .grade-lines > li { grid-template-columns: minmax(0, 1fr); }
   .facts li.named, .facts li.goes-on { padding-left: 0; }
   .facts li.named strong { float: none; display: block; width: auto; margin: 0; }
-  .term-figures > div { padding: 0.5rem 0.6rem; }
+  /* On a second line what has no room beside the others; the lines between them are what shows of the ground. */
+  .term-figures { display: flex; flex-wrap: wrap; gap: 1px; overflow: hidden; background: var(--line); }
+  .term-figures > div { flex: 1 1 auto; padding: 0.5rem 0.6rem; background: var(--soft); }
+  .term-figures > div + div { border-left: 0; }
   .term-figures dd { font-size: 1.05rem; }
   /* The grades one under the other, each beside its value. */
   .grade-table, .grade-table tbody, .grade-table tr, .grade-table tbody th { display: block; width: auto; }
@@ -67,4 +73,16 @@
   .grade-table td { display: grid; grid-template-columns: 7rem minmax(0, 1fr); min-width: 0; padding: 0.1rem 0; }
   .grade-table td::before { content: attr(data-grade); font-size: 0.85rem; color: var(--accent-dark); }
   .grade-table td > span { grid-column: 2; }
+  /* Several rates one under the other: the salary, then what goes with it side by side. */
+  .client-room .terms-table { display: block; margin: 0.4rem 0 0.2rem; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .client-room .terms-table thead { display: none; }
+  .client-room .terms-table tbody { display: block; }
+  .client-room .terms-table tr { display: grid; grid-template-columns: 1fr 1.2fr 1.4fr; gap: 0.2rem 0.6rem; padding: 0.6rem 0; border-top: 1px solid var(--line); }
+  .client-room .terms-table tbody tr td { display: block; padding: 0; border: 0; background: none; }
+  .client-room .terms-table tbody tr:nth-child(n) td { background: none; }
+  .client-room .terms-table td:first-child, .client-room .terms-table td:last-child { grid-column: 1 / -1; }
+  .client-room .terms-table td:first-child { font-weight: 600; color: var(--ink); }
+  .client-room .terms-table td:last-child { color: var(--muted); }
+  .client-room .terms-table tbody tr td:empty { display: none; }
+  .client-room .terms-table td[data-label]::before { content: attr(data-label); display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); }
 }

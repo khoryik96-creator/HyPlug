@@ -9761,7 +9761,7 @@ export interface components {
             /** @description The answer. While a chat answer is still queued it may hold its first sentences, growing as the AI writes (1.243.0); the whole answer comes with status done. */
             answer: string | null;
             error: string | null;
-            /** @description The AI model that answered. */
+            /** @description The AI model that answered; null while it has not, and for what HyPlug answered itself (what is saved of a client, 1.299.0). */
             model: string | null;
             /** @description What Catch me up read, in words ("6 notes, 2 calls, 1 interview, 4 stage moves"); null for other kinds. */
             read: string | null;

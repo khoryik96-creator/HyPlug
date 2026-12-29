@@ -15458,7 +15458,7 @@ components:
         status: {$ref: '#/components/schemas/AssistantAnswerStatus'}
         answer: {type: string, nullable: true, description: "The answer. While a chat answer is still queued it may hold its first sentences, growing as the AI writes (1.243.0); the whole answer comes with status done."}
         error: {type: string, nullable: true}
-        model: {type: string, nullable: true, description: The AI model that answered.}
+        model: {type: string, nullable: true, description: "The AI model that answered; null while it has not, and for what HyPlug answered itself (what is saved of a client, 1.299.0)."}
         read: {type: string, nullable: true, description: "What Catch me up read, in words (\"6 notes, 2 calls, 1 interview, 4 stage moves\"); null for other kinds."}
         people:
           type: array

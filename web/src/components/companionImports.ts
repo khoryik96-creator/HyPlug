@@ -22,7 +22,7 @@ export function answerCompanionFiles(client: QueryClient): () => void {
   );
   const stopJobAds = answerJobAds((ask) => answerJobAd(client, ask));
   // Owl, the side panel's chat with the AI (1.162.0), and a question asked aloud (1.177.0).
-  const stopOwl = answerOwl((ask) => (ask.step === "owlChat" ? owlChat() : ask.step === "owlAsk" ? owlAsk(ask)
+  const stopOwl = answerOwl((ask) => (ask.step === "owlChat" ? owlChat(client) : ask.step === "owlAsk" ? owlAsk(client, ask)
     : ask.step === "owlListen" ? owlListen(ask) : ask.step === "owlRate" ? owlRate(ask) : owlFind(client, ask.q)));
   const stopOwn = answerCompanionOwn(answerCompanionAsk);
   return () => { stopImports(); stopJobAds(); stopOwl(); stopOwn(); };

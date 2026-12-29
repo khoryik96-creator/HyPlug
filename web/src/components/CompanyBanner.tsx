@@ -4,12 +4,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError, api, type Permission, type Schemas, unwrap } from "../api/client";
-import { companiesKey, companyKey, companyTermsKey, jobsKey } from "../api/keys";
+import { companiesKey, companyKey, jobsKey } from "../api/keys";
 import { COMPANY_SIZE, COMPANY_TYPE, countryName } from "../labels";
 import { EditIcon } from "./ActionIcons";
 import { billingText, useCompanyBilling } from "./companyBilling";
 import { cardGradient, UNKNOWN_CATEGORY } from "./companyCategory";
 import { ErrorMessage } from "./ErrorMessage";
+import { termsQuery } from "./ofCompany";
 import { bySalary, guaranteeLabel } from "./termsTiers";
 import { useFieldSettings } from "./useFieldSettings";
 import { CountryTag } from "./CountryTag";
@@ -38,10 +39,7 @@ export function CompanyBanner({ company: c, canEdit, permissions }: { company: C
   const seesFees = permissions.includes("placements.fees:read");
   const billing = useCompanyBilling(c.id, seesFees);
   const fs = useFieldSettings();
-  const terms = useQuery({
-    queryKey: companyTermsKey(c.id),
-    queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}/terms", { params: { path: { companyId: c.id } } })),
-  });
+  const terms = useQuery(termsQuery(c.id));
   const jobs = useQuery({
     queryKey: [...jobsKey, "company", c.id],
     // The same list as the page's Jobs section (one request for both).

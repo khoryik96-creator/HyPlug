@@ -12,26 +12,28 @@ afterEach(() => { vi.restoreAllMocks(); });
 const answer = (over = {}) => ({ id: "ask_1", subjectType: "chat", subjectId: "usr_1", kind: "question", question: "What does he do?",
   status: "queued", answer: null, error: null, model: null, people: [], actions: [], createdAt: "2026-12-10T08:00:00Z", answeredAt: null, ...over });
 
+const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
 describe("Owl, answered for the companion's side panel (1.162.0)", () => {
   it("asks the AI as a chat question, with the page when Read page sent one", async () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(answer()));
-    const out = await owlAsk({ question: "What does he do?", page: { url: "https://www.linkedin.com/in/ravi/", title: "Ravi | LinkedIn", text: "Head of Finance", person: "Ravi Kumar" } });
+    const out = await owlAsk(client(), { question: "What does he do?", page: { url: "https://www.linkedin.com/in/ravi/", title: "Ravi | LinkedIn", text: "Head of Finance", person: "Ravi Kumar" } });
     expect(post.mock.calls[0]?.[0]).toBe("/v1/assistant/answers");
     expect(sentBody(post)).toEqual({ subjectType: "chat", subjectId: "me", kind: "question", question: "What does he do?",
       page: { url: "https://www.linkedin.com/in/ravi/", title: "Ravi | LinkedIn", text: "Head of Finance", person: "Ravi Kumar" } });
     expect(out).toEqual({ message: { id: "ask_1", question: "What does he do?", status: "queued", answer: null, error: null, at: "2026-12-10T08:00:00Z" } });
-    await owlAsk({ question: "And generally?", page: { url: "https://x.example", text: "   " } });
+    await owlAsk(client(), { question: "And generally?", page: { url: "https://x.example", text: "   " } });
     expect((sentBody(post, 1) as { page?: unknown }).page, "an empty page is no page").toBeUndefined();
   });
 
   it("asks with HyPlug's Help when the question asks how to use it, with or without a page (1.242.0)", async () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(answer()));
-    await owlAsk({ question: "How do I add a candidate from LinkedIn?", page: { url: "https://www.linkedin.com/in/dana/", text: "Finance Manager" } });
+    await owlAsk(client(), { question: "How do I add a candidate from LinkedIn?", page: { url: "https://www.linkedin.com/in/dana/", text: "Finance Manager" } });
     expect(sentBody(post)).toMatchObject({ page: { text: "Finance Manager" }, howTo: howToFor("How do I add a candidate from LinkedIn?") });
     expect((sentBody(post) as { howTo?: unknown[] }).howTo?.length).toBeGreaterThan(0);
-    await owlAsk({ question: "Can I export my candidates?" });
+    await owlAsk(client(), { question: "Can I export my candidates?" });
     expect(sentBody(post, 1)).toMatchObject({ howTo: [{ id: "exports" }] });
-    await owlAsk({ question: "What does he do?", page: { url: "https://www.linkedin.com/in/dana/", text: "Finance Manager" } });
+    await owlAsk(client(), { question: "What does he do?", page: { url: "https://www.linkedin.com/in/dana/", text: "Finance Manager" } });
     expect(sentBody(post, 2)).not.toHaveProperty("howTo");
   });
 
@@ -39,9 +41,9 @@ describe("Owl, answered for the companion's side panel (1.162.0)", () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/assistant"
       ? { enabled: true, usedTokens: 1, monthlyTokens: 10, usedPercent: 10 }
       : { items: [answer({ status: "done", answer: "Heads finance." })] }))) as never);
-    expect(await owlChat()).toEqual({ enabled: true, usedPercent: 10, messages: [expect.objectContaining({ answer: "Heads finance.", status: "done" })] });
+    expect(await owlChat(client())).toEqual({ enabled: true, usedPercent: 10, messages: [expect.objectContaining({ answer: "Heads finance.", status: "done" })] });
     vi.spyOn(api, "POST").mockResolvedValue(failure("FORBIDDEN", "no", undefined, 403));
-    expect(await owlAsk({ question: "Hi" })).toEqual({ error: "Your role cannot use the AI assistant in HyPlug." });
+    expect(await owlAsk(client(), { question: "Hi" })).toEqual({ error: "Your role cannot use the AI assistant in HyPlug." });
   });
 
   it("shows candidates by name where Bola's answer called them Candidate 1, Candidate 2… (1.215.0)", async () => {
@@ -49,7 +51,7 @@ describe("Owl, answered for the companion's side panel (1.162.0)", () => {
       ? { enabled: true, usedTokens: 1, monthlyTokens: 10, usedPercent: 10 }
       : { items: [answer({ status: "done", answer: "Candidate 1 is at Interview; Candidate 2 withdrew.",
           people: [{ label: "Candidate 1", candidateId: "can_1", name: "Dana Lim" }, { label: "Candidate 2", candidateId: "can_2", name: null }] })] }))) as never);
-    expect(await owlChat()).toMatchObject({ messages: [{ answer: "Dana Lim is at Interview; a candidate withdrew." }] });
+    expect(await owlChat(client())).toMatchObject({ messages: [{ answer: "Dana Lim is at Interview; a candidate withdrew." }] });
   });
 
   it("lists Bola's offers after the answer, to press in HyPlug's Bola chat: the companion shows no cards (1.232.0)", async () => {
@@ -59,7 +61,7 @@ describe("Owl, answered for the companion's side panel (1.162.0)", () => {
       : { items: [answer({ status: "done", answer: "I can note that for Candidate 1.", people, actions: [
           { kind: "note", label: "Candidate 1", candidateId: "can_1", text: "Candidate 1 prefers calls after 6pm." },
           { kind: "move", label: "Candidate 1", candidateId: "can_1", text: "", stage: "Interview", job: "Finance Manager" }] })] }))) as never);
-    expect(await owlChat()).toMatchObject({ messages: [{ answer: "I can note that for Dana Lim.\n\nPress in HyPlug's Bola chat to:\n"
+    expect(await owlChat(client())).toMatchObject({ messages: [{ answer: "I can note that for Dana Lim.\n\nPress in HyPlug's Bola chat to:\n"
       + "- Add a note to Dana Lim: Dana Lim prefers calls after 6pm.\n- Move Dana Lim to Interview on Finance Manager" }] });
   });
 
@@ -126,7 +128,7 @@ describe("Owl, answered for the companion's side panel (1.162.0)", () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/assistant"
       ? { enabled: true, usedTokens: 1, monthlyTokens: 10, usedPercent: 10 }
       : { items: [answer({ status: "done", answer: "Heads finance.", feedback: { rating: "up", correction: null } })] }))) as never);
-    const out = await owlChat() as { messages: { feedback?: unknown }[] };
+    const out = await owlChat(client()) as { messages: { feedback?: unknown }[] };
     expect(out.messages[0]?.feedback).toEqual({ rating: "up", correction: null });
   });
 });

@@ -4,9 +4,11 @@ import { useState } from "react";
 import { api, type Permission, type Schemas, unwrap } from "../../api/client";
 import { applicationsKey, notesKey, placementsKey } from "../../api/keys";
 import { ErrorMessage } from "../ErrorMessage";
+import { showsClient } from "./clientCards";
 import { pickApplication, pickStage, withForm } from "./bolaOffers";
 import { withNames } from "./bolaNames";
 import { useMarkOffer, usePressOnce } from "./bolaPress";
+import { BolaClientCards, type CardTold } from "./BolaClientCards";
 import { BolaPitches } from "./BolaPitches";
 import { BolaReminder } from "./BolaReminder";
 import { BolaSearch } from "./BolaSearch";
@@ -14,7 +16,6 @@ import { BolaFolderAdd, useMarkDone } from "./BolaSaveFolder";
 
 type Answer = Schemas["AssistantAnswer"];
 type Action = Schemas["AssistantAction"];
-
 
 /** Whether the role may do it. */
 const mayDo = (move: boolean, permissions: Permission[]) =>
@@ -27,15 +28,21 @@ const mayDo = (move: boolean, permissions: Permission[]) =>
  * pipeline as them, so their permissions and the audit apply as if they had
  * done it on the candidate's page. Once done it is marked on the answer, so
  * the card shows it done on every device and cannot be pressed twice.
+ * Before them, a client's terms or benefits that were asked about (1.299.0):
+ * something to read, not to do.
  */
-export function BolaActions({ answer, permissions }: { answer: Answer; permissions: Permission[] }) {
-  if (answer.actions.length === 0) return null;
+export function BolaActions({ answer, permissions, ...told }: { answer: Answer; permissions: Permission[] } & CardTold) {
+  return <><BolaClientCards actions={answer.actions} permissions={permissions} {...told} /><Offers answer={answer} permissions={permissions} /></>;
+}
+
+function Offers({ answer, permissions }: { answer: Answer; permissions: Permission[] }) {
+  if (answer.actions.every(showsClient)) return null; // nothing to do
   const pitches = answer.actions.filter((a) => a.kind === "pitch");
   return (
     <ul className="bola-actions" aria-label="Bola can do">
       {answer.actions.map((a, i) => {
         const key = `${answer.id}-${String(i)}`;
-        if (a.kind === "pitch") return null; // 1.283.0: together, below
+        if (a.kind === "pitch" || showsClient(a)) return null; // pitches together, below (1.283.0); a client above
         // 1.250.0: a search Bola wrote, run as the recruiter, and a candidate to put in a folder.
         if (a.kind === "search") return <BolaSearchOffer key={key} a={a} answerId={answer.id} index={i} permissions={permissions} />;
         if (a.kind === "folder") {

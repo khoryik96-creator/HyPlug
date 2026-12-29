@@ -73,6 +73,16 @@ function silence(reading: Reading) {
   if (reading.current) reading.current.said = null;
 }
 
+/** Each sentence queued by the browser: it follows the one before. */
+function speak(s: SpeechSynthesis, voice: SpeechSynthesisVoice, all: string[]) {
+  for (const words of all) {
+    const u = new SpeechSynthesisUtterance(words);
+    u.voice = voice;
+    u.lang = voice.lang;
+    s.speak(u);
+  }
+}
+
 /**
  * Reading aloud for Bola's chat: `on` and `turn` for the switch, `missing`
  * while it is switched on where the computer has no voice of its own (it reads
@@ -80,7 +90,8 @@ function silence(reading: Reading) {
  * at once (a new question). An answer the chat waits for is read as it comes
  * (1.243.0: its first sentence while the AI still writes the rest, then each
  * one after it), unless a recording is running; answers already there when
- * the chat opens are not.
+ * the chat opens are not. `tell` reads one that came at once, HyPlug's own
+ * (1.299.0), when its words are there.
  */
 export function useBolaVoice(answers: readonly Answer[] | undefined, textOf: (id: string) => string) {
   const [on, setOn] = useState(savedVoiceOn);
@@ -88,6 +99,7 @@ export function useBolaVoice(answers: readonly Answer[] | undefined, textOf: (id
   const [voices, setVoices] = useState(() => synth()?.getVoices() ?? []);
   const waiting = useRef(new Set<string>()); // answers seen waiting for the AI, read as they come
   const reading = useRef<{ id: string; said: string | null } | null>(null); // the answer being read, and what of it was said
+  const told = useRef<string | null>(null); // the last one read by tell: none asked before it is read after it
   const text = useRef(textOf);
   useEffect(() => { text.current = textOf; });
   useEffect(() => { // voices load after the page in some browsers
@@ -108,6 +120,7 @@ export function useBolaVoice(answers: readonly Answer[] | undefined, textOf: (id
   useEffect(() => {
     let newest: Answer | null = null; // answers come newest first: only the newest with words is read
     for (const a of answers ?? []) {
+      if (a.id === told.current) break;
       if (a.status === "queued") waiting.current.add(a.id);
       if (!waiting.current.has(a.id)) continue;
       const words = a.status === "done" || (a.status === "queued" && a.answer);
@@ -131,16 +144,23 @@ export function useBolaVoice(answers: readonly Answer[] | undefined, textOf: (id
     if (next.length === 0) return;
     if (fresh) s.cancel(); // the newest answer, not one behind another
     r.said = words;
-    for (const words of next) { // queued by the browser: each follows the one before
-      const u = new SpeechSynthesisUtterance(words);
-      u.voice = voice;
-      u.lang = voice.lang;
-      s.speak(u);
-    }
+    speak(s, voice, next);
   }, [answers, on, voice]);
+  const tell = (id: string, words: () => Promise<string>) => {
+    told.current = id;
+    if (!on || !voice) return;
+    reading.current = { id, said: "" };
+    void words().then((text) => {
+      const s = synth(), r = reading.current;
+      if (!s || r?.id !== id || r.said === null || recording()) return; // silenced meanwhile, or a newer one read
+      r.said = spoken(text);
+      s.cancel();
+      speak(s, voice, sentences(r.said));
+    });
+  };
   const turn = (next: boolean) => {
     // Pressed before the browser has its voices: it stays on, and reads once they come.
     setMissing(next && !voice); setOn(next); saveVoiceOn(next); if (!next) quiet();
   };
-  return { on: on && voice !== null, turn, missing: missing && voice === null, shown: synth() !== null, hush: quiet };
+  return { on: on && voice !== null, turn, missing: missing && voice === null, shown: synth() !== null, hush: quiet, tell };
 }
