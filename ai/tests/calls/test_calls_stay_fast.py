@@ -44,9 +44,9 @@ KINDS = {
 }
 # Each version is started this often (one start of a program is quicker than
 # the next by chance) and reads each kind so often after each; its quickest
-# reading counts. Where this one looks slower, both are started more often
-# before it is called so: other work on the machine makes readings slower,
-# never quicker.
+# reading counts. Where this one looks slower, or over its limit, both are
+# started more often before it is called so: other work on the machine makes
+# readings slower, never quicker.
 STARTS, STARTS_AT_MOST, READINGS = 3, 8, 3
 
 
@@ -73,7 +73,9 @@ def measured(tmp_path_factory: pytest.TempPathFactory, request: pytest.FixtureRe
             for name, (checkout, _) in checkouts.items()
         }
         for start in range(STARTS_AT_MOST):
-            if start >= STARTS and not any(took.slower for took in kinds.values()):
+            if start >= STARTS and not any(
+                t.looks_slow(quickest, KINDS[kind][1]) for kind, t in kinds.items()
+            ):
                 break
             with ExitStack() as running:
                 versions: list[tuple[str, Version]] = []
@@ -105,7 +107,7 @@ def _say(found: Measured, request: pytest.FixtureRequest) -> None:
     for kind, took in found.kinds.items():
         before = took.seconds_before
         beside = "none before" if before is None else f"before {before:.2f} s"
-        cost = f"{took.seconds / found.sums:.2f} times those sums (at most {KINDS[kind][1]})"
+        cost = f"{took.cost(found.sums):.2f} times those sums (at most {KINDS[kind][1]})"
         rows.append(f"{kind}: words after {took.seconds:.2f} s ({beside}), {cost}")
     capturing = request.config.pluginmanager.getplugin("capturemanager")
     assert capturing is not None
@@ -135,5 +137,5 @@ def test_its_words_come_no_later_than_from_the_version_before(measured: Measured
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_it_costs_no_more_than_its_limit(measured: Measured, kind: str) -> None:
-    cost, limit = measured.kinds[kind].seconds / measured.sums, KINDS[kind][1]
+    cost, limit = measured.kinds[kind].cost(measured.sums), KINDS[kind][1]
     assert cost <= limit, f"{kind}: {cost:.2f} times the English model's own sums, at most {limit}"

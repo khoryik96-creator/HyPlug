@@ -88,21 +88,23 @@ export function maskText(text: string, held: Held, names: Names = {}, { spoken =
 // An amount said in words, as the server hides it from the AI (its
 // platform/redact/numbers.go; change both together): a run of English or
 // Malay number words, a range or a decimal included, that SCALE or TEN_UP
-// finds an amount in; or Chinese numerals: with 百, 千, 万 or 亿, before an
-// English or Malay scale ("三点五k"), a decimal, or two and more ("二十五").
+// finds an amount in; or Chinese numerals, 几 ("some") among them: with 百, 千,
+// 万 or 亿 ("八千五", "十几万", "二十多万", "千多"), before an English or Malay
+// scale ("三点五k"), a decimal, or two and more ("二十五").
 // Small ones ("two months"), and words that hold a numeral (一起, 一点,
-// 万一), stay, to read.
+// 万一, 几个), stay, to read.
 const JOINER = String.raw`\s+(?:and|to|or|dan|hingga|sampai|atau|ke)\s+|\s*-\s*|\s+`;
 const NUMBER_WORD = "seventeen|thirteen|fourteen|eighteen|nineteen|fifteen|sixteen|thousand|hundred|million|billion|" +
   "seventy|twenty|thirty|eleven|twelve|eighty|ninety|forty|fifty|sixty|three|seven|eight|grand|" +
   String.raw`quarter|a\s+half|half|point|zero|four|five|nine|one|two|six|ten|k|` +
   "perpuluhan|sembilan|setengah|delapan|sepuluh|sebelas|seratus|seribu|sejuta|kosong|empat|tujuh|lapan|belas|puluh|koma|" +
   "ratus|ribu|juta|satu|tiga|enam|lima|dua";
-const HAN = "零〇一二两兩三四五六七八九十";
-const HAN_COUNT = `[${HAN}点點半]*[一二两兩三四五六七八九十][${HAN}点點半]*`;
-const SAID = new RegExp(String.raw`${HAN_COUNT}[百千万萬亿億][${HAN}百千万萬亿億点點半]*|` +
+const HAN = "零〇一二两兩三四五六七八九十几幾";
+const HAN_SCALE = "百千万萬亿億";
+const HAN_COUNT = `(?:[${HAN}点點半]*[一二两兩三四五六七八九十几幾][${HAN}点點半]*|[${HAN}]*十[多来來余餘])`;
+const SAID = new RegExp(`${HAN_COUNT}[${HAN_SCALE}](?:[${HAN}${HAN_SCALE}点點半]|多[${HAN_SCALE}])*|` +
   String.raw`${HAN_COUNT}\s*(?:k|grand|hundred|thousand|million|ratus|ribu|juta)\b|` +
-  `[百千万萬][二两兩三四五六七八九]|[${HAN}]+[点點][${HAN}]+|[${HAN}]{2,}|` +
+  `[百千万萬][二两兩三四五六七八九几幾多][${HAN}${HAN_SCALE}]*|[${HAN}]+[点點][${HAN}]+|[${HAN}]{2,}|` +
   String.raw`\b(?:${NUMBER_WORD})(?:(?:${JOINER})(?:${NUMBER_WORD}))*\b`, "gi");
 const SCALE = /\b(?:hundred|thousand|million|billion|grand|k|ratus|seratus|ribu|seribu|juta|sejuta)\b|[〇一-龥]/i;
 // Without such a word: ten or more ("twenty six", "lapan belas"), a decimal

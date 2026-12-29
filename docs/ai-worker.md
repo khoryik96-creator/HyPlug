@@ -850,15 +850,18 @@ read*). It must not get slower: *Recorded calls stay fast*, below.
      Malay, and Chinese said among other words;
    - the CTC half of FunAudioLLM's Fun-ASR-Nano (`chinese_reader.py`, 1.294.0)
      reads Mandarin and Cantonese, only where it is asked: a passage of Chinese
-     was heard, or language neither of the others knew (Cantonese is noise to
-     both); in a call set to 中 every stretch.
+     was heard, or language neither of the others knew or wrote more than a
+     word or two of (Cantonese is noise to both); in a call set to 中 every
+     stretch.
 
    Whose words stand for a stretch of speech is one rule for every call
    (`spoken.py`), as people change language in the middle of one: Malay is the
    Malaysian reader's alone, Chinese the Chinese one's with the English around
-   it Parakeet's, and the rest Parakeet's with the odd Malay and Chinese words
-   put in (`mixed.py`). All of it is pure: the words, times and likelihoods of
-   the readers in, the words out.
+   it Parakeet's (the Chinese one often writes nothing for it, and the Malaysian
+   one now and then Chinese: that stands only where the Chinese one heard some),
+   and the rest Parakeet's with the odd Malay and Chinese words put in
+   (`mixed.py`). All of it is pure: the words, times and likelihoods of the
+   readers in, the words out.
 
    Silences are left out by the speech finder (`speech.py`, the same
    Silero model and margins as Whisper's), numbers written in words become
@@ -988,7 +991,8 @@ process of its own with one thread. On a laptop nothing changes
   clip wrong here). With the last two the children hand every recording on; an
   update that would replace a reader that says `parakeet` with one of those
   ends before anything restarts, unless it was turned off on purpose
-  (`deploy/update-server.sh`).
+  (`deploy/update-server.sh`). With too little memory free for two at once it
+  is seen only after the restart: the update then says so and fails.
   A check that does not finish, or a model that read right but cannot be loaded
   (no memory just then), ends the program: Docker starts it again, and it tries
   again. The small ones alone are asked for again three times (2, 5 and 10 seconds

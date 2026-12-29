@@ -52,6 +52,7 @@ func TestSummaryTextHidesPaySaidAnyWay(t *testing.T) {
 		// Malay and Chinese said in an English call.
 		"我的薪水 now 二十五. Notis 十二个月.":                 "我的薪水 now [number]. Notis 十二个月.",
 		"My gaji is lapan ribu, expecting 一万二 lah.": "My gaji is [amount removed], expecting [amount removed] lah.",
+		"我现在十几万. Notis 几个月.":                        "我现在[amount removed]. Notis 几个月.",
 		// CNY is Chinese New Year here, and RS232 a cable: what is said with them stays.
 		"I can start after CNY 2027. I manage a team of 12 and 4 plants.": "I can start after CNY 2027. I manage a team of 12 and 4 plants.",
 		"Before CNY we closed 14 audits with 6 staff.":                    "Before CNY we closed 14 audits with 6 staff.",

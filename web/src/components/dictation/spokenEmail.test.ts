@@ -68,6 +68,9 @@ describe("an email said aloud", () => {
     ["call me at zero one two three four five six seven eight", "call me at ⟦1⟧"],
     ["The basic is eight five and the budget is twelve five", "The basic is ⟦1⟧ and the budget is ⟦2⟧"],
     ["Gaji lapan lima", "Gaji ⟦1⟧"],
+    // A rough amount in Chinese (platform/redact/salary_test.go).
+    ["我现在十几万, 要二十多万, last time 几千块", "我现在⟦1⟧, 要⟦2⟧, last time ⟦3⟧块"],
+    ["现在拿千多块, 十几k, 几个月 notice, 几点 call you", "现在拿⟦1⟧块, ⟦2⟧, 几个月 notice, 几点 call you"],
   ])("keeps an amount without a thousand in its words from the AI too: %s", (said, sent) => {
     const held = new Map<string, string>();
     expect(maskNumbers(said, held)).toBe(sent);

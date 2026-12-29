@@ -14,18 +14,20 @@ import (
 var Number = regexp.MustCompile(`\d[\d,.]*\d|\d|` +
 	`(?i:\b(?:` + numberWord + `)(?:(?:` + joiner + `)(?:` + numberWord + `))*\b)|` + hanNumber)
 
-// Chinese numerals: those of a count, those of a scale, and a run of them
-// that is a number: with a scale ("八千五"; "千五", 1,500 as Cantonese has
-// it, but not 万一, "in case"), before an English or Malay scale ("三点五k"),
-// a decimal, or two numerals and more ("二十五"). One by itself is mostly
-// part of a word (一起, 一点).
+// Chinese numerals: those of a count, with 几 ("some": 十几万, 100,000 and
+// something), those of a scale, and a run of them that is a number: with a
+// scale ("八千五", "二十多万"; "千五", 1,500 as Cantonese has it, and "千多", but
+// not 万一, "in case"), before an English or Malay scale ("三点五k"), a
+// decimal, or two numerals and more ("二十五"). One by itself is mostly part
+// of a word (一起, 一点, 几个).
 const (
-	hanDigit  = `零〇一二两兩三四五六七八九十`
+	hanDigit  = `零〇一二两兩三四五六七八九十几幾`
 	hanScale  = `百千万萬亿億`
-	hanCount  = `[` + hanDigit + `点點半]*[一二两兩三四五六七八九十][` + hanDigit + `点點半]*`
-	hanNumber = hanCount + `[` + hanScale + `][` + hanDigit + hanScale + `点點半]*|` +
+	hanAbout  = `多来來余餘`
+	hanCount  = `(?:[` + hanDigit + `点點半]*[一二两兩三四五六七八九十几幾][` + hanDigit + `点點半]*|[` + hanDigit + `]*十[` + hanAbout + `])`
+	hanNumber = hanCount + `[` + hanScale + `](?:[` + hanDigit + hanScale + `点點半]|多[` + hanScale + `])*|` +
 		hanCount + `\s*(?i:k|grand|hundred|thousand|million|ratus|ribu|juta)\b|` +
-		`[百千万萬][二两兩三四五六七八九]|` +
+		`[百千万萬][二两兩三四五六七八九几幾多][` + hanDigit + hanScale + `]*|` +
 		`[` + hanDigit + `]+[点點][` + hanDigit + `]+|[` + hanDigit + `]{2,}`
 )
 
@@ -80,9 +82,10 @@ func SaysDigits(n string, least int) bool {
 var hanDigits = regexp.MustCompile(`^[` + hanDigit + `]+$`)
 
 // figuresScaled is figures said with a scale word ("9 thousand", "1.2 juta",
-// "12 lakh", "8千", "1万2"): the figures are as much the amount as the word.
+// "12 lakh", "8千", "1万2", "20多万"): the figures are as much the amount as
+// the word.
 var figuresScaled = regexp.MustCompile(`(?i)\b\d[\d,.]*\s*(?:(?:hundred|thousand|million|billion|grand|ratus|ribu|juta|lakhs?|crores?)\b|` +
-	`[` + hanScale + `][` + hanDigit + hanScale + `\d点點半]*)`)
+	`[几幾` + hanAbout + `]\s*k\b|[几幾` + hanAbout + `]?[` + hanScale + `][` + hanDigit + hanScale + `\d点點半]*)`)
 
 // AmountRemoved stands where an amount was taken out.
 const AmountRemoved = "[amount removed]"

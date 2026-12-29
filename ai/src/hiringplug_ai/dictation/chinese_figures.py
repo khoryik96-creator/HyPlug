@@ -4,12 +4,15 @@ write them as they were said, where Whisper writes figures, and a salary is
 read (and hidden from the AI) best as one. figures.py does it for English.
 
 Only what is surely one number is changed. Left as said: numbers under ten
-(两个月), about so many (三四十, 一两千, 几十, 上万), one after another (七八九月,
-July to September), words with a number in them (万一, 千万不要, 十分, 七七八八),
+(两个月, and 两月: two months, no February), about so many (三四十, 一两千, 几十,
+上万), one after another (七八九月, July to September; 二零二三二零二四年, two years),
+words with a number in them (万一, 千万不要, 十分, 七七八八),
 half past three or 3.5 (三点五), a range whose thousands are said once (三到四万,
 30,000 to 40,000), and a number the recording was cut in the middle of. A time
 is an hour and its minutes, never a decimal: 十一点四十五分 is 11点45分. The number
-of a weekday is not of the hour after it: 星期三十点 is Wednesday at ten."""
+of a weekday is not of the hour after it: 星期三十点 is Wednesday at ten. Nor is
+it surely of what is counted after it: 星期五十五个人 is 55 people this week, or
+15 on Friday."""
 
 from __future__ import annotations
 
@@ -21,14 +24,22 @@ DIGIT = {c: n for n, c in enumerate("零一二三四五六七八九")} | {"\u300
 UNIT = {"十": 10, "百": 100, "千": 1000}
 _UNITS = re.compile("[百千万萬亿億]")
 TEN_THOUSAND, HUNDRED_MILLION = 10**4, 10**8
-# An hour is one by the minutes after it: 点三十, 点四十五, 点五分, 点零五分, 点一刻.
-_MINUTES = rf"点(?:[{_DIGITS}]?十|[零〇]?[{_DIGITS}]分|[一三]刻)"
-# Wednesday at ten (星期三十点) is no 30; 一周三十个小时 is, a week. A date after a
-# weekday (星期二十五号: Tuesday the 15th, or the 25th this week) and several
-# weekdays (星期一三五) stay as said.
+# An hour is one by the minutes after it: 点三十, 点四十五, 点五分, 点零五分, 点一刻,
+# and 点零五, but for what is measured (十二点零五倍).
+_HOURS = "[个個]?(?:小时|小時|钟头|鐘頭)"
+_MEASURED = rf"[{_ALL}倍块塊元米公]|{_HOURS}"
+_MINUTES = rf"点(?:[{_DIGITS}]?十|[零〇]?[{_DIGITS}]分|[一三]刻|[零〇][{_DIGITS}](?!{_MEASURED}))"
+# Wednesday at ten (星期三十点) is no 30, but 每周四十二点五小时 is 42.5 hours a
+# week. A date after a weekday (星期二十五号: Tuesday the 15th, or the 25th this
+# week) and several weekdays (星期一三五) stay as said, and so does what is
+# counted after one (星期五十五个人), but for 一周三十个小时 and 每周: so many a week.
+_WEEK = "(?:星期|礼拜|禮拜|[周週])"
+_A_WEEK = rf"[每半几幾{_ALL}]"
 _WEEKDAY = (
-    rf"(?<!一[个個])(?:星期|礼拜|禮拜|(?<!一)[周週])"
-    rf"(?:[一二三四五六](?=[{_ALL}]+点)|[一二三四五六][{_ALL}]+(?=[月号號])|[一二三四五六]{{2,}}(?![{_ALL}点]))"
+    rf"(?<!一[个個])(?<!一(?=[周週])){_WEEK}"
+    rf"(?:[一二三四五六](?=[{_ALL}]+点(?![{_DIGITS}]+{_HOURS}))"
+    rf"|[一二三四五六][{_ALL}]+(?=[月号號])|[一二三四五六]{{2,}}(?![{_ALL}点]))"
+    rf"|(?<!{_A_WEEK})(?<!{_A_WEEK}[个個]){_WEEK}[一二三四五六](?![百千万萬亿億])[{_ALL}]+"
 )
 _NUMBER = re.compile(
     rf"(?P<weekday>{_WEEKDAY})"
@@ -45,9 +56,10 @@ _SMALL = re.compile(
     rf"(?:[{_DIGITS}]千)?(?:[零〇]?[{_DIGITS}]百)?(?:[零〇]?[{_DIGITS}]十)?(?:[零〇]?[{_DIGITS}])?"
 )
 SPELT_OUT = 3  # so many digits one by one are a year, a phone number, a bus
+YEAR = 4  # digits; more of them before 年 are several years, and so many before 月 several months
 # But three that follow each other are about so many, or some months (三四五个人,
-# 七八九月), and this is "nearly all".
-_NOT_SPELT_OUT = {"七七八八", *("一二三四五六七八九"[n : n + 3] for n in range(7))}
+# 七八九月), these are days of the week, and this is "nearly all".
+_NOT_SPELT_OUT = {"七七八八", "一三五", "二四六", *("一二三四五六七八九"[n : n + 3] for n in range(7))}
 
 
 def chinese_figures(text: str, *, cut_start: bool = False, cut_end: bool = False) -> str:
@@ -61,8 +73,8 @@ def chinese_figures(text: str, *, cut_start: bool = False, cut_end: bool = False
         if cut or m["weekday"] or m["number"] in _NOT_SPELT_OUT:
             return m[0]
         if m["percent"]:
-            whole = value(m["percent"])
-            return m[0] if whole is None else f"{whole}{_decimals(m['after'])}%"
+            whole, about = value(m["percent"]), text[m.end() : m.end() + 1] in ("几", "幾")  # 百分之十几
+            return m[0] if whole is None or about else f"{whole}{_decimals(m['after'])}%"
         if _ABOUT.search(before):
             return m[0]
         said = m["hour"] or m["number"]
@@ -78,9 +90,10 @@ def _amount(said: str, point: str, of: str) -> str | None:
     """A number of these words, with the digits said after its point, as it is
     written before 月, 号, 日 or 年; None: left as said."""
     if len(said) >= SPELT_OUT and not point and all(c in DIGIT and c not in "两兩" for c in said):
-        return "".join(str(DIGIT[c]) for c in said)
+        several = of == "月" or (of == "年" and len(said) > YEAR)
+        return None if several else "".join(str(DIGIT[c]) for c in said)
     number = value(said)
-    if number is None or (len(said) == 1 and not (of == "月" and number)):
+    if number is None or (len(said) == 1 and not (of == "月" and number and said not in "两兩")):
         return None
     if point:
         clear = said[-1] in "万萬亿億" or len(said) > 1 or len(point) > 1
