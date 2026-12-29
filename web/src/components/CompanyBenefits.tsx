@@ -38,6 +38,7 @@ export function CompanyBenefits({ companyId, companyName, permissions }: { compa
   // Bola's reading handed over by "Review and save": the form opens with it (once per reading).
   const fill = useBenefitsFill(companyId);
   const [taken, setTaken] = useState<Reading | null>(null);
+  const [typed, setTyped] = useState(false); // the open form has changes of the recruiter's own: never replaced unasked (as Terms does)
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = panel.current;
@@ -53,13 +54,21 @@ export function CompanyBenefits({ companyId, companyName, permissions }: { compa
   }
   const { benefits, steps } = rows;
   const canEdit = permissions.includes("companies:update");
-  if (fill && fill !== taken && canEdit && fresh) { setTaken(fill); setEditing(true); }
+  const ready = fill && fill !== taken && canEdit && fresh ? fill : undefined;
+  const take = (r: Reading) => { setTaken(r); setEditing(true); setTyped(false); };
+  if (ready && !(editing && typed)) take(ready);
   const bola = taken ? fillFrom(taken, data.grades, benefits, steps) : null;
   const done = benefits.filter((r) => filled(r.item)).length;
   const get = (format: keyof typeof TYPES) => {
     setDownloadError(null);
     downloadFrom(`/v1/companies/${companyId}/benefits/file?format=${format}`, `${companyName} - Benefits.${format}`, TYPES[format])
       .catch((e: unknown) => { setDownloadError(e); });
+  };
+  // A reading that still waits behind the recruiter's own changes opens next.
+  const close = () => {
+    setEditing(false); setTaken(null); setTyped(false);
+    if (fill === taken) clearFill(companyId);
+    void queryClient.invalidateQueries({ queryKey: companyBenefitsKey(companyId) });
   };
 
   return (
@@ -83,13 +92,14 @@ export function CompanyBenefits({ companyId, companyName, permissions }: { compa
         )}
       </div>
       <ErrorMessage error={downloadError} />
+      {ready && editing && typed && (
+        <p className="bola-fill-note waits" role="status">Bola has read the benefits you gave it. You have changes in this form that are not saved.{" "}
+          <button type="button" className="link" onClick={() => { take(ready); }}>Fill in what Bola read instead</button></p>
+      )}
       {editing ? (
         <BenefitsForm key={taken?.id ?? "own"} companyId={companyId} version={data.version} grades={bola?.grades ?? data.grades}
           benefits={bola?.benefits ?? benefits} steps={bola?.steps ?? steps} marks={bola?.marks}
-          onDone={() => {
-            setEditing(false); setTaken(null); clearFill(companyId);
-            void queryClient.invalidateQueries({ queryKey: companyBenefitsKey(companyId) });
-          }} />
+          onTyped={() => { setTyped(true); }} onDone={close} />
       ) : (
         <BenefitsView grades={data.grades} benefits={benefits} steps={steps} empty={data.version === 0} />
       )}
@@ -98,9 +108,10 @@ export function CompanyBenefits({ companyId, companyName, permissions }: { compa
   );
 }
 
-function BenefitsForm({ companyId, version: savedVersion, grades: savedGrades, benefits, steps, marks, onDone }: {
-  companyId: string; version: number; grades: string[]; benefits: Row<Benefit>[]; steps: Row<Step>[]; marks?: Marks; onDone: () => void;
+function BenefitsForm({ companyId, version: savedVersion, grades: savedGrades, benefits, steps, marks, onTyped, onDone }: {
+  companyId: string; version: number; grades: string[]; benefits: Row<Benefit>[]; steps: Row<Step>[]; marks?: Marks; onTyped: () => void; onDone: () => void;
 }) {
+  const queryClient = useQueryClient();
   const [grades, setGrades] = useState(savedGrades);
   const [newGrade, setNewGrade] = useState("");
   const [version] = useState(savedVersion); // the version the rows below were filled from: what Save checks
@@ -133,11 +144,11 @@ function BenefitsForm({ companyId, version: savedVersion, grades: savedGrades, b
         preOffer: s.map((x) => ({ key: x.key, label: x.label, applies: x.applies, remarks: textOrNull(x.remarks) })),
       },
     })),
-    onSuccess: onDone,
+    onSuccess: (now) => { queryClient.setQueryData(companyBenefitsKey(companyId), now); onDone(); }, // what opens next starts from it
   });
   const filledIn = Object.values(marks ?? {}).filter((m) => !m.kept).length;
-  const setBenefit = (i: number, change: Partial<(typeof b)[number]>) => { setB(b.map((x, j) => (j === i ? { ...x, ...change } : x))); };
-  const setStep = (i: number, change: Partial<(typeof s)[number]>) => { setS(s.map((x, j) => (j === i ? { ...x, ...change } : x))); };
+  const setBenefit = (i: number, change: Partial<(typeof b)[number]>) => { onTyped(); setB(b.map((x, j) => (j === i ? { ...x, ...change } : x))); };
+  const setStep = (i: number, change: Partial<(typeof s)[number]>) => { onTyped(); setS(s.map((x, j) => (j === i ? { ...x, ...change } : x))); };
   return (
     <form aria-label="Benefits form" onSubmit={(e) => { e.preventDefault(); const gs = withTyped(); setGrades(gs); setNewGrade(""); save.mutate(gs); }}>
       {marks && <p className="bola-fill-note" role="status">
@@ -146,9 +157,9 @@ function BenefitsForm({ companyId, version: savedVersion, grades: savedGrades, b
         <span className="muted small">Grades, if benefits differ by grade</span>
         {grades.map((g) => (
           <span key={g} className="grade-chip">{g}
-            <button type="button" className="link" aria-label={`Remove ${g}`} onClick={() => { setGrades(grades.filter((x) => x !== g)); }}>×</button></span>
+            <button type="button" className="link" aria-label={`Remove ${g}`} onClick={() => { onTyped(); setGrades(grades.filter((x) => x !== g)); }}>×</button></span>
         ))}
-        <input aria-label="New grade" placeholder="+ Grade" value={newGrade} maxLength={60} onChange={(e) => { setNewGrade(e.target.value); }}
+        <input aria-label="New grade" placeholder="+ Grade" value={newGrade} maxLength={60} onChange={(e) => { onTyped(); setNewGrade(e.target.value); }}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addGrade(); } }} onBlur={addGrade} />
       </div>
       <div className="row spread">

@@ -57,7 +57,7 @@ export function CompanyTerms({ companyId, companyName, permissions }: { companyI
       </div>
       <ErrorMessage error={terms.error} />
       {t && ready && editing && typed && (
-        <p className="bola-fill-note" role="status">Bola has read the terms you gave it. You have changes in this form that are not saved.{" "}
+        <p className="bola-fill-note waits" role="status">Bola has read the terms you gave it. You have changes in this form that are not saved.{" "}
           <button type="button" className="link" onClick={() => { take(ready); }}>Fill in what Bola read instead</button></p>
       )}
       {t && (editing ? <CompanyTermsForm key={`${taken?.id ?? "own"}-${String(opened)}`} companyId={companyId} terms={t} fill={taken && fillTerms(taken, t)} onTyped={() => { setTyped(true); }} onReload={reload} onDone={done} /> : <TermsView t={t} />)}

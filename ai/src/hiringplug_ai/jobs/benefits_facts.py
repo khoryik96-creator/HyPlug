@@ -50,9 +50,13 @@ _LISTED = re.compile(r",|&|and|dan")  # these join other things too: "RM 500, 2 
 _PERCENT = re.compile(rf"(?:{_NUM})\s?(?:%|per\s?cent\b|percent\b|peratus\b)", re.IGNORECASE)
 _TIMES = re.compile(rf"\b(?:{_NUM})\s?(?:[x\u00d7]\s*(?=[A-Za-z(])|times\b|kali\b)", re.IGNORECASE)
 _SMALL = r"\d+(?:\.\d+)?"
+_KIND = (  # of days: "5 unused days"
+    r"working|calendar|consecutive|paid|unpaid|clear|business|full|additional|extra|unused|unutili[sz]ed|untaken|"
+    r"remaining|accrued"
+)
 _COUNT = re.compile(
     rf"(?<![A-Za-z\d.,/])((?:{_SMALL})(?:\s*(?:/|,|&|or|to|-|\u2013|and|hingga|dan|atau)\s*(?:{_SMALL}))*)"
-    r"\s*-?\s*(?:(?i:working|calendar|consecutive|paid|unpaid|clear|business|full|additional|extra)\s+){0,2}"
+    rf"\s*-?\s*(?:(?i:{_KIND})\s+){{0,2}}"
     r"((?i:days?|weeks?|wks?|months?|mths?|mos|years?|yrs?|hours?|hrs?|hari|minggu|bulan|tahun|jam)|d)"
     r"(?![A-Za-z])"
 )
@@ -84,11 +88,12 @@ NUMBER_WORDS = {
     "satu": 1, "dua": 2, "tiga": 3, "empat": 4, "lima": 5, "enam": 6, "tujuh": 7, "lapan": 8, "sembilan": 9,
     "sepuluh": 10,
 }  # fmt: skip
-_SPELT = re.compile(
-    r"\b(?:[A-Za-z]+(?:[ -][a-z]+)?)\s*\((\d{1,3})\)(?=\s*-?\s*[A-Za-z])"
-)  # "sixteen (16) weeks"
+_WORDS = "|".join(NUMBER_WORDS)
+_SPELT = re.compile(  # "sixteen (16) weeks"; a word that is no number stays: "leave (14) days"
+    rf"\b(?:(?:{_WORDS})|([A-Za-z]+))\s*\((\d{{1,3}})\)(?=\s*-?\s*[A-Za-z])", re.IGNORECASE
+)
 _IN_WORDS = re.compile(
-    rf"\b({'|'.join(NUMBER_WORDS)})(?=\s*-?\s*(?:(?:working|calendar|consecutive|paid|unpaid|full)\s+)?"
+    rf"\b({_WORDS})(?=\s*-?\s*(?:(?:{_KIND})\s+)?"
     r"(?:days?|weeks?|months?|years?|hours?|hari|minggu|bulan|tahun|jam)\b)",
     re.IGNORECASE,
 )
@@ -130,7 +135,7 @@ def numbers_in(text: str) -> set[float]:
 
 def in_digits(text: str) -> str:
     """The text with its counts in digits: "three (3) days" and "three days" are "3 days"."""
-    text = _SPELT.sub(lambda m: m.group(1), text)
+    text = _SPELT.sub(lambda m: f"{m.group(1)} {m.group(2)}" if m.group(1) else m.group(2), text)
     return each_in_full(_IN_WORDS.sub(lambda m: str(NUMBER_WORDS[m.group(1).lower()]), text))
 
 

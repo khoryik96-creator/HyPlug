@@ -26,6 +26,7 @@ def found(text: str) -> list[tuple[str, float]]:
         ("one week off", [("week", 1)]),
         ("twenty-five working days, thirteen weeks", [("day", 25), ("week", 13)]),  # it read 5 days
         ("a 9-month term", [("month", 9)]),
+        ("up to 5 unused days, or three unutilised days", [("day", 5), ("day", 3)]),
         ("14 / 18 / 22 days", [("day", 14), ("day", 18), ("day", 22)]),
         ("EPF 13% or 12 per cent", [("percent", 13), ("percent", 12)]),
         ("24 x monthly salary", [("times", 24)]),
@@ -34,6 +35,11 @@ def found(text: str) -> list[tuple[str, float]]:
 )
 def test_a_figure_is_read_with_what_it_counts(text: str, facts: list[tuple[str, float]]) -> None:
     assert found(text) == facts
+
+
+def test_a_count_in_digits_leaves_the_words_around_it() -> None:
+    assert in_digits("within three (3) months, leave (14) days") == "within 3 months, leave 14 days"
+    assert in_digits("from two (2) to twenty-one (21) days") == "from 2 to 21 days"
 
 
 @pytest.mark.parametrize(

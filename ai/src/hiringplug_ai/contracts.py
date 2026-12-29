@@ -17650,8 +17650,8 @@ class AssistantAnswer(BaseModel):
     actions: Annotated[
         list[AssistantAction],
         Field(
-            description="Bola (1.232.0): what Bola offers to do for a candidate in a chat answer, at most 5 of the AI's and then 5 companies to pitch them to (1.283.0). Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. For a question about a client's terms or benefits (1.299.0), whose they are, for the app to show as saved. Empty for other answers.\n",
-            max_length=10,
+            description="Bola (1.232.0): what Bola offers to do for a candidate in a chat answer, at most 5 of the AI's and then 5 companies to pitch them to (1.283.0). Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. For a question about a client's terms or benefits (1.299.0), whose they are, for the app to show as saved: at most 3 clients, a card each for the terms and the benefits. Empty for other answers.\n",
+            max_length=16,
         ),
     ]
     dropped: AssistantDropped | None = None

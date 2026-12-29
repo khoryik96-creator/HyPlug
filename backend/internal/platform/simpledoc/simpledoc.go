@@ -228,7 +228,9 @@ func pdfRow(pdf *fpdf.Fpdf, tr func(string) string, b Block) {
 	for i, c := range b.Cells {
 		widths[i] = width * float64(colWidth(1000, len(b.Cells), i)) / 1000
 		for _, para := range strings.Split(tr(c), "\n") {
-			lines[i] = append(lines[i], pdf.SplitText(para, widths[i]-3)...)
+			for _, l := range pdf.SplitLines([]byte(para), widths[i]-3) { // never SplitText: these are the font's bytes, no UTF-8 ("—" stopped it)
+				lines[i] = append(lines[i], string(l))
+			}
 		}
 		tallest = max(tallest, len(lines[i]))
 	}

@@ -112,6 +112,51 @@ describe("Bola's reading in the Benefits form", () => {
     expect(screen.getByRole("button", { name: /Show less of what was there: Medical/ }).getAttribute("aria-expanded")).toBe("true");
   });
 
+  const waits = () => screen.findByText(/^Bola has read the benefits you gave it. You have changes in this form that are not saved/);
+
+  it("never replaces what the recruiter is typing: asked first, or opened after they save", async () => {
+    let now = saved;
+    vi.spyOn(api, "GET").mockImplementation((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok(now)));
+    const put = vi.spyOn(api, "PUT").mockImplementation((() => {
+      now = { ...saved, version: 4, benefits: [{ ...saved.benefits[0], value: "16 days" }, saved.benefits[1]] } as typeof saved;
+      return Promise.resolve(ok(now));
+    }) as never);
+    renderWithClient(<CompanyBenefits companyId="comp_1" companyName="Northwind" permissions={["companies:read", "companies:update"]} />);
+    const leave = () => screen.getByLabelText<HTMLTextAreaElement>("Annual leave: value");
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(leave(), { target: { value: "16 days" } });
+    act(() => { offerFill(reading); });
+    expect(await waits()).toBeTruthy();
+    expect(leave().value).toBe("16 days");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(sentBody(put)).toMatchObject({ version: 3, benefits: [{ key: "annual_leave", value: "16 days" }, {}, {}] }); });
+    await waitFor(() => { expect(leave().value, "their own saved, then Bola's opens").toBe("18 days"); });
+    expect(screen.getByTestId("bola-filled Annual leave: value").textContent).toContain("Was: 16 days");
+    // A later one, while they change what Bola filled in: taken on a press.
+    fireEvent.change(leave(), { target: { value: "20 days" } });
+    act(() => { offerFill({ ...reading, id: "brd_2", benefits: [{ key: "annual_leave", value: "22 days" }] }); });
+    fireEvent.click(await screen.findByRole("button", { name: "Fill in what Bola read instead" }));
+    expect(leave().value).toBe("22 days");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("form", { name: "Benefits form" })).toBeNull();
+  });
+
+  it.each([
+    ["an answer to a step before an offer", () => { fireEvent.click(within(screen.getByRole("radiogroup", { name: "Reference check: applies" })).getByRole("radio", { name: "No" })); }],
+    ["a step's remarks", () => { fireEvent.change(screen.getByLabelText("Reference check: remarks"), { target: { value: "Two referees" } }); }],
+    ["another benefit given by grade", () => { fireEvent.click(screen.getAllByRole("button", { name: "Differs by grade" }).at(-1) as HTMLElement); }],
+    ["a grade taken away", () => { fireEvent.click(screen.getByRole("button", { name: "Remove Manager" })); }],
+    ["a grade being typed", () => { fireEvent.change(screen.getByLabelText("New grade"), { target: { value: "Direct" } }); }],
+  ])("keeps %s, too", async (_, change) => {
+    vi.spyOn(api, "GET").mockImplementation((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ ...saved, grades: ["Executive", "Manager"] })));
+    renderWithClient(<CompanyBenefits companyId="comp_1" companyName="Northwind" permissions={["companies:read", "companies:update"]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    change();
+    act(() => { offerFill(reading); });
+    expect(await waits()).toBeTruthy();
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Annual leave: value").value, "nothing filled in unasked").toBe("14 days");
+  });
+
   it("is not opened for someone who may not edit companies", async () => {
     vi.spyOn(api, "GET").mockImplementation((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok(saved)));
     renderWithClient(<CompanyBenefits companyId="comp_1" companyName="Northwind" permissions={["companies:read"]} />);

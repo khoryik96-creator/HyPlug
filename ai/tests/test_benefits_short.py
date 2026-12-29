@@ -238,7 +238,13 @@ LEAVE = (
         ("half of the unused leave is paid out on leaving", "Leaving: 0.5 of unused leave paid [3]"),
         # How long there is to apply or report, and a benefit another item gives, are no loss.
         ("applications are to be made at least 14 days in advance", None),
+        ("applications must be submitted five (5) working days before the leave starts", None),
+        ("claims submitted after 30 days are not accepted", None),
+        ("a certificate is needed for more than 2 days, submitted within two (2) days", None),
         ("those covered by the group medical insurance may claim it there", None),
+        # Nor is what the law gives everybody.
+        ("the Employment Act minimum is 7 days for each birth", None),
+        ("the statutory minimum is 7 days", None),
     ],
 )
 def test_numbers_in_words_and_what_is_no_loss(fact: str, line: str | None) -> None:
@@ -248,6 +254,37 @@ def test_numbers_in_words_and_what_is_no_loss(fact: str, line: str | None) -> No
     got = short(ai, benefit("other_leave", LEAVE, fact), medical)
     assert len(ai.asked) == 1, "nothing to put right"
     assert got["benefits"][0]["remarks"] == (line.removesuffix(" [3]") if line else None)
+
+
+@pytest.mark.parametrize(
+    ("fact", "told"),
+    [
+        ("unused leave of up to 5 days may be carried forward with approval", "5 days"),
+        ("up to 5 unused days are paid out on request", "5 days"),
+        ("the leave of the group is given after an approved probation of 6 months", "6 months"),
+        ("resignation needs 2 months' notice after confirmation", "2 months"),
+        ("notice: 2 weeks during probation", "2 weeks"),
+        ("replacement leave must be taken within three (3) months upon approval", "3 months"),
+        ("employees with at least 6 months of service may apply for study leave", "6 months"),
+        ("claims are made within 7 days, of up to 7 days of leave", "7 days"),
+    ],
+)
+def test_a_condition_said_beside_an_approval_or_a_notice_is_never_lost(fact: str, told: str) -> None:
+    value = ["Paternity: 9 days a birth, married men [1]", "Compassionate: 3 days, immediate family [2]"]
+    ai = Ai({"value": value, "remarks": []}, {"value": value, "remarks": []})
+    got = short(ai, benefit("other_leave", LEAVE, fact))
+    assert f"of fact [3] no line says {told}" in ai.asked[1]
+    assert got["benefits"][0]["remarks"] == capital(fact), "still not said: as it was read"
+
+
+def test_a_benefit_that_is_the_laws_minimum_is_never_lost() -> None:
+    value = f"{LEAVE}; Maternity leave: the statutory minimum of 98 days"
+    said = ["Paternity: 9 days a birth, married men [1]", "Compassionate: 3 days, immediate family [2]"]
+    first = {"value": [*said, "Maternity: statutory minimum [3]"], "remarks": []}
+    ai = Ai(first, {"value": said, "remarks": []})
+    got = short(ai, benefit("other_leave", value))
+    assert "of fact [3] no line says 98 days" in ai.asked[1]
+    assert lines(got)[2] == "Maternity leave: the statutory minimum of 98 days"
 
 
 def test_a_benefit_is_not_named_twice_in_its_own_row() -> None:
@@ -288,6 +325,18 @@ def test_a_line_on_claiming_is_left_out_and_lines_of_one_benefit_stand_together(
     got = short(Ai(answer), benefit("other_leave", LEAVE, CLAIM.replace("45", "30")))
     assert lines(got) == ["Paternity: 9 days a birth, married men", "Compassionate: 3 days, immediate family"]
     assert got["benefits"][0]["remarks"] is None
+    # How long to wait for it, or who may, is no such line.
+    waits = f"{CLAIM.replace('45', '30')}; claims may be made after 4 months of service, with receipts"
+    said = [
+        "Claims: within 30 days, with receipts [3]",
+        "Claims: after 4 months of service, with receipts [4]",
+    ]
+    got = short(Ai({**answer, "remarks": said}), benefit("other_leave", LEAVE, waits))
+    assert lines(got, "remarks") == ["Claims: after 4 months of service, with receipts"]
+    only = "claims may be made by confirmed staff alone, and with the original receipts at all times"
+    said = ["Claims: confirmed staff, with receipts [3]"]
+    got = short(Ai({**answer, "remarks": said}), benefit("other_leave", LEAVE, only))
+    assert lines(got, "remarks") == ["Claims: confirmed staff, with receipts"]
 
 
 def test_what_is_not_paid_for_never_comes_out_as_a_benefit() -> None:
@@ -346,6 +395,23 @@ def test_remarks_written_grade_by_grade_are_the_items_own() -> None:
     assert lines(got, "remarks") == ["Dependants: after 4 months of service"], "once for both"
 
 
+def test_a_line_written_twice_is_taken_from_the_facts_of_both() -> None:
+    clinic = (
+        "Outpatient treatment at the panel clinics up to RM900 per calendar year for the employee and family"
+    )
+    item = benefit("medical", clinic, "cosmetic treatment is excluded; dental care is excluded")
+    refused = "Not covered: cosmetic, dental"
+    ai = Ai(
+        {
+            "value": ["Outpatient: RM900 a year, with family [1]"],
+            "remarks": [f"{refused} [2]", f"{refused} [3]"],
+        }
+    )
+    got = short(ai, item)
+    assert len(ai.asked) == 1, "both exclusions are said"
+    assert lines(got, "remarks") == [refused]
+
+
 def test_an_answer_plan_by_plan_is_a_line_for_each_benefit() -> None:
     # An insurer's schedule of plans, which are no grades: the AI answers it plan by plan all the same.
     plan = "Plan {}: room and board of {} at a private hospital, implants up to RM{} for each disability"
@@ -372,7 +438,8 @@ def test_an_answer_plan_by_plan_is_a_line_for_each_benefit() -> None:
     assert lines(got, "remarks") == ["Dependants: after 4 months of service"]
 
 
-def test_a_step_before_an_offer_is_put_in_short_and_keeps_its_answer() -> None:
+@pytest.mark.parametrize("place", ["remarks", "value", "both", "byGrade"])
+def test_a_step_before_an_offer_is_put_in_short_and_keeps_its_answer(place: str) -> None:
     check = (
         "a background screening covering the last 7 years is carried out by an outside agency before joining"
     )
@@ -384,10 +451,16 @@ def test_a_step_before_an_offer_is_put_in_short_and_keeps_its_answer() -> None:
         "applies": True,
         "remarks": f"{check}; {more}; {check} as well as after it",
     }
-    ai = Ai(
-        {"remarks": ["Last 7 years, by an outside agency, before joining [1, 3]", "Paid by the company [2]"]}
-    )
+    what, paid = "Last 7 years, by an outside agency, before joining [1, 3]", "Paid by the company [2]"
+    replies: dict[str, dict[str, Any]] = {  # a step has remarks alone: the AI may put them elsewhere
+        "remarks": {"remarks": [what, paid]},
+        "value": {"value": [what, paid], "remarks": []},
+        "both": {"value": [what], "remarks": [paid]},
+        "byGrade": {"byGrade": [{"grade": "All", "value": [what], "remarks": [paid]}]},
+    }
+    ai = Ai(replies[place])
     [got] = short(ai, steps=[step])["preOffer"]
+    assert len(ai.asked) == 1, "nothing to put right"
     assert got == {
         "key": "background_check",
         "applies": True,

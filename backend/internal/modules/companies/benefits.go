@@ -323,6 +323,10 @@ func (s *Service) ExportBenefits(ctx context.Context, p authz.Principal, company
 	if err != nil {
 		return BenefitsExport{}, err
 	}
+	if b.UpdatedAt != nil && s.zone != nil { // "As at" is the agency's day, as in every export
+		at := b.UpdatedAt.In(s.zone)
+		b.UpdatedAt = &at
+	}
 	doc := BenefitsDoc(name, b)
 	out := BenefitsExport{FileName: fileSafe(name) + " - Benefits." + format}
 	if format == "pdf" {
@@ -369,10 +373,16 @@ func BenefitsDoc(company string, b Benefits) simpledoc.Doc {
 	return doc
 }
 
-// factLines puts each fact of a text on a line of its own: apart at each "; "
-// outside brackets, as the client's page shows it (web/src/components/facts.ts).
+// factLines puts each fact of a text on a line of its own: apart at each ";"
+// outside brackets, before a space or the end, as the client's page shows it
+// (web/src/components/facts.ts).
 func factLines(text string) string {
-	var out strings.Builder
+	var lines []string
+	add := func(s string) {
+		if s = strings.TrimSpace(s); s != "" {
+			lines = append(lines, s)
+		}
+	}
 	depth, from := 0, 0
 	for i, r := range text {
 		switch {
@@ -380,14 +390,13 @@ func factLines(text string) string {
 			depth++
 		case r == ')' || r == ']':
 			depth = max(depth-1, 0)
-		case r == '\n':
-			depth = 0
-		case depth == 0 && strings.HasPrefix(text[i:], "; "):
-			out.WriteString(text[from:i] + "\n")
-			from = i + len("; ")
+		case r == '\n' || r == ';' && depth == 0 && (i+1 == len(text) || strings.ContainsAny(text[i+1:i+2], " \t\r\n")):
+			add(text[from:i])
+			from, depth = i+1, 0
 		}
 	}
-	return out.String() + text[from:]
+	add(text[from:])
+	return strings.Join(lines, "\n")
 }
 
 // graded: some benefit differs by grade.

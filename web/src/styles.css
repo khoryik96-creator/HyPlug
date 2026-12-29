@@ -732,6 +732,8 @@ main.candidates-page { max-width: 1600px; margin-left: auto; margin-right: auto;
 .reading-lists li + li { margin-top: 0.15rem; }
 .reading-check { border-left: 3px solid #f59e0b; padding: 0.1rem 0 0.1rem 0.6rem; }
 .bola-fill-note { margin: 0.3rem 0 0.6rem; padding: 0.5rem 0.75rem; border-radius: 8px; background: var(--accent-soft); font-size: 0.85rem; }
+.bola-fill-note.waits { position: sticky; top: 7.5rem; z-index: 3; box-shadow: 0 2px 8px rgb(0 0 0 / 12%); } /* in sight wherever they type in a long form */
+@media (max-width: 760px) { .bola-fill-note.waits { top: 11rem; } }
 .benefit-head { font-size: 0.72rem; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
 .benefit-item { display: flex; flex-direction: column; gap: 0.1rem; font-weight: 600; color: var(--ink); padding-top: 0.45rem; }
 .benefit-item small { font-weight: 400; line-height: 1.3; }

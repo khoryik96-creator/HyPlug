@@ -3,6 +3,7 @@ package app_test
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"io"
 	"net/http"
 	"strings"
@@ -140,6 +141,9 @@ func TestCompanyBenefits(t *testing.T) {
 	})
 
 	t.Run("downloads as Word, in two tables", func(t *testing.T) {
+		// Saved at 1:30 in the morning in Kuala Lumpur: still the day before in UTC.
+		_, err := testutil.Current.Admin.Exec(context.Background(), `UPDATE company_benefits SET updated_at = '2026-03-04T17:30:00Z' WHERE company_id = $1`, company.Id)
+		require.NoError(t, err)
 		res := a.request(http.MethodGet, path+"/file?format=docx", viewer, nil)
 		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 		assert.Contains(t, res.Header.Get("Content-Disposition"), "Maju Foods Berhad - Benefits.docx")
@@ -154,12 +158,23 @@ func TestCompanyBenefits(t *testing.T) {
 				doc = string(data)
 			}
 		}
-		for _, want := range []string{"Annual leave", "18 days", "21 after 3 years", "Pre-offer process", "2 referees: a superior and a peer", "Yes", "No"} {
+		for _, want := range []string{"Annual leave", "18 days", "21 after 3 years", "Pre-offer process", "2 referees: a superior and a peer", "Yes", "No", "As at 5 March 2026"} {
 			assert.Contains(t, doc, want)
 		}
 		assert.Equal(t, 2, bytes.Count([]byte(doc), []byte("<w:tbl>")))
 		pdf := a.request(http.MethodGet, path+"/file?format=pdf", viewer, nil)
 		require.Equal(t, http.StatusOK, pdf.Status)
+		assert.True(t, bytes.HasPrefix(pdf.Body, []byte("%PDF-")))
+	})
+
+	t.Run("a grade without a benefit is in the PDF too", func(t *testing.T) { // its "—", or any letter that is not in ASCII, stopped it
+		graded := map[string]any{"version": 3, "grades": []string{"Executive", "Manager"}, "preOffer": []map[string]any{}, "benefits": []map[string]any{{
+			"key": "special", "label": "Special benefits", "value": nil, "remarks": "The client’s café – daily", "byGrade": []map[string]any{{"grade": "Manager", "value": "Parking"}},
+		}}}
+		res := a.request(http.MethodPut, path, recruiter, graded)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		pdf := a.request(http.MethodGet, path+"/file?format=pdf", viewer, nil)
+		require.Equal(t, http.StatusOK, pdf.Status, "%s", pdf.Body)
 		assert.True(t, bytes.HasPrefix(pdf.Body, []byte("%PDF-")))
 	})
 

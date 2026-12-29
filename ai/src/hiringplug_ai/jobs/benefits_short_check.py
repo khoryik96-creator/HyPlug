@@ -25,7 +25,6 @@ MOST_REFUSED = 240  # characters of a fact that is about what is not covered, no
 _OF = re.compile(r"\s*\[\s*(\d+(?:\s*(?:,|-|\u2013|and|&)\s*\d+)*)\s*\]")  # "[1, 3]"
 _SPAN = re.compile(r"(\d+)\s*[-\u2013]\s*(\d+)")
 _STOP = re.compile(r"(?<!\.[A-Za-z])\.$")  # at the end of a line, not of "6 p.m."
-_TIMES = {"day", "week", "month", "year", "hour"}
 _COUNTED = {  # numbers in words that a short line may write in digits
     **NUMBER_WORDS, "once": 1, "first": 1, "twice": 2, "second": 2, "double": 2, "third": 3, "triple": 3,
     "fourth": 4, "fifth": 5, "half": 0.5, "sekali": 1,
@@ -34,14 +33,15 @@ _COUNT = re.compile(rf"\b(?:{'|'.join(sorted(_COUNTED, key=len, reverse=True))})
 _CLAUSE = re.compile(
     r"[,;()]|\.\s|\s(?:and|but|or|which|who|provided|unless|if|dan|atau|jika)\s", re.IGNORECASE
 )
-_HOW_TO = re.compile(  # to claim, apply, book, report or prove something; and the law's own least
+_HOW_TO = re.compile(  # to claim, apply, book, report or prove something
     r"\b(?:claims? (?:must|shall|should|are|is|to be|will|need|older)|claim forms?|submi\w+|in advance|"
     r"prior to|appl(?:y|ied|ications?)\b|advance notice|notice(?! period)|notif\w+|inform\w*|"
     r"report(?:ed|ing)?\b|receipts?|certificates?|approv\w+|request\w*|book(?:ed|ing)|produc\w+|proof|"
     r"evidence|invoices?|bills?|forms?\b|process\w*|repl(?:y|ies)|respon\w+|register\w*|enrol\w*|"
-    r"statutory minimum|act(?:'s)? minimum|permohonan|tuntutan|dikemukakan|borang|resit|sijil)",
+    r"permohonan|tuntutan|dikemukakan|borang|resit|sijil)",
     re.IGNORECASE,
 )
+_BY_LAW = re.compile(r"\b(?:statutory|act(?:['\u2019]s)?|legal) minimum\b", re.IGNORECASE)
 _REFUSED = re.compile(  # to someone, or of something: "not applicable to S Pass holders", "scaling excluded"
     r"\bnot (?:be )?(?:\w+ )?(?:covered|eligible|entitled|applicable|payable|included|insured)\b|"
     r"\bnot (?:cover|apply|include)\b|\bexclud(?:ed|es|ing)\b|\bineligible\b|"
@@ -55,9 +55,22 @@ _LIMITED = re.compile(  # what a short line says it with
 )
 _COVER = re.compile(r" (?:cover|insurance)$")
 _CLAIMING = re.compile(r"\b(?:claims?|applications?|submissions?|approvals?|procedures?)\b", re.IGNORECASE)
-_DEADLINE = re.compile(
-    r"\bwithin \d+ (?:\w+ )?(?:hours?|days?|weeks?|months?)\b|\bby the \d+|\bn(?:ot|o) later than\b|"
-    r"\bolder than\b",
+_KIND = r"(?:(?:working|calendar|consecutive|business|clear) )?"
+_DAYS = rf"\d+ {_KIND}(?:hours?|hrs?|days?|jam|hari)"
+_TIME = rf"(?:{_DAYS}|\d+ {_KIND}(?:weeks?|months?|minggu|bulan))"
+_DEADLINE = re.compile(  # a time to do it in or by, or how long before: "14 days in advance"
+    rf"\b(?:within|dalam(?: masa| tempoh)?) (?:the )?{_TIME}\b|\bby the \d+|"
+    rf"\b(?:n(?:ot|o) later than|tidak lewat dari(?:pada)?|older than)\b(?: {_TIME}\b)?|"
+    rf"\b(?:more than|longer than|exceeding|over|melebihi) {_DAYS}\b|"
+    rf"\b(?:submitted|received|reported) (?:later than|after) {_TIME}\b|"
+    rf"\b{_TIME} (?:in advance|ahead|before|beforehand|prior|sebelum|lebih awal)\b|"
+    rf"\b(?:{_DAYS}|\d+ weeks?)['\u2019]? (?:(?:advance|prior) )?notice\b",
+    re.IGNORECASE,
+)
+_KEPT = re.compile(  # beside a time that is none of those: one to keep something, to wait, or to leave
+    r"\b(?:carr(?:y|ied)|unused|encash\w*|taken (?:within|by|before)|served|of (?:\w+ )?service|"
+    r"employment(?! act)|probation\w*|percubaan|confirm(?:ed|ation)|contract|resign\w*|berhenti|"
+    r"terminat\w*|either (?:party|side))\b",
     re.IGNORECASE,
 )
 
@@ -86,6 +99,7 @@ class Item:
 
     id: str
     name: str
+    valued: bool = True  # a step before an offer has remarks alone
     facts: list[Fact] = field(default_factory=list)
     grades: list[str] = field(default_factory=list)
     elsewhere: str = ""  # what the other items say
@@ -97,7 +111,7 @@ class Item:
             self.facts.append(Fact(len(self.facts) + 1, place, " ".join(text.split())))
 
     def places(self) -> list[str]:
-        return [*(self.grades or [VALUE]), REMARKS]
+        return [*(self.grades or [VALUE] * self.valued), REMARKS]
 
     def of(self, place: str) -> list[Fact]:
         return [f for f in self.facts if f.place == place]
@@ -172,6 +186,14 @@ def _plan_by_plan(said: list[Any], place: str) -> list[Line]:
     return [_of_plans(whose, len(plans)) for of_it in found.values() for whose in of_it.values()]
 
 
+def _once(lines: list[Line]) -> list[Line]:
+    """The lines, one said twice once, with the facts of both."""
+    of: dict[str, frozenset[int]] = {}
+    for ln in lines:
+        of[ln.text] = of.get(ln.text, frozenset()) | ln.of
+    return [Line(text, facts) for text, facts in of.items()]
+
+
 def _sourced(line: Line, item: Item) -> Line:
     """A line that names no facts, with those that say each of its words."""
     said = set(words(line.text))
@@ -182,10 +204,7 @@ def _in_place(lines: Lines, item: Item) -> Lines:
     """The lines with those of the value that only repeat a remark, without a figure, among the remarks:
     "alternative treatment", of what is not paid for, is no benefit."""
     notes = _n(item.of(REMARKS))
-    out: Lines = {
-        place: [_sourced(ln, item) for ln in {ln.text: ln for ln in said}.values()]
-        for place, said in lines.items()
-    }
+    out: Lines = {place: [_sourced(ln, item) for ln in _once(said)] for place, said in lines.items()}
     for place in [p for p in out if p != REMARKS]:
         only = [ln for ln in out[place] if ln.of and ln.of <= notes and not facts_in(in_digits(ln.text))]
         out[place] = [ln for ln in out[place] if ln not in only]
@@ -204,6 +223,8 @@ def written(answer: dict[str, Any] | None, items: dict[str, Item]) -> dict[str, 
         plans = graded if isinstance(graded := one.get("byGrade"), list) else []
         own = {VALUE: _read(one.get("value")) or _plan_by_plan(plans, VALUE)}
         notes = _read(one.get("remarks")) + _plan_by_plan(plans, REMARKS)
+        if not item.valued:
+            own, notes = {}, own[VALUE] + notes
         out[item.id] = _in_place({**(_by_grade(plans, item) if item.grades else own), REMARKS: notes}, item)
     return out
 
@@ -227,17 +248,19 @@ def _made_up(line: Line, item: Item, place: str) -> list[str]:
     return out + [f"{n:g}" for n in sorted(numbers_in(line.text) - every - {f.number for f in typed})]
 
 
-def _how_to(figure: Figure, text: str) -> bool:
-    """Whether a length of time only says when to claim, apply or report."""
-    if figure.kind not in _TIMES:
-        return False
-    text = in_digits(text)
-    at = text.find(figure.said)
-    if at < 0:
-        return False
-    before = [m.end() for m in _CLAUSE.finditer(text, 0, at)]
-    after = _CLAUSE.search(text, at + len(figure.said))
-    return _HOW_TO.search(text[before[-1] if before else 0 : after.start() if after else None]) is not None
+def _to_say(fact: Fact) -> list[Figure]:
+    """The figures of a fact that a short line must say: all but how long there is to claim, apply or
+    report ("within 30 days", "14 days in advance"), wherever they are said, and what a remark says the
+    law gives anyway ("the Employment Act minimum is 7 days")."""
+    text = in_digits(fact.text)
+    left, start = "", 0
+    for end in [*(m.start() for m in _CLAUSE.finditer(text)), len(text)]:
+        clause, start = text[start:end], end
+        if _KEPT.search(clause):
+            left += clause
+        elif fact.place != REMARKS or not _BY_LAW.search(clause):
+            left += _DEADLINE.sub(" ", clause) if _HOW_TO.search(clause) else clause
+    return facts_in(left)
 
 
 def _uncounted(text: str) -> set[float]:
@@ -265,16 +288,17 @@ def _lost(fact: Fact, item: Item, lines: Lines) -> str | None:
         for ln in ls
     ]
     said, own = (" ; ".join(ln.text for ln in ls) for ls in (near, [ln for ln in near if fact.n in ln.of]))
-    read, typed, uncounted = figures(said), facts_in(in_digits(fact.text)), _uncounted(own)
-    missed = [f for f in typed if f.number and f.number not in uncounted and not given(f, read)]
-    gone = [f.said for f in missed if not _how_to(f, fact.text)]
-    names = names_in(fact.text)
+    read, uncounted, names = figures(said), _uncounted(own), names_in(fact.text)
+    must = [f for f in _to_say(fact) if f.number and f.number not in uncounted]
+    gone = [f.said for f in must if not given(f, read)]
     gone += [name for name in names if not _known(name, fact, item, said, own)]
     if len(fact.text) <= MOST_REFUSED and _REFUSED.search(fact.text) and not _LIMITED.search(own):
         gone.append("what is not covered, or who does not get it")
     if gone:
         return ", ".join(gone)
-    if fact.place == REMARKS or typed or any(fact.n in ln.of for ln in near) or within(fact.text, said):
+    if fact.place == REMARKS or facts_in(in_digits(fact.text)):
+        return None
+    if any(fact.n in ln.of for ln in near) or within(fact.text, said):
         return None
     if only_named(item.name, fact.text) or (names and len(words(fact.text)) <= NAME_WORDS):
         return None  # the benefit's name alone, and it is said
@@ -314,11 +338,12 @@ def unsure(item: Item, lines: Lines | None) -> list[str]:
 
 
 def _on_claiming(line: str) -> bool:
-    """A remark that only says how or until when to claim or apply: "Claims: by the 5th of the month"."""
-    rest = unlabelled(line)
+    """A remark that only says how or until when to claim or apply ("Claims: by the 5th of the month"), not
+    who may or how long to wait for it ("Claims: after 3 months of service")."""
+    rest = in_digits(unlabelled(line))
     if not _CLAIMING.search(label(line) or "") or not (_DEADLINE.search(rest) or _HOW_TO.search(rest)):
         return False
-    return all(f.kind in _TIMES for f in facts_in(in_digits(line)))
+    return not _KEPT.search(rest) and not facts_in(_DEADLINE.sub(" ", rest))
 
 
 def _together(lines: list[str], *, grade: bool) -> list[str]:

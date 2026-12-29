@@ -140,6 +140,29 @@ describe("documents kept with a client's terms or benefits", () => {
     clearFill("comp_1");
   });
 
+  it.each(["done", "failed"])("a kept document cannot be read again until Bola has ended reading it (%s)", async (end) => {
+    clearFill("comp_1");
+    let status = "reading";
+    const reading = () => ({
+      id: "brd_4", companyId: "comp_1", status, source: "file", fileName: "Benefits brochure.pdf", error: status === "failed" ? "the file has no text in it" : null,
+      items: 12, found: 0, grades: [], benefits: [], preOffer: [], notPlaced: [], checkThese: [], createdAt: "2026-12-29T01:00:00Z",
+    });
+    const get = vi.spyOn(api, "GET").mockImplementation((path: string) => Promise.resolve(ok(path.includes("readings") ? reading() : { items: listed })));
+    const asked = () => (get.mock.calls as unknown[][]).filter((c) => (c[0] as string).includes("readings")).length;
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation((url) => Promise.resolve(
+      (url as string).endsWith("/readings") ? new Response(JSON.stringify(reading()), { status: 201 }) : new Response("%PDF-1.4", { status: 200 })));
+    renderWithClient(<CompanyDocuments companyId="comp_1" companyName="Northwind Trading" section="benefits" permissions={["companies:read", "companies:update"]} />);
+    const star = () => screen.getByRole<HTMLButtonElement>("button", { name: "Read Benefits brochure.pdf with Bola" });
+    fireEvent.click(await screen.findByRole("button", { name: "Read Benefits brochure.pdf with Bola" }));
+    expect(star().disabled).toBe(true);
+    await waitFor(() => { expect(asked(), "it is being read").toBe(1); });
+    expect(star().disabled, "a second press would lose the first reading, and pay for another").toBe(true);
+    status = end;
+    await waitFor(() => { expect(star().disabled).toBe(false); }, { timeout: 4000 });
+    expect(screen.getByText(end === "done" ? "Found nothing to fill for Northwind Trading" : /Bola could not read the benefits in Benefits brochure.pdf/)).toBeTruthy();
+    expect(fetch.mock.calls.filter(([u]) => (u as string).endsWith("/readings"))).toHaveLength(1);
+  });
+
   const termsRead = {
     id: "trd_1", companyId: "comp_1", status: "done", source: "file", fileName: "Signed TOB 2027.pdf", error: null,
     tiers: [{ salaryFrom: null, salaryBelow: null, feePercent: "18", guaranteeDays: 90, paymentTermsDays: 30, remarks: null }],
