@@ -4,12 +4,12 @@
 // first page of what Find HR reads (its peoplePage), so it works with the
 // companion people have. The company's LinkedIn page is the one in HyPlug;
 // without one there, the company is looked for by its name, and the recruiter
-// says which it is where that is not plain.
+// says which it is where that is not plain, or where it was taken for another.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { PickedCompany } from "./CompanyPicker";
-import { companyNumber, type CompanyNumber, maybeTheNumber, newStarting } from "./companyNumber";
+import { companyNumber, type CompanyNumber, isStopped, maybeTheNumber, newStarting } from "./companyNumber";
 import { shortName } from "./contactLinkedin";
 import { withoutCountry } from "./CountryTag";
 import { foundNoPage, type LinkedinWhy } from "./linkedin/byHandWords";
@@ -63,41 +63,53 @@ export function nearestFirst(people: PersonFound[], typed: string): PersonFound[
   return [...people].sort((x, y) => near(y) - near(x));
 }
 
-interface Looking { name: string; company: PickedCompany; page: string; again: boolean }
+/** page: the LinkedIn profile in the form. at: the company's page on LinkedIn, where HyPlug has none and it was found before. */
+interface Looking { name: string; company: PickedCompany; page: string; at: string; again: boolean }
 /** people, at the company as LinkedIn calls it; or which: the companies LinkedIn has, when nothing says which it is. */
 type Answer = { at: string; people: PersonFound[] } | { which: LinkedinCompanyFound[] };
+/** LinkedIn's companies by the name of one HyPlug has no LinkedIn page of, and the page of the one it is ("" until that is known). */
+interface Named { companies: LinkedinCompanyFound[]; page: string }
 
 /** Looks for `query` at `company`. page: the LinkedIn profile in the form, if any (then the search is over). */
 export function useContactPeople(query: string, company: PickedCompany | null, page: string) {
   const queryClient = useQueryClient();
-  const { ask, stop, slow, hand, byHand } = useLinkedinAsk(GIVE_UP_MS.search);
-  const pages = useRef(new Map<string, string>()); // a company HyPlug has no LinkedIn page of: the one it is, while this form is open
+  const { ask, stop: letGo, slow, hand, byHand } = useLinkedinAsk(GIVE_UP_MS.search);
+  const [named, setNamed] = useState<ReadonlyMap<string, Named>>(new Map()); // by HyPlug's company, while this form is open
+  const [wrong, setWrong] = useState(0); // the search (by its time) they said looked at another company
   const numbers = useRef(new Map<string, CompanyNumber>()); // by page
   const usedKept = useRef(false);
+  // HyPlug is asked before LinkedIn: a search given up meanwhile has nothing to stop there yet, and must not begin it.
+  const running = useRef(newStarting());
+  const stop = useCallback(() => { running.current.stopped = true; letGo(); }, [letGo]);
 
   const search = useMutation({
-    mutationFn: async ({ name, company, again }: Looking): Promise<Answer | null> => {
+    mutationFn: async ({ name, company, at, again }: Looking): Promise<Answer | null> => {
+      const run = newStarting();
+      running.current.stopped = true; // the one before, if it is not done
+      running.current = run;
+      usedKept.current = false;
       const record = await queryClient.query({ ...companyQuery(company.id), staleTime: 30_000 });
+      if (isStopped(run)) return null;
       const inHyplug = companyPage(record.linkedinUrl ?? "");
-      let at = inHyplug || pages.current.get(company.id);
-      if (!at) {
-        let named: { companies: LinkedinCompanyFound[] } | null;
+      let there = inHyplug || at;
+      if (!there) {
+        let found: { companies: LinkedinCompanyFound[] } | null;
         try {
-          named = await ask("companySearch", { name: shortName(record.name).slice(0, 200) || record.name });
+          found = await ask("companySearch", { name: shortName(record.name).slice(0, 200) || record.name });
         } catch (e) {
           if (!foundNoPage(e)) throw e;
-          named = { companies: [] };
+          found = { companies: [] };
         }
-        if (!named) return null; // stopped
-        const same = named.companies.filter((c) => plainName(c.name) === plainName(record.name));
-        if (same.length !== 1 || !same[0]) return { which: named.companies };
-        at = same[0].url;
-        pages.current.set(company.id, at);
+        if (!found) return null; // stopped
+        const { companies } = found, same = companies.filter((c) => plainName(c.name) === plainName(record.name));
+        there = same.length === 1 ? same[0]?.url ?? "" : "";
+        setNamed((all) => new Map(all).set(company.id, { companies, page: there }));
+        if (!there) return { which: companies };
       }
-      const number = (again ? undefined : numbers.current.get(at)) ??
-        await companyNumber({ companyId: inHyplug ? company.id : null, linkedinUrl: at, run: newStarting(), withName: true, again, ask });
-      if (!number) return null;
-      numbers.current.set(at, number);
+      const number = (again ? undefined : numbers.current.get(there)) ??
+        await companyNumber({ companyId: inHyplug ? company.id : null, linkedinUrl: there, run, withName: true, again, ask });
+      if (!number || isStopped(run)) return null;
+      numbers.current.set(there, number);
       usedKept.current = number.kept;
       const firm = number.name || record.name;
       const found = await ask<{ people: PersonFound[] }>("peoplePage", {
@@ -120,23 +132,35 @@ export function useContactPeople(query: string, company: PickedCompany | null, p
   // A profile put in the form while LinkedIn looks: the companion is free to read that one.
   useEffect(() => { if (page) stop(); }, [page, stop]);
 
-  const data = search.data ?? undefined; // null: stopped
+  const known = company ? named.get(company.id) : undefined;
+  const chosen = known?.companies.find((c) => c.url === known.page);
+  const choosing = !search.isIdle && wrong === search.submittedAt; // which of LinkedIn's companies it is, once more
+  const data = choosing ? undefined : search.data ?? undefined; // null: stopped
+  const error = choosing ? null : search.error;
   const people = data && "people" in data ? data.people : undefined;
   const settled = page !== "" && search.variables?.page !== page;
-  const why: LinkedinWhy | null = hand || settled ? null : slow ? "slow" : search.error ? "failed" : people?.length === 0 ? "none" : null;
-  const look = (again = false) => {
-    if (company) search.mutate({ name: query.trim().slice(0, 200), company, page, again });
+  const why: LinkedinWhy | null = hand || settled ? null : slow ? "slow" : error ? "failed" : people?.length === 0 ? "none" : null;
+  const look = (at = known?.page ?? "", again = false) => {
+    if (company) search.mutate({ name: query.trim().slice(0, 200), company, page, at, again });
   };
   return {
-    look, stop, byHand, why, people,
-    busy: search.isPending, error: search.error,
+    look: () => { look(); }, stop, why, people, error,
+    byHand: () => { stop(); byHand(); },
+    busy: search.isPending,
     /** Once it was searched: nothing more needs saying of how it works. */
     searched: !search.isIdle,
     firm: data && "at" in data ? data.at : withoutCountry(company?.name ?? ""),
-    which: data && "which" in data ? data.which : undefined,
+    which: choosing ? known?.companies : data && "which" in data ? data.which : undefined,
+    /** The one of them looked at. */
+    chosen,
+    /** It is another one, they say: all of them are shown again (which). undefined: HyPlug has the company's page, so that is the one. */
+    another: chosen && (people ?? error) ? () => { setWrong(search.submittedAt); } : undefined,
     /** The company LinkedIn has that this one is: its people are looked for at once. */
-    choose: (url: string) => { if (company) { pages.current.set(company.id, url); look(); } },
+    choose: (url: string) => {
+      if (company) setNamed((all) => new Map(all).set(company.id, { companies: known?.companies ?? [], page: url }));
+      look(url);
+    },
     /** Once more; a number kept from before that LinkedIn did not take is read from the company's page again. */
-    retry: () => { look(usedKept.current && maybeTheNumber(search.error?.message ?? "")); },
+    retry: () => { look(undefined, usedKept.current && maybeTheNumber(error?.message ?? "")); },
   };
 }

@@ -1,12 +1,6 @@
 // The name in a LinkedIn profile's link (linkedin.com/in/dana-lim-4b7a2191),
 // when its words are plainly a name.
-import { nameParts } from "../contactLinkedin";
-
-/** Words people put in their link that are no part of a name: then nothing is guessed. */
-const NOT_NAMES = new Set(("mba phd msc bsc cpa cfa acca cima fcca pmp shrm cissp hr ceo cfo cto coo cmo vp md dr mr mrs ms prof ir ts dato datuk"
-  + " recruiter recruitment recruiting talent headhunter engineer engineering developer software data analyst manager director consultant consulting"
-  + " accountant auditor designer sales marketing finance legal lawyer coach trainer founder cofounder owner official the real its iam hello contact"
-  + " profile linkedin career careers jobs hiring sdn bhd ltd inc group asia malaysia singapore indonesia kl sg my id at in of and for with").split(" "));
+import { nameParts, NOT_NAMES } from "../contactLinkedin";
 
 const capital = (w: string) => w.charAt(0).toLocaleUpperCase() + w.slice(1);
 

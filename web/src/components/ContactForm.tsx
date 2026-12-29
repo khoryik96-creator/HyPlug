@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type InputHTMLAttributes, useEffect, useRef, useState } from "react";
+import { type InputHTMLAttributes, useEffect, useState } from "react";
 
 import { api, type Contact, unwrap } from "../api/client";
 import { contactKey, contactsKey } from "../api/keys";
@@ -10,7 +10,7 @@ import { withCountry } from "./CountryTag";
 import { AddCompanyDialog } from "./QuickAddDialog";
 import { ContactFromLinkedin } from "./ContactFromLinkedin";
 import { ContactLinkedinSearch } from "./ContactLinkedinSearch";
-import { afterContactAdded, filledIn, nameParts, type ProfileBoxes } from "./contactLinkedin";
+import { afterContactAdded, type Filled, filledIn, nameParts, type ProfileBoxes } from "./contactLinkedin";
 import { useCan } from "./useCan";
 import { CONTACT_PATHS, contactFields, type ContactFormState, contactProblems, formFromContact } from "./contactFormState";
 import { Field } from "./Field";
@@ -39,7 +39,7 @@ export function ContactForm({ contact, company = null, companyFixed = false, onD
   const queryClient = useQueryClient();
   const fs = useFieldSettings();
   const [opened] = useState(() => ({ id: contact?.id, version: contact?.version ?? 0, form: formFromContact(contact, company) }));
-  const [form, setForm] = useState(opened.form);
+  const [form, setForm] = useState<ContactFormState & { filled?: Filled }>(opened.form); // filled: by a LinkedIn profile
   const companion = useCompanion();
   const canRole = useCan("contacts.role:update"); // a new contact's role is theirs to set; changing one needs the permission
   const canAddCompany = useCan("companies:create");
@@ -80,12 +80,12 @@ export function ContactForm({ contact, company = null, companyFixed = false, onD
   const set = <K extends keyof ContactFormState>(key: K, value: ContactFormState[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
   };
-  // A profile taken in: what was typed stays, what another person's profile put in goes (filledIn).
-  const given = useRef<ProfileBoxes>({ firstName: "", lastName: "", title: "" });
+  // A profile taken in: what was typed stays, what another person's profile put in goes (filledIn). Editing, the name in HyPlug stays, whoever was picked before.
   const takeIn = (profile: ProfileBoxes & { linkedinUrl: string }) => {
-    const was = given.current;
-    given.current = profile;
-    setForm((f) => ({ ...f, ...filledIn(f, was, profile), linkedinUrl: profile.linkedinUrl }));
+    setForm((f) => {
+      const { boxes, filled } = filledIn(f, profile, f.filled);
+      return { ...f, ...boxes, linkedinUrl: profile.linkedinUrl, filled: opened.id ? { ...filled, name: "" } : filled };
+    });
   };
   /** A label with " *" when the company made the field mandatory (Settings). */
   const req = (label: string, field: string) => labelFor(label, fs.mandatory("contact", field));

@@ -71,7 +71,7 @@ export function CompanyLinkedinFind({ name, value, onPick, onHand, onSearch, dis
               <div className="row tight">
                 <input id={id} type="search" className="grow" placeholder="Company name, e.g. Meta" value={query} maxLength={200} disabled={disabled}
                   onChange={(e) => { setTyped(e.target.value); }}
-                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); find(); } }} />
+                  onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); find(); } }} />
                 <button type="button" className={first ? "" : "doc-btn"} disabled={disabled || search.isPending || !query.trim()} onClick={find}>
                   {first ? (search.isPending ? "Searching…" : "Search") : search.isPending ? "Finding…" : "Find"}
                 </button>

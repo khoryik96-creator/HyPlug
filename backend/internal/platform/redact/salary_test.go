@@ -64,12 +64,18 @@ func TestARoughAmountInChineseIsHidden(t *testing.T) {
 		"年薪二十多万 or 十来万, 十幾萬":             "年薪[amount removed] or [amount removed], [amount removed]",
 		"现在拿千多块, 萬幾蚊 last time":          "现在拿[amount removed]块, [amount removed]蚊 last time",
 		"now 几k, 十几 thousand, 20多万, 8几k": "now [amount removed], [amount removed], [amount removed], [amount removed]",
+		// With no count said before the scale, and 廿 for twenty.
+		"我现在年薪百万，想要百来万, 年薪百萬":    "我现在年薪[amount removed]，想要[amount removed], 年薪[amount removed]",
+		"一天百把块, 千来块, 万把块钱, 百来k":  "一天[amount removed], [amount removed], [amount removed]钱, [amount removed]",
+		"三百来万, 上百万, 百亿的 project": "[amount removed], 上[amount removed], [amount removed]的 project",
+		"月薪廿几万, 廿萬, 廿多k":         "月薪[amount removed], [amount removed], [amount removed]",
 	} {
 		assert.Equal(t, want, WithoutAmounts(in), in)
 	}
 	// What counts people and time, and words that hold one, stay to read.
-	kept := "几个月 notice, 十几个人, 几点开会, 几乎, 好几次, 十多年, 万一, 千万不要"
+	kept := "几个月 notice, 十几个人, 几点开会, 几乎, 好几次, 十多年, 万一, 千万不要, 百来个人, 百分百, 百货, 千把次, 把千万别忘"
 	assert.Equal(t, kept, WithoutAmounts(kept))
+	assert.Equal(t, "千万不要, 万一, 百来个人, 百分百", WithoutNumbers("千万不要, 万一, 百来个人, 百分百"))
 	// As a number is hidden where every one is (WithoutNumbers).
 	assert.Equal(t, "带[number]个人, 八点半, [number], 几个月", WithoutNumbers("带十几个人, 八点半, 八点几, 几个月"))
 }

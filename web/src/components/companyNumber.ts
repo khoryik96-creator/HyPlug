@@ -24,7 +24,7 @@ export interface CompanyNumber { id: string; name: string; kept: boolean }
 /** A read being started, that Stop can end. */
 export const newStarting = (): Stoppable & { started: number } => ({ operation: operationId(), started: Date.now(), stopped: false });
 
-const isStopped = (run: Stoppable) => run.stopped; // Stop sets it while a read is awaited
+export const isStopped = (run: Stoppable) => run.stopped; // Stop sets it while a read is awaited
 
 /** This page stopped waiting for the companion (companionCall's own message). */
 export const gaveUp = (e: unknown) => e instanceof Error && /^The LinkedIn companion did not answer/.test(e.message);

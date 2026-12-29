@@ -20,6 +20,9 @@ export const SLOW_AFTER_MS = 10_000;
  */
 export const GIVE_UP_MS = { search: 35_000, company: 35_000, contact: 45_000, pdf: 100_000 } as const;
 
+/** What this page waits for the companion to read just now, by whichever of its boxes. */
+const reading = new Set<string>();
+
 /** The companion still has another read in hand: our own just stopped (it lets go within a second), or someone's. */
 const BUSY = /busy with another/i;
 const BUSY_AGAIN_MS = 1_200;
@@ -34,13 +37,29 @@ function letGo(op: string) {
   void companionCall("cancel", { operation_id: op }, 5_000).catch(() => undefined);
 }
 
-/** The companion's answer, asked again a moment later while it is still letting go of the read before. */
-async function answerOf<T>(action: string, args: Record<string, unknown>, limitMs: number, wanted: () => boolean): Promise<T> {
+async function read<T>(op: string, action: string, args: Record<string, unknown>, limitMs: number): Promise<T> {
+  reading.add(op);
+  try {
+    return await companionCall<T>(action, { operation_id: op, ...args }, limitMs);
+  } finally {
+    reading.delete(op);
+  }
+}
+
+/**
+ * The companion's answer, asked again a moment later while it is still letting go of the read before. While it reads
+ * for another box of this page (someone picked, whose profile is read as the next name is searched for), that one's
+ * turn comes first: asked again until it is done, for no longer than the limit.
+ */
+async function answerOf<T>(op: string, action: string, args: Record<string, unknown>, limitMs: number, wanted: () => boolean): Promise<T> {
+  const until = Date.now() + limitMs;
   for (let tries = 1; ; tries++) {
     try {
-      return await companionCall<T>(action, args, limitMs);
+      return await read<T>(op, action, args, limitMs);
     } catch (e) {
-      if (tries >= BUSY_TRIES || !BUSY.test(messageOf(e))) throw e;
+      if (!BUSY.test(messageOf(e))) throw e;
+      if (reading.size > 0 && Date.now() < until) tries = 0;
+      else if (tries >= BUSY_TRIES) throw e;
       await pause(BUSY_AGAIN_MS);
       if (!wanted()) throw e; // stopped meanwhile: not asked again
     }
@@ -55,6 +74,7 @@ async function answerOf<T>(action: string, args: Record<string, unknown>, limitM
  */
 export function useLinkedinAsk(limitMs: number) {
   const running = useRef<{ op: string; leave: () => void } | null>(null);
+  const gone = useRef(false);
   const [slow, setSlow] = useState(false);
   const [hand, setHand] = useState(false);
   const stop = useCallback(() => {
@@ -62,10 +82,15 @@ export function useLinkedinAsk(limitMs: number) {
     if (!was) return;
     running.current = null;
     was.leave();
+    reading.delete(was.op);
     letGo(was.op);
   }, []);
-  useEffect(() => stop, [stop]); // the form closed: the companion is free again
+  useEffect(() => {
+    gone.current = false;
+    return () => { gone.current = true; stop(); }; // the form closed: the companion is free again
+  }, [stop]);
   const ask = useCallback(<T,>(action: string, args: Record<string, unknown>) => {
+    if (gone.current) return Promise.resolve(null); // the form closed while HyPlug itself was asked something first
     stop();
     setHand(false);
     return new Promise<T | null>((resolve, reject) => {
@@ -74,7 +99,7 @@ export function useLinkedinAsk(limitMs: number) {
       const timer = setTimeout(() => { setSlow(true); }, SLOW_AFTER_MS);
       const over = () => { clearTimeout(timer); setSlow(false); };
       running.current = { op, leave: () => { over(); resolve(null); } };
-      answerOf<T>(action, { operation_id: op, ...args }, limitMs, mine).then((answer) => {
+      answerOf<T>(op, action, args, limitMs, mine).then((answer) => {
         if (!mine()) return;
         running.current = null;
         over();

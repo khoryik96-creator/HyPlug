@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.295.2
+
+- Searching LinkedIn for a contact: picking another person now replaces the whole name, a surname you typed first is no longer written twice, and job words after someone's name stay out of it. If HyPlug looked at the wrong firm, press Not this company? to choose the right one.
+- You can search for another name right after picking someone, and closing the form stops the search. Pay said in Chinese as a round amount, such as 年薪百万 or 百来万, is now hidden from the AI like every other amount.
+
 ## 1.295.1
 
 - The link to a job description you send on WhatsApp now opens for at least 90 days instead of 14, and for 90 more each time someone opens it. Links you already sent open again too, unless that job description or its job was deleted.
