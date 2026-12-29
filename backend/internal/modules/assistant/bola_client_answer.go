@@ -108,6 +108,9 @@ func listOf(of []string, last string) string {
 // unknown is the name of a client asked about that HyPlug does not know
 // ("the rate we signed with Foobar"), "" when the question has none.
 func (f *clientFacts) unknown() string {
+	if f == nil {
+		return ""
+	}
 	if run, ok := f.nameLeft(); ok && len(f.of) == 0 && len(f.pick) == 0 && !f.notRead && f.ask.Outright {
 		return f.typed(run)
 	}

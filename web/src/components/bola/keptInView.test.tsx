@@ -192,7 +192,7 @@ describe("a chat opened again with clients' cards in it (1.299.0)", () => {
 });
 
 describe("a question that cannot be asked (1.299.0)", () => {
-  it("stands where it was asked with the reason under it, in view, until the next one is asked; not at the top of a long chat", async () => {
+  it("stands where it was typed with the reason under it, in view, and the next one after it; not at the top of a long chat", async () => {
     serve();
     const chat = await openBola(EDITOR, pageOf(N));
     for (const n of [1, 2, 3, 4, 5, 6]) { type(chat, `Question ${String(n)}?`); await waitFor(() => { expect(within(chat).getAllByText("Noted.")).toHaveLength(n); }); }
@@ -206,7 +206,7 @@ describe("a question that cannot be asked (1.299.0)", () => {
     type(chat, "And next week?");
     const answer = await within(chat).findByText("Dana Lim.");
     expect(seen(answer)).toBe(true);
-    expect(within(chat).queryByText("Who is free this week?")).toBeNull();
+    expect([...chat.querySelectorAll(".bola-turn .you")].map((x) => x.textContent).slice(-3)).toEqual(["asked", "Who is free this week?", "And next week?"]);
   });
 });
 

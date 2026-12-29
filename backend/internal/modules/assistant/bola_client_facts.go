@@ -357,11 +357,13 @@ func (s *Service) answerOwn(ctx context.Context, tx pgx.Tx, p authz.Principal, q
 	if err != nil {
 		return none, err
 	}
-	answer := f.answer()
+	answer, known := f.answer(), deref(CleanChat(q.Question, redact.Identity{}))
+	if len(f.ask.Rest) > 0 { // asked while the AI is off: nobody read whom its other words name, so it is no earlier turn for the AI later
+		known = ""
+	}
 	out, err := qs.InsertOwnAnswer(ctx, store.InsertOwnAnswerParams{
 		SubjectType: q.SubjectType, SubjectID: q.SubjectID, Kind: q.Kind, Question: q.Question, Answer: &answer, Actions: offers,
-		Focus:      marshalFocus(next),
-		QuestionAi: clipPtr(deref(CleanChat(q.Question, redact.Identity{})), 1200),
+		Focus: marshalFocus(next), QuestionAi: clipPtr(known, 1200),
 	})
 	if err != nil {
 		return none, err

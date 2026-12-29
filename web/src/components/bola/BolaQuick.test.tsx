@@ -79,7 +79,8 @@ describe("Bola does what the AI assistant tab did (1.268.0)", () => {
     expect(await within(chat).findByRole("article", { name: "Catch me up" })).toBeTruthy();
     expect(within(chat).getAllByText("catch me up", { selector: ".you" }), "asked once").toHaveLength(1);
     type(chat, "is this job hard to fill?"); // not asked to be caught up: only why
-    await waitFor(() => { expect(within(chat).getByLabelText<HTMLTextAreaElement>("Ask Bola").value).toBe(""); });
-    expect(within(chat).getAllByRole("article", { name: "Catch me up" })).toHaveLength(1);
+    await waitFor(() => { expect(within(chat).getAllByText(/used this month's AI allowance/)).toHaveLength(2); });
+    expect([...chat.querySelectorAll(".bola-turn")].map((t) => [t.querySelector(".you")?.textContent, t.querySelectorAll("article").length])).toEqual([["catch me up", 1], ["is this job hard to fill?", 0]]);
+    expect(within(chat).getByLabelText<HTMLTextAreaElement>("Ask Bola").value).toBe("");
   });
 });

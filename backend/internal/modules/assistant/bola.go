@@ -164,7 +164,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			}
 		}
 	}
-	if facts != nil { // more than HyPlug answers itself: the AI does, with the client's terms or benefits under its answer
+	if name := facts.unknown(); facts != nil && LabelNames(name, desk, out.labels) == name { // more than HyPlug answers itself: the AI does, with the client's terms or benefits under its answer (a candidate's name is no unknown client's, and never told)
 		out.sections = append(out.sections, facts.section())
 		out.offers = append(out.offers, facts.offers()...)
 		out.offers = out.offers[:min(len(out.offers), maxActions)]

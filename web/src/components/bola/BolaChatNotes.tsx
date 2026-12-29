@@ -1,8 +1,6 @@
-// What Bola's chat says of itself: what still works without the AI, in an
-// empty chat what can be asked, and why a question was not taken.
+// What Bola's chat says of itself: what still works without the AI, and in an
+// empty chat what can be asked.
 import type { Permission } from "../../api/client";
-import { ErrorMessage } from "../ErrorMessage";
-import { BolaSays } from "./BolaChatParts";
 
 export function NoAiNote({ permissions }: { permissions: Permission[] }) {
   return (
@@ -22,15 +20,5 @@ export function EmptyChatNote({ permissions, onShowAround }: { permissions: Perm
       say <em>open</em> and a name to go to a candidate, job, company or contact,
       or type <em>/find</em> and a name, email or phone to search HyPlug.
       This is Owl&apos;s chat too: what you ask here shows in the LinkedIn companion.</p>
-  );
-}
-
-/** A question that could not be asked (this month's allowance used up, no connection), where its answer would stand (1.299.0): said at the top of a long chat, nobody saw it. */
-export function NotAsked({ question, error }: { question: string | undefined; error: unknown }) {
-  return (
-    <div className="bola-turn">
-      {question && <p className="bola-msg you">{question}</p>}
-      <BolaSays><ErrorMessage error={error} /></BolaSays>
-    </div>
   );
 }

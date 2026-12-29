@@ -274,6 +274,42 @@ func TestBolaAnswersMoreThanTheTermsWithTheAI(t *testing.T) {
 	assert.EqualValues(t, 60, status.UsedTokens, "HyPlug's own answers use none of the allowance")
 }
 
+// A candidate named in such a question stays unnamed to the AI: their name is
+// never said to be no client's, and what was asked while the AI was off, when
+// nobody read who is named in it, is no earlier turn of the chat later.
+func TestBolaNamesNoCandidateToTheAIBesideAClient(t *testing.T) {
+	t.Parallel()
+	c := newClientele(t, assistantOn)
+	ctx := context.Background()
+	aiConn, err := pgx.Connect(ctx, testutil.Current.AIURL)
+	require.NoError(t, err)
+	defer func() { _ = aiConn.Close(ctx) }()
+	c.a.createCandidate(c.token, map[string]any{"firstName": "Dana", "lastName": "Lim"})
+	told := func(question string, tokens int) string {
+		t.Helper()
+		a := c.ask(t, question)
+		require.Equal(t, api.AssistantAnswerStatusQueued, a.Status, question)
+		raw, err := json.Marshal(aiAnswers(t, c.a, aiConn, a.Id, api.AssistantAnsweredJob{Answer: nullable.NewNullableWithValue("Noted."), Model: nullable.NewNullableWithValue("m"), InputTokens: tokens, OutputTokens: 5}))
+		require.NoError(t, err)
+		return string(raw)
+	}
+	sent := told("what benefits does Dana Lim get?", 10)
+	assert.Contains(t, sent, "what benefits does Candidate 1 get?")
+	assert.NotContains(t, sent, "Dana")
+
+	told("What should I do first today?", 5000) // the month's allowance is used up
+	const alone = "Without the AI (it is off, or its allowance is used up) I can only show what is saved. "
+	c.answered(t, c.ask(t, "is Northwind's annual leave enough for Hana Aziz?"), alone+"Annual leave at Northwind Trading Sdn Bhd:", "benefits Northwind Trading Sdn Bhd (annual_leave)")
+	c.answered(t, c.ask(t, "what is the rate with Hana Aziz?"), `No client in HyPlug is called "Hana Aziz". Ask me with the name as it is in HyPlug, or open the client's page and ask again.`, "")
+	c.answered(t, c.ask(t, "northwind's rate"), "Here are the terms of business saved for Northwind Trading Sdn Bhd:", "terms Northwind Trading Sdn Bhd")
+
+	_, err = testutil.Current.Admin.Exec(ctx, `DELETE FROM ai_use WHERE tenant_id = $1`, c.tenant.ID) // the next month
+	require.NoError(t, err)
+	sent = told("Who is free this week?", 10)
+	assert.Contains(t, sent, "northwind's rate", "an earlier turn, as any other")
+	assert.NotContains(t, sent, "Hana")
+}
+
 // Someone whose role may not see companies is not shown a client's terms or
 // benefits, nor told that they are saved.
 func TestBolaShowsAClientsTermsOnlyToWhoMaySeeCompanies(t *testing.T) {
