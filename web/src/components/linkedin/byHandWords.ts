@@ -26,7 +26,7 @@ const NEEDS: Record<LinkedinWhat, string> = {
 export function whatHappened(what: LinkedinWhat, why: LinkedinWhy): string {
   switch (why) {
     case "slow": return what === "candidate" ? "LinkedIn is still at it: a long profile can take a minute." : "LinkedIn is slow just now.";
-    case "none": return what === "people" ? "LinkedIn found nobody by this name at this company." : "LinkedIn found no company by this name.";
+    case "none": return what === "people" ? "HyPlug found nobody by this name at this company on LinkedIn." : "LinkedIn found no company by this name.";
     case "missing": return `${NEEDS[what]} the HyPlug LinkedIn companion in this browser.`;
     case "old": return `${NEEDS[what]} a newer version of the HyPlug LinkedIn companion.`;
     case "failed": return FAILED[what];

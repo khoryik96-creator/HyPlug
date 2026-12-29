@@ -3739,11 +3739,13 @@ the ad you are viewing, and AI-suggested titles.
   first one filled in, never what was typed. They are found by LinkedIn's
   number for the company, as Find HR finds its people; a company without a
   LinkedIn page in HyPlug is looked up by its name, and asked for when
-  LinkedIn has several. When nobody is found, LinkedIn is slow or fails, or
-  no company is chosen, or there is no companion, LinkedIn's own people
-  search for the name and the company (its legal suffix and country left
-  out, and not added twice) opens in a new tab, to copy the right profile's
-  link back. Editing a contact with no profile offers it too, and a
+  LinkedIn has several. The companion gives those whose headline has one of
+  the words nearly every headline has (a level, a field, "at", "of"), so
+  someone with an unusual one may be missing: LinkedIn's own people search is
+  offered under the list. When nobody is found, LinkedIn is slow or fails, or
+  no company is chosen, or there is no companion, that search, for the name
+  and the company (its legal suffix and country left out, and not added
+  twice), opens in a new tab, to copy the right profile's link back. Editing a contact with no profile offers it too, and a
   contact's card shows a Search LinkedIn link in place of a missing LinkedIn
   link. HyPlug keeps nothing of the people listed; only LinkedIn's number
   for a company whose page it has, as for Find HR.

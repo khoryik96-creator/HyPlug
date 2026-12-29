@@ -82,8 +82,8 @@ describe("Search LinkedIn for the contact: the people found, in the form", () =>
     fireEvent.keyDown(box("Search LinkedIn for the contact"), { key: "Enter" });
 
     const list = await found();
-    // Farah is found for what stands on her profile, not for her name.
-    expect(rows(list)).toEqual(["Dana LimHR Manager at Northwind Trading · Kuala Lumpur", "Dana Lim Mei LingTalent Lead · Penang"]);
+    // Farah is found for what stands on her profile, not for her name: last.
+    expect(rows(list)).toEqual(["Dana LimHR Manager at Northwind Trading · Kuala Lumpur", "Dana Lim Mei LingTalent Lead · Penang", "Farah AzizWorked with Dana · Kuala Lumpur"]);
     expect(screen.getByText("Found on LinkedIn for “Dana Lim” at Northwind Trading: pick the right one.")).toBeTruthy();
     expect(allOfLinkedin().getAttribute("href")).toBe("https://www.linkedin.com/search/results/people/?keywords=Dana+Lim+Northwind+Trading");
     // LinkedIn was asked once, by the number HyPlug keeps for the company; nothing was opened or saved.
@@ -92,7 +92,7 @@ describe("Search LinkedIn for the contact: the people found, in the form", () =>
     expect(opened).not.toHaveBeenCalled();
     expect(post).not.toHaveBeenCalled();
 
-    fireEvent.click(list.getByRole("button", { name: /Kuala Lumpur/ }));
+    fireEvent.click(list.getByRole("button", { name: /HR Manager at/ }));
     expect(box("LinkedIn profile").value).toBe(DANA.url);
     await waitFor(() => { expect(box("Job title").value).toBe("HR Manager"); }, { timeout: 3000 }); // read from their profile
     expect(names()).toEqual(["Dana", "Lim"]);
@@ -108,7 +108,7 @@ describe("Search LinkedIn for the contact: the people found, in the form", () =>
     change("Email", "dana.lim@example.com");
     await search("dana");
     const pick = async (whom: RegExp) => {
-      const more = screen.queryByRole("button", { name: "Show 1 more" }); // the others, folded once one is picked
+      const more = screen.queryByRole("button", { name: "Show 2 more" }); // the others, folded once one is picked
       if (more) fireEvent.click(more);
       fireEvent.click((await found()).getByRole("button", { name: whom }));
     };
@@ -116,7 +116,7 @@ describe("Search LinkedIn for the contact: the people found, in the form", () =>
     expect(names()).toEqual(["Dana Lim Mei", "Ling"]); // at once, before the profile is read
     await waitFor(() => { expect(box("Job title").value).toBe("Head of Talent"); }, { timeout: 3000 });
     expect(rows(await found())).toHaveLength(1);
-    await pick(/Kuala Lumpur/);
+    await pick(/HR Manager at/);
     expect(names()).toEqual(["Dana", "Lim"]);
     expect(box("Job title").value).toBe(""); // not the other one's
     expect(screen.queryByText(/LinkedIn: /)).toBeNull(); // nor what LinkedIn says of them, while this one is read
@@ -146,7 +146,7 @@ describe("Search LinkedIn for the contact: the people found, in the form", () =>
     ] } }) });
     form();
     await search("Dana Lim");
-    expect(rows(await found())).toHaveLength(2);
+    expect(rows(await found())).toHaveLength(3);
     expect(fake.asked.map((a) => a.action)).toEqual(["companySearch", "companyId", "peoplePage"]);
     expect(fake.asked[0]?.args.name).toBe("Northwind Trading");
     expect(put).not.toHaveBeenCalled(); // its page is not HyPlug's: nothing is kept for the company
@@ -180,7 +180,7 @@ describe("Search LinkedIn for the contact: the people found, in the form", () =>
     companion({ peoplePage: () => ({ result: { people: [], has_next: false } }) });
     form();
     await search("Dana Lim");
-    expect(await screen.findByText("LinkedIn found nobody by this name at this company.", undefined, { timeout: 3000 })).toBeTruthy();
+    expect(await screen.findByText("HyPlug found nobody by this name at this company on LinkedIn.", undefined, { timeout: 3000 })).toBeTruthy();
     expect(allOfLinkedin()).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Fill it in by hand" }));
     expect(document.activeElement).toBe(box("First name"));
@@ -270,7 +270,8 @@ describe("the people asked for", () => {
 
   it.each([
     "HR Manager", "Talent Acquisition | Employer Branding", "Head of People, Northwind", "Accounts Executive", "Building teams at Bluewater", "Chartered Accountant (ACCA)",
-    "Software Engineer - Payments", "Recruiter • Tech & Digital", "Customer Success for retail", "CHRO", "人力资源经理", "招聘专员", "Student at Universiti Contoh", "--", "Northwind Trading",
+    "Software Engineer - Payments", "Recruiter • Tech & Digital", "Customer Success for retail", "CHRO", "人力资源经理", "招聘专员", "人事主管", "首席执行官", "Pengurus Sumber Manusia di Northwind",
+    "--", "Geologist, Northwind", "Procurement", "Supply Chain", "Payroll", "Total Rewards", "Customer Success", "Corporate Communications", "CEO", "General Counsel", "Accounts Payable", "Compliance",
   ])("a headline such as “%s” is not left out", (headline) => {
     expect(given(headlineWords("Northwind Trading Sdn Bhd [MY]"), headline)).toBe(true);
   });
@@ -283,10 +284,10 @@ describe("the people asked for", () => {
     expect(words.split(",").some((w) => !w.trim())).toBe(false);
   });
 
-  it("the nearest name comes first, whatever its accents; a job title typed keeps LinkedIn's own order", () => {
+  it("the nearest name comes first, whatever its accents, and nobody is left out", () => {
     const list = [person("a", "Nordana Aziz"), person("b", "Lim Wei"), FARAH, person("c", "Dána Lim")];
-    expect(nearestFirst(list, "dana lim").map((p) => p.name)).toEqual(["Dána Lim", "Lim Wei", "Nordana Aziz"]);
-    expect(nearestFirst(list, "talent acquisition")).toEqual(list);
+    expect(nearestFirst(list, "dana lim").map((p) => p.name)).toEqual(["Dána Lim", "Lim Wei", "Nordana Aziz", "Farah Aziz"]);
+    expect(nearestFirst(list, "talent acquisition")).toEqual(list); // a job title typed: as LinkedIn has them
   });
 });
 

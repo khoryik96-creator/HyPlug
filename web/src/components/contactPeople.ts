@@ -23,16 +23,20 @@ export const PEOPLE_NEEDS = "1.24.0";
 
 export interface PersonFound { url: string; name: string; title: string; location: string }
 
-// The companion gives only the people whose headline has one of the words asked for, each as a word of its own. Find HR
-// asks for HR's; here anyone is meant, so these are the words nearly every headline has one of ("… at …", "Head of …",
-// "HR | Talent"). Titles first: a page that could not be read is kept without its first forty words (pagesample.js),
-// which must not be "of" and "the".
-const HEADLINE_WORDS = ("manager,head,director,executive,officer,lead,leader,senior,junior,assistant,associate,specialist,consultant,engineer," +
-  "analyst,developer,designer,administrator,coordinator,supervisor,president,partner,founder,chief,recruiter,recruitment,talent,human,people," +
-  "business,sales,marketing,finance,accountant,operations,project,product,technician,advisor,student,professional,acquisition,intern,trainee," +
-  "graduate,teacher,lecturer,nurse,banker,lawyer,legal,audit,admin,architect,scientist,secretary,trainer,planner,buyer,owner,expert,strategist," +
-  "hr,hrbp,it,vp,avp,svp,ceo,cfo,coo,cto,cio,chro,gm,md,pa,at,of,and,in,for,the,to,with,a,&,|,-,–,—,•,·,/,@,:,--,+," +
-  "经理,經理,总监,總監,主管,招聘,人力,人事,工程,销售,顾问,专员,助理").split(",");
+// The companion gives only the people whose headline has one of the words asked for, each as a word of its own (of
+// Chinese, a part of one). Find HR asks for HR's; here anyone is meant, so these are the words nearly every headline has
+// one of: a level ("Senior …", "Head of …"), a field alone ("Procurement"), or what joins them ("… at …", "HR | Talent").
+// Someone whose headline has none ("Geologist") is not given, nor said to be left out: so LinkedIn's own search is always
+// offered beside the list. Levels first: a page that could not be read is kept without its first forty words
+// (pagesample.js), which must not be "of" and "the".
+const HEADLINE_WORDS = ("manager,head,director,executive,officer,lead,leader,senior,assistant,associate,specialist,consultant,engineer,analyst," +
+  "developer,designer,admin,administrator,coordinator,supervisor,president,partner,founder,chief,principal,recruiter,accountant,advisor," +
+  "counsel,lawyer,scientist,doctor,trainee,owner," +
+  "human,talent,people,recruitment,hiring,payroll,rewards,business,sales,marketing,finance,accounts,audit,tax,treasury,legal," +
+  "compliance,risk,operations,project,product,procurement,supply,logistics,quality,safety,engineering,technology,software,data," +
+  "digital,security,customer,client,corporate,strategy,development," +
+  "ceo,cfo,cto,coo,cio,chro,vp,md,gm,hr,hrbp,it,at,of,and,in,for,the,to,with,&,|,-,–,—,•,·,/,@,:,--,+,di," +
+  "理,监,監,管,师,師,员,員,长,長,总,總,问,問,人,官").split(",");
 /** The companion takes this much. */
 const WORDS_LIMIT = 800;
 
@@ -48,9 +52,8 @@ export function headlineWords(company: string): string {
 const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /**
- * Those whose name has most of the words typed first, a word of its own ("Dana") before a part of one ("Nordana"), as
- * LinkedIn also finds people by what stands in their profile; when somebody's name has one, those whose name has none
- * are left out. Nobody's has (a job title was typed): as found.
+ * Those whose name has most of the words typed first, a word of its own ("Dana") before a part of one ("Nordana"): LinkedIn
+ * also finds people by what stands in their profile. Nobody is left out: it may know someone by another name (Mike, Michael).
  */
 export function nearestFirst(people: PersonFound[], typed: string): PersonFound[] {
   const words = plain(typed).split(/\s+/).filter(Boolean);
@@ -58,8 +61,7 @@ export function nearestFirst(people: PersonFound[], typed: string): PersonFound[
     const name = plain(p.name), own = name.split(/[\s,.()-]+/);
     return words.reduce((sum, w) => sum + (own.includes(w) ? 1 : name.includes(w) ? 0.5 : 0), 0);
   };
-  const named = people.filter((p) => near(p) > 0);
-  return named.length > 0 ? named.sort((a, b) => near(b) - near(a)) : people;
+  return [...people].sort((x, y) => near(y) - near(x));
 }
 
 interface Looking { name: string; company: PickedCompany; page: string; again: boolean }
