@@ -247,6 +247,10 @@ func TestATagInAReplyIsOnTodayUntilAnswered(t *testing.T) {
 	archive := a.todayArchive(sourcer.Token, "").Items
 	require.Len(t, archive, 1)
 	assert.Equal(t, "Test owner tagged you in a reply on Dana Lim", words(archive[0].Title))
+	require.NotNil(t, archive[0].Href)
+	assert.Equal(t, row.Action.Href, *archive[0].Href, "opens it at that reply")
+	a.mustReply(recruiter.Token, n.Id, "@Test owner noted.", owner.ID) // someone else's tag is not theirs
+	assert.Equal(t, "Test owner tagged you in a reply on Dana Lim", words(a.todayArchive(sourcer.Token, "").Items[0].Title))
 	a.mustReply(recruiter.Token, n.Id, "@Test sourcer once more.", sourcer.ID)
 	require.Equal(t, []string{"Test recruiter tagged you in a reply on Dana Lim"}, rows(sourcer.Token))
 
@@ -254,4 +258,91 @@ func TestATagInAReplyIsOnTodayUntilAnswered(t *testing.T) {
 	assert.Empty(t, rows(sourcer.Token), "answered")
 	a.mustReply(owner.Token, n.Id, "@Test sourcer thanks, now the brief.", sourcer.ID)
 	assert.Equal(t, []string{"Test owner tagged you in a reply on Dana Lim"}, rows(sourcer.Token), "asked again")
+}
+
+// What the bell looks at: the last seven days, the newest first where there is
+// more than it reads, and never what someone said to themselves.
+func TestTheBellTellsOfAWeeksRepliesNewestFirst(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleSourcer)
+	recruiter, sourcer := tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleSourcer]
+	dana := a.createCandidate(recruiter.Token, map[string]any{"firstName": "Dana", "lastName": "Lim"})
+	arif := a.createCandidate(recruiter.Token, map[string]any{"firstName": "Arif", "lastName": "Rahman"})
+	n := a.mustNote(recruiter.Token, map[string]any{"subjectType": "candidate", "subjectId": dana.Id, "body": "Keen."})
+	first := a.mustReply(sourcer.Token, n.Id, "Good.")
+	aged := func(table, days string) {
+		todaySQL(t, `UPDATE `+table+` SET created_at = now() - $2::interval WHERE reply_id = $1`, first.Id, days)
+	}
+	aged("note_reply_told", "6 days 23 hours")
+	assert.Equal(t, []string{"Test sourcer replied to your note on Dana Lim"}, toldOf(a, recruiter.Token))
+	aged("note_reply_told", "7 days 1 hour")
+	assert.Empty(t, toldOf(a, recruiter.Token))
+
+	// More than it reads: the newest are the ones told.
+	todaySQL(t, `WITH r AS (
+		INSERT INTO note_reply (id, tenant_id, note_id, body, author_id, author_name, created_at)
+		SELECT new_id('nrep'), $1, $2, 'More.', $3, 'Test sourcer', now() - interval '2 days' + i * interval '1 second' FROM generate_series(1, 200) i
+		RETURNING id, created_at)
+		INSERT INTO note_reply_told (tenant_id, reply_id, user_id, created_at) SELECT $1, id, $4, created_at FROM r`,
+		tenant.ID, n.Id, sourcer.ID, recruiter.ID)
+	other := a.mustNote(recruiter.Token, map[string]any{"subjectType": "candidate", "subjectId": arif.Id, "body": "Rang."})
+	a.mustReply(sourcer.Token, other.Id, "He is back on Monday.")
+	a.mustReply(sourcer.Token, other.Id, "At ten.")
+	assert.Equal(t, []string{"Test sourcer replied to your note on Arif Rahman", "Test sourcer replied to your note on Dana Lim"}, toldOf(a, recruiter.Token))
+
+	// A tag in a reply is told for a week too, as a tag and, with those
+	// switched off, as a reply; one's own reminder to oneself is no reply.
+	theirs := a.mustNote(recruiter.Token, map[string]any{"subjectType": "candidate", "subjectId": dana.Id, "body": "Asks for a call."})
+	first = a.mustReply(recruiter.Token, theirs.Id, "@Test sourcer @Test recruiter tomorrow.", sourcer.ID, recruiter.ID)
+	mute := func(kinds ...string) {
+		for _, who := range []testutil.User{recruiter, sourcer} {
+			res := a.request(http.MethodPut, "/v1/notifications/settings", who.Token, map[string]any{"morningEmail": false, "mutedKinds": append([]string{}, kinds...)})
+			require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		}
+	}
+	assert.Len(t, mentionsIn(a, sourcer.Token), 1)
+	assert.Len(t, mentionsIn(a, recruiter.Token), 1)
+	mute("mention")
+	assert.Equal(t, []string{"Test recruiter replied to a note on Dana Lim"}, toldOf(a, sourcer.Token))
+	for _, line := range toldOf(a, recruiter.Token) {
+		assert.NotContains(t, line, "Test recruiter")
+	}
+	aged("note_reply_mention", "7 days 1 hour")
+	assert.Empty(t, toldOf(a, sourcer.Token))
+
+	// Tagged more often than it reads: the newest are the ones told.
+	todaySQL(t, `WITH r AS (
+		INSERT INTO note_reply (id, tenant_id, note_id, body, author_id, author_name, created_at)
+		SELECT new_id('nrep'), $1, $2, '@Test sourcer more.', $3, 'Test recruiter', now() - interval '2 days' + i * interval '1 second' FROM generate_series(1, 200) i
+		RETURNING id, created_at)
+		INSERT INTO note_reply_mention (tenant_id, reply_id, user_id, tagged_by, tagged_by_name, created_at) SELECT $1, id, $4, $3, 'Test recruiter', created_at FROM r`,
+		tenant.ID, theirs.Id, recruiter.ID, sourcer.ID)
+	other = a.mustNote(recruiter.Token, map[string]any{"subjectType": "candidate", "subjectId": arif.Id, "body": "Rang again."})
+	newest := a.mustReply(recruiter.Token, other.Id, "@Test sourcer he agrees.", sourcer.ID)
+	assert.Equal(t, []string{"Test recruiter replied to a note on Arif Rahman", "Test recruiter replied to a note on Dana Lim"}, toldOf(a, sourcer.Token))
+	todaySQL(t, `DELETE FROM note_reply WHERE note_id = $1 OR id = $2`, theirs.Id, newest.Id)
+	mute()
+	assert.Empty(t, mentionsIn(a, sourcer.Token))
+	assert.Empty(t, mentionsIn(a, recruiter.Token))
+}
+
+// Tagged in the note itself, a reply under it answers that too.
+func TestATagInANoteLeavesTodayOnceAnsweredUnderIt(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleSourcer)
+	recruiter, sourcer := tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleSourcer]
+	dana := a.createCandidate(recruiter.Token, map[string]any{"firstName": "Dana", "lastName": "Lim"})
+	n := a.mustNote(recruiter.Token, map[string]any{"subjectType": "candidate", "subjectId": dana.Id, "body": "@Test sourcer send her the brief.", "mentions": []string{sourcer.ID}})
+	require.Contains(t, todayKinds(a.today(sourcer.Token, "")), api.TodayKindMention)
+	a.mustReply(recruiter.Token, n.Id, "By noon, please.")
+	require.Contains(t, todayKinds(a.today(sourcer.Token, "")), api.TodayKindMention, "someone else's reply answers nothing")
+	a.mustReply(sourcer.Token, n.Id, "Sent.")
+	assert.NotContains(t, todayKinds(a.today(sourcer.Token, "")), api.TodayKindMention)
+
+	// Tagged once more after that, they are asked again.
+	n = a.mustEdit(recruiter.Token, n, map[string]any{"body": "Send her the brief.", "mentions": []string{}})
+	a.mustEdit(recruiter.Token, n, map[string]any{"body": "@Test sourcer and the salary guide.", "mentions": []string{sourcer.ID}})
+	assert.Contains(t, todayKinds(a.today(sourcer.Token, "")), api.TodayKindMention)
 }

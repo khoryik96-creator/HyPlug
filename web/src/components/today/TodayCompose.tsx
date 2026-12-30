@@ -11,6 +11,7 @@ import { candidateKey } from "../../api/keys";
 import { CloseIcon, IconButton } from "../ActionIcons";
 import { EmailComposer } from "../EmailComposer";
 import { ErrorMessage } from "../ErrorMessage";
+import { ownCancel } from "../ownCancel";
 import { WhatsAppDialog } from "../WhatsApp";
 import type { TodayItem } from "./todayModel";
 
@@ -51,7 +52,7 @@ function ByEmail({ it, onSent, onClose }: { it: TodayItem; onSent: () => void; o
   const to = toContact ? draft.contactName ?? "the client" : candidate.data?.fullName ?? candidateName(it);
   const ready = me.data && (toContact || candidate.data);
   return (
-    <dialog ref={dialog} className="panel td-compose" aria-labelledby="td-compose-title" onCancel={(e) => { e.preventDefault(); close(); }}>
+    <dialog ref={dialog} className="panel td-compose" aria-labelledby="td-compose-title" onCancel={(e) => { if (ownCancel(e)) close(); }}>
       <div className="row spread"><h3 id="td-compose-title">Email {to}</h3><IconButton label="Close" icon={<CloseIcon />} onClick={close} /></div>
       <ErrorMessage error={candidate.error ?? me.error} />
       {ready && (

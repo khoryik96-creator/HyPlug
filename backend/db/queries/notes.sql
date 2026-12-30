@@ -347,13 +347,13 @@ FROM ((SELECT t.reply_id FROM note_reply_told t WHERE t.user_id = @user_id::text
   UNION (SELECT m.reply_id FROM note_reply_mention m WHERE m.user_id = @user_id::text AND m.created_at >= @since ORDER BY m.created_at DESC LIMIT 200)) x
 JOIN note_reply r ON r.id = x.reply_id JOIN note n ON n.id = r.note_id
 WHERE r.author_id <> @user_id::text
-ORDER BY r.created_at DESC, r.id DESC LIMIT 200;
+ORDER BY r.created_at DESC, r.id DESC;
 
 -- What was replied since a moment under a record's notes that are not
--- sensitive (never a call's transcript), newest first: for Catch me up, as
--- RecentPlainNotes. Under one copied from JobAdder too: the reply is new.
+-- sensitive (a whole recorded call always is), newest first: for Catch me up,
+-- as RecentPlainNotes. Under one copied from JobAdder too: the reply is new.
 -- name: RecentPlainReplies :many
 SELECT r.id, n.kind, r.body, r.created_at FROM note_reply r JOIN note n ON n.id = r.note_id
-WHERE n.subject_type = @subject_type AND n.subject_id = @subject_id AND NOT n.sensitive AND n.kind <> 'transcript' AND r.created_at >= @since
+WHERE n.subject_type = @subject_type AND n.subject_id = @subject_id AND NOT n.sensitive AND r.created_at >= @since
 ORDER BY r.created_at DESC, r.id DESC
 LIMIT @max_rows::integer;

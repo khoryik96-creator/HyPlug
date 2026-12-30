@@ -20,20 +20,11 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Reply to a note, on every record
+### WhatsApp about a job from a candidate's Jobs tab, and a smaller ball for Bola
 
 - Who: Claude (account A), session "HyPlug pipeline"
-- Branch: `claude/note-replies`
-- Touches: the notes module and its contract (`contracts/modules/notes.yaml`, `backend/internal/modules/notes`), one migration (00386), a new kind of notification (`notifications` module, `web/src/components/Notifications.tsx`), the notes' panels (`web/src/components/Timeline*.tsx`, `list/beside/SideNotes.tsx`, `DeleteNote.tsx`), Bola's reading of notes, Help and docs.
-- Started: 2026-12-30. Last update: 2026-12-30.
-- State: built as 1.305.0; last checks and the review of the branch are running.
-- Next: open the pull request and merge once green; then a WhatsApp button on a candidate's job row (never naming the client), then a code review of everything merged since 1.299.1.
-
-### Cancel in the file picker no longer closes an email window
-
-- Who: Claude (JobAdder migration session)
-- Branch: `claude/outlook-attach-cancel`
-- Touches: only how the email windows close (`web/src/components/outlook/OutlookDialog.tsx`, `today/TodayCompose.tsx`, `shortlists/TellCandidate.tsx`, `LeadPitch.tsx`, `QuickAddDialog.tsx`), their tests, What's new. No contract, no migration.
-- Started: 2026-12-30. Last update: 2026-12-30.
-- State: ready to merge (1.304.1, no migration), reviewed, every check green. If 1.305.0 goes first, it becomes 1.305.1.
-- Next: the owner says when to merge.
+- Branch: `claude/whatsapp-reach-out`
+- Touches: the WhatsApp window and its draft (emails module, web WhatsApp*), jobs/blind_brief.go, the candidate's job card, Bola's default size, Help on WhatsApp
+- Started: 30 Dec 2026. Last update: 30 Dec 2026, 15:45Z
+- State: built (1.306.0), its last tests and pictures are being made
+- Next: pull request, merge; then a code review of everything since 1.299.1, its fixes as one version

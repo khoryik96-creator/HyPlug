@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission, type Schemas } from "../api/client";
 import { JobList } from "../pages/JobList";
-import { failure, ok, renderWithClient, sentBody, testFieldSettings, testMe } from "../test-utils";
+import { failure, leaveFilePicker, ok, renderWithClient, sentBody, testFieldSettings, testMe } from "../test-utils";
 import { takeLead } from "./jdHandover";
 import { JobLeads } from "./JobLeads";
 import { pitchedLine } from "./LeadPeople";
@@ -110,6 +110,9 @@ describe("pitching a lead's candidates to its company (1.283.0)", () => {
     await waitFor(() => { expect(message.textContent).toMatch(/^Hi Siti\u200b?,/); });
     expect(form.getByText("Candidates and CVs (1)"), "their CV can go with it").toBeTruthy();
     expect(calls("/v1/job-leads/{jobLeadId}/pitches"), "nothing kept by opening it").toHaveLength(0);
+    leaveFilePicker(screen.getByRole("dialog"));
+    await new Promise((resolve) => { setTimeout(resolve, 30); });
+    expect(screen.queryByRole("dialog"), "Cancel in the file picker leaves it open").toBeTruthy();
     fireEvent.click(form.getByRole("button", { name: "Send" }));
     await waitFor(() => { expect(calls("/v1/emails")).toHaveLength(1); });
     const sent = (calls("/v1/emails")[0]?.[1] as { body: Record<string, unknown> }).body;

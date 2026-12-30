@@ -215,7 +215,7 @@ func TestAReplyIsChangedAndDeletedAsNotesAre(t *testing.T) {
 	gone := auditChanges(t, dana.Id, "note.reply_deleted")
 	require.Len(t, gone, 2)
 	assert.Equal(t, map[string]any{"noteId": n.Id, "replyId": second.Id, "kind": "general"}, gone[1])
-	assert.Zero(t, todayCount(t, `SELECT count(*) FROM audit_log WHERE tenant_id = $1 AND (changes::text LIKE '%rang%' OR changes::text LIKE '%rung%' OR changes::text LIKE '%Thanks%')`, tenant.ID))
+	assert.Zero(t, auditSaying(t, tenant.ID, "rang", "rung", "thanks"))
 }
 
 // Changing anyone's and deleting anyone's are two rights, as they are for

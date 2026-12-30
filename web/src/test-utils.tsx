@@ -1,7 +1,7 @@
 // Helpers for component tests: a fresh query client per test, sample data, and
 // the result shapes the API client (openapi-fetch) resolves to, for mocks.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { expect, vi } from "vitest";
 import type { ReactElement } from "react";
 
@@ -216,3 +216,12 @@ export function expectLeftOfInsertField(...buttons: HTMLElement[]) {
     expect(field && button.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING, `${button.textContent} left of Insert field`).toBeTruthy();
   }
 }
+
+/** Cancel in the system's file picker, for each file input there: a cancel that bubbles, as browsers send it. */
+export function leaveFilePicker(within: HTMLElement) {
+  const inputs = within.querySelectorAll('input[type="file"]');
+  expect(inputs.length, "it takes files").toBeGreaterThan(0);
+  for (const input of inputs) fireEvent(input, new Event("cancel", { bubbles: true }));
+}
+/** Escape in a dialog, as browsers tell it: its own cancel, which does not bubble. */
+export const pressEscape = (dialog: HTMLElement) => fireEvent(dialog, new Event("cancel", { cancelable: true }));

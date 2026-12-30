@@ -42,6 +42,23 @@ func TestCatchMeUpReadsTheReplies(t *testing.T) {
 	assert.NotContains(t, sent, "7,431")
 	assert.Contains(t, answer.Read.MustGet(), "1 reply")
 
+	// Nor one under a whole recorded call, one older than what it reads, or
+	// one under someone else's note.
+	a.mustNote(token, map[string]any{"subjectType": "candidate", "subjectId": r.siti.Id, "kind": "call", "body": "Rang again.", "transcript": "Hello, this is Siti."})
+	kinds := []api.NoteKind{}
+	for _, n := range a.notesOn(owner, "candidate", r.siti.Id) {
+		if kinds = append(kinds, n.Kind); n.Kind == api.NoteKindTranscript {
+			a.mustReply(owner, n.Id, "Listen from minute three.")
+		} else if n.Body == "Rang again." {
+			old := a.mustReply(owner, n.Id, "Long ago.")
+			todaySQL(t, `UPDATE note_reply SET created_at = now() - interval '91 days' WHERE id = $1`, old.Id)
+		}
+	}
+	require.Contains(t, kinds, api.NoteKindTranscript)
+	other := a.mustNote(token, map[string]any{"subjectType": "candidate", "subjectId": r.sj.candidates["Wei"].Id, "body": "Keen."})
+	a.mustReply(owner, other.Id, "Ring him.")
+	assert.Equal(t, 1, a.plainCatchUp(token, "candidate", r.siti.Id, http.StatusOK).Read.Replies)
+
 	// Without the right to read notes, no replies either.
 	a.setRole(owner, "recruiter", map[string]any{"version": 0, "permissions": without(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionNotesRead),
 		"candidateScope": "all", "jobCandidates": true}, http.StatusOK)
@@ -55,26 +72,45 @@ func TestCatchMeUpReadsTheReplies(t *testing.T) {
 func TestBolaLooksUpNotesWithTheirReplies(t *testing.T) {
 	t.Parallel()
 	d := newLookUpDesk(t)
+	d.a.createCandidate(d.token, map[string]any{"firstName": "Hafiz", "lastName": "Ismail"}) // named in a reply, nowhere else
 	var call api.Note
 	for _, n := range d.a.notesOn(d.token, "candidate", d.dana.Id) {
 		call = n
 	}
 	for i := range 6 {
-		d.a.mustReply(d.owner.Token, call.Id, "Reply number "+string(rune('A'+i))+".")
+		body := "Reply number " + string(rune('A'+i)) + "."
+		if i == 0 {
+			body += " Her passport, please: Hafiz Ismail has it."
+		}
+		d.a.mustReply(d.owner.Token, call.Id, body)
 	}
 	d.a.mustReply(d.owner.Token, call.Id, "Mei Tan rang: she would see her on Thursday.\nAsk her on +60 12-345 6789.")
 
-	found, all := d.lookUp(t, d.token, "notes | who: Dana Lim", "notes | who: Dana Lim | search: thursday", "notes | who: Dana Lim | search: holiday")
-	for line, text := range found {
-		if strings.Contains(line, "holiday") {
-			assert.NotContains(t, text, "Reply number", line)
-			continue
-		}
-		assert.Contains(t, text, "\n  (the latest 5 of 7 replies)\n  Reply: "+d.today.Format("2 Jan 2006")+"; By: Test owner: Reply number C.\n", line)
-		assert.NotContains(t, text, "Reply number B.", "only the latest")
-		assert.Regexp(t, `By: Test owner: Contact \d+ rang: she would see her on Thursday\. Ask her on \[phone removed\]\.`, text)
+	const by = `\n  Reply: [^;]+; By: Test owner: `
+	thursday := by + `Contact \d+ rang: she would see her on Thursday\. Ask her on \[phone removed\]\.`
+	latest := `\n  \(the latest 5 of 7 replies\)` + by + `Reply number C\.(?s:.*)` + by + `Reply number F\.` + thursday
+	want := map[string]string{ // by what is searched for
+		"":       latest,
+		"keen":   latest, // said in the note itself
+		"thursd": `\n  \(the latest 1 of 7 replies\)` + thursday,
+		// The reply that says it, however many came after.
+		"passport": `\n  \(1 of its 7 replies, with what was searched for\)` + by + `Reply number A\. Her passport, please: Candidate \d+ has it\.$`,
+		"holiday":  `^[^\n]*: 0\.$`,
 	}
-	for _, private := range []string{"Mei Tan", "345 6789"} {
+	lines := []string{"notes | who: Dana Lim"}
+	for search := range want {
+		if search != "" {
+			lines = append(lines, lines[0]+" | search: "+search)
+		}
+	}
+	found, all := d.lookUp(t, d.token, lines...)
+	require.Len(t, found, len(want))
+	for line, text := range found {
+		_, search, _ := strings.Cut(line, " | search: ")
+		assert.Regexp(t, want[search], strings.TrimSpace(text), line)
+		assert.NotContains(t, text, "Reply number B.", line)
+	}
+	for _, private := range []string{"Mei Tan", "345 6789", "Hafiz", "Ismail"} {
 		assert.NotContains(t, all, private)
 	}
 }

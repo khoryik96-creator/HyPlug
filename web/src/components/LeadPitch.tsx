@@ -13,6 +13,7 @@ import { CloseIcon, IconButton } from "./ActionIcons";
 import { EmailComposer } from "./EmailComposer";
 import { ErrorMessage } from "./ErrorMessage";
 import { jobLeadsKey } from "./LeadRow";
+import { ownCancel } from "./ownCancel";
 import { archiveKey, todayKey } from "./today/todayModel";
 import "./lead-pitch.css";
 
@@ -77,7 +78,7 @@ export function LeadPitch({ lead, candidateId, before = "", onFindHR, onClose }:
   const off = drafted.error instanceof ApiError ? drafted.error.details.jobId : undefined;
   const ready = draft && me.data && !(canContacts && companyId && contacts.isPending);
   return createPortal(
-    <dialog ref={dialog} className="panel lead-pitch" aria-labelledby="lead-pitch-title" onCancel={(e) => { e.preventDefault(); close(); }}>
+    <dialog ref={dialog} className="panel lead-pitch" aria-labelledby="lead-pitch-title" onCancel={(e) => { if (ownCancel(e)) close(); }}>
       <div className="row spread">
         <h3 id="lead-pitch-title">Pitch {draft?.candidateName ?? "a candidate"} to {lead.companyName}</h3>
         <IconButton label="Close" icon={<CloseIcon />} onClick={close} />
