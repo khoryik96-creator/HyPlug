@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "install-document-tools.sh"
+GITHUB = SCRIPT.parents[1]
 
 
 class DocumentToolsTests(unittest.TestCase):
@@ -89,12 +90,12 @@ esac
         return root, env
 
     def run_installer(
-        self, root: Path, env: dict[str, str]
+        self, root: Path, env: dict[str, str], *packages: str
     ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
         bash = shutil.which("bash")
         self.assertIsNotNone(bash)
         result = subprocess.run(
-            [str(bash), str(root / "installer.sh"), str(root / "archives")],
+            [str(bash), str(root / "installer.sh"), str(root / "archives"), *packages],
             env=env,
             capture_output=True,
             text=True,
@@ -111,6 +112,27 @@ esac
         self.assertTrue(any(line.startswith("timeout") and "90s" in line for line in trace))
         self.assertIn("--no-download", trace[-1])
         self.assertIn("libreoffice-writer-nogui", trace[-1])
+
+    def test_packages_named_are_installed_instead_with_the_same_limits_and_second_try(self) -> None:
+        for failures in (0, 1):
+            with self.subTest(failures=failures):
+                result, trace = self.run_installer(*self.fixture(failures), "rclone", "jq")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                installs = [line for line in trace if line.startswith("apt-get") and " install " in line]
+                self.assertEqual(len(installs), 2 + failures)
+                for line in installs:
+                    self.assertTrue(line.endswith(" rclone jq"), line)
+                    self.assertNotIn("libreoffice", line)
+                limited = [line for line in trace if line.startswith("timeout")]
+                self.assertEqual(len(limited), 2 * (1 + failures), "the list of packages, and the packages")
+
+    def test_no_job_waits_for_a_mirror_without_a_limit(self) -> None:
+        """The Go backend's checks once spent 11 of their 20 minutes on rclone, and were cut off."""
+        files = [*GITHUB.glob("workflows/*.yml"), *GITHUB.glob("actions/*/action.yml")]
+        self.assertLessEqual({"ci.yml", "action.yml"}, {file.name for file in files})
+        for file in files:
+            with self.subTest(file=file.name):
+                self.assertNotRegex(file.read_text(), r"apt(-get)?\s+(-\S+\s+)*(update|install)\b")
 
     def test_network_failure_retries_before_installing(self) -> None:
         for fail_at in ("download", "update"):

@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.302.0
+
+- CV editor: a double-click in the About Him / Her box no longer locks you out of it, also in CVs you made before. The box keeps its size while you type: for more room, pull the handle in the middle of its lower edge down.
+- Emails you start from the docked Outlook open docked too. The table of candidates you put in an email remembers the column widths you drag, for the next one. In the Companies list, click a client's category to change it.
+
 ## 1.301.1
 
 - Formatted CVs: numbered achievements and projects ("1. New warehouse") now stand at the normal bullet, with their points one step in under them and a hollow bullet. Before, the titles were the ones moved to the right.
