@@ -9,7 +9,7 @@ import { CloseIcon, IconButton, RefreshIcon, TrashIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { Field } from "../Field";
 import { fieldErrors } from "../forms";
-import { forgetEmail, keptEmail } from "../keepOnClose";
+import { forgetEmail, keptEmail, useKeptKey } from "../keepOnClose";
 import { KeptEmailNotice } from "../KeptEmailNotice";
 import { zonedInput } from "../calendar/dates";
 import { RichEditor } from "../clientEmail/RichEditor";
@@ -84,7 +84,7 @@ function DraftFields({ opened, onClose: closed, closeRef, setBusy, focusMessage,
 }) {
   const client = useQueryClient();
   // What left with the dock when HyPlug or Outlook could not be reached is kept here (keepInDrafts): the next new message is it.
-  const keptKey = `outlook:${about.candidateId ?? about.contactId ?? ""}`;
+  const keptKey = useKeptKey(`outlook:${about.candidateId ?? about.contactId ?? ""}`);
   const [kept, setKept] = useState(() => (opened ? null : keptEmail(keptKey)));
   const [draft, setDraftState] = useState(opened);
   // The draft as last saved, read by files attached one after another (a drop

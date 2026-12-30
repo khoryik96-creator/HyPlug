@@ -22,7 +22,7 @@ number is not the top one here.
 ## 1.306.1
 
 - WhatsApp templates have a new field, "Client, not named": it says what the job's ad says, such as "a leading Malaysian bank". A template you save from a message about a job uses it, so it never names the client. Job titles in WhatsApp messages leave the client's name out too.
-- Ask Bola which files are kept with a contact, a job or a placement; a copy of a candidate's data now lists those of their placements. And an email you write in the docked Outlook is not lost when the dock closes while Outlook cannot be reached: your next new message starts with it.
+- Ask Bola which files are kept with a contact, a job or a placement; a copy of a candidate's data lists those of their placements. An email in the docked Outlook is not lost when Outlook cannot be reached as the dock closes: your next new message starts with it. Only you see your unsent emails.
 
 ## 1.306.0
 

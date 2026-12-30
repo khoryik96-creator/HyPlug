@@ -25,7 +25,7 @@ import { EditIcon, IconLink } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { emailFieldErrors } from "./clientEmail/emailFieldErrors";
 import { SaveError } from "./SaveError";
-import { forgetEmail, keptEmail, useKeepOnClose } from "./keepOnClose";
+import { forgetEmail, keptEmail, useKeepOnClose, useKeptKey } from "./keepOnClose";
 import { KeptEmailNotice } from "./KeptEmailNotice";
 
 import { addresses } from "./emailAddresses";
@@ -84,7 +84,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   const filled = useRef<{ to: string; subject: string; html: string } | null>(null);
   const lastPick = useRef(0); // the latest template fill asked for: one asked before it and answered after is not put in
   // An email closed unsent here before, kept on this computer (no Outlook mailbox): back, to finish (1.174.0).
-  const keptKey = `${contactId ? `contact:${contactId}` : `candidate:${candidateId ?? ""}`}:${interviewId ?? ""}`;
+  const keptKey = useKeptKey(`${contactId ? `contact:${contactId}` : `candidate:${candidateId ?? ""}`}:${interviewId ?? ""}`);
   const [kept] = useState(() => (template || start ? null : keptEmail(keptKey)));
   const [form, setForm] = useState({ templateId: "", to: kept?.to ?? defaultTo, cc: kept?.cc ?? "", bcc: kept?.bcc ?? "", subject: kept?.subject ?? start?.subject ?? "" });
   // Whom the fields are filled from: the candidate (and a job), or the contact (and their company).

@@ -5,7 +5,7 @@
 // [Expected salary] showing the candidate's value at once (editable, the
 // record untouched), and attachments.
 import { MailDeliveryNotice, useMailbox } from "../MailDeliveryNotice";
-import { forgetEmail, keptEmail, useKeepOnClose } from "../keepOnClose";
+import { forgetEmail, keptEmail, useKeepOnClose, useKeptKey } from "../keepOnClose";
 import { EmailRecipients } from "../EmailRecipients";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -55,7 +55,7 @@ export function ClientEmail({ candidateId = "", applicationId, shortlist, jobId,
   const [name, setName] = useState("");
   const nameField = useRef<HTMLInputElement>(null);
   // An email to the client closed unsent here before (no Outlook mailbox): back, to finish (1.174.0).
-  const keptKey = `client:${applicationId ?? jobId ?? candidateId}`;
+  const keptKey = useKeptKey(`client:${applicationId ?? jobId ?? candidateId}`);
   const [kept] = useState(() => keptEmail(keptKey));
   const [form, setForm] = useState({ cc: kept?.cc ?? "", bcc: kept?.bcc ?? "", subject: kept?.subject ?? "" });
   const [typedTo, setTypedTo] = useState<string | null>(kept ? kept.to : null); // null: the job's hiring contact

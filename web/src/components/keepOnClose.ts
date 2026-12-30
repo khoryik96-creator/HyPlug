@@ -4,8 +4,10 @@
 // cannot take it, it is kept on this computer for this person and record, and
 // comes back the next time they write from it.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { api, unwrap } from "../api/client";
+import { getToken, signedInAs } from "../auth";
 import { withoutCaretMarks } from "./clientEmail/richText";
 import { addresses } from "./emailAddresses";
 import { useMailbox } from "./MailDeliveryNotice";
@@ -17,10 +19,23 @@ const PREFIX = "hyplug.email.unsent.";
 const EMAIL = /^[^\s@,;<>()]+@[^\s@,;<>()]+\.[^\s@,;<>()]+$/;
 export const wholeAddresses = (text: string) => addresses(text).filter((a) => EMAIL.test(a)).slice(0, 100);
 
-/** The email kept on this computer for this record, if any. */
+/**
+ * Where what is written about this is kept: a place of the person's own, so that
+ * nobody else who signs in on this computer is shown it. Known from when its
+ * window opens: one that signing out closes is still theirs.
+ */
+export function useKeptKey(about: string): string {
+  const [who] = useState(() => signedInAs(getToken()));
+  return who ? `${who}:${about}` : about;
+}
+
+/** Where it was kept before 1.306.1, which did not say whose it is: still brought back. */
+const before = (key: string) => PREFIX + key.replace(/^[^:]+:usr_[^:]+:/, "");
+
+/** The email kept on this computer there, if any. */
 export function keptEmail(key: string): Unsent | null {
   try {
-    const v: unknown = JSON.parse(window.localStorage.getItem(PREFIX + key) ?? "null");
+    const v: unknown = JSON.parse(window.localStorage.getItem(PREFIX + key) ?? window.localStorage.getItem(before(key)) ?? "null");
     if (v && typeof v === "object" && ["to", "cc", "bcc", "subject", "html"].every((k) => typeof (v as Record<string, unknown>)[k] === "string")) {
       return v as Unsent;
     }
@@ -30,10 +45,10 @@ export function keptEmail(key: string): Unsent | null {
 
 /** Sent, or thrown away: nothing kept any more. */
 export function forgetEmail(key: string) {
-  try { window.localStorage.removeItem(PREFIX + key); } catch { /* only a convenience */ }
+  try { [PREFIX + key, before(key)].forEach((k) => { window.localStorage.removeItem(k); }); } catch { /* only a convenience */ }
 }
 
-/** Keeps an email on this computer for this record: it comes back the next time they write from it. */
+/** Keeps an email on this computer: it comes back the next time they write from there. */
 export function keepHere(key: string, u: Unsent) {
   try { window.localStorage.setItem(PREFIX + key, JSON.stringify(u)); } catch { /* only a convenience */ }
 }
