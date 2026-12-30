@@ -6,8 +6,9 @@ import { useRef } from "react";
 import type { Schemas } from "../api/client";
 import { COMPANY_TYPE } from "../labels";
 import { BriefcaseIcon, MeetingIcon } from "./ActionIcons";
+import { CategoryPick } from "./CategoryPick";
 import { ColourDisc, companyInitials } from "./ColourDisc";
-import { chipStyle, UNKNOWN_CATEGORY } from "./companyCategory";
+import { UNKNOWN_CATEGORY } from "./companyCategory";
 import { CountryTag } from "./CountryTag";
 import { type FolderView, InFolders, useInFolders } from "./folders/FolderView";
 import { ACTS, ActsCell, ActsHead, LastContactCell, PickDisc, RowAct, Two } from "./list/Cells";
@@ -25,7 +26,7 @@ import { useRowPicking } from "./useRowPicking";
 type Company = Schemas["CompanySummary"];
 
 /** What a cell needs besides the company. */
-type Look = { fs: ReturnType<typeof useFieldSettings>; facts: ById<CompanyFacts>; last: ById<LastContact> };
+type Look = { facts: ById<CompanyFacts>; last: ById<LastContact> };
 
 /** Our open jobs there: how many, and the first of them; with none, whether they advertise jobs we are not on. */
 function OpenJobs({ f }: { f: CompanyFacts | null | undefined }) {
@@ -44,11 +45,7 @@ function Terms({ f }: { f: CompanyFacts | null | undefined }) {
 
 /** The columns after the name: their heading and cell. */
 const CELLS = {
-  category: { label: "Category", cell: (c: Company, { fs }: Look) => (
-    <span className="category-chip" style={chipStyle(fs.color("company_category", c.category ?? UNKNOWN_CATEGORY))}>
-      {fs.label("company_category", c.category ?? UNKNOWN_CATEGORY)}
-    </span>
-  ) },
+  category: { label: "Category", cell: (c: Company) => <CategoryPick company={c} /> },
   openJobs: { label: "Open jobs", cell: (c: Company, { facts }: Look) => <OpenJobs f={facts(c.id)} /> },
   placed: { label: "Placed", cell: (c: Company, { facts }: Look) => { const n = facts(c.id)?.placed; return n == null ? null : <b className={n > 0 ? "co-placed many" : "co-placed"}>{n}</b>; } },
   terms: { label: "Terms", cell: (c: Company, { facts }: Look) => <Terms f={facts(c.id)} /> },
@@ -93,7 +90,6 @@ export function CompanyTable({ companies, empty, columns, sort, onSort, chosen, 
   const ids = companies.map((c) => c.id);
   const shows = (k: Cell) => columns.shown.includes(k);
   const look: Look = {
-    fs,
     facts: useCompanyFacts(ids, shows("openJobs") || shows("placed") || shows("terms")),
     last: useLastContacts("company", ids, shows("lastContact")),
   };

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import functools
 import os
+import statistics
 import subprocess
 import sys
 import threading
@@ -35,8 +36,8 @@ WORDS_SECONDS = 60.0
 # As long as the page lets a piece of a call get (CALL_PIECES in
 # web/src/components/dictation/pieces.ts), unless many call at once.
 PIECE_SECONDS = 20
-# How many times as long as with the version before is no longer chance.
-SLOWER = 1.07
+# How many times as long as with the version before is no longer chance (Took.times).
+SLOWER = 1.05
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,7 @@ class Read:
     seconds: float  # until the last of them was answered
     words: list[str]
     left_to_whisper: int
+    start: int = 0  # the how-manieth of the starts the two versions are given together
 
 
 @dataclass
@@ -62,11 +64,29 @@ class Took:
     @property
     def seconds_before(self) -> float | None:
         """None: there is nothing to compare with, or the version before left these to Whisper."""
-        return min((read.seconds for read in self.before if not read.left_to_whisper), default=None)
+        return min((read.seconds for read in self._read_before), default=None)
+
+    @property
+    def _read_before(self) -> list[Read]:
+        return [read for read in self.before if not read.left_to_whisper]
+
+    @property
+    def times(self) -> float | None:
+        """How many times as long this version takes as the one before. None: as seconds_before.
+
+        The less of two figures: its quickest reading beside the quickest before, and the middle
+        one of the starts, each compared in itself. A slower version moves both. One lucky reading
+        (some are a tenth quicker than all others) moves only the first, a machine busy with
+        something else for a while only the second."""
+        if self.seconds_before is None:
+            return None
+        now, before = _by_start(self.now), _by_start(self._read_before)
+        each = [now[start] / before[start] for start in now.keys() & before.keys()]
+        return min(self.seconds / self.seconds_before, statistics.median(each))
 
     @property
     def slower(self) -> bool:
-        return self.seconds_before is not None and self.seconds > SLOWER * self.seconds_before
+        return self.times is not None and self.times > SLOWER
 
     def cost(self, sums: float) -> float:
         """In the English model's own sums for the piece (seconds)."""
@@ -75,6 +95,14 @@ class Took:
     def looks_slow(self, sums: float, limit: float) -> bool:
         """So far: than the version before, or for what it may cost."""
         return self.slower or self.cost(sums) > limit
+
+
+def _by_start(reads: list[Read]) -> dict[int, float]:
+    """The quickest of each start."""
+    quickest: dict[int, float] = {}
+    for read in reads:
+        quickest[read.start] = min(read.seconds, quickest.get(read.start, read.seconds))
+    return quickest
 
 
 class Version:

@@ -243,7 +243,7 @@ export function MailDock({ userId, permissions, modal, onClose, onOpenFull }: { 
   return (
     <aside ref={dock} id="mail-dock" className="calendar-dock mail-dock" aria-label="Mail dock" tabIndex={-1}
       role={modal ? "dialog" : undefined} aria-modal={modal || undefined}
-      onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented && event.target === event.currentTarget) onClose(); }}>
+      onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented && event.target === event.currentTarget && !event.currentTarget.querySelector("dialog[open]")) onClose(); }}>
       <header className="calendar-dock-head">
         <h2>Mail</h2>
         <IconActions label="Mail dock">

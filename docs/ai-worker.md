@@ -1124,8 +1124,10 @@ in its place. So how fast calls are read is checked in three places:
   it held before that) reads the same turn about with it, with
   its own code, libraries, models and database (`.github/scripts/calls-stay-fast.sh`),
   each started several times, as one start of a program is quicker than the
-  next by chance; the quickest reading of each counts. The new version fails
-  when it is slower (`SLOWER`: more than chance explains), leaves a piece to
+  next by chance. The new version fails when it is slower (`SLOWER`: more than
+  chance explains) both by the quickest reading of each and in the middle one
+  of the starts (until 1.302.0 by the quickest alone: one lucky reading of the
+  version before failed three that were as fast), leaves a piece to
   Whisper, reads it wrong, or costs more than its limit (`KINDS`); where the
   version before leaves every call to Whisper on that machine, the limits hold
   alone. The limits

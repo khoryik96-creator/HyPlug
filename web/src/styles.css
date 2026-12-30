@@ -993,6 +993,10 @@ button.send-again:hover:not(:disabled) { border-color: #c2410c; background: #fff
 .company-banner .banner-facts a { color: inherit; }
 .company-banner .banner-job { font-size: 1.25rem; }
 .category-chip { display: inline-block; font-size: 0.78rem; font-weight: 650; padding: 0.15rem 0.6rem; border-radius: 999px; border: 1.5px solid; white-space: nowrap; }
+/* The same chip as a dropdown, for those who may change it (CategoryPick.tsx). */
+select.category-chip { field-sizing: content; width: auto; max-width: 100%; min-height: 0; line-height: 1.5; padding-right: 1.65rem; background-position: right 0.6rem center; background-size: 10px 7px; text-overflow: ellipsis; cursor: pointer; }
+select.category-chip:hover:not(:disabled) { box-shadow: 0 0 0 3px var(--ring); }
+select.category-chip option { background: #fff; color: var(--text); font-weight: 400; }
 .color-input { width: 2.2rem; height: 2.2rem; padding: 0.1rem; border-radius: 8px; vertical-align: middle; margin-right: 0.4rem; cursor: pointer; }
 td .category-chip { margin-left: 0.5rem; vertical-align: middle; }
 
@@ -2093,8 +2097,9 @@ td > .doc-btn { white-space: nowrap; }
 .booking-ask input[type="checkbox"] { width: auto; margin: 0; }
 .booking-asks { display: grid; gap: 0.6rem; margin: 0.75rem 0; }
 .booking-asks .booking-privacy { margin: 0; }
-/* The mail dock is wider than the calendar's: a message needs room to be read. */
-.mail-docked .shell-content { grid-template-columns: minmax(0,1fr) clamp(380px,36vw,620px); }
+/* The mail dock is wider than the calendar's: a message needs room to be read (dockWidth in OutlookDialog.tsx).
+   An email written from it stands in its place, and the page makes room when that is dragged wider. */
+.mail-docked .shell-content { grid-template-columns: minmax(0,1fr) max(clamp(380px,36vw,620px), var(--outlook-docked, 0px)); }
 
 /* A contact or company nobody touched for a year: quiet, beside the name. */
 .stale-tag { display: inline-block; margin-left: 0.35rem; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.72rem;

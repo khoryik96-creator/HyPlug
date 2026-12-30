@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import os
 from contextlib import ExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
@@ -44,10 +44,10 @@ KINDS = {
 }
 # Each version is started this often (one start of a program is quicker than
 # the next by chance) and reads each kind so often after each; its quickest
-# reading counts. Where this one looks slower, or over its limit, both are
-# started more often before it is called so: other work on the machine makes
-# readings slower, never quicker.
-STARTS, STARTS_AT_MOST, READINGS = 3, 8, 3
+# readings count, of all and of each start (Took.times). Where this one looks
+# slower, or over its limit, both are started more often before it is called
+# so: other work on the machine makes readings slower, never quicker.
+STARTS, STARTS_AT_MOST, READINGS = 3, 10, 3
 
 
 @dataclass
@@ -95,7 +95,7 @@ def measured(tmp_path_factory: pytest.TempPathFactory, request: pytest.FixtureRe
                     quickest = min(quickest, sums())
                     for kind, (languages, _limit) in KINDS.items():
                         for name, version in versions:
-                            getattr(kinds[kind], name).append(version.reads(*languages))
+                            getattr(kinds[kind], name).append(replace(version.reads(*languages), start=start))
     found = Measured(kinds, quickest)
     _say(found, request)
     return found
@@ -106,7 +106,7 @@ def _say(found: Measured, request: pytest.FixtureRequest) -> None:
     rows = [f"The English model's own sums: {found.sums:.2f} s"]
     for kind, took in found.kinds.items():
         before = took.seconds_before
-        beside = "none before" if before is None else f"before {before:.2f} s"
+        beside = "none before" if before is None else f"before {before:.2f} s: {took.times:.2f} times as long"
         cost = f"{took.cost(found.sums):.2f} times those sums (at most {KINDS[kind][1]})"
         rows.append(f"{kind}: words after {took.seconds:.2f} s ({beside}), {cost}")
     capturing = request.config.pluginmanager.getplugin("capturemanager")
@@ -130,8 +130,8 @@ def test_the_fast_readers_read_it_right(measured: Measured, kind: str) -> None:
 def test_its_words_come_no_later_than_from_the_version_before(measured: Measured, kind: str) -> None:
     took = measured.kinds[kind]
     assert not took.slower, (
-        f"{kind}: {took.seconds:.2f} s, and {took.seconds_before:.2f} s with the version before this one"
-        f" (more than {SLOWER} times that is slower)"
+        f"{kind}: {took.seconds:.2f} s, and {took.seconds_before:.2f} s with the version before this one:"
+        f" {took.times:.2f} times as long, in the middle one of the starts too (more than {SLOWER} is slower)"
     )
 
 
