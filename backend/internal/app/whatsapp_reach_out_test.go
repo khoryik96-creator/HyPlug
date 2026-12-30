@@ -92,19 +92,20 @@ func TestAFirstMessageAboutAJobNamesNoClient(t *testing.T) {
 	res.JSON(&saved)
 	elsewhere := func(body map[string]any) (d api.WhatsAppDraft) {
 		t.Helper()
-		body["timeZone"], body["candidateId"], body["templateId"] = "Asia/Kuala_Lumpur", dana.Id, saved.Id
+		body["timeZone"], body["candidateId"] = "Asia/Kuala_Lumpur", dana.Id
 		res := a.request(http.MethodPost, "/v1/whatsapp-drafts", token, body)
 		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 		res.JSON(&d)
 		return d
 	}
-	d = elsewhere(map[string]any{"applicationId": app.Id})
+	d = elsewhere(map[string]any{"applicationId": app.Id, "templateId": saved.Id})
 	assert.Equal(t, "Hi Dana, I have a role: Finance Manager with a leading Malaysian food maker.", d.Text)
 	assert.Empty(t, d.Missing)
 	assert.Equal(t, "Finance Manager", draftValue(t, d, "job.title"))
 	assert.Equal(t, "a leading Malaysian food maker", draftValue(t, d, "company.unnamed"))
 	assert.Equal(t, "Maju Foods Berhad", draftValue(t, d, "company.name"))
-	d = elsewhere(map[string]any{})
+	assert.Empty(t, elsewhere(map[string]any{"applicationId": app.Id}).Text, "blank without a template")
+	d = elsewhere(map[string]any{"templateId": saved.Id})
 	assert.Equal(t, "Hi Dana, I have a role: [job.title] with [company.unnamed].", d.Text, "about no job")
 	assert.Equal(t, []string{"job.title", "company.unnamed"}, d.Missing)
 

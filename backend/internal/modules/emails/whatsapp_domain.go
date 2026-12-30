@@ -26,14 +26,11 @@ var salaryPlaceholders = []string{
 var unnamedClient = Field{Label: "Client, not named", Key: "company.unnamed"}
 
 // WhatsAppPlaceholders are the placeholders a WhatsApp template may use: the
-// email ones, salary aside, and none about an interview; beside the client's
-// name, the client not named.
-var WhatsAppPlaceholders = func() []string {
-	out := slices.DeleteFunc(slices.Clone(Placeholders), func(p string) bool {
-		return slices.Contains(salaryPlaceholders, p) || strings.HasPrefix(p, "interview.")
-	})
-	return slices.Insert(out, slices.Index(out, "company.name")+1, unnamedClient.Key)
-}()
+// email ones, salary aside, and none about an interview; and the client not
+// named.
+var WhatsAppPlaceholders = append(slices.DeleteFunc(slices.Clone(Placeholders), func(p string) bool {
+	return slices.Contains(salaryPlaceholders, p) || strings.HasPrefix(p, "interview.")
+}), unnamedClient.Key)
 
 // WhatsAppTemplate is a message to start from.
 type WhatsAppTemplate struct{ Name, Body string }
