@@ -27,6 +27,7 @@ type assistantHistory struct{ m *Modules }
 // Most of each kind read; the assistant keeps the newest it needs.
 const (
 	historyNotes      = 50
+	historyReplies    = 50
 	historyMoves      = 60
 	historyInterviews = 30
 )
@@ -45,6 +46,13 @@ func (a assistantHistory) CatchUp(ctx context.Context, tx pgx.Tx, p authz.Princi
 		}
 		for _, n := range notes {
 			h.Notes = append(h.Notes, assistant.HistoryNote{Kind: n.Kind, Body: n.Body, At: n.At, Outcome: n.Outcome})
+		}
+		replies, err := a.m.Notes.RecentReplies(ctx, tx, subjectType, subjectID, since, historyReplies)
+		if err != nil {
+			return h, err
+		}
+		for _, r := range replies {
+			h.Replies = append(h.Replies, assistant.HistoryReply{NoteKind: r.NoteKind, Body: r.Body, At: r.At})
 		}
 	}
 	candidateID, jobID := subjectID, ""

@@ -104,6 +104,9 @@ func (h History) written() []string {
 	for _, n := range h.Notes {
 		out = append(out, n.Body)
 	}
+	for _, r := range h.Replies {
+		out = append(out, r.Body)
+	}
 	for _, iv := range h.Interviews {
 		out = append(out, iv.Title)
 		for _, f := range iv.Feedback {

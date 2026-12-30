@@ -198,14 +198,17 @@ func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subj
 		if err := s.summariesOf(ctx, tx, out); err != nil {
 			return err
 		}
+		if err := s.repliesOf(ctx, tx, out); err != nil {
+			return err
+		}
 		hidden, err = q.HiddenSensitiveNotes(ctx, store.HiddenSensitiveNotesParams{SubjectType: subjectType, SubjectID: subjectID})
 		return err
 	})
 	return out, int(hidden), err
 }
 
-// Delete removes a note: the author's own, or any with notes.any:delete (the
-// route asks for notes:delete first).
+// Delete removes a note, with its replies: the author's own, or any with
+// notes.any:delete (the route asks for notes:delete first).
 // A reference check recorded from a file takes its file with it.
 func (s *Service) Delete(ctx context.Context, p authz.Principal, id string) error {
 	after := func() {}
@@ -226,6 +229,10 @@ func (s *Service) Delete(ctx context.Context, p authz.Principal, id string) erro
 		if after, err = s.removeFileOf(ctx, tx, id); err != nil {
 			return err
 		}
+		replies, err := q.CountReplies(ctx, id)
+		if err != nil {
+			return err
+		}
 		if _, err := q.DeleteNote(ctx, id); err != nil {
 			return err
 		}
@@ -234,10 +241,11 @@ func (s *Service) Delete(ctx context.Context, p authz.Principal, id string) erro
 				return err
 			}
 		}
-		return audit.Record(ctx, tx, audit.Entry{
-			Action: "note.deleted", EntityType: n.SubjectType, EntityID: n.SubjectID,
-			Changes: map[string]any{"noteId": id, "kind": n.Kind},
-		})
+		changes := map[string]any{"noteId": id, "kind": n.Kind}
+		if replies > 0 { // they go with it
+			changes["replies"] = replies
+		}
+		return audit.Record(ctx, tx, audit.Entry{Action: "note.deleted", EntityType: n.SubjectType, EntityID: n.SubjectID, Changes: changes})
 	})
 	if err == nil {
 		after() // its file's stored copies, once nothing refers to them

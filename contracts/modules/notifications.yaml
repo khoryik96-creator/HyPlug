@@ -75,7 +75,7 @@ components:
   schemas:
     NotificationKind:
       type: string
-      enum: [applicant, task, offer_approval, interview, cv_formatted, profile_created, job_created, company_created, client_answer, ai_limit, stale_records, mention, blind_ad, ad_published, jobadder_brought, security, linkedin_fix]
+      enum: [applicant, task, offer_approval, interview, cv_formatted, profile_created, job_created, company_created, client_answer, ai_limit, stale_records, mention, note_reply, blind_ad, ad_published, jobadder_brought, security, linkedin_fix]
       description: >
         applicant: someone applied to a job you own (last 7 days);
         task: a task of yours due today or overdue;
@@ -91,8 +91,10 @@ components:
         ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read);
         stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read)
         and companies (with companies:read) nobody touched for a year; never in the bell;
-        mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see, or a teammate
-        listed you as having joined a client meeting or internal interview (last 7 days);
+        mention: a teammate, or you yourself, tagged you with @ in a note, or in a reply under one, on a record you can
+        see, or a teammate listed you as having joined a client meeting or internal interview (last 7 days);
+        note_reply: teammates replied under a note you wrote, are tagged in or replied to yourself; one for each note,
+        until you reply (last 7 days);
         blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only);
         ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only);
         jobadder_brought: everyone in the JobAdder archive was brought in, or the run paused by itself and waits for someone: for

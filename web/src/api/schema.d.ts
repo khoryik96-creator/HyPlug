@@ -7575,7 +7575,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a note (your own with notes:delete; anyone's with notes.any:delete too)
-         * @description A reference check recorded from a file takes its file with it, off the candidate's CV and files, or out of the Bin if it was moved there (it cannot be restored).
+         * @description A reference check recorded from a file takes its file with it, off the candidate's CV and files, or out of the Bin if it was moved there (it cannot be restored). The replies under it go with it.
          */
         delete: operations["deleteNote"];
         options?: never;
@@ -7585,6 +7585,52 @@ export interface paths {
          * @description Changes what was written (the body: a call's sections and other notes), who is tagged with @, who joined a client meeting or internal interview, and how a call ended (its outcome). Its kind, its date, its writer, its record and whether it is sensitive stay as logged, so the dashboard's and reports' counts never move. Send the version you read: a change saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION). A whole call as recorded (transcript) and WhatsApp messages brought in cannot be edited (NOTE_NOT_EDITABLE). Someone newly tagged is told in their bell once; someone tagged before is not told again; someone taken out is no longer tagged. A "Call on … by …" first line (a call logged later or made by someone else) is kept. Days sent in reminders (/date in it) each become a task of yours due that day, except days the note already reminds of; a day taken out of its words leaves its reminder as it is. The record's Activity says the note was edited and which parts (never its words; reminders by day).
          */
         patch: operations["updateNote"];
+        trace?: never;
+    };
+    "/v1/notes/{noteId}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noteId: components["schemas"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply to a note, under it
+         * @description Under any note you can read, on a candidate, contact, company or job, whatever its kind. A reply is what colleagues say to each other: it never counts as a call, a meeting or being in touch (reports, Last contact). Everyone in the note's conversation is told in their bell (kind note_reply): its writer (not of a note copied from JobAdder), who is tagged in it or joined that meeting, and who replied before. Someone tagged with @ in the reply is told so (kind mention). Who may not read the note sees nothing of its replies. A note takes at most 200 replies.
+         */
+        post: operations["createNoteReply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notes/{noteId}/replies/{replyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noteId: components["schemas"]["NoteId"];
+                replyId: components["schemas"]["NoteReplyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a reply (your own with notes:delete; anyone's with notes.any:delete too) */
+        delete: operations["deleteNoteReply"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a reply (your own with notes:update; anyone's with notes.any:update too)
+         * @description Changes its words and who it tags with @. Send the version you read: a change saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION). Someone newly tagged is told; nobody is told again that it was written.
+         */
+        patch: operations["updateNoteReply"];
         trace?: never;
     };
     "/v1/call-summaries/{noteId}": {
@@ -9959,6 +10005,8 @@ export interface components {
             notes: number;
             /** @description Notes of calls and meetings (call, screening, update, business development, reference, client meeting, internal interview). */
             calls: number;
+            /** @description Colleagues' replies under its notes. */
+            replies: number;
             interviews: number;
             stageMoves: number;
             /** @description The client's answers on shortlist links. */
@@ -18557,6 +18605,43 @@ export interface components {
             outcome?: components["schemas"]["CallOutcome"];
             /** @description A full call's summary (kind transcript only; absent on other notes). */
             summary?: components["schemas"]["CallSummary"];
+            /** @description What colleagues replied under it, oldest first (absent when no one did). */
+            replies?: components["schemas"]["NoteReply"][];
+        };
+        /** @example nrep_01jbz6w0m0k8q9x2r3s4t5v6w7 */
+        NoteReplyId: string;
+        NoteReply: {
+            id: components["schemas"]["NoteReplyId"];
+            body: string;
+            authorId: components["schemas"]["UserId"];
+            authorName: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The teammates tagged with @ in it (each was told in their bell). */
+            mentions: components["schemas"]["NoteMention"][];
+            /** @description Send it back when editing the reply (updateNoteReply); it goes up with each edit. */
+            version: number;
+            /**
+             * Format: date-time
+             * @description When it was last edited (absent when never).
+             */
+            editedAt?: string;
+            /** @description Who last edited it (absent when never). */
+            editedBy?: components["schemas"]["NoteMention"];
+        };
+        /** @description Everyone tagged with @ in it. Each must be an active teammate who may read the note. */
+        NoteReplyMentions: components["schemas"]["UserId"][];
+        NoteReplyCreate: {
+            body: string;
+            mentions?: components["schemas"]["NoteReplyMentions"];
+        };
+        NoteReplyUpdate: {
+            /** @description The reply's version as read. */
+            version: number;
+            /** @description What it says now. Absent: unchanged. */
+            body?: string;
+            /** @description Everyone tagged with @ in it now, replacing the list before (absent: unchanged). */
+            mentions?: components["schemas"]["NoteReplyMentions"];
         };
         /**
          * @description none: no summary yet (a call saved before summaries, or when the AI was off): it can be asked for; writing: the AI is writing it; done: written (sections); failed: it could not be written (error says why): ask again; ai_off: none, and no AI provider is set up.
@@ -18760,10 +18845,10 @@ export interface components {
             items: components["schemas"]["ActivityEntry"][];
         };
         /**
-         * @description applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); company_created: a company you added from Leads (Find HR's Add to HyPlug on a job lead) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent, asked a question about one, or changed their answer (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see, or a teammate listed you as having joined a client meeting or internal interview (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only); jobadder_brought: everyone in the JobAdder archive was brought in, or the run paused by itself and waits for someone: for whoever started it, or went on with it (last 2 days; in the bell only); security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days): 5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed, what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more records exported at once; linkedin_fix: HyPlug's own fix for a LinkedIn page that changed was kept, stopped, waits for an owner or admin, or needs a developer (with companion.actions:manage; last 7 days).
+         * @description applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); company_created: a company you added from Leads (Find HR's Add to HyPlug on a job lead) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent, asked a question about one, or changed their answer (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note, or in a reply under one, on a record you can see, or a teammate listed you as having joined a client meeting or internal interview (last 7 days); note_reply: teammates replied under a note you wrote, are tagged in or replied to yourself; one for each note, until you reply (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only); jobadder_brought: everyone in the JobAdder archive was brought in, or the run paused by itself and waits for someone: for whoever started it, or went on with it (last 2 days; in the bell only); security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days): 5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed, what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more records exported at once; linkedin_fix: HyPlug's own fix for a LinkedIn page that changed was kept, stopped, waits for an owner or admin, or needs a developer (with companion.actions:manage; last 7 days).
          * @enum {string}
          */
-        NotificationKind: "applicant" | "task" | "offer_approval" | "interview" | "cv_formatted" | "profile_created" | "job_created" | "company_created" | "client_answer" | "ai_limit" | "stale_records" | "mention" | "blind_ad" | "ad_published" | "jobadder_brought" | "security" | "linkedin_fix";
+        NotificationKind: "applicant" | "task" | "offer_approval" | "interview" | "cv_formatted" | "profile_created" | "job_created" | "company_created" | "client_answer" | "ai_limit" | "stale_records" | "mention" | "note_reply" | "blind_ad" | "ad_published" | "jobadder_brought" | "security" | "linkedin_fix";
         Notification: {
             /** @description The kind and record it is about, e.g. task:tsk_..., stable while it shows. */
             id: string;
@@ -35819,6 +35904,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Note"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createNoteReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noteId: components["schemas"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteReplyCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteReply"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteNoteReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noteId: components["schemas"]["NoteId"];
+                replyId: components["schemas"]["NoteReplyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateNoteReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noteId: components["schemas"]["NoteId"];
+                replyId: components["schemas"]["NoteReplyId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteReplyUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteReply"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

@@ -38,9 +38,14 @@ func (r *Refs) about(subjectType, subjectID string) {
 	}
 }
 
+// noteRows is one row for each note that tags the user, itself or in replies
+// under it, by who did last; none once they have replied since (1.305.0).
 func noteRows(in Inputs, now time.Time, loc *time.Location) []Item {
 	var out []Item
-	for _, m := range in.Mentions {
+	for _, m := range newestTags(in.Mentions) {
+		if m.Answered {
+			continue
+		}
 		cat := CatClients
 		if m.SubjectType == "candidate" {
 			cat = CatCandidates
@@ -49,21 +54,53 @@ func noteRows(in Inputs, now time.Time, loc *time.Location) []Item {
 		if who == "" {
 			who = "Someone"
 		}
-		title := []Text{strong(who), plain(" tagged you in a note on "), strong(m.SubjectName)}
+		title := []Text{strong(who), plain(" tagged you in " + m.where()), strong(m.SubjectName)}
 		if m.Yourself {
-			title = []Text{plain("You tagged yourself in a note on "), strong(m.SubjectName)}
+			title = []Text{plain("You tagged yourself in " + m.where()), strong(m.SubjectName)}
 		}
 		refs := Refs{NoteID: m.NoteID}
 		refs.about(m.SubjectType, m.SubjectID)
 		out = append(out, Item{
 			Key: KindMention + ":" + m.NoteID, Kind: KindMention, Category: cat, Label: labels[KindMention],
 			Title: title, Why: Ago(m.At, now, loc), At: m.At,
-			Action:  Action{Kind: "reply", Label: "Reply", Href: recordHref(m.SubjectType, m.SubjectID, m.NoteID)},
+			Action:  Action{Kind: "reply", Label: "Reply", Href: m.href()},
 			Fact:    m.At,
 			Choices: []string{Done}, Refs: refs,
 		})
 	}
 	return out
+}
+
+// newestTags is each note's newest tag, in the order the notes come.
+func newestTags(tags []Mention) []Mention {
+	var out []Mention
+	at := map[string]int{}
+	for _, m := range tags {
+		if i, ok := at[m.NoteID]; !ok {
+			at[m.NoteID] = len(out)
+			out = append(out, m)
+		} else if m.At.After(out[i].At) {
+			out[i] = m
+		}
+	}
+	return out
+}
+
+// where is what tags the user, as a row says it before the record's name.
+func (m Mention) where() string {
+	if m.ReplyID != "" {
+		return "a reply on "
+	}
+	return "a note on "
+}
+
+// href opens the record at the note, and at the reply that tags the user.
+func (m Mention) href() string {
+	href := recordHref(m.SubjectType, m.SubjectID, m.NoteID)
+	if m.ReplyID != "" {
+		href += "&reply=" + m.ReplyID
+	}
+	return href
 }
 
 // callBack: a task, or a note's reminder ("Reminder: Call back about the

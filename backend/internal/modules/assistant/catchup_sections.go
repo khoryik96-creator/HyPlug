@@ -97,6 +97,15 @@ func historySections(h History, who func(OnJob) string, text catchUpText, now ti
 	}
 	list("Notes and calls (newest first; sensitive ones are never included)", "(none in the last 90 days)", h.NotRead.Notes, lines)
 
+	if len(h.Replies) > 0 { // said only when there are any: they are part of the notes
+		lines = nil
+		for _, r := range h.Replies {
+			lines = append(lines, fmt.Sprintf("- %s, under: %s\n  %s", date(r.At), orWords(noteWords[r.NoteKind], "Note"),
+				strings.ReplaceAll(text.clean(r.Body, maxCatchUpComment), "\n", "\n  ")))
+		}
+		list("What colleagues replied under its notes (newest first)", "", false, lines)
+	}
+
 	lines = nil
 	for _, iv := range h.Interviews {
 		lines = append(lines, fmt.Sprintf("- %s: %s with %s (%s)", date(iv.StartsAt), text.clean(iv.Title, 200), who(iv.OnJob), interviewWords[iv.Status]))

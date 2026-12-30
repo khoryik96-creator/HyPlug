@@ -46,7 +46,7 @@ func (s *Service) savedAlready(ctx context.Context, tx pgx.Tx, d Draft) (*Note, 
 		return nil, saveonce.Changed()
 	}
 	one := []Note{fromRow(row)}
-	for _, fill := range []func(context.Context, pgx.Tx, []Note) error{s.mentionsOf, s.attendeesOf, s.filesOf} {
+	for _, fill := range []func(context.Context, pgx.Tx, []Note) error{s.mentionsOf, s.attendeesOf, s.filesOf, s.repliesOf} {
 		if err := fill(ctx, tx, one); err != nil {
 			return nil, err
 		}

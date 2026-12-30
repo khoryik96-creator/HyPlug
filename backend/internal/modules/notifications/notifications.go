@@ -67,10 +67,14 @@ type Sources interface {
 	// ClientAnswers is the client's answers since then on the shortlist links
 	// the user sent.
 	ClientAnswers(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]ClientAnswer, error)
-	// Mentions is the notes that tag the user with @, and the client meetings
-	// and internal interviews a colleague listed them on as having joined,
-	// since then (those they may read), with their record's name.
+	// Mentions is the notes and replies that tag the user with @, and the
+	// client meetings and internal interviews a colleague listed them on as
+	// having joined, since then (those they may read), with their record's name.
 	Mentions(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]Mention, error)
+	// Replies is others' replies since then in the conversations the user is
+	// in and has not answered, newest first (those they may read), with their
+	// record's name.
+	Replies(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]Reply, error)
 	// AILimits is the levels the company's AI use reached in now's month
 	// (its warning percent, AILimitLevel).
 	AILimits(ctx context.Context, tx pgx.Tx, now time.Time) ([]AILimit, error)

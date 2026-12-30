@@ -11949,8 +11949,81 @@ paths:
       tags: [notes]
       summary: Delete a note (your own with notes:delete; anyone's with notes.any:delete too)
       description: >
-        A reference check recorded from a file takes its file with it, off the candidate's CV and files, or out of the Bin if it was moved there (it cannot be restored).
+        A reference check recorded from a file takes its file with it, off the candidate's CV and files, or out of the Bin if it was moved there (it cannot be restored). The replies under it go with it.
 
+      x-permission: notes:delete
+      responses:
+        '204': {description: Deleted}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/notes/{noteId}/replies:
+    parameters:
+      - name: noteId
+        in: path
+        required: true
+        schema: {$ref: '#/components/schemas/NoteId'}
+    post:
+      operationId: createNoteReply
+      tags: [notes]
+      summary: Reply to a note, under it
+      description: >
+        Under any note you can read, on a candidate, contact, company or job, whatever its kind. A reply is what colleagues say to each other: it never counts as a call, a meeting or being in touch (reports, Last contact). Everyone in the note's conversation is told in their bell (kind note_reply): its writer (not of a note copied from JobAdder), who is tagged in it or joined that meeting, and who replied before. Someone tagged with @ in the reply is told so (kind mention). Who may not read the note sees nothing of its replies. A note takes at most 200 replies.
+
+      x-permission: notes:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NoteReplyCreate'}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NoteReply'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/notes/{noteId}/replies/{replyId}:
+    parameters:
+      - name: noteId
+        in: path
+        required: true
+        schema: {$ref: '#/components/schemas/NoteId'}
+      - name: replyId
+        in: path
+        required: true
+        schema: {$ref: '#/components/schemas/NoteReplyId'}
+    patch:
+      operationId: updateNoteReply
+      tags: [notes]
+      summary: Edit a reply (your own with notes:update; anyone's with notes.any:update too)
+      description: >
+        Changes its words and who it tags with @. Send the version you read: a change saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION). Someone newly tagged is told; nobody is told again that it was written.
+
+      x-permission: notes:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NoteReplyUpdate'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NoteReply'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    delete:
+      operationId: deleteNoteReply
+      tags: [notes]
+      summary: Delete a reply (your own with notes:delete; anyone's with notes.any:delete too)
       x-permission: notes:delete
       responses:
         '204': {description: Deleted}
@@ -15676,10 +15749,11 @@ components:
     AssistantCatchUpRead:
       type: object
       description: How much of each kind of history was read (counts only).
-      required: [notes, calls, interviews, stageMoves, clientComments, tasks]
+      required: [notes, calls, replies, interviews, stageMoves, clientComments, tasks]
       properties:
         notes: {type: integer, minimum: 0}
         calls: {type: integer, minimum: 0, description: "Notes of calls and meetings (call, screening, update, business development, reference, client meeting, internal interview)."}
+        replies: {type: integer, minimum: 0, description: Colleagues' replies under its notes.}
         interviews: {type: integer, minimum: 0}
         stageMoves: {type: integer, minimum: 0}
         clientComments: {type: integer, minimum: 0, description: The client's answers on shortlist links.}
@@ -27294,6 +27368,62 @@ components:
         summary:
           description: A full call's summary (kind transcript only; absent on other notes).
           allOf: [{$ref: '#/components/schemas/CallSummary'}]
+        replies:
+          type: array
+          description: What colleagues replied under it, oldest first (absent when no one did).
+          items: {$ref: '#/components/schemas/NoteReply'}
+    NoteReplyId:
+      type: string
+      pattern: '^nrep_[0-9a-hjkmnp-tv-z]{26}$'
+      example: nrep_01jbz6w0m0k8q9x2r3s4t5v6w7
+    NoteReply:
+      type: object
+      required: [id, body, authorId, authorName, createdAt, mentions, version]
+      properties:
+        id: {$ref: '#/components/schemas/NoteReplyId'}
+        body: {type: string}
+        authorId: {$ref: '#/components/schemas/UserId'}
+        authorName: {type: string}
+        createdAt: {type: string, format: date-time}
+        mentions:
+          type: array
+          description: The teammates tagged with @ in it (each was told in their bell).
+          items: {$ref: '#/components/schemas/NoteMention'}
+        version:
+          type: integer
+          description: Send it back when editing the reply (updateNoteReply); it goes up with each edit.
+        editedAt:
+          type: string
+          format: date-time
+          description: When it was last edited (absent when never).
+        editedBy:
+          allOf: [{$ref: '#/components/schemas/NoteMention'}]
+          description: Who last edited it (absent when never).
+    NoteReplyMentions:
+      type: array
+      maxItems: 20
+      uniqueItems: true
+      description: >
+        Everyone tagged with @ in it. Each must be an active teammate who may read the note.
+
+      items: {$ref: '#/components/schemas/UserId'}
+    NoteReplyCreate:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body: {type: string, minLength: 1, maxLength: 10000}
+        mentions: {$ref: '#/components/schemas/NoteReplyMentions'}
+    NoteReplyUpdate:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: integer, description: The reply's version as read.}
+        body: {type: string, minLength: 1, maxLength: 10000, description: "What it says now. Absent: unchanged."}
+        mentions:
+          allOf: [{$ref: '#/components/schemas/NoteReplyMentions'}]
+          description: "Everyone tagged with @ in it now, replacing the list before (absent: unchanged)."
     CallSummaryStatus:
       type: string
       description: >
@@ -27625,9 +27755,9 @@ components:
           items: {$ref: '#/components/schemas/ActivityEntry'}
     NotificationKind:
       type: string
-      enum: [applicant, task, offer_approval, interview, cv_formatted, profile_created, job_created, company_created, client_answer, ai_limit, stale_records, mention, blind_ad, ad_published, jobadder_brought, security, linkedin_fix]
+      enum: [applicant, task, offer_approval, interview, cv_formatted, profile_created, job_created, company_created, client_answer, ai_limit, stale_records, mention, note_reply, blind_ad, ad_published, jobadder_brought, security, linkedin_fix]
       description: >
-        applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); company_created: a company you added from Leads (Find HR's Add to HyPlug on a job lead) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent, asked a question about one, or changed their answer (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see, or a teammate listed you as having joined a client meeting or internal interview (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only); jobadder_brought: everyone in the JobAdder archive was brought in, or the run paused by itself and waits for someone: for whoever started it, or went on with it (last 2 days; in the bell only); security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days): 5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed, what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more records exported at once; linkedin_fix: HyPlug's own fix for a LinkedIn page that changed was kept, stopped, waits for an owner or admin, or needs a developer (with companion.actions:manage; last 7 days).
+        applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); company_created: a company you added from Leads (Find HR's Add to HyPlug on a job lead) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent, asked a question about one, or changed their answer (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note, or in a reply under one, on a record you can see, or a teammate listed you as having joined a client meeting or internal interview (last 7 days); note_reply: teammates replied under a note you wrote, are tagged in or replied to yourself; one for each note, until you reply (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only); jobadder_brought: everyone in the JobAdder archive was brought in, or the run paused by itself and waits for someone: for whoever started it, or went on with it (last 2 days; in the bell only); security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days): 5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed, what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more records exported at once; linkedin_fix: HyPlug's own fix for a LinkedIn page that changed was kept, stopped, waits for an owner or admin, or needs a developer (with companion.actions:manage; last 7 days).
 
     Notification:
       type: object
@@ -30931,12 +31061,12 @@ x-permissions:
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
   notes.any:delete:
     module: notes
-    description: 'Delete anyone''s notes: with Delete notes, also notes and calls others wrote. It cannot be undone.'
+    description: 'Delete anyone''s notes: with Delete notes, also notes, calls and replies others wrote. It cannot be undone.'
     sensitive: false
     roles: [owner, admin]
   notes.any:update:
     module: notes
-    description: 'Edit anyone''s notes: with Edit notes, also notes and calls others wrote.'
+    description: 'Edit anyone''s notes: with Edit notes, also notes, calls and replies others wrote.'
     sensitive: false
     roles: [owner, admin]
   notes.sensitive:read:
@@ -30946,22 +31076,22 @@ x-permissions:
     roles: [owner, admin, recruiter]
   notes:create:
     module: notes
-    description: 'Write notes: write notes and log calls on the records you can see.'
+    description: 'Write notes: write notes, log calls and reply to notes on the records you can see.'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager]
   notes:delete:
     module: notes
-    description: 'Delete notes: delete your own notes and calls. It cannot be undone.'
+    description: 'Delete notes: delete your own notes, calls and replies. It cannot be undone.'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager]
   notes:read:
     module: notes
-    description: 'Read notes: the notes and calls on the records you can see (sensitive ones need Read sensitive notes).'
+    description: 'Read notes: the notes and calls on the records you can see, with their replies (sensitive ones need Read sensitive notes).'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
   notes:update:
     module: notes
-    description: 'Edit notes: change your own notes and calls after saving them (who joined a meeting or interview too).'
+    description: 'Edit notes: change your own notes, calls and replies after saving them (who joined a meeting or interview too).'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager]
   notifications:read:
@@ -31926,7 +32056,7 @@ x-modules:
   - name: meaning
     description: 'A small meaning model, run by the Python AI worker on this server (no AI provider, no allowance, nothing leaves the server), reads each candidate''s titles, work and newest CV, and each search, the way a recruiter reads them: abbreviations spelt out (TA, AR/AP, HRBP), a title split into what the person does (its job family) and how senior they are, misleading titles explained ("Account Executive" sells, "Accounts Executive" keeps the books), and a title that cannot say placed by the work under it. The database compares the vectors; Go ranks by the title (newest counts most, the level asked for first), the CV passages, the whole profile and the exact words, and says why each one was found. The candidates search, possible candidates and the AI search use it.'
   - name: notes
-    description: Notes on records, and what changed on them (activity).
+    description: Notes on records, colleagues' replies under them, and what changed on them (activity).
   - name: notifications
     description: 'What needs you, in one place: new applicants on your jobs, your tasks due today or overdue, offers waiting for your approval, and your interviews today and tomorrow. Worked out from the records when asked (nothing is copied); each user''s "seen up to" time marks what is new. An optional morning email sends the same list at 8:00 agency time.'
   - name: offers

@@ -9,15 +9,19 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/notes/internal/store"
 )
 
-// Exported is a note as it goes into a copy of a candidate's data.
+// Exported is a note, or a reply under one (KindReply), as it goes into a
+// copy of a candidate's data.
 type Exported struct {
 	Kind, Body, AuthorName string
 	CreatedAt              time.Time
 }
 
-// ForExport returns the notes about a candidate, newest first, as the user
-// in tx may see them, and how many sensitive ones they may not see (the
-// database hides those).
+// KindReply is what a reply is called in a copy of a candidate's data.
+const KindReply = "reply"
+
+// ForExport returns the notes about a candidate, newest first, each followed
+// by its replies, oldest first, as the user in tx may see them, and how many
+// sensitive ones they may not see (the database hides those).
 func (m *Module) ForExport(ctx context.Context, tx pgx.Tx, candidateID string) ([]Exported, int, error) {
 	q := store.New(tx)
 	rows, err := q.ListNotes(ctx, store.ListNotesParams{SubjectType: "candidate", SubjectID: candidateID})
@@ -28,9 +32,21 @@ func (m *Module) ForExport(ctx context.Context, tx pgx.Tx, candidateID string) (
 	if err != nil {
 		return nil, 0, err
 	}
-	out := make([]Exported, len(rows))
+	ids := make([]string, len(rows))
 	for i, r := range rows {
-		out[i] = Exported{Kind: r.Kind, Body: r.Body, AuthorName: r.AuthorName, CreatedAt: r.CreatedAt}
+		ids[i] = r.ID
+	}
+	replies, err := q.NoteReplies(ctx, ids)
+	if err != nil {
+		return nil, 0, err
+	}
+	under := map[string][]Exported{}
+	for _, r := range replies {
+		under[r.NoteID] = append(under[r.NoteID], Exported{Kind: KindReply, Body: r.Body, AuthorName: r.AuthorName, CreatedAt: r.CreatedAt})
+	}
+	out := make([]Exported, 0, len(rows)+len(replies))
+	for _, r := range rows {
+		out = append(append(out, Exported{Kind: r.Kind, Body: r.Body, AuthorName: r.AuthorName, CreatedAt: r.CreatedAt}), under[r.ID]...)
 	}
 	return out, int(hidden), nil
 }

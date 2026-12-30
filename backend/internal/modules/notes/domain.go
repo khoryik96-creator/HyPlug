@@ -34,6 +34,8 @@ type Note struct {
 	ImportedFrom string
 	// Summary is a full call's summary (1.203.0); nil for other notes.
 	Summary *Summary
+	// Replies are what colleagues answered under it, oldest first (1.305.0).
+	Replies []Reply
 }
 
 // Draft is a note being written.

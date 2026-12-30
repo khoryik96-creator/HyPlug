@@ -115,7 +115,8 @@ func (a todaySources) Jobs(ctx context.Context, tx pgx.Tx, ids []string) (map[st
 	return out, nil
 }
 
-// Tags is what some notes that tag the user are on, named as they may see it.
+// Tags is what some notes that tag the user (themselves, or in a reply) are
+// on, named as they may see it.
 func (a todaySources) Tags(ctx context.Context, tx pgx.Tx, userID string, noteIDs []string) ([]today.Mention, error) {
 	rows, err := a.m.Notes.Tagging(ctx, tx, userID, noteIDs)
 	if err != nil || len(rows) == 0 {
@@ -129,7 +130,7 @@ func (a todaySources) Tags(ctx context.Context, tx pgx.Tx, userID string, noteID
 	out := make([]today.Mention, 0, len(rows))
 	for _, r := range rows {
 		if name, ok := names[r.SubjectType][r.SubjectID]; ok {
-			out = append(out, today.Mention{NoteID: r.NoteID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, SubjectName: name,
+			out = append(out, today.Mention{NoteID: r.NoteID, ReplyID: r.ReplyID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, SubjectName: name,
 				AuthorName: r.AuthorName, Yourself: r.Yourself})
 		}
 	}

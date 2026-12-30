@@ -8,8 +8,9 @@ import (
 
 // The morning email: what it lists and its words.
 // DigestFor picks what the morning email lists: everything, except
-// applicants, clients' answers, AI limit notices, notes that mention you and
-// security notices from before since (the last email's morning: that email had them).
+// applicants, clients' answers, AI limit notices, notes that mention you,
+// replies and security notices from before since (the last email's morning:
+// that email had them).
 func DigestFor(items []Item, since time.Time) []Item {
 	var out []Item
 	for _, it := range items {
@@ -19,10 +20,10 @@ func DigestFor(items []Item, since time.Time) []Item {
 		if it.Kind == KindStaleRecords { // its own monthly line (stale.go), never an item
 			continue
 		}
-		if (it.Kind == KindApplicant || it.Kind == KindClientAnswer || it.Kind == KindAILimit || it.Kind == KindMention || it.Kind == KindSecurity) && it.At.Before(since) {
+		if (it.Kind == KindApplicant || it.Kind == KindClientAnswer || it.Kind == KindAILimit || it.Kind == KindMention || it.Kind == KindNoteReply || it.Kind == KindSecurity) && it.At.Before(since) {
 			continue
 		}
-		if it.Kind == KindMention { // the note's words stay in HyPlug
+		if it.Kind == KindMention || it.Kind == KindNoteReply { // the words stay in HyPlug
 			it.Detail = MentionEmailDetail
 		}
 		if it.EmailTitle != "" {
@@ -59,6 +60,7 @@ var digestSections = []struct{ kind, heading string }{
 	{KindApplicant, "New applicants on your jobs"},
 	{KindClientAnswer, "Clients' answers on your shortlist links"},
 	{KindMention, "Notes and meetings that tag you"},
+	{KindNoteReply, "Replies to your notes, and to notes you replied to or are tagged in"},
 	{KindAILimit, "The company's AI use this month"},
 	{KindSecurity, "Security"},
 }
@@ -100,6 +102,7 @@ func countText(kind string, n int) string {
 		KindApplicant:     {"new applicant", "new applicants"},
 		KindClientAnswer:  {"client answer", "client answers"},
 		KindMention:       {"mention", "mentions"},
+		KindNoteReply:     {"note with replies", "notes with replies"},
 		KindAILimit:       {"AI limit notice", "AI limit notices"},
 		KindSecurity:      {"security notice", "security notices"},
 	}[kind]

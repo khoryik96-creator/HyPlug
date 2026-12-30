@@ -25,7 +25,8 @@ const (
 	// KindStaleRecords is the morning email's monthly line about contacts and
 	// companies nobody touched for a year (stale.go); never in the bell.
 	KindStaleRecords = "stale_records"
-	KindMention      = "mention"      // a note that tags you with @, or a meeting you are listed on (domain_mention.go)
+	KindMention      = "mention"      // a note or reply that tags you with @, or a meeting you are listed on (domain_mention.go)
+	KindNoteReply    = "note_reply"   // colleagues replied in a note's conversation you are in (domain_reply.go)
 	KindBlindAd      = "blind_ad"     // the AI's blind version of an ad is ready (domain_ads.go)
 	KindAdPublished  = "ad_published" // an ad went on the careers page (domain_ads.go)
 	KindLinkedInFix  = "linkedin_fix" // what became of a fix HyPlug made of a LinkedIn page (domain_linkedin.go)
@@ -35,7 +36,7 @@ const (
 
 // Kinds is every kind, in the order Settings lists them.
 var Kinds = []string{KindApplicant, KindTask, KindOfferApproval, KindInterview, KindCVFormatted, KindProfileCreated, KindJobCreated, KindCompanyCreated,
-	KindClientAnswer, KindAILimit, KindStaleRecords, KindMention, KindBlindAd, KindAdPublished, KindJobadderBrought, KindSecurity, KindLinkedInFix}
+	KindClientAnswer, KindAILimit, KindStaleRecords, KindMention, KindNoteReply, KindBlindAd, KindAdPublished, KindJobadderBrought, KindSecurity, KindLinkedInFix}
 
 // NormalizeMuted checks the kinds a user turned off and puts them in order,
 // once each.
@@ -140,6 +141,7 @@ type Inputs struct {
 	Companies          []NewCompany
 	ClientAnswers      []ClientAnswer
 	Mentions           []Mention
+	Replies            []Reply
 	BlindAds           []BlindAd
 	PublishedAds       []PublishedAd
 	JobadderRuns       []JobadderRun
@@ -256,6 +258,7 @@ func Build(in Inputs, seen *time.Time, w Window) []Item {
 	}
 	out = append(out, madeItems(in)...)
 	out = append(out, mentionItems(in)...)
+	out = append(out, replyItems(in)...)
 	out = append(out, adItems(in)...)
 	out = append(out, jobadderItems(in.JobadderRuns)...)
 	out = append(out, clientAnswerItems(in, w.From, loc)...)

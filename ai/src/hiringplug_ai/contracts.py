@@ -1171,6 +1171,7 @@ class AssistantCatchUpRead(BaseModel):
             ge=0,
         ),
     ]
+    replies: Annotated[int, Field(description="Colleagues' replies under its notes.", ge=0)]
     interviews: Annotated[int, Field(ge=0)]
     stageMoves: Annotated[int, Field(ge=0)]
     clientComments: Annotated[int, Field(description="The client's answers on shortlist links.", ge=0)]
@@ -10551,6 +10552,44 @@ class NoteKind(StrEnum):
     client_meeting = "client_meeting"
 
 
+class NoteReplyId(RootModel[str]):
+    root: Annotated[
+        str, Field(examples=["nrep_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^nrep_[0-9a-hjkmnp-tv-z]{26}$")
+    ]
+
+
+class NoteReplyMentions(RootModel[list[UserId]]):
+    root: Annotated[
+        list[UserId],
+        Field(
+            description="Everyone tagged with @ in it. Each must be an active teammate who may read the note.\n",
+            max_length=20,
+        ),
+    ]
+
+
+class NoteReplyCreate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    body: Annotated[str, Field(max_length=10000, min_length=1)]
+    mentions: NoteReplyMentions | None = None
+
+
+class NoteReplyUpdate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    version: Annotated[int, Field(description="The reply's version as read.")]
+    body: Annotated[
+        str | None, Field(description="What it says now. Absent: unchanged.", max_length=10000, min_length=1)
+    ] = None
+    mentions: Annotated[
+        NoteReplyMentions | None,
+        Field(description="Everyone tagged with @ in it now, replacing the list before (absent: unchanged)."),
+    ] = None
+
+
 class CallSummaryStatus(StrEnum):
     none = "none"
     writing = "writing"
@@ -10959,6 +10998,7 @@ class NotificationKind(StrEnum):
     ai_limit = "ai_limit"
     stale_records = "stale_records"
     mention = "mention"
+    note_reply = "note_reply"
     blind_ad = "blind_ad"
     ad_published = "ad_published"
     jobadder_brought = "jobadder_brought"
@@ -16918,70 +16958,28 @@ class LastContacts(BaseModel):
     items: list[Item2]
 
 
-class Note(BaseModel):
-    id: NoteId
-    subjectType: NoteSubjectType
-    subjectId: str
-    kind: NoteKind
+class NoteReply(BaseModel):
+    id: NoteReplyId
     body: str
-    sensitive: Annotated[bool, Field(description="Only readable with notes.sensitive:read.")]
     authorId: UserId
     authorName: str
-    createdAt: Annotated[
-        AwareDatetime,
-        Field(
-            description="When it was written; for a note copied from JobAdder (importedFrom), when it was written there (when it was copied, if JobAdder gave no date).\n"
-        ),
-    ]
-    importedFrom: Annotated[
-        ImportedFrom | None,
-        Field(
-            description="Copied from JobAdder by Bring into HyPlug (absent for a note written here): history, so it never counts as what its author did (reports, the dashboard, Catch me up). authorName is who brought it in.\n"
-        ),
-    ] = None
+    createdAt: AwareDatetime
     mentions: Annotated[
         list[NoteMention],
-        Field(description="The teammates tagged with @ in the note (each was told in their bell)."),
-    ]
-    attendees: Annotated[
-        list[NoteMention],
-        Field(
-            description="Who else joined a client meeting or internal interview (by name): each is credited with it as its writer is (and was told so in their bell). Empty for other notes.\n"
-        ),
+        Field(description="The teammates tagged with @ in it (each was told in their bell)."),
     ]
     version: Annotated[
-        int, Field(description="Send it back when editing the note (updateNote); it goes up with each edit.")
+        int,
+        Field(
+            description="Send it back when editing the reply (updateNoteReply); it goes up with each edit."
+        ),
     ]
     editedAt: Annotated[
-        AwareDatetime | None,
-        Field(
-            description="When it was last edited (absent when never). Its date for the dashboard stays createdAt."
-        ),
+        AwareDatetime | None, Field(description="When it was last edited (absent when never).")
     ] = None
     editedBy: Annotated[NoteMention | None, Field(description="Who last edited it (absent when never).")] = (
         None
     )
-    file: Annotated[
-        NoteFile | None,
-        Field(
-            description="The file a reference check was recorded from (POST /v1/notes/reference-file); left out for other notes."
-        ),
-    ] = None
-    outcome: Annotated[
-        CallOutcome | None,
-        Field(description="How the call ended, as its writer tapped it (absent when none was chosen)."),
-    ] = None
-    summary: Annotated[
-        CallSummary | None,
-        Field(description="A full call's summary (kind transcript only; absent on other notes)."),
-    ] = None
-
-
-class NoteList(BaseModel):
-    items: list[Note]
-    hiddenSensitive: Annotated[
-        int, Field(description="How many sensitive notes were left out because you may not read them.")
-    ]
 
 
 class TellCandidate(BaseModel):
@@ -18648,6 +18646,76 @@ class MatchSuggestionList(BaseModel):
         Field(
             description="The job has no description or ad text to search with yet, so there are no suggestions (items is empty)."
         ),
+    ]
+
+
+class Note(BaseModel):
+    id: NoteId
+    subjectType: NoteSubjectType
+    subjectId: str
+    kind: NoteKind
+    body: str
+    sensitive: Annotated[bool, Field(description="Only readable with notes.sensitive:read.")]
+    authorId: UserId
+    authorName: str
+    createdAt: Annotated[
+        AwareDatetime,
+        Field(
+            description="When it was written; for a note copied from JobAdder (importedFrom), when it was written there (when it was copied, if JobAdder gave no date).\n"
+        ),
+    ]
+    importedFrom: Annotated[
+        ImportedFrom | None,
+        Field(
+            description="Copied from JobAdder by Bring into HyPlug (absent for a note written here): history, so it never counts as what its author did (reports, the dashboard, Catch me up). authorName is who brought it in.\n"
+        ),
+    ] = None
+    mentions: Annotated[
+        list[NoteMention],
+        Field(description="The teammates tagged with @ in the note (each was told in their bell)."),
+    ]
+    attendees: Annotated[
+        list[NoteMention],
+        Field(
+            description="Who else joined a client meeting or internal interview (by name): each is credited with it as its writer is (and was told so in their bell). Empty for other notes.\n"
+        ),
+    ]
+    version: Annotated[
+        int, Field(description="Send it back when editing the note (updateNote); it goes up with each edit.")
+    ]
+    editedAt: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When it was last edited (absent when never). Its date for the dashboard stays createdAt."
+        ),
+    ] = None
+    editedBy: Annotated[NoteMention | None, Field(description="Who last edited it (absent when never).")] = (
+        None
+    )
+    file: Annotated[
+        NoteFile | None,
+        Field(
+            description="The file a reference check was recorded from (POST /v1/notes/reference-file); left out for other notes."
+        ),
+    ] = None
+    outcome: Annotated[
+        CallOutcome | None,
+        Field(description="How the call ended, as its writer tapped it (absent when none was chosen)."),
+    ] = None
+    summary: Annotated[
+        CallSummary | None,
+        Field(description="A full call's summary (kind transcript only; absent on other notes)."),
+    ] = None
+    replies: Annotated[
+        list[NoteReply] | None,
+        Field(description="What colleagues replied under it, oldest first (absent when no one did)."),
+    ] = None
+
+
+class NoteList(BaseModel):
+    items: list[Note]
+    hiddenSensitive: Annotated[
+        int, Field(description="How many sensitive notes were left out because you may not read them.")
     ]
 
 

@@ -18,6 +18,8 @@ import (
 const (
 	notesRead   = 20   // notes and emails of one record written out
 	noteText    = 1200 // characters of one of them
+	repliesRead = 5    // replies under one note written out, the latest
+	replyText   = 500  // characters of one of them
 	profileText = 600  // characters of one job in a candidate's history
 )
 
@@ -268,7 +270,8 @@ func (l *looker) nameOf(ctx context.Context, kind, id string) error {
 }
 
 // lookUpNotes are the notes and calls written on a record's page, newest
-// first, as the page shows them to the recruiter.
+// first, each with what colleagues last replied under it, as the page shows
+// them to the recruiter.
 func lookUpNotes(ctx context.Context, l *looker, ask lookUpAsk) (string, error) {
 	of, err := l.about(ctx, ask)
 	if err != nil {
@@ -280,14 +283,18 @@ func lookUpNotes(ctx context.Context, l *looker, ask lookUpAsk) (string, error) 
 	}
 	all, search := notes.Items, ask.args["search"]
 	if want := words(search); len(want) > 0 {
-		all = slices.DeleteFunc(slices.Clone(all), func(n api.Note) bool { return !beginWords(whatItSays(n), want) })
+		all = slices.DeleteFunc(slices.Clone(all), func(n api.Note) bool {
+			return !beginWords(whatItSays(n)+"\n"+strings.Join(repliesTo(n, len(repliesOf(n))), "\n"), want)
+		})
 	}
 	shown := all[:min(len(all), notesRead)]
 	texts := make([]string, len(shown))
+	met := []string{search}
 	for i, n := range shown {
 		texts[i] = clipRunes(whatItSays(n), noteText)
+		met = append(append(met, texts[i]), repliesTo(n, repliesRead)...)
 	}
-	if err := l.meet(ctx, append(texts, search)...); err != nil {
+	if err := l.meet(ctx, met...); err != nil {
 		return "", err
 	}
 	var b strings.Builder
@@ -309,8 +316,41 @@ func lookUpNotes(ctx context.Context, l *looker, ask lookUpAsk) (string, error) 
 			kind += " (" + outcomeWords[string(*n.Outcome)] + ")"
 		}
 		b.WriteString("\n- " + facts("", l.day(n.CreatedAt), "", orWords(kind, "Note"), "By", n.AuthorName) + ": " + l.line(texts[i], noteText))
+		b.WriteString(l.replies(repliesOf(n)))
 	}
 	return b.String() + newestOf(notesRead, len(all)), nil
+}
+
+// replies are the latest replies under a note, oldest first, each on its own
+// line under the note's.
+func (l *looker) replies(all []api.NoteReply) string {
+	var b strings.Builder
+	shown := all[max(0, len(all)-repliesRead):]
+	if len(shown) < len(all) {
+		fmt.Fprintf(&b, "\n  (the latest %d of %d replies)", len(shown), len(all))
+	}
+	for _, r := range shown {
+		b.WriteString("\n  " + facts("Reply", l.day(r.CreatedAt), "By", r.AuthorName) + ": " + l.line(r.Body, replyText))
+	}
+	return b.String()
+}
+
+// repliesOf are the replies under a note, oldest first.
+func repliesOf(n api.Note) []api.NoteReply {
+	if n.Replies == nil {
+		return nil
+	}
+	return *n.Replies
+}
+
+// repliesTo are the words of a note's last replies.
+func repliesTo(n api.Note, last int) []string {
+	all := repliesOf(n)
+	out := make([]string, 0, last)
+	for _, r := range all[max(0, len(all)-last):] {
+		out = append(out, clipRunes(r.Body, replyText))
+	}
+	return out
 }
 
 // withIt says how many of what was written have the words searched for.
