@@ -20,4 +20,11 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Bola: a client's benefits in short, with a button for the full list
 
+- Who: Claude (account A), session "HyPlug pipeline"
+- Branch: `claude/bola-short-benefits`
+- Touches: Bola's answers about clients (`backend/internal/modules/assistant/bola_client*`, `web/src/components/bola`)
+- Started: 2026-12-30. Last update: 2026-12-30.
+- State: the server's part is done; the card, the companion's text and the voice are being built.
+- Next: Bola reads everything in HyPlug (contacts, fees, salaries), then replies on notes, then a WhatsApp button on a candidate's job.
