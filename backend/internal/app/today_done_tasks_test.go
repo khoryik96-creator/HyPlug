@@ -124,7 +124,7 @@ func TestTodayArchivesTasksNameNobodyGone(t *testing.T) {
 	res.JSON(&note)
 	todaySQL(t, `INSERT INTO recruiter_task (tenant_id, user_id, title, due_on, note_id, subject_type, subject_id, done_at)
 		VALUES ($1, $2, 'Reminder: Ask Dana Lim again', current_date, $3, 'candidate', $4, now() - interval '1 minute')`, tenant.ID, user.ID, note.Id, dana.Id)
-	res = a.request(http.MethodPost, "/v1/tasks", rec, map[string]any{"title": "Send the weekly report", "dueOn": "2026-12-23"})
+	res = a.request(http.MethodPost, "/v1/tasks", rec, map[string]any{"title": "Send the weekly report", "dueOn": klDay(t, 7)})
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 	var own api.Task
 	res.JSON(&own)
