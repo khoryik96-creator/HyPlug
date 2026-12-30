@@ -2,7 +2,7 @@ package cvformats
 
 // The About Him / Her box as the Word-like editor opens it (office_box.go):
 // as HyPlug makes it (testdata/about_box.xml, which
-// ai/tests/test_cvstudio_about_box.py holds to what the generator writes), as
+// ai/tests/test_cvstudio_summary_box.py holds to what the generator writes), as
 // the editor saves it (about_box_saved.xml), and as it was before 1.116.0 (the
 // template's own: a picture under it, two empty boxes over it).
 
@@ -78,8 +78,8 @@ func everyPrefixIsKnown(t *testing.T, body string) {
 			return
 		}
 		require.NoError(t, err)
-		if e, ok := token.(xml.StartElement); ok {
-			require.Contains(t, e.Name.Space, ":", "%s: its prefix is not declared", e.Name.Local)
+		if e, ok := token.(xml.StartElement); ok { // the names of the namespaces here all hold a colon
+			require.Contains(t, e.Name.Space, ":", "<%s:%s>: its prefix is not declared", e.Name.Space, e.Name.Local)
 		}
 	}
 }
@@ -167,6 +167,12 @@ func TestWhatSomeoneWroteInTheAboutBoxIsKept(t *testing.T) {
 	assert.Equal(t, danasLines[:1], linesIn(empty))
 	assert.Contains(t, empty, `<w:p/></w:txbxContent>`, "a line to write a summary in")
 
+	// Words in an element of Word's own, its prefix declared on a drawing that goes.
+	marked := asOpened(t, strings.NewReplacer(`<wpg:wgp>`, `<wpg:wgp xmlns:w15="w15:2012">`,
+		"ABOUT HIM / HER", "ABOUT HIM / HER</w:t><w15:note/><w:t>").Replace(made))
+	assert.Contains(t, marked, ` xmlns:w15="w15:2012"`)
+	assert.Contains(t, marked, `<w15:note/>`)
+
 	// The two boxes over it, unseen in older CVs: a click could land in one.
 	older := theTemplatesBox(t)
 	unseen := older[strings.Index(older, `name="Rectangle 2"`):]
@@ -183,36 +189,38 @@ func TestAnAboutBoxHyPlugDoesNotKnowIsOpenedAsItIs(t *testing.T) {
 	}
 	words := `<wps:txbx><w:txbxContent><w:p><w:r><w:t>Speaks Tamil</w:t></w:r></w:p></w:txbxContent></wps:txbx>`
 	for why, c := range map[string][2]string{
-		"another group":                {`name="Group 28"`, `name="Group 29"`},
-		"a shape someone added":        {`<wpg:grpSp><wpg:cNvPr id="3"`, shape("Oval 9", "") + `<wpg:grpSp><wpg:cNvPr id="3"`},
-		"a second one of its own name": {`<wpg:grpSp><wpg:cNvPr id="3"`, shape("Rectangle 7", words) + `<wpg:grpSp><wpg:cNvPr id="3"`},
-		"a picture someone added":      {`<wpg:grpSp><wpg:cNvPr id="3"`, `<pic:pic xmlns:pic="pic:2006"><pic:nvPicPr><pic:cNvPr id="9" name="Logo"/></pic:nvPicPr></pic:pic><wpg:grpSp><wpg:cNvPr id="3"`},
-		"another colour under it":      {`<a:srgbClr val="EAEAFE"/>`, `<a:srgbClr val="FFE4C4"/>`},
-		"another colour in it":         {`<a:schemeClr val="lt1">`, `<a:schemeClr val="accent1">`},
-		"a line round it":              {`<a:ln><a:noFill/></a:ln>`, `<a:ln w="12700"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln>`},
-		"a shaded ground":              {`<a:solidFill><a:srgbClr val="EAEAFE"/></a:solidFill>`, `<a:gradFill><a:gsLst/></a:gradFill>`},
-		"a shadow":                     {`<a:solidFill><a:srgbClr val="EAEAFE"/></a:solidFill>`, `<a:solidFill><a:srgbClr val="EAEAFE"/></a:solidFill><a:effectLst><a:outerShdw/></a:effectLst>`},
-		"another form":                 {`<a:prstGeom prst="rect">`, `<a:prstGeom prst="roundRect">`},
-		"its text from the side":       {`<wps:bodyPr spcFirstLastPara="1"`, `<wps:bodyPr vert="vert270" spcFirstLastPara="1"`},
-		"its text at the foot":         {`bIns="45700" anchor="t"`, `bIns="45700" anchor="b"`},
-		"turned with all in it":        {`<a:xfrm><a:off x="2482150"`, `<a:xfrm flipV="1"><a:off x="2482150"`},
-		"turned":                       {`<a:xfrm><a:off x="97832"`, `<a:xfrm rot="5400000"><a:off x="97832"`},
-		"words under the summary":      {ground, ground + words},
-		"nothing under it":             {theGround(made), ""},
-		"no size":                      {`<wp:extent cx="5730875" cy="3089275"/>`, `<wp:extent cx="5730875"/>`},
-		"next to no size":              {`<wp:extent cx="5730875" cy="3089275"/>`, `<wp:extent cx="5730875" cy="95250"/>`},
+		"another group":           {`name="Group 28"`, `name="Group 29"`},
+		"a shape someone added":   {`<wpg:grpSp><wpg:cNvPr id="3"`, shape("Oval 9", "") + `<wpg:grpSp><wpg:cNvPr id="3"`},
+		"a second purple one":     {theShape(made, "Shape 6"), theShape(made, "Shape 6") + theShape(made, "Shape 6")},
+		"a picture someone added": {`<wpg:grpSp><wpg:cNvPr id="3"`, `<pic:pic xmlns:pic="pic:2006"><pic:nvPicPr><pic:cNvPr id="9" name="Logo"/></pic:nvPicPr></pic:pic><wpg:grpSp><wpg:cNvPr id="3"`},
+		"another colour under it": {`<a:srgbClr val="EAEAFE"/>`, `<a:srgbClr val="FFE4C4"/>`},
+		"another colour in it":    {`<a:schemeClr val="lt1">`, `<a:schemeClr val="accent1">`},
+		"a line round it":         {`<a:ln><a:noFill/></a:ln>`, `<a:ln w="12700"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln>`},
+		"a shaded ground":         {`<a:solidFill><a:srgbClr val="EAEAFE"/></a:solidFill>`, `<a:gradFill><a:gsLst/></a:gradFill>`},
+		"a shadow":                {`<a:solidFill><a:srgbClr val="EAEAFE"/></a:solidFill>`, `<a:solidFill><a:srgbClr val="EAEAFE"/></a:solidFill><a:effectLst><a:outerShdw/></a:effectLst>`},
+		"another form":            {`<a:prstGeom prst="rect">`, `<a:prstGeom prst="roundRect">`},
+		"its text from the side":  {`<wps:bodyPr spcFirstLastPara="1"`, `<wps:bodyPr vert="vert270" spcFirstLastPara="1"`},
+		"its text at the foot":    {`bIns="45700" anchor="t"`, `bIns="45700" anchor="b"`},
+		"turned with all in it":   {`<a:xfrm><a:off x="2482150"`, `<a:xfrm flipV="1"><a:off x="2482150"`},
+		"turned":                  {`<a:xfrm><a:off x="97832"`, `<a:xfrm rot="5400000"><a:off x="97832"`},
+		"words under the summary": {ground, ground + words},
+		"nothing under it":        {theShape(made, "Shape 6"), ""},
+		"no size":                 {`<wp:extent cx="5730875" cy="3089275"/>`, `<wp:extent cx="5730875"/>`},
+		"next to no size":         {`<wp:extent cx="5730875" cy="3089275"/>`, `<wp:extent cx="5730875" cy="95250"/>`},
 	} {
 		require.Contains(t, made, c[0], why)
 		box := strings.Replace(made, c[0], c[1], 1)
 		assert.Equal(t, box, asOpened(t, box), why)
 	}
+	within := strings.NewReplacer(`name="Group 28"`, `name="Group 29"`, `name="Group 1"`, `name="Group 28"`).Replace(made)
+	assert.Equal(t, within, asOpened(t, within), "its name on a group within another")
 }
 
-// theGround is the purple the box stands on.
-func theGround(box string) string {
-	name := strings.Index(box, `name="Shape 6"`)
-	start := strings.LastIndex(box[:name], "<wps:wsp>")
-	return box[start : name+strings.Index(box[name:], "</wps:wsp>")+len("</wps:wsp>")]
+// theShape is one of the box's shapes, by its name.
+func theShape(box, name string) string {
+	named := strings.Index(box, `name="`+name+`"`)
+	start := strings.LastIndex(box[:named], "<wps:wsp>")
+	return box[start : named+strings.Index(box[named:], "</wps:wsp>")+len("</wps:wsp>")]
 }
 
 func TestAFileWithoutTheAboutBoxIsOpenedAsItIs(t *testing.T) {

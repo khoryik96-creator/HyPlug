@@ -1117,13 +1117,20 @@ editor's own title at once. Only formatted CVs are renamed (the candidate's
 own keep the name they came with); who may format CVs may rename them; in the
 audit log as *document.renamed*, with the name it had.
 
-**The About Him / Her box in the Word-like editor ✅ (1.85.0)**: a click on
-the summary's words puts the cursor there; a click elsewhere in the box
-selects it. Its template carried two invisible, empty text boxes over the
-whole box, and a click beside the words (under the title, below the last
-point) put the cursor in one of them, where what was typed went, floating
-over the picture. Formatted CVs made from 1.85.0 have them no more (one made
-before: format it again, or save it once from the page editor).
+**The About Him / Her box in the Word-like editor ✅ (1.85.0, 1.301.2)**:
+every click in the box lands in it. In the CV the box is a group of drawings
+with the title and the summary in text boxes on it, and the editor (ONLYOFFICE
+10) loses a text box that is in a group: after a double click in the empty
+space behind a line's last word, clicks in the box went to the text under it,
+until something was typed there. So the editor is given a copy of the CV in
+which the box is one text box, of the same size and look, at the same place
+(`cvformats/office_box.go`). That covers the CVs already made too, and those
+from before 1.85.0, whose box had two more, empty and unseen, over it. A CV
+closed as it was stays the file it was; saving an edit saves the one text box.
+The box keeps its size: a summary too long for it is cut at its foot, and
+pulling the handle in the middle of its lower edge down makes it larger and
+moves the rest of the CV down. A box that holds something HyPlug did not put
+there (a picture, another shape) is opened as it is.
 
 **Editing a formatted CV as a Word file ✅ (1.78.0, when the server has the
 Word-like editor)**: ✎ on any formatted or blind CV HyPlug made opens the Word

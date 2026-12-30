@@ -8,6 +8,7 @@ from __future__ import annotations
 import io
 import re
 import zipfile
+from pathlib import Path
 from typing import Any
 
 from hiringplug_ai import cvstudio
@@ -19,6 +20,9 @@ ROLE = {
 }
 SHORT = ["Infrastructure engineer with cloud operations experience."]
 LONG = ["A point long enough. " * 12] * 14  # the box at its largest
+# The box by which the server knows it (office_box.go beside it): it gives the
+# Word-like editor a CV with the box as one text box, which takes every click.
+KNOWN = Path(__file__).resolve().parents[2] / "backend/internal/modules/cvformats/testdata/about_box.xml"
 
 
 def cv(summary: list[str]) -> dict[str, Any]:
@@ -69,3 +73,22 @@ def test_every_picture_the_document_names_is_in_it() -> None:
     ids = set(re.findall(r'\bId="([^"]+)"', rels))
     named = set(re.findall(r'\br:(?:id|embed)="([^"]+)"', body))
     assert named <= ids, f"named in the document but not in the file: {sorted(named - ids)}"
+
+
+def drawing(body: str) -> str:
+    """The box without what is written in it and Word's older copy of it."""
+    start = body.rindex("<mc:AlternateContent", 0, body.index('name="Group 28"'))
+    box = body[start : body.index("<mc:Fallback", start)]
+    return re.sub(r"<w:txbxContent>.*?</w:txbxContent>", "", box, flags=re.DOTALL)
+
+
+def test_the_server_knows_the_summary_box_for_the_word_like_editor() -> None:
+    known = drawing(KNOWN.read_text(encoding="utf-8"))
+    now = f"put the box as it is now into {KNOWN} and see that office_box.go still knows it"
+    with word_file(SHORT) as z:
+        assert drawing(z.read("word/document.xml").decode()) == known, now
+    with word_file(LONG) as z:
+        tall = drawing(z.read("word/document.xml").decode())
+    sizes = re.compile(r"\d+")
+    known = known.replace("<a:spAutoFit/>", "<a:noAutofit/>")
+    assert sizes.sub("0", tall) == sizes.sub("0", known), f"{now}: at its largest, only its sizes differ"

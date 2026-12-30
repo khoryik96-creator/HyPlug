@@ -114,9 +114,9 @@ func aboutBoxOf(part string, whole *element) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	width, err1 := strconv.Atoi(extent.attr("cx"))
-	height, err2 := strconv.Atoi(extent.attr("cy"))
-	if err1 != nil || err2 != nil || width <= 2*aboutFrame || height <= 2*aboutFrame {
+	width, _ := strconv.Atoi(extent.attr("cx")) // 0 where it says none
+	height, _ := strconv.Atoi(extent.attr("cy"))
+	if width <= 2*aboutFrame || height <= 2*aboutFrame {
 		return "", false
 	}
 
