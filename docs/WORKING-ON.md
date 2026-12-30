@@ -29,15 +29,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress.
 - Next: the code and its tests; then replies on every note (notes module, its panel) and a WhatsApp button on a candidate's job row.
 
-### The summary box, New email docked, table widths, a client's category in the list
-
-- Who: Claude (account A), session "HyPlug pipeline"
-- Branch: `claude/cv-summary-box`
-- Touches: the file the Word-like editor is given (`cvformats/office_box.go`), the docked email (`web/src/components/outlook`, `App.tsx`), tables in an email (`web/src/components/clientEmail`), the Companies list (`CompanyTable.tsx`, `CategoryPick.tsx`), CI's speed check of recorded calls (`ai/tests/calls`).
-- Started: 2026-12-30. Last update: 2026-12-30.
-- State: ready to merge (1.302.0, no migration), in its checks.
-- Next: merged when green.
-
 ### JobAdder's files of contacts, jobs and placements come over
 
 - Who: Claude (JobAdder migration session)
