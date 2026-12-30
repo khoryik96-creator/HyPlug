@@ -69,3 +69,22 @@ func TestAReplyAndAnothersChangeAtTheSameMoment(t *testing.T) {
 	assert.Zero(t, todayCount(t, `SELECT count(*) FROM note_reply WHERE tenant_id = $1`, tenant.ID))
 	assert.Len(t, auditChanges(t, dana.Id, "note.reply_created"), 1, "only the first")
 }
+
+// Two colleagues who reply to the same note at the same moment: the second is
+// told to the first, though their reply was not there yet when it was sent.
+func TestTwoRepliesAtTheSameMoment(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleSourcer, api.RoleAdmin)
+	recruiter, sourcer, admin := tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleSourcer], tenant.Users[api.RoleAdmin]
+	dana := a.createCandidate(recruiter.Token, map[string]any{"firstName": "Dana", "lastName": "Lim"})
+	n := a.mustNote(recruiter.Token, map[string]any{"subjectType": "candidate", "subjectId": dana.Id, "body": "Keen."})
+
+	res := justAfter(t, `WITH mine AS MATERIALIZED (SELECT id, tenant_id, pg_advisory_xact_lock(hashtextextended('note replies ' || tenant_id || ' ' || id, 0)) FROM note WHERE id = $1)
+		INSERT INTO note_reply (tenant_id, note_id, body, author_id, author_name)
+		SELECT m.tenant_id, m.id, 'I can ring her.', u.id, 'Test sourcer' FROM mine m JOIN app_user u ON u.tenant_id = m.tenant_id AND u.role = 'sourcer'`,
+		n.Id, func() *response { return a.replyTo(admin.Token, n.Id, map[string]any{"body": "So can I."}) })
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	assert.Equal(t, []string{"Test admin replied to a note on Dana Lim"}, toldOf(a, sourcer.Token))
+	assert.Equal(t, []string{"Test admin replied to your note on Dana Lim"}, toldOf(a, recruiter.Token))
+}

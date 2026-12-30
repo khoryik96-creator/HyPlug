@@ -318,24 +318,35 @@ FROM note_reply_mention m JOIN note_reply r ON r.id = m.reply_id JOIN note n ON 
 WHERE m.user_id = @user_id AND m.created_at >= @since
 ORDER BY m.created_at DESC, r.id DESC LIMIT 100;
 
--- Others' replies since then in the conversations a user is in, newest first,
--- as they may see them: under a note they wrote (not one they only brought in
--- from JobAdder), or one that tagged them (with @, as having joined the
--- meeting, or in a reply) or that they replied to before the reply came.
--- tagged: the reply tags them itself; answered: they replied since.
+-- One reply to a note at a time (the lock ends with the transaction): each
+-- sees those before it, so that whoever replied a moment earlier is told of it.
+-- name: LockReplies :exec
+SELECT pg_advisory_xact_lock(hashtextextended('note replies ' || app_current_tenant() || ' ' || @note_id::text, 0));
+
+-- Who is told of a reply: whoever is in its note's conversation as it comes.
+-- They wrote the note (not only brought it in from JobAdder), are tagged in
+-- it, joined its meeting, or replied or were tagged in a reply before.
+-- name: TellOfReply :exec
+INSERT INTO note_reply_told (tenant_id, reply_id, user_id)
+SELECT app_current_tenant(), @reply_id::text, p.user_id FROM (
+  SELECT n.author_id AS user_id FROM note n WHERE n.id = @note_id::text AND n.imported_from IS NULL
+  UNION SELECT t.user_id FROM note_mention t WHERE t.note_id = @note_id::text
+  UNION SELECT a.user_id FROM note_attendee a WHERE a.note_id = @note_id::text
+  UNION SELECT r.author_id FROM note_reply r WHERE r.note_id = @note_id::text
+  UNION SELECT m.user_id FROM note_reply_mention m JOIN note_reply e ON e.id = m.reply_id WHERE e.note_id = @note_id::text
+) p WHERE p.user_id <> app_current_user();
+
+-- The replies a user was told of since then, and those that tag them, newest
+-- first, as they may see them now. own_note: under a note they wrote;
+-- answered: they replied since.
 -- name: RepliesTo :many
 SELECT r.id AS reply_id, n.id AS note_id, n.subject_type, n.subject_id, left(r.body, 400)::text AS excerpt, n.sensitive, r.author_id, r.author_name, r.created_at,
   (n.author_id = @user_id::text AND n.imported_from IS NULL)::boolean AS own_note,
-  EXISTS (SELECT 1 FROM note_reply_mention t WHERE t.reply_id = r.id AND t.user_id = @user_id::text)::boolean AS tagged,
   EXISTS (SELECT 1 FROM note_reply mine WHERE mine.note_id = n.id AND mine.author_id = @user_id::text AND mine.created_at > r.created_at)::boolean AS answered
-FROM note_reply r JOIN note n ON n.id = r.note_id
-WHERE r.created_at >= @since AND r.author_id <> @user_id::text
-  AND ((n.author_id = @user_id::text AND n.imported_from IS NULL)
-    OR EXISTS (SELECT 1 FROM note_reply mine WHERE mine.note_id = n.id AND mine.author_id = @user_id::text AND mine.created_at < r.created_at)
-    OR EXISTS (SELECT 1 FROM note_mention t WHERE t.note_id = n.id AND t.user_id = @user_id::text AND t.created_at <= r.created_at)
-    OR EXISTS (SELECT 1 FROM note_attendee a WHERE a.note_id = n.id AND a.user_id = @user_id::text AND a.created_at <= r.created_at)
-    OR EXISTS (SELECT 1 FROM note_reply e JOIN note_reply_mention t ON t.reply_id = e.id
-               WHERE e.note_id = n.id AND t.user_id = @user_id::text AND t.created_at <= r.created_at))
+FROM ((SELECT t.reply_id FROM note_reply_told t WHERE t.user_id = @user_id::text AND t.created_at >= @since ORDER BY t.created_at DESC LIMIT 200)
+  UNION (SELECT m.reply_id FROM note_reply_mention m WHERE m.user_id = @user_id::text AND m.created_at >= @since ORDER BY m.created_at DESC LIMIT 200)) x
+JOIN note_reply r ON r.id = x.reply_id JOIN note n ON n.id = r.note_id
+WHERE r.author_id <> @user_id::text
 ORDER BY r.created_at DESC, r.id DESC LIMIT 200;
 
 -- What was replied since a moment under a record's notes that are not

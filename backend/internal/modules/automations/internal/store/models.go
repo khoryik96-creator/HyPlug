@@ -2753,6 +2753,13 @@ type NoteReplyMention struct {
 	CreatedAt    time.Time
 }
 
+type NoteReplyTold struct {
+	TenantID  string
+	ReplyID   string
+	UserID    string
+	CreatedAt time.Time
+}
+
 type NotificationState struct {
 	TenantID     string
 	UserID       string

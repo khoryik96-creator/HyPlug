@@ -218,6 +218,42 @@ func TestAReplyIsChangedAndDeletedAsNotesAre(t *testing.T) {
 	assert.Zero(t, todayCount(t, `SELECT count(*) FROM audit_log WHERE tenant_id = $1 AND (changes::text LIKE '%rang%' OR changes::text LIKE '%rung%' OR changes::text LIKE '%Thanks%')`, tenant.ID))
 }
 
+// Changing anyone's and deleting anyone's are two rights, as they are for
+// notes; and an edit says only what it changes.
+func TestAReplyOfSomeoneElseTakesTheRightForIt(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter, api.RoleSourcer)
+	owner, recruiter, sourcer := tenant.Users[api.RoleOwner], tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleSourcer]
+	dana := a.createCandidate(sourcer.Token, map[string]any{"firstName": "Dana", "lastName": "Lim"})
+	n := a.mustNote(sourcer.Token, map[string]any{"subjectType": "candidate", "subjectId": dana.Id, "body": "Keen."})
+	r := a.mustReply(sourcer.Token, n.Id, "@Test owner I will ring her.", owner.ID)
+	may := func(version int, more api.Permission) int {
+		return a.setRole(owner.Token, "recruiter", map[string]any{"version": version, "candidateScope": "all", "jobCandidates": true,
+			"permissions": append(without(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionNotesAnyUpdate, api.PermissionNotesAnyDelete), more)}, http.StatusOK).Version
+	}
+
+	version := may(0, api.PermissionNotesAnyDelete)
+	res := a.editReply(recruiter.Token, n.Id, r.Id, map[string]any{"version": 1, "body": "x"})
+	require.Equal(t, http.StatusForbidden, res.Status, "deleting is not changing: %s", res.Body)
+	may(version, api.PermissionNotesAnyUpdate)
+	require.Equal(t, http.StatusForbidden, a.deleteReply(recruiter.Token, n.Id, r.Id).Status, "nor the other way round")
+
+	edited := func(changes map[string]any) (out api.NoteReply) {
+		res := a.editReply(recruiter.Token, n.Id, r.Id, changes)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		res.JSON(&out)
+		return out
+	}
+	tagged := []api.NoteMention{{Id: owner.ID, Name: "Test owner"}}
+	got := edited(map[string]any{"version": 1, "body": "@Test owner I rang her."})
+	assert.Equal(t, tagged, got.Mentions, "nothing said of the tags: they stay")
+	got = edited(map[string]any{"version": 2, "mentions": []string{}})
+	assert.Equal(t, "@Test owner I rang her.", got.Body, "nor of the words")
+	assert.Empty(t, got.Mentions)
+	assert.Equal(t, got, a.repliesOn(owner.Token, "candidate", dana.Id, n.Id)[0])
+}
+
 // A reply is as visible as its note, and goes with it.
 func TestARepliesNoteHidesAndTakesItAlong(t *testing.T) {
 	t.Parallel()

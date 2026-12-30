@@ -2,9 +2,10 @@ package notes
 
 // Replies under a note (1.305.0): anyone who may write notes answers one they
 // can read, on any record and whatever its kind. A reply is as visible as its
-// note (the database hides it with it) and goes with it. Nothing here tells
-// anyone: each person's bell reads the replies in their conversations
-// (RepliesTo) and those that tag them (MentionsOf).
+// note (the database hides it with it) and goes with it. Everyone in the
+// note's conversation is told of it in their bell (TellOfReply writes down
+// who, RepliesTo reads it), and whom it tags as a tag in a note tells them
+// (MentionsOf).
 
 import (
 	"context"
@@ -36,6 +37,9 @@ func (s *Service) Reply(ctx context.Context, p authz.Principal, noteID, body str
 			return err
 		}
 		q := store.New(tx)
+		if err := q.LockReplies(ctx, noteID); err != nil {
+			return err
+		}
 		have, err := q.CountReplies(ctx, noteID)
 		if err != nil {
 			return err
@@ -51,6 +55,9 @@ func (s *Service) Reply(ctx context.Context, p authz.Principal, noteID, body str
 			return err
 		}
 		out = replyFromRow(row)
+		if err := q.TellOfReply(ctx, store.TellOfReplyParams{ReplyID: out.ID, NoteID: noteID}); err != nil { // before it tags anyone: a tag tells by itself
+			return err
+		}
 		if touch := s.touch[n.SubjectType]; touch != nil { // someone is at work on the record
 			if err := touch(ctx, tx, n.SubjectID); err != nil {
 				return err
@@ -280,15 +287,15 @@ type Replied struct {
 	ReplyID, NoteID, SubjectType, SubjectID, Excerpt string
 	AuthorID, AuthorName                             string // who replied
 	OwnNote                                          bool   // under a note the user wrote
-	Tagged                                           bool   // the reply tags the user itself (MentionsOf has it too)
 	Sensitive                                        bool
 	At                                               time.Time
 }
 
-// RepliesTo returns others' replies since then in the conversations a user is
-// in and has not answered yet, newest first, as the user in tx may see them:
-// under a note they wrote (not one they only brought in from JobAdder), are
-// tagged in, joined (a client meeting, an internal interview) or replied to.
+// RepliesTo returns others' replies since then that a user has not answered
+// yet, newest first, as the user in tx may see them: those they were told of
+// (they were in the note's conversation as the reply came: they wrote the
+// note, are tagged in it, joined its meeting or replied before) and those
+// that tag them.
 func (m *Module) RepliesTo(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]Replied, error) {
 	rows, err := store.New(tx).RepliesTo(ctx, store.RepliesToParams{UserID: userID, Since: since})
 	out := make([]Replied, 0, len(rows))
@@ -297,7 +304,7 @@ func (m *Module) RepliesTo(ctx context.Context, tx pgx.Tx, userID string, since 
 			continue
 		}
 		out = append(out, Replied{ReplyID: r.ReplyID, NoteID: r.NoteID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, Excerpt: r.Excerpt,
-			AuthorID: r.AuthorID, AuthorName: r.AuthorName, OwnNote: r.OwnNote, Tagged: r.Tagged, Sensitive: r.Sensitive, At: r.CreatedAt})
+			AuthorID: r.AuthorID, AuthorName: r.AuthorName, OwnNote: r.OwnNote, Sensitive: r.Sensitive, At: r.CreatedAt})
 	}
 	return out, err
 }
