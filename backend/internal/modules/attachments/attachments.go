@@ -56,35 +56,37 @@ func New(pool *pgxpool.Pool, files *blob.Store, maxUploadBytes int64, subjects S
 	return &Module{service: svc, HTTP: &HTTP{svc: svc, maxUploadBytes: maxUploadBytes}}
 }
 
-// Imported is a file an import brings over (from: jobadder), and when it was
-// added there (nil: not known).
+// Imported is a file an import brings over (From: jobadder), what it was
+// there, and when it was added there (nil: not known).
 type Imported struct {
 	SubjectType, SubjectID string
 	FileName               string
 	Data                   []byte
 	From                   string
+	SourceType             *string
 	AddedAt                *time.Time
 }
 
-// AddImported keeps an import's file with its record, in the caller's
-// transaction (it audits): there is false when the record is gone or in the
-// Bin, id the file kept ("": it is empty, or has a virus), and undo removes
-// the stored file if the transaction rolls back. A file of the same name and
-// size there already is that one. Any type is kept: it is only ever
-// downloaded, or shown when the browser can.
-func (m *Module) AddImported(ctx context.Context, tx pgx.Tx, tenantID string, in Imported) (id string, there bool, undo func(), err error) {
+// Has reports whether a contact, job or placement is there to keep files
+// with (not gone, nor in the Bin), in the caller's transaction.
+func (m *Module) Has(ctx context.Context, tx pgx.Tx, subjectType, id string) (bool, error) {
+	return m.service.subjects[subjectType].Exists(ctx, tx, id)
+}
+
+// AddImported keeps an import's file with its record (Has it first), in the
+// caller's transaction (it audits): the file kept ("": it is empty, or has a
+// virus), and undo, which removes the stored file if the transaction rolls
+// back. The same file there already is that one. Any type is kept: it is only
+// ever downloaded, or shown when the browser can.
+func (m *Module) AddImported(ctx context.Context, tx pgx.Tx, tenantID string, in Imported) (id string, undo func(), err error) {
 	s, q := m.service, store.New(tx)
-	if there, err = s.subjects[in.SubjectType].Exists(ctx, tx, in.SubjectID); err != nil || !there {
-		return "", false, nil, err
-	}
 	if len(in.Data) == 0 || len(in.Data) > maxBytes {
-		return "", true, nil, nil
+		return "", nil, nil
 	}
-	size := int32(len(in.Data)) //nolint:gosec // just checked
-	name := FileName(in.FileName)
-	id, err = q.SameAttachment(ctx, store.SameAttachmentParams{SubjectType: in.SubjectType, SubjectID: in.SubjectID, FileName: name, SizeBytes: size})
+	name, sum := FileName(in.FileName), sha256Hex(in.Data)
+	id, err = q.SameAttachment(ctx, store.SameAttachmentParams{SubjectType: in.SubjectType, SubjectID: in.SubjectID, FileName: name, Sha256: sum})
 	if err == nil || !database.IsNoRows(err) {
-		return id, true, nil, err
+		return id, nil, err
 	}
 	ctype, ok := filekind.Detect(name, in.Data)
 	if !ok {
@@ -93,14 +95,15 @@ func (m *Module) AddImported(ctx context.Context, tx pgx.Tx, tenantID string, in
 	key := newKey(tenantID)
 	if err := s.files.Put(key, in.Data); err != nil {
 		if e, ok := apperr.As(err); ok && e.Code == api.ErrorCodeFILEINFECTED {
-			return "", true, nil, nil
+			return "", nil, nil
 		}
-		return "", true, nil, err
+		return "", nil, err
 	}
 	undo = func() { _ = s.files.Delete(key) }
 	row, err := q.InsertAttachment(ctx, store.InsertAttachmentParams{SubjectType: in.SubjectType, SubjectID: in.SubjectID, FileName: name,
-		ContentType: ctype, SizeBytes: size, StorageKey: key, ImportedFrom: &in.From, CreatedAt: in.AddedAt})
-	return row.ID, true, undo, err
+		ContentType: ctype, SizeBytes: int32(len(in.Data)), Sha256: sum, StorageKey: key, //nolint:gosec // at most maxBytes
+		ImportedFrom: &in.From, SourceType: in.SourceType, CreatedAt: in.AddedAt})
+	return row.ID, undo, err
 }
 
 // DeleteFor deletes the files of records deleted for good (subjectType

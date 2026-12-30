@@ -343,7 +343,9 @@ type Deps struct {
 	Clients    Clients
 	Jobs       Jobs
 	Placements Placements
-	Bin        Bin
+	// Attachments keeps the files of contacts, jobs and placements (record_files.go).
+	Attachments Attachments
+	Bin         Bin
 	// Applications puts people on jobs as JobAdder had them (import_applications.go).
 	Applications Applications
 	Users        Users

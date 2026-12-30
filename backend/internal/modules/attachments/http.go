@@ -82,7 +82,7 @@ func (h *HTTP) GetAttachmentFile(ctx context.Context, req api.GetAttachmentFileR
 
 func toAPI(f Attachment) api.Attachment {
 	out := api.Attachment{Id: f.ID, FileName: f.FileName, ContentType: f.ContentType, SizeBytes: f.SizeBytes, CreatedAt: f.CreatedAt,
-		CreatedByName: c.OrNull(f.CreatedByName)}
+		CreatedByName: c.OrNull(f.CreatedByName), SourceType: c.OrNull(f.SourceType)}
 	if f.ImportedFrom != nil {
 		from := api.AttachmentImportedFrom(*f.ImportedFrom)
 		out.ImportedFrom = c.OrNull(&from)

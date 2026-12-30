@@ -91,3 +91,19 @@ func TestJobAdderReleaseAndClearSayWhatTheyDid(t *testing.T) {
 	assert.Contains(t, s, "people            5 never brought into HyPlug, with 2 notes about no one kept and 3 files")
 	assert.Contains(t, s, "records           0 companies, 0 contacts, 1 jobs, 0 placements not made live")
 }
+
+func TestJobAdderRunsSayWhatFilesOfRecordsCame(t *testing.T) {
+	var c jobadder.ImportCounts
+	var out bytes.Buffer
+	printJobAdderCounts(&out, false, c)
+	assert.NotContains(t, out.String(), "their files", "said only when there are some")
+	c.RecordFiles = jobadder.FileCounts{Added: 5, Unchanged: 1, NoOwner: 2, NotKept: []string{"/jobs/7/attachments/9"}}
+	c.Given.Contacts, c.Given.Jobs, c.Given.Placements, c.Given.NotPlaced = 2, 1, 1, 1
+	c.CompanyFiles.Added = 3
+	printJobAdderCounts(&out, false, c)
+	assert.Contains(t, out.String(), "their files       5 added to the archive, 1 unchanged, 2 of no contact, job or placement in the archive, 1 not kept\n"+
+		"  not kept (too large, or a virus found): /jobs/7/attachments/9\n"+
+		"                  2 put with their contact in HyPlug, 1 with their job, 1 with their placement\n"+
+		"                  1 files could not go with them (empty, or a virus found): they stay in the archive\n")
+	assert.Contains(t, out.String(), "                  their files: 3 added to the archive, 0 unchanged, 0 of no company in the archive, 0 not kept\n")
+}

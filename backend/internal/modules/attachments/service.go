@@ -3,6 +3,7 @@ package attachments
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"io"
@@ -123,7 +124,7 @@ func (s *Service) Add(ctx context.Context, p authz.Principal, subjectType, subje
 		}
 		stored = true
 		row, err := store.New(tx).InsertAttachment(ctx, store.InsertAttachmentParams{SubjectType: subjectType, SubjectID: subjectID, FileName: name,
-			ContentType: ctype, SizeBytes: int32(len(data)), StorageKey: key}) //nolint:gosec // at most maxBytes
+			ContentType: ctype, SizeBytes: int32(len(data)), Sha256: sha256Hex(data), StorageKey: key}) //nolint:gosec // at most maxBytes
 		if err != nil {
 			return err
 		}
@@ -219,7 +220,12 @@ func record(ctx context.Context, tx pgx.Tx, what string, row store.Attachment) e
 
 func fromRow(r store.Attachment) Attachment {
 	return Attachment{ID: r.ID, FileName: r.FileName, ContentType: r.ContentType, SizeBytes: int(r.SizeBytes), ImportedFrom: r.ImportedFrom,
-		CreatedAt: r.CreatedAt}
+		SourceType: r.SourceType, CreatedAt: r.CreatedAt}
+}
+
+func sha256Hex(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }
 
 // newKey is where a new file goes in the file store.

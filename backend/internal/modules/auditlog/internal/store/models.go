@@ -232,8 +232,10 @@ type Attachment struct {
 	FileName     string
 	ContentType  string
 	SizeBytes    int32
+	Sha256       string
 	StorageKey   string
 	ImportedFrom *string
+	SourceType   *string
 	CreatedBy    string
 	CreatedAt    time.Time
 }

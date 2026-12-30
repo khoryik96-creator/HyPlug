@@ -1,7 +1,8 @@
 package jobadder
 
 // The importer's files: each file JobAdder served of a person, of a note
-// about them or (1.271.0) of a company, its bytes as served, kept in HyPlug's file store (checked for
+// about them, or of a company (1.271.0), a contact, a job or a placement
+// (1.301.0), its bytes as served, kept in HyPlug's file store (checked for
 // viruses as an upload is) with its listing as extracted. Keyed by where
 // JobAdder served it, so a file is kept once; files are only added.
 
@@ -20,7 +21,8 @@ import (
 )
 
 // filesQuery is each file's newest download, of some routes: people's and
-// notes', then (once the companies are in the archive) companies'.
+// notes', then (once those are in the archive) companies', contacts', jobs'
+// and placements'.
 const filesQuery = `
 SELECT DISTINCT ON (split_part(t.path, '?', 1)) t.path, t.route, f.blob_id, f.content_type, f.disposition, o.part, o.sha256, o.bytes
 FROM ja_fetch f
@@ -36,20 +38,26 @@ const fileBatch = 20
 type served struct {
 	path, route, contentType, disposition string
 	obj                                   located
-	// read from the path and the listing
-	key, candidate, note, company, attachment string
-	listed                                    []byte
+	// read from the path and the listing: whose it is (entity "companies", ownerID "5"), its id there
+	key, entity, ownerID, attachment string
+	listed                           []byte
 }
 
 // of is whose the file is, as owners names them.
-func (f served) of() string {
-	switch {
-	case f.note != "":
-		return "notes/" + f.note
-	case f.company != "":
-		return "companies/" + f.company
-	}
-	return "candidates/" + f.candidate
+func (f served) of() string { return f.entity + "/" + f.ownerID }
+
+// ofRecord says the file is of a record (a company, contact, job or
+// placement), not of a person or a note.
+func (f served) ofRecord() bool { return f.entity != "candidates" && f.entity != "notes" }
+
+// attached are the routes files listed with their owner are served by: whose
+// they are, the id in the path and the listing.
+var attached = map[string]struct{ entity, param, listing string }{
+	routeCandidateFile: {"candidates", "candidateId", routeCandidateFiles},
+	routeCompanyFile:   {"companies", "companyId", routeCompanyFiles},
+	routeContactFile:   {"contacts", "contactId", routeContactFiles},
+	routeJobFile:       {"jobs", "jobId", routeJobFiles},
+	routePlacementFile: {"placements", "placementId", routePlacementFiles},
 }
 
 func scanServed(rows pgx.Rows) ([]served, error) {
@@ -71,6 +79,10 @@ func (im *importer) files(ctx context.Context) error {
 
 func (im *importer) companyFiles(ctx context.Context) error {
 	return im.filesOf(ctx, "ja_company_files", &im.counts.CompanyFiles, "'"+routeCompanyFile+"'")
+}
+
+func (im *importer) recordFiles(ctx context.Context) error {
+	return im.filesOf(ctx, "ja_record_files", &im.counts.RecordFiles, "'"+routeContactFile+"', '"+routeJobFile+"', '"+routePlacementFile+"'")
 }
 
 // filesOf keeps the files served of some routes, counted apart.
@@ -96,30 +108,9 @@ func (im *importer) filesOf(ctx context.Context, cursor string, c *FileCounts, r
 func (im *importer) describe(ctx context.Context, f *served) error {
 	f.key = SourceKey(f.path)
 	ids, _ := PathIDs(f.route, f.path)
-	switch f.route {
-	case routeCandidateFile, routeCompanyFile:
-		f.candidate, f.company, f.attachment = ids["candidateId"], ids["companyId"], ids["attach"]
-		route, base := routeCandidateFiles, "/candidates/"+f.candidate+"/attachments"
-		if f.company != "" {
-			route, base = routeCompanyFiles, "/companies/"+f.company+"/attachments"
-		}
-		listings, err := im.listings(ctx, route, base)
-		if err != nil {
-			return err
-		}
-		for _, l := range listings {
-			raw, err := im.blob(l.blobID, l.part, l.sha, l.size)
-			if err != nil {
-				return err
-			}
-			if it := Listed(raw, f.attachment); it != nil {
-				f.listed = it
-				break
-			}
-		}
-	case routeNoteFile:
-		f.note, f.attachment = ids["noteId"], ids["attachmentId"]
-		l, ok, err := im.noteRecordAt(ctx, f.note)
+	if f.route == routeNoteFile {
+		f.entity, f.ownerID, f.attachment = "notes", ids["noteId"], ids["attachmentId"]
+		l, ok, err := im.noteRecordAt(ctx, f.ownerID)
 		if err != nil || !ok {
 			return err
 		}
@@ -130,11 +121,28 @@ func (im *importer) describe(ctx context.Context, f *served) error {
 		if att, ok := object(raw)["attachments"]; ok {
 			f.listed = Listed(att, f.attachment)
 		}
+		return nil
+	}
+	r := attached[f.route]
+	f.entity, f.ownerID, f.attachment = r.entity, ids[r.param], ids["attach"]
+	listings, err := im.listings(ctx, r.listing, "/"+f.of()+"/attachments")
+	if err != nil {
+		return err
+	}
+	for _, l := range listings {
+		raw, err := im.blob(l.blobID, l.part, l.sha, l.size)
+		if err != nil {
+			return err
+		}
+		if it := Listed(raw, f.attachment); it != nil {
+			f.listed = it
+			return nil
+		}
 	}
 	return nil
 }
 
-// listings are a candidate's or company's attachment listings, newest first.
+// listings are a person's or record's attachment listings, newest first.
 func (im *importer) listings(ctx context.Context, route, base string) ([]located, error) {
 	like := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(base) + `?%`
 	rows, err := im.stage.db.Query(ctx, `
@@ -168,17 +176,16 @@ func (im *importer) noteRecordAt(ctx context.Context, noteID string) (located, b
 
 func (im *importer) writeFiles(ctx context.Context, tx pgx.Tx, batch []served, c *FileCounts, put *[]string) error {
 	q := store.New(tx)
-	var keys, candidates, notes, companies []string
+	var keys, candidates, notes, records []string
 	for _, f := range batch {
 		keys = append(keys, f.key)
-		if f.candidate != "" {
-			candidates = append(candidates, f.candidate)
-		}
-		if f.note != "" {
-			notes = append(notes, f.note)
-		}
-		if f.company != "" {
-			companies = append(companies, f.company)
+		switch f.entity {
+		case "candidates":
+			candidates = append(candidates, f.ownerID)
+		case "notes":
+			notes = append(notes, f.ownerID)
+		default:
+			records = append(records, f.of())
 		}
 	}
 	have, err := q.JobadderFilesBySourceKeys(ctx, keys)
@@ -189,7 +196,7 @@ func (im *importer) writeFiles(ctx context.Context, tx pgx.Tx, batch []served, c
 	for _, h := range have {
 		kept[h.SourceKey] = true
 	}
-	owners, inHyPlug, err := im.owners(ctx, q, candidates, notes, companies)
+	owners, inHyPlug, err := im.owners(ctx, q, candidates, notes, records)
 	if err != nil {
 		return err
 	}
@@ -210,8 +217,8 @@ func (im *importer) writeFiles(ctx context.Context, tx pgx.Tx, batch []served, c
 		}
 		if im.opts.DryRun {
 			c.Added++
-			// Kept as a row until the dry run is rolled back: the companies' details, and later, look at it.
-			if f.company != "" || inHyPlug[f.of()] {
+			// Kept as a row until the dry run is rolled back: what is put on records and people looks at it.
+			if f.ofRecord() || inHyPlug[f.of()] {
 				id, err := q.NewJobadderFileID(ctx)
 				if err != nil {
 					return err
@@ -240,10 +247,10 @@ func (im *importer) writeFiles(ctx context.Context, tx pgx.Tx, batch []served, c
 }
 
 // owners are the archive rows the files belong to, by "candidates/<id>",
-// "notes/<id>" and "companies/<id>" (on a dry run, also those the run would
-// keep; its companies it wrote already), and which are people brought into
-// HyPlug.
-func (im *importer) owners(ctx context.Context, q *store.Queries, candidates, notes, companies []string) (out map[string]string, inHyPlug map[string]bool, err error) {
+// "notes/<id>" and records' "jobs/<id>" (on a dry run, also those the run
+// would keep; its records it wrote already), and which are people brought
+// into HyPlug.
+func (im *importer) owners(ctx context.Context, q *store.Queries, candidates, notes, records []string) (out map[string]string, inHyPlug map[string]bool, err error) {
 	out, inHyPlug = map[string]string{}, map[string]bool{}
 	erased := map[string]bool{}
 	people, err := q.JobadderPeopleByJobadderIDs(ctx, candidates)
@@ -264,13 +271,13 @@ func (im *importer) owners(ctx context.Context, q *store.Queries, candidates, no
 	for _, n := range kept {
 		out["notes/"+n.JobadderID] = n.ID
 	}
-	if len(companies) > 0 {
-		records, err := q.JobadderCompanyRecordIDs(ctx, companies)
+	if len(records) > 0 {
+		rows, err := q.JobadderFileOwners(ctx, records)
 		if err != nil {
 			return nil, nil, err
 		}
-		for _, r := range records {
-			out["companies/"+r.JobadderID] = r.ID
+		for _, r := range rows {
+			out[r.Entity+"/"+r.JobadderID] = r.ID
 		}
 	}
 	if !im.opts.DryRun {
@@ -331,13 +338,13 @@ func (im *importer) fileRow(f served, owner, id, key, sha string, size int64) st
 	}
 	params := store.InsertJobadderFileParams{ID: id, SourceKey: f.key, FileName: FileName(f.listed, f.disposition, f.attachment),
 		ContentType: cut(contentType, 200), SizeBytes: size, Sha256: sha, StorageKey: key, ImportID: im.run}
-	switch {
-	case f.note != "":
-		params.NoteID = &owner
-	case f.company != "":
-		params.RecordID = &owner
-	default:
+	switch f.entity {
+	case "candidates":
 		params.PersonID = &owner
+	case "notes":
+		params.NoteID = &owner
+	default:
+		params.RecordID = &owner
 	}
 	if f.listed != nil {
 		meta := string(f.listed)

@@ -319,9 +319,10 @@ func NewModules(d Deps) *Modules {
 	m.Today = today.New(d.Pool, todaySources{m}, today.Settings{TimeZone: d.Config.TimeZone}) // the dashboard's Today list
 	m.Leads.WhenFollowedUp(m.Today.FollowedUp)                                                // ... whose Archive keeps each follow-up sent (1.259.0)
 	m.Leads.WhenPitched(m.Today.Pitched)                                                      // ... and each candidate pitched (1.283.0)
-	m.Jobadder = jobadder.New(d.Pool, d.Files, jobadder.Deps{                                 // the JobAdder archive (1.196.0)
+	m.Attachments = attachments.New(d.Pool, d.Files, d.Config.MaxUploadBytes, attachmentSubjects(m), m.Identity)
+	m.Jobadder = jobadder.New(d.Pool, d.Files, jobadder.Deps{ // the JobAdder archive (1.196.0)
 		Candidates: jobadderCandidates{m.Candidates}, Notes: m.Notes, Documents: jobadderDocuments{m.Documents, m.Bin},
-		Clients: jobadderClients{m.Companies, m.Contacts, m.Settings}, Jobs: jobadderJobs{m.Jobs, m.Matching}, Placements: jobadderPlacements{m.Placements}, Applications: jobadderApplications{m.Pipeline},
+		Clients: jobadderClients{m.Companies, m.Contacts, m.Settings}, Jobs: jobadderJobs{m.Jobs, m.Matching}, Placements: jobadderPlacements{m.Placements}, Applications: jobadderApplications{m.Pipeline}, Attachments: jobadderAttachments{m.Attachments},
 		Bin: jobadderBin{m.Companies, m.Contacts, m.Jobs}, Users: m.Identity, Zone: d.Config.TimeZone,
 		Reader: jobadderCVReader{m.Documents}, MaxCVBytes: d.Config.MaxUploadBytes, // the CV check (1.206.0)
 		Cost:   cvReadingCost{m.AIUsage, m.AIProviders}, // the paid AI for some of its résumés, within a budget (1.254.15)
@@ -334,7 +335,6 @@ func NewModules(d Deps) *Modules {
 	m.Placements.ShowArchiveWith(placementArchive{m.Jobadder}) // imported placements' people
 	m.Jobadder.RecordSalaryViewsWith(m.AuditLog)               // an archive person's pay shown counts as a salary shown
 	m.SavedViews = savedviews.New(d.Pool)
-	m.Attachments = attachments.New(d.Pool, d.Files, d.Config.MaxUploadBytes, attachmentSubjects(m), m.Identity)
 	// scaffold:constructors
 	followRecords(m) // merged records, removals and the AI allowance (modules_follow.go)
 	return m

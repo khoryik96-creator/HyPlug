@@ -81,7 +81,7 @@ func (q *Queries) DeleteSubjectAttachments(ctx context.Context, arg DeleteSubjec
 }
 
 const getAttachment = `-- name: GetAttachment :one
-SELECT id, tenant_id, subject_type, subject_id, file_name, content_type, size_bytes, storage_key, imported_from, created_by, created_at FROM attachment WHERE id = $1
+SELECT id, tenant_id, subject_type, subject_id, file_name, content_type, size_bytes, sha256, storage_key, imported_from, source_type, created_by, created_at FROM attachment WHERE id = $1
 `
 
 func (q *Queries) GetAttachment(ctx context.Context, id string) (Attachment, error) {
@@ -95,8 +95,10 @@ func (q *Queries) GetAttachment(ctx context.Context, id string) (Attachment, err
 		&i.FileName,
 		&i.ContentType,
 		&i.SizeBytes,
+		&i.Sha256,
 		&i.StorageKey,
 		&i.ImportedFrom,
+		&i.SourceType,
 		&i.CreatedBy,
 		&i.CreatedAt,
 	)
@@ -104,10 +106,10 @@ func (q *Queries) GetAttachment(ctx context.Context, id string) (Attachment, err
 }
 
 const insertAttachment = `-- name: InsertAttachment :one
-INSERT INTO attachment (tenant_id, subject_type, subject_id, file_name, content_type, size_bytes, storage_key, imported_from, created_by, created_at)
-VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6,
-  $7, app_current_user(), coalesce($8::timestamptz, now()))
-RETURNING id, tenant_id, subject_type, subject_id, file_name, content_type, size_bytes, storage_key, imported_from, created_by, created_at
+INSERT INTO attachment (tenant_id, subject_type, subject_id, file_name, content_type, size_bytes, sha256, storage_key, imported_from, source_type, created_by, created_at)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6, $7,
+  $8, $9, app_current_user(), coalesce($10::timestamptz, now()))
+RETURNING id, tenant_id, subject_type, subject_id, file_name, content_type, size_bytes, sha256, storage_key, imported_from, source_type, created_by, created_at
 `
 
 type InsertAttachmentParams struct {
@@ -116,8 +118,10 @@ type InsertAttachmentParams struct {
 	FileName     string
 	ContentType  string
 	SizeBytes    int32
+	Sha256       string
 	StorageKey   string
 	ImportedFrom *string
+	SourceType   *string
 	CreatedAt    *time.Time
 }
 
@@ -129,8 +133,10 @@ func (q *Queries) InsertAttachment(ctx context.Context, arg InsertAttachmentPara
 		arg.FileName,
 		arg.ContentType,
 		arg.SizeBytes,
+		arg.Sha256,
 		arg.StorageKey,
 		arg.ImportedFrom,
+		arg.SourceType,
 		arg.CreatedAt,
 	)
 	var i Attachment
@@ -142,8 +148,10 @@ func (q *Queries) InsertAttachment(ctx context.Context, arg InsertAttachmentPara
 		&i.FileName,
 		&i.ContentType,
 		&i.SizeBytes,
+		&i.Sha256,
 		&i.StorageKey,
 		&i.ImportedFrom,
+		&i.SourceType,
 		&i.CreatedBy,
 		&i.CreatedAt,
 	)
@@ -152,7 +160,7 @@ func (q *Queries) InsertAttachment(ctx context.Context, arg InsertAttachmentPara
 
 const listAttachments = `-- name: ListAttachments :many
 
-SELECT id, tenant_id, subject_type, subject_id, file_name, content_type, size_bytes, storage_key, imported_from, created_by, created_at FROM attachment WHERE subject_type = $1 AND subject_id = $2 ORDER BY created_at DESC, id DESC
+SELECT id, tenant_id, subject_type, subject_id, file_name, content_type, size_bytes, sha256, storage_key, imported_from, source_type, created_by, created_at FROM attachment WHERE subject_type = $1 AND subject_id = $2 ORDER BY created_at DESC, id DESC
 `
 
 type ListAttachmentsParams struct {
@@ -179,8 +187,10 @@ func (q *Queries) ListAttachments(ctx context.Context, arg ListAttachmentsParams
 			&i.FileName,
 			&i.ContentType,
 			&i.SizeBytes,
+			&i.Sha256,
 			&i.StorageKey,
 			&i.ImportedFrom,
+			&i.SourceType,
 			&i.CreatedBy,
 			&i.CreatedAt,
 		); err != nil {
@@ -211,7 +221,7 @@ func (q *Queries) MoveSubjectAttachments(ctx context.Context, arg MoveSubjectAtt
 
 const sameAttachment = `-- name: SameAttachment :one
 SELECT id FROM attachment
-WHERE subject_type = $1 AND subject_id = $2 AND file_name = $3 AND size_bytes = $4
+WHERE subject_type = $1 AND subject_id = $2 AND file_name = $3 AND sha256 = $4
 ORDER BY id LIMIT 1
 `
 
@@ -219,16 +229,16 @@ type SameAttachmentParams struct {
 	SubjectType string
 	SubjectID   string
 	FileName    string
-	SizeBytes   int32
+	Sha256      string
 }
 
-// A file of the record with this name and size: the same one, kept already.
+// The same file of the record (its name and bytes), kept already.
 func (q *Queries) SameAttachment(ctx context.Context, arg SameAttachmentParams) (string, error) {
 	row := q.db.QueryRow(ctx, sameAttachment,
 		arg.SubjectType,
 		arg.SubjectID,
 		arg.FileName,
-		arg.SizeBytes,
+		arg.Sha256,
 	)
 	var id string
 	err := row.Scan(&id)

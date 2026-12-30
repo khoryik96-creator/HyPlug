@@ -152,6 +152,22 @@ func (e *Export) CompanyFile(companyID, attachmentID, fileName, contentType stri
 	e.file(owned{"companies", "companyId", companyID}, attachmentID, fileName, contentType, data, meta)
 }
 
+// ContactFile adds one of a contact's files, as CandidateFile a candidate's;
+// JobFile and PlacementFile one of a job's and a placement's.
+func (e *Export) ContactFile(contactID, attachmentID, fileName, contentType string, data []byte, meta string) {
+	e.file(owned{"contacts", "contactId", contactID}, attachmentID, fileName, contentType, data, meta)
+}
+
+// JobFile adds one of a job's files.
+func (e *Export) JobFile(jobID, attachmentID, fileName, contentType string, data []byte, meta string) {
+	e.file(owned{"jobs", "jobId", jobID}, attachmentID, fileName, contentType, data, meta)
+}
+
+// PlacementFile adds one of a placement's files.
+func (e *Export) PlacementFile(placementID, attachmentID, fileName, contentType string, data []byte, meta string) {
+	e.file(owned{"placements", "placementId", placementID}, attachmentID, fileName, contentType, data, meta)
+}
+
 func (e *Export) file(of owned, attachmentID, fileName, contentType string, data []byte, meta string) {
 	e.lists[of] = append(e.lists[of], meta)
 	e.fetch("/"+of.entity+"/{"+of.param+"}/attachments/{attach}", "/"+of.entity+"/"+of.id+"/attachments/"+attachmentID, data, true,

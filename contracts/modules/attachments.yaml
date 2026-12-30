@@ -149,13 +149,14 @@ components:
       enum: [contact, job, placement]
     Attachment:
       type: object
-      required: [id, fileName, contentType, sizeBytes, importedFrom, createdAt, createdByName]
+      required: [id, fileName, contentType, sizeBytes, importedFrom, sourceType, createdAt, createdByName]
       properties:
         id: { $ref: '#/components/schemas/AttachmentId' }
         fileName: { type: string }
         contentType: { type: string }
         sizeBytes: { type: integer }
         importedFrom: { type: string, enum: [jobadder], nullable: true, description: "Where it was brought over from; null: added here." }
+        sourceType: { type: string, nullable: true, description: "What JobAdder had it as (Terms, Reference, Job description); null: added here, or it says only Other." }
         createdAt: { type: string, format: date-time, description: "When it was added: in JobAdder for one brought over from there, when it says." }
         createdByName: { type: string, nullable: true, description: "Who added it here; null: brought over, or no longer known." }
     AttachmentList:

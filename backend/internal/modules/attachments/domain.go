@@ -15,6 +15,7 @@ type Attachment struct {
 	ID, FileName, ContentType string
 	SizeBytes                 int
 	ImportedFrom              *string // jobadder; nil: added here
+	SourceType                *string // what it was there (Terms, Reference)
 	CreatedAt                 time.Time
 	CreatedByName             *string
 }

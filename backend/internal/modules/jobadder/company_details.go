@@ -28,7 +28,7 @@ func (im *importer) companyDetails(ctx context.Context) error {
 	for {
 		var rows []store.JobadderCompaniesToDetailRow
 		var list []Category
-		var files map[string][]store.JobadderCompanyFilesRow
+		var files map[string][]store.JobadderRecordFilesRow
 		err := im.write(ctx, func(tx pgx.Tx) error {
 			q := store.New(tx)
 			var err error
@@ -64,7 +64,7 @@ func (im *importer) companyDetails(ctx context.Context) error {
 // as the import reads them, also for someone who may run it but not read
 // documents (a company's category is of its files). Their names are not for
 // the screen: filesToSee are.
-func companyFilesOf(ctx context.Context, tx pgx.Tx, recordIDs []string) (out map[string][]store.JobadderCompanyFilesRow, err error) {
+func companyFilesOf(ctx context.Context, tx pgx.Tx, recordIDs []string) (out map[string][]store.JobadderRecordFilesRow, err error) {
 	err = asSystem(ctx, tx, func(q *store.Queries) (err error) {
 		out, err = filesToSee(ctx, q, recordIDs)
 		return err
@@ -74,9 +74,9 @@ func companyFilesOf(ctx context.Context, tx pgx.Tx, recordIDs []string) (out map
 
 // filesToSee are some companies' files that whoever asks may see (none for
 // someone who may not read documents: row-level security).
-func filesToSee(ctx context.Context, q *store.Queries, recordIDs []string) (map[string][]store.JobadderCompanyFilesRow, error) {
-	rows, err := q.JobadderCompanyFiles(ctx, recordIDs)
-	out := map[string][]store.JobadderCompanyFilesRow{}
+func filesToSee(ctx context.Context, q *store.Queries, recordIDs []string) (map[string][]store.JobadderRecordFilesRow, error) {
+	rows, err := q.JobadderRecordFiles(ctx, recordIDs)
+	out := map[string][]store.JobadderRecordFilesRow{}
 	for _, r := range rows {
 		out[r.RecordID] = append(out[r.RecordID], r)
 	}
@@ -84,7 +84,7 @@ func filesToSee(ctx context.Context, q *store.Queries, recordIDs []string) (map[
 }
 
 // namesOf are files as the rules read them.
-func namesOf(rows []store.JobadderCompanyFilesRow) []CompanyFile {
+func namesOf(rows []store.JobadderRecordFilesRow) []CompanyFile {
 	out := make([]CompanyFile, len(rows))
 	for i, r := range rows {
 		out[i] = CompanyFile{Name: r.FileName, Kind: ptr(FileKind([]byte(ptr(r.Meta))))}
@@ -93,7 +93,7 @@ func namesOf(rows []store.JobadderCompanyFilesRow) []CompanyFile {
 }
 
 // newTerms says signed terms are among the files not put in HyPlug yet.
-func newTerms(files []store.JobadderCompanyFilesRow, names []CompanyFile) bool {
+func newTerms(files []store.JobadderRecordFilesRow, names []CompanyFile) bool {
 	for i, f := range files {
 		if f.PlacedAt == nil && names[i].SignedTerms() {
 			return true
@@ -103,7 +103,7 @@ func newTerms(files []store.JobadderCompanyFilesRow, names []CompanyFile) bool {
 }
 
 // detailCompany gives one company its details and files, in one transaction.
-func (im *importer) detailCompany(ctx context.Context, r store.JobadderCompaniesToDetailRow, list []Category, files []store.JobadderCompanyFilesRow) (err error) {
+func (im *importer) detailCompany(ctx context.Context, r store.JobadderCompaniesToDetailRow, list []Category, files []store.JobadderRecordFilesRow) (err error) {
 	var undo []func()
 	defer func() {
 		if err != nil {
@@ -146,7 +146,9 @@ func (im *importer) detailCompany(ctx context.Context, r store.JobadderCompanies
 			if f.PlacedAt != nil {
 				continue
 			}
-			id, err := im.placeFile(ctx, tx, q, r.CompanyID, names[i].Section(), f, &undo)
+			id, err := im.placeFile(ctx, q, f, &undo, func(data []byte) (string, func(), error) {
+				return im.s.deps.Clients.AddCompanyFile(ctx, tx, im.opts.Tenant, r.CompanyID, names[i].Section(), f.FileName, data)
+			})
 			if err != nil {
 				return err
 			}
@@ -172,9 +174,12 @@ func (im *importer) detailCompany(ctx context.Context, r store.JobadderCompanies
 	return err
 }
 
-// placeFile puts a file of the archive with its company's documents: the
-// document it is there ("": it could not be, and stays in the archive).
-func (im *importer) placeFile(ctx context.Context, tx pgx.Tx, q *store.Queries, companyID, section string, f store.JobadderCompanyFilesRow, undo *[]func()) (string, error) {
+// placeFile puts a file of the archive with its record in HyPlug (add: with
+// a company's documents, or a contact's, job's or placement's files): what it
+// is there ("": it could not be, and stays in the archive).
+func (im *importer) placeFile(ctx context.Context, q *store.Queries, f store.JobadderRecordFilesRow, undo *[]func(),
+	add func(data []byte) (string, func(), error),
+) (string, error) {
 	if im.opts.DryRun {
 		return "(would be put there)", nil
 	}
@@ -185,7 +190,7 @@ func (im *importer) placeFile(ctx context.Context, tx pgx.Tx, q *store.Queries, 
 	if err != nil {
 		return "", err
 	}
-	id, back, err := im.s.deps.Clients.AddCompanyFile(ctx, tx, im.opts.Tenant, companyID, section, f.FileName, data)
+	id, back, err := add(data)
 	if back != nil {
 		*undo = append(*undo, back)
 	}

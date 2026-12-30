@@ -33,6 +33,12 @@ const (
 	routeCompanyPlaces    = "/companies/{companyId}/placements"
 	routeCompanyFiles     = "/companies/{companyId}/attachments"
 	routeCompanyFile      = "/companies/{companyId}/attachments/{attach}"
+	routeContactFiles     = "/contacts/{contactId}/attachments"
+	routeContactFile      = "/contacts/{contactId}/attachments/{attach}"
+	routeJobFiles         = "/jobs/{jobId}/attachments"
+	routeJobFile          = "/jobs/{jobId}/attachments/{attach}"
+	routePlacementFiles   = "/placements/{placementId}/attachments"
+	routePlacementFile    = "/placements/{placementId}/attachments/{attach}"
 	routeJobInvoices      = "/jobs/{jobId}/invoices"
 	routeJobInvoice       = "/jobs/{jobId}/invoices/{invoiceId}"
 )

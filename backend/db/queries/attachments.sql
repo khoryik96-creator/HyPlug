@@ -6,18 +6,18 @@ SELECT * FROM attachment WHERE subject_type = @subject_type AND subject_id = @su
 
 -- created_at: when it was added elsewhere (an import), else now.
 -- name: InsertAttachment :one
-INSERT INTO attachment (tenant_id, subject_type, subject_id, file_name, content_type, size_bytes, storage_key, imported_from, created_by, created_at)
-VALUES (app_current_tenant(), @subject_type, @subject_id, @file_name, @content_type, @size_bytes, @storage_key,
-  sqlc.narg(imported_from), app_current_user(), coalesce(sqlc.narg(created_at)::timestamptz, now()))
+INSERT INTO attachment (tenant_id, subject_type, subject_id, file_name, content_type, size_bytes, sha256, storage_key, imported_from, source_type, created_by, created_at)
+VALUES (app_current_tenant(), @subject_type, @subject_id, @file_name, @content_type, @size_bytes, @sha256, @storage_key,
+  sqlc.narg(imported_from), sqlc.narg(source_type), app_current_user(), coalesce(sqlc.narg(created_at)::timestamptz, now()))
 RETURNING *;
 
 -- name: GetAttachment :one
 SELECT * FROM attachment WHERE id = @id;
 
--- A file of the record with this name and size: the same one, kept already.
+-- The same file of the record (its name and bytes), kept already.
 -- name: SameAttachment :one
 SELECT id FROM attachment
-WHERE subject_type = @subject_type AND subject_id = @subject_id AND file_name = @file_name AND size_bytes = @size_bytes
+WHERE subject_type = @subject_type AND subject_id = @subject_id AND file_name = @file_name AND sha256 = @sha256
 ORDER BY id LIMIT 1;
 
 -- name: DeleteAttachment :one

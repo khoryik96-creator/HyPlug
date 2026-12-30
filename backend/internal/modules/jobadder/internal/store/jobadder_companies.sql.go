@@ -10,6 +10,30 @@ import (
 	"time"
 )
 
+const deleteJobadderFilesOfRecords = `-- name: DeleteJobadderFilesOfRecords :many
+DELETE FROM jobadder_file WHERE record_id = ANY($1::text[]) RETURNING storage_key
+`
+
+func (q *Queries) DeleteJobadderFilesOfRecords(ctx context.Context, recordIds []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, deleteJobadderFilesOfRecords, recordIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var storage_key string
+		if err := rows.Scan(&storage_key); err != nil {
+			return nil, err
+		}
+		items = append(items, storage_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jobadderCompaniesToDetail = `-- name: JobadderCompaniesToDetail :many
 SELECT r.id, r.jobadder_id, coalesce(r.edited_record, r.record)::text AS record, r.target_id::text AS company_id, r.details_at
 FROM jobadder_record r
@@ -62,12 +86,85 @@ func (q *Queries) JobadderCompaniesToDetail(ctx context.Context, arg JobadderCom
 	return items, nil
 }
 
-const jobadderCompanyFiles = `-- name: JobadderCompanyFiles :many
+const jobadderFileOwners = `-- name: JobadderFileOwners :many
+
+SELECT r.id, r.entity, r.jobadder_id FROM unnest($1::text[]) AS w (owner)
+JOIN jobadder_record r ON r.entity = split_part(w.owner, '/', 1) AND r.jobadder_id = split_part(w.owner, '/', 2)
+WHERE r.entity <> 'placements' OR NOT EXISTS (
+  SELECT 1 FROM jobadder_person p WHERE p.jobadder_id = r.person_ref AND p.erased_at IS NOT NULL)
+`
+
+type JobadderFileOwnersRow struct {
+	ID         string
+	Entity     string
+	JobadderID string
+}
+
+// The jobadder module's records beyond themselves: the files the archive has
+// of companies (1.271.0), contacts, jobs and placements (1.301.0), and what
+// one made live is still to be given.
+// Run inside a tenant-scoped transaction.
+// The archive rows of these JobAdder records (whose files are kept), "jobs/7"
+// each. Not a placement of someone deleted for good in HyPlug: no file of
+// theirs is kept.
+func (q *Queries) JobadderFileOwners(ctx context.Context, owners []string) ([]JobadderFileOwnersRow, error) {
+	rows, err := q.db.Query(ctx, jobadderFileOwners, owners)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderFileOwnersRow
+	for rows.Next() {
+		var i JobadderFileOwnersRow
+		if err := rows.Scan(&i.ID, &i.Entity, &i.JobadderID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobadderPlacementsOfPeople = `-- name: JobadderPlacementsOfPeople :many
+SELECT r.id, r.target_id FROM jobadder_person p JOIN jobadder_record r ON r.entity = 'placements' AND r.person_ref = p.jobadder_id
+WHERE p.id = ANY($1::text[])
+`
+
+type JobadderPlacementsOfPeopleRow struct {
+	ID       string
+	TargetID *string
+}
+
+// Someone deleted for good in HyPlug: their JobAdder placements (target_id:
+// in HyPlug), whose files go with them.
+func (q *Queries) JobadderPlacementsOfPeople(ctx context.Context, personIds []string) ([]JobadderPlacementsOfPeopleRow, error) {
+	rows, err := q.db.Query(ctx, jobadderPlacementsOfPeople, personIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobadderPlacementsOfPeopleRow
+	for rows.Next() {
+		var i JobadderPlacementsOfPeopleRow
+		if err := rows.Scan(&i.ID, &i.TargetID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobadderRecordFiles = `-- name: JobadderRecordFiles :many
 SELECT id, record_id::text AS record_id, file_name, content_type, size_bytes, meta, storage_key, placed_at, document_id
 FROM jobadder_file WHERE record_id = ANY($1::text[]) ORDER BY id
 `
 
-type JobadderCompanyFilesRow struct {
+type JobadderRecordFilesRow struct {
 	ID          string
 	RecordID    string
 	FileName    string
@@ -79,17 +176,17 @@ type JobadderCompanyFilesRow struct {
 	DocumentID  *string
 }
 
-// The files of some companies, the oldest kept first (meta: as JobAdder
+// The files of some records, the oldest kept first (meta: as JobAdder
 // listed each, its type among it).
-func (q *Queries) JobadderCompanyFiles(ctx context.Context, recordIds []string) ([]JobadderCompanyFilesRow, error) {
-	rows, err := q.db.Query(ctx, jobadderCompanyFiles, recordIds)
+func (q *Queries) JobadderRecordFiles(ctx context.Context, recordIds []string) ([]JobadderRecordFilesRow, error) {
+	rows, err := q.db.Query(ctx, jobadderRecordFiles, recordIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []JobadderCompanyFilesRow
+	var items []JobadderRecordFilesRow
 	for rows.Next() {
-		var i JobadderCompanyFilesRow
+		var i JobadderRecordFilesRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.RecordID,
@@ -111,14 +208,14 @@ func (q *Queries) JobadderCompanyFiles(ctx context.Context, recordIds []string) 
 	return items, nil
 }
 
-const jobadderCompanyFilesToClear = `-- name: JobadderCompanyFilesToClear :many
+const jobadderRecordFilesToClear = `-- name: JobadderRecordFilesToClear :many
 SELECT f.storage_key FROM jobadder_file f JOIN jobadder_record r ON r.id = f.record_id WHERE r.target_id IS NULL
 `
 
-// hp jobadder-clear: the stored files of the companies not made live (their
+// hp jobadder-clear: the stored files of the records not made live (their
 // rows go with the records).
-func (q *Queries) JobadderCompanyFilesToClear(ctx context.Context) ([]string, error) {
-	rows, err := q.db.Query(ctx, jobadderCompanyFilesToClear)
+func (q *Queries) JobadderRecordFilesToClear(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, jobadderRecordFilesToClear)
 	if err != nil {
 		return nil, err
 	}
@@ -137,30 +234,45 @@ func (q *Queries) JobadderCompanyFilesToClear(ctx context.Context) ([]string, er
 	return items, nil
 }
 
-const jobadderCompanyRecordIDs = `-- name: JobadderCompanyRecordIDs :many
-
-SELECT id, jobadder_id FROM jobadder_record WHERE entity = 'companies' AND jobadder_id = ANY($1::text[])
+const jobadderRecordsToGiveFiles = `-- name: JobadderRecordsToGiveFiles :many
+SELECT r.id, r.entity, r.jobadder_id, r.target_id::text AS target_id
+FROM jobadder_record r
+WHERE r.entity IN ('contacts', 'jobs', 'placements') AND r.target_id IS NOT NULL AND r.id > $1::text
+  AND EXISTS (SELECT 1 FROM jobadder_file f WHERE f.record_id = r.id AND f.placed_at IS NULL)
+  AND ($2::text = '' OR EXISTS (SELECT 1 FROM jobadder_transfer_run_record c WHERE c.run_id = $2::text AND c.record_id = r.id))
+ORDER BY r.id LIMIT $3
 `
 
-type JobadderCompanyRecordIDsRow struct {
-	ID         string
-	JobadderID string
+type JobadderRecordsToGiveFilesParams struct {
+	AfterID   string
+	ChosenRun string
+	RowLimit  int32
 }
 
-// The jobadder module's companies beyond their records (1.271.0): their
-// files in the archive, and what a company made live is still to be given.
-// Run inside a tenant-scoped transaction.
-// The archive rows of these JobAdder companies (whose files are kept).
-func (q *Queries) JobadderCompanyRecordIDs(ctx context.Context, jobadderIds []string) ([]JobadderCompanyRecordIDsRow, error) {
-	rows, err := q.db.Query(ctx, jobadderCompanyRecordIDs, jobadderIds)
+type JobadderRecordsToGiveFilesRow struct {
+	ID         string
+	Entity     string
+	JobadderID string
+	TargetID   string
+}
+
+// The contacts, jobs and placements made live that a file is still to be put
+// on, after this id. chosen_run: as above.
+func (q *Queries) JobadderRecordsToGiveFiles(ctx context.Context, arg JobadderRecordsToGiveFilesParams) ([]JobadderRecordsToGiveFilesRow, error) {
+	rows, err := q.db.Query(ctx, jobadderRecordsToGiveFiles, arg.AfterID, arg.ChosenRun, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []JobadderCompanyRecordIDsRow
+	var items []JobadderRecordsToGiveFilesRow
 	for rows.Next() {
-		var i JobadderCompanyRecordIDsRow
-		if err := rows.Scan(&i.ID, &i.JobadderID); err != nil {
+		var i JobadderRecordsToGiveFilesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Entity,
+			&i.JobadderID,
+			&i.TargetID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

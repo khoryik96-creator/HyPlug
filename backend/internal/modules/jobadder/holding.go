@@ -195,6 +195,10 @@ func (im *importer) release(ctx context.Context, out *Released) error {
 			return err
 		}
 	}
+	im.say("Giving contacts, jobs and placements their files…")
+	if err := im.giveRecordsFiles(ctx); err != nil {
+		return err
+	}
 	if len(im.nowLive) > 0 {
 		im.say("Giving jobs their contacts released now…")
 		if err := im.eachHeld(ctx, "jobs", true, im.relinkJobs); err != nil {
