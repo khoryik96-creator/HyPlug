@@ -15,8 +15,9 @@ func TestWhatCatchMeUpReadIsSaidInWords(t *testing.T) {
 	assert.Equal(t, "nothing", ReadText(Counts{}))
 	assert.Equal(t, "6 notes, 2 calls, 1 interview, 4 stage moves", ReadText(Counts{Notes: 6, Calls: 2, Interviews: 1, StageMoves: 4}))
 	assert.Equal(t, "1 note, 1 client comment, 2 open tasks", ReadText(Counts{Notes: 1, ClientComments: 1, Tasks: 2}))
-	c := CountsOf(History{Notes: []HistoryNote{{Kind: "screening"}, {Kind: "general"}, {Kind: "bd_call"}, {Kind: "whatsapp"}}})
-	assert.Equal(t, Counts{Notes: 2, Calls: 2}, c, "calls and meetings apart from notes")
+	assert.Equal(t, "1 call, 2 replies", ReadText(Counts{Calls: 1, Replies: 2}))
+	c := CountsOf(History{Notes: []HistoryNote{{Kind: "screening"}, {Kind: "general"}, {Kind: "bd_call"}, {Kind: "whatsapp"}}, Replies: []HistoryReply{{NoteKind: "call"}}})
+	assert.Equal(t, Counts{Notes: 2, Calls: 2, Replies: 1}, c, "calls and meetings apart from notes, and a reply is neither")
 }
 
 func TestCatchMeUpReadsTheNewestOfEachKindUpToItsLimit(t *testing.T) {
@@ -24,9 +25,44 @@ func TestCatchMeUpReadsTheNewestOfEachKindUpToItsLimit(t *testing.T) {
 	for i := range notes {
 		notes[i] = HistoryNote{Kind: "general", Body: "n", At: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC).Add(-time.Duration(i) * time.Hour)}
 	}
-	got := Capped(History{Notes: notes})
+	replies := make([]HistoryReply, 30)
+	for i := range replies {
+		replies[i] = HistoryReply{NoteKind: "general", Body: "r", At: notes[i].At}
+	}
+	got := Capped(History{Notes: notes, Replies: replies})
 	require.Len(t, got.Notes, maxCatchUpNotes)
 	assert.Equal(t, notes[0], got.Notes[0], "the newest kept")
+	require.Len(t, got.Replies, maxCatchUpReplies)
+	assert.Equal(t, replies[0], got.Replies[0])
+}
+
+// What colleagues replied under the notes is read as that: no contact with
+// anyone, and nothing the AI may not see.
+func TestCatchMeUpReadsRepliesApartFromTheNotes(t *testing.T) {
+	now := time.Date(2026, 12, 13, 10, 0, 0, 0, zone)
+	h := History{
+		Notes: []HistoryNote{{Kind: "call", Body: "Keen.", At: now.Add(-48 * time.Hour)}},
+		Replies: []HistoryReply{
+			{NoteKind: "call", Body: "Siti said yes.\nReach her on 012-345 6789, wants 9000.", At: now.Add(-time.Hour)},
+			{NoteKind: "general", Body: "Send her two more jobs.", At: now.Add(-24 * time.Hour)},
+		},
+	}
+	p := PlainCatchUp(h, now.AddDate(0, 0, -CatchUpDays), now, zone)
+	assert.Equal(t, "1 call, 2 replies", p.ReadText)
+	assert.Equal(t, h.Notes[0].At, p.LastContact.At, "the call, not the reply under it")
+
+	sections := CatchUpSections(Section{Title: "Candidate profile", Text: "x"}, h, redact.IdentityOf("Siti Aisyah", "", ""), now, zone)
+	var under string
+	for _, s := range sections {
+		if s.Title == "What colleagues replied under its notes (newest first)" {
+			under = s.Text
+		}
+	}
+	assert.Equal(t, "- 13 Dec 2026, under: Call\n  the candidate said yes.\n  Reach her on [phone removed], wants [number].\n"+
+		"- 12 Dec 2026, under: Note\n  Send her two more jobs.", under)
+	for _, s := range CatchUpSections(Section{Title: "Candidate profile", Text: "x"}, History{}, redact.Identity{}, now, zone) {
+		assert.NotContains(t, s.Title, "replied", "said only when there are any")
+	}
 }
 
 var zone = time.FixedZone("MYT", 8*3600)
