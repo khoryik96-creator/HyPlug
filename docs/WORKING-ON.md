@@ -20,14 +20,23 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Formatted CVs: bullets the right way round, the summary box, and New email docked
+### The first CV of a profile is its main CV
 
 - Who: Claude (account A), session "HyPlug pipeline"
-- Branch: `claude/cv-bullet-indent`
-- Touches: CV Studio's bullets and About Him / Her box (`ai/cvstudio/engine/generate.js`, `cvstudio_docx_extract.py`, `ai/src/hiringplug_ai/cvstudio.py`, `jobs/format_studio.py`), the page editor of a formatted CV (`web/src/components/cvEditor`), then the docked email pane's New email.
+- Branch: `claude/first-cv-main`
+- Touches: the documents module (`service.go`, `merge.go`, `retention.go`, `backend/db/queries/documents.sql`, one migration), the words about the main CV in the contract, Help and docs.
 - Started: 2026-12-30. Last update: 2026-12-30.
-- State: the bullets are done and pushed (1.301.1), in their checks; the summary box and the docked New email come next.
-- Next: merge the bullets when green; then the summary box.
+- State: in progress.
+- Next: the code and its tests; then replies on every note (notes module, its panel) and a WhatsApp button on a candidate's job row.
+
+### The summary box, New email docked, table widths, a client's category in the list
+
+- Who: Claude (account A), session "HyPlug pipeline"
+- Branch: `claude/cv-summary-box`
+- Touches: the file the Word-like editor is given (`cvformats/office_box.go`), the docked email (`web/src/components/outlook`, `App.tsx`), tables in an email (`web/src/components/clientEmail`), the Companies list (`CompanyTable.tsx`, `CategoryPick.tsx`), CI's speed check of recorded calls (`ai/tests/calls`).
+- Started: 2026-12-30. Last update: 2026-12-30.
+- State: ready to merge (1.302.0, no migration), in its checks.
+- Next: merged when green.
 
 ### JobAdder's files of contacts, jobs and placements come over
 
