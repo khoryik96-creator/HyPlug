@@ -37,7 +37,8 @@ func (m *Module) OfficeHandler() http.Handler {
 }
 
 // serveOfficeFile gives the editor the document its token names: an edit
-// kept from before (not saved), else the document.
+// kept from before (not saved), else the document; its About Him / Her box as
+// the editor can work with it (office_box.go).
 func (s *Service) serveOfficeFile(w http.ResponseWriter, r *http.Request) {
 	if !s.office.cfg.Enabled() {
 		http.NotFound(w, r)
@@ -77,7 +78,7 @@ func (s *Service) serveOfficeFile(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", docxType)
 	w.Header().Set("Cache-Control", "no-store")
-	_, _ = w.Write(data)
+	_, _ = w.Write(forEditor(data))
 }
 
 // officeSaveTimeout bounds what the editor's call starts (fetching and saving
