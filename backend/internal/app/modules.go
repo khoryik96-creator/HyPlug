@@ -15,6 +15,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/aiproviders"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/aiusage"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/assistant"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/attachments"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/auditlog"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/automations"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/bin"
@@ -107,6 +108,7 @@ type Modules struct {
 	Today         *today.Module
 	Jobadder      *jobadder.Module
 	SavedViews    *savedviews.Module
+	Attachments   *attachments.Module
 	// scaffold:fields
 }
 
@@ -332,6 +334,7 @@ func NewModules(d Deps) *Modules {
 	m.Placements.ShowArchiveWith(placementArchive{m.Jobadder}) // imported placements' people
 	m.Jobadder.RecordSalaryViewsWith(m.AuditLog)               // an archive person's pay shown counts as a salary shown
 	m.SavedViews = savedviews.New(d.Pool)
+	m.Attachments = attachments.New(d.Pool, d.Files, d.Config.MaxUploadBytes, attachmentSubjects(m), m.Identity)
 	// scaffold:constructors
 	followRecords(m) // merged records, removals and the AI allowance (modules_follow.go)
 	return m
@@ -384,6 +387,7 @@ type (
 	todayHTTP         = today.HTTP
 	jobadderHTTP      = jobadder.HTTP
 	savedviewsHTTP    = savedviews.HTTP
+	attachmentsHTTP   = attachments.HTTP
 	// scaffold:aliases
 )
 
@@ -435,6 +439,7 @@ type Server struct {
 	*todayHTTP
 	*jobadderHTTP
 	*savedviewsHTTP
+	*attachmentsHTTP
 	// scaffold:embeds
 }
 
@@ -487,6 +492,7 @@ func (m *Modules) Server() *Server {
 		todayHTTP:         m.Today.HTTP,
 		jobadderHTTP:      m.Jobadder.HTTP,
 		savedviewsHTTP:    m.SavedViews.HTTP,
+		attachmentsHTTP:   m.Attachments.HTTP,
 		// scaffold:server-fields
 	}
 }

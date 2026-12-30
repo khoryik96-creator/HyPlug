@@ -107,6 +107,9 @@ type Files interface {
 	PurgeDocument(ctx context.Context, tx pgx.Tx, id string) ([]string, error)
 	PurgeCandidate(ctx context.Context, tx pgx.Tx, candidateID string) ([]string, error)
 	DeleteNotes(ctx context.Context, tx pgx.Tx, subjectType string, ids []string) error
+	// DeleteAttachments deletes the files kept with contacts or jobs: the
+	// stored ones to remove (attachments module).
+	DeleteAttachments(ctx context.Context, tx pgx.Tx, subjectType string, ids []string) ([]string, error)
 }
 
 // Taken reports whether a Restore error means another record has the email or name now.

@@ -224,6 +224,20 @@ type AssistantLesson struct {
 	UpdatedAt  time.Time
 }
 
+type Attachment struct {
+	ID           string
+	TenantID     string
+	SubjectType  string
+	SubjectID    string
+	FileName     string
+	ContentType  string
+	SizeBytes    int32
+	StorageKey   string
+	ImportedFrom *string
+	CreatedBy    string
+	CreatedAt    time.Time
+}
+
 type AuditLog struct {
 	ID         string
 	TenantID   string

@@ -9,6 +9,9 @@ RETURNING *;
 -- name: GetPlacement :one
 SELECT * FROM placement WHERE id = @id;
 
+-- name: PlacementExists :one
+SELECT EXISTS (SELECT 1 FROM placement WHERE id = @id);
+
 -- Which of these applications have a placement (merging candidates keeps them).
 -- name: ApplicationsWithPlacements :many
 SELECT application_id::text AS application_id FROM placement WHERE application_id = ANY(@ids::text[]);
