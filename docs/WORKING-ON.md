@@ -21,10 +21,3 @@ How to write an entry (newest at the top, one per task):
 ## In progress
 
 
-### HyPlug comes back by itself after its server restarts (1.299.2)
-- Who: Claude (account A), session "HyPlug pipeline"
-- Branch: claude/back-after-restart
-- Touches: deploy/nginx.conf, docker-compose.yml, update-server.sh; how the API connects to its database; the page's text for a 502
-- Started: 30 Dec 2026    Last update: 30 Dec 2026
-- State: in progress
-- Next: merge when CI is green, then the server update (the owner's yes); after it Bola's short benefits, then Bola reading everything, then replies to notes
