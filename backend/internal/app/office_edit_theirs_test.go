@@ -133,12 +133,13 @@ func TestTheMainCVStaysTheMainCVWhenItsEditIsSaved(t *testing.T) {
 	// Also beside the only CV of their own, and as much a person's choice as
 	// it was: one that was the main CV by itself still gives way to theirs.
 	c = a.createCandidate(token, map[string]any{"firstName": "Wei", "lastName": "Tan"})
-	a.adds(token, c.Id, "original", "Wei Tan.docx")
+	theirs := a.adds(token, c.Id, "original", "Wei Tan.docx")
 	made := a.uploadFormatted(token, c.Id, "Wei Tan profile.docx", agencyCV(t))
 	a.tags(token, made.Id, map[string]any{"main": true})
 	done := a.saveOfficeEdit(office, token, made.Id, simpleDocx(t, "Wei Tan | edited"))
 	require.Equal(t, api.OfficeEditStateSaved, done.State, "%v", done.Message)
 	assert.True(t, a.getDocument(token, done.SavedDocumentId.MustGet()).Main)
+	assert.Empty(t, auditChanges(t, theirs.Id, "document.tagged"), "nor is it said that theirs was meanwhile")
 	c = a.createCandidate(token, map[string]any{"firstName": "Cara", "lastName": "Tan"})
 	made = a.uploadFormatted(token, c.Id, "Cara Tan profile.docx", agencyCV(t))
 	a.tags(token, made.Id, map[string]any{"source": "original"})

@@ -167,7 +167,8 @@ func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, can
 	if err != nil {
 		return Document{}, "", err
 	}
-	if err := s.binReplaced(ctx, tx, tenantID, actorID, replace); err != nil {
+	gone, err := s.binReplaced(ctx, tx, tenantID, actorID, replace)
+	if err != nil {
 		return Document{}, "", err
 	}
 	// At most 8 files a profile, reference files too; those replaced are in the Bin now.
@@ -233,6 +234,9 @@ func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, can
 	if err := audit.Record(ctx, tx, audit.Entry{
 		Action: "document.uploaded", EntityType: "document", EntityID: id, Changes: uploaded,
 	}); err != nil {
+		return Document{}, key, err
+	}
+	if err := leftMain(ctx, tx, gone...); err != nil {
 		return Document{}, key, err
 	}
 	return fromRow(row), key, nil

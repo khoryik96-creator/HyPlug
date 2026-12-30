@@ -43,15 +43,17 @@ func becomesMain(ctx context.Context, tx pgx.Tx, candidateID, source string, lea
 	})
 }
 
-// leftMain settles the main CV once one of a candidate's CVs is gone (as it
-// was): with none now, the only CV of their own left is it by itself (the
+// leftMain settles the main CV once CVs of a candidate are gone (as they
+// were): with none now, the only CV of their own left is it by itself (the
 // wrong file was uploaded first, say). With several left a person chooses, and
 // the newest is shown until then.
-func leftMain(ctx context.Context, tx pgx.Tx, gone store.Document) error {
-	if !gone.IsMain && (gone.Source == "formatted" || !IsCV(gone.Source)) {
-		return nil // nothing of theirs is less
+func leftMain(ctx context.Context, tx pgx.Tx, gone ...store.Document) error {
+	for _, cv := range gone {
+		if cv.IsMain || (cv.Source != "formatted" && IsCV(cv.Source)) {
+			return settleMain(ctx, tx, cv.CandidateID)
+		}
 	}
-	return settleMain(ctx, tx, gone.CandidateID)
+	return nil // nothing of theirs is less
 }
 
 func settleMain(ctx context.Context, tx pgx.Tx, candidateID string) error {

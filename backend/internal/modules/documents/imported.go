@@ -96,7 +96,8 @@ func (s *Service) makeRoom(ctx context.Context, tx pgx.Tx, tenantID, candidateID
 		return "", err
 	}
 	i.main = goes.IsMain
-	return goes.ID, s.binReplaced(ctx, tx, tenantID, "", []string{goes.ID})
+	_, err = s.binReplaced(ctx, tx, tenantID, "", []string{goes.ID})
+	return goes.ID, err
 }
 
 // rank is where a new CV's first jobs go in the queue (nil: one uploaded):

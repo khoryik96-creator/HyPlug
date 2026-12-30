@@ -237,12 +237,14 @@ func TestTheOneCVLeftIsTheMainCV(t *testing.T) {
 func TestTheMainCVOfTwoProfilesMerged(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
-	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
+	token := testutil.Current.NewTenant(t, api.RoleAdmin).Users[api.RoleAdmin].Token
 	for n, tc := range []struct {
 		name          string
 		kept, theirs  []string // sources, the first uploaded first
+		unmarked      string   // the main CV by itself, taken off by a person before the merge
 		merged        string
 		chosenBetween string // made the main CV before the merge is undone
+		binnedBetween string
 		keptAfter     string
 		theirsAfter   string
 	}{
@@ -254,6 +256,11 @@ func TestTheMainCVOfTwoProfilesMerged(t *testing.T) {
 			chosenBetween: "theirs 1", keptAfter: "kept 0", theirsAfter: "theirs 1"},
 		{name: "another of the kept one's chosen since", kept: []string{"original", "original"}, theirs: []string{"original"}, merged: "kept 0",
 			chosenBetween: "kept 1", keptAfter: "kept 1", theirsAfter: "theirs 0"},
+		{name: "the kept one's gone since", kept: []string{"original", "original"}, theirs: []string{"original"}, merged: "kept 0",
+			binnedBetween: "kept 0", keptAfter: "kept 1", theirsAfter: "theirs 0"},
+		{name: "theirs gone since", kept: []string{"original"}, theirs: []string{"original", "original"}, merged: "kept 0",
+			binnedBetween: "theirs 0", keptAfter: "kept 0", theirsAfter: "theirs 1"},
+		{name: "none on purpose", kept: []string{"original"}, theirs: []string{"original"}, unmarked: "kept 0", theirsAfter: "theirs 0"},
 	} {
 		ids := map[string]string{}
 		with := func(who string, sources []string) api.Candidate {
@@ -265,11 +272,17 @@ func TestTheMainCVOfTwoProfilesMerged(t *testing.T) {
 			return c
 		}
 		keep, dup := with("kept", tc.kept), with("theirs", tc.theirs)
+		if tc.unmarked != "" {
+			a.tags(token, ids[tc.unmarked], map[string]any{"main": false})
+		}
 		res := a.mergeInto(token, keep, dup.Id)
 		require.Equal(t, http.StatusOK, res.Status, "%s: %s", tc.name, res.Body)
 		assert.Equal(t, tc.merged, mainCVOf(t, keep.Id), tc.name)
 		if tc.chosenBetween != "" {
 			a.tags(token, ids[tc.chosenBetween], map[string]any{"main": true})
+		}
+		if tc.binnedBetween != "" {
+			require.Equal(t, http.StatusCreated, a.bin(token, map[string]any{"kind": "document", "id": ids[tc.binnedBetween]}).Status, tc.name)
 		}
 		res = a.undoMerge(token, adminText(t, `SELECT id FROM candidate_merge WHERE duplicate_id = $1`, dup.Id))
 		require.Equal(t, http.StatusOK, res.Status, "%s: %s", tc.name, res.Body)

@@ -138,12 +138,16 @@ func (m *Module) MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID 
 	if missing > 0 {
 		return "a CV or file that moved was deleted", nil
 	}
-	// Each has the main CV they had, unless one was made it since.
+	// Each has the main CV they had, unless one was made it since; gone
+	// meanwhile, the only one of their own left is it.
 	for _, had := range []store.GiveMainBackParams{{ID: mv.Main, CandidateID: fromID}, {ID: mv.KeptMain, CandidateID: toID}} {
 		if had.ID == "" {
 			continue
 		}
 		if err := q.GiveMainBack(ctx, had); err != nil {
+			return "", err
+		}
+		if err := settleMain(ctx, tx, had.CandidateID); err != nil {
 			return "", err
 		}
 	}
