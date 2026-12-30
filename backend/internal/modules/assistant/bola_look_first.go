@@ -92,7 +92,14 @@ func (s *Service) firstLook(ctx context.Context, tx pgx.Tx, p authz.Principal, q
 			}
 		}
 	}
-	clients, err := s.clientsMeant(ctx, tx, p, q, c, facts, said)
+	ask := AskOfClient(said, nil)
+	if facts != nil {
+		ask = facts.ask
+	}
+	if ask.By != "" { // "what is the highest rate we signed so far?"
+		add("rates", "by: "+ask.By)
+	}
+	clients, err := s.clientsMeant(ctx, tx, p, q, c, facts, said, ask.By != "" && !ask.Many)
 	if err != nil {
 		return nil, err
 	}
@@ -137,8 +144,9 @@ func (s *Service) firstLook(ctx context.Context, tx pgx.Tx, p authz.Principal, q
 // clientsMeant are the ids of the clients a question asks about: those whose
 // terms or benefits it asks for, those it names (each when it is plain which
 // one is meant), else the one whose own page, or whose contact's, is open
-// when it points there ("who are their contacts?") and no candidate is meant.
-func (s *Service) clientsMeant(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, c chat, facts *clientFacts, said []string) ([]string, error) {
+// when it points there ("who are their contacts?") or may (its highest rate,
+// or that of them all) and no candidate is meant.
+func (s *Service) clientsMeant(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, c chat, facts *clientFacts, said []string, may bool) ([]string, error) {
 	var ids []string
 	add := func(of NamedClient) {
 		if !slices.Contains(ids, of.ID) && len(ids) < clientsAsked {
@@ -165,7 +173,7 @@ func (s *Service) clientsMeant(ctx context.Context, tx pgx.Tx, p authz.Principal
 			add(of[0])
 		}
 	}
-	points := hasWord(said, herePoints) || hasWord(said, contactAsk)
+	points := may || hasWord(said, herePoints) || hasWord(said, contactAsk)
 	if len(spans) > 0 || !points || len(c.about) > 0 || q.Screen == nil || q.Screen.Type != ScreenCompany && q.Screen.Type != ScreenContact {
 		return ids, nil
 	}

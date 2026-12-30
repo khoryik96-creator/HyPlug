@@ -164,7 +164,7 @@ var legalForms = wordSet(strings.Join(legalWords, " ") + ` sendirian incorporate
 
 // commonSlips are words that a question turns on and that are often
 // mistyped ("beenftis", "hybird"): a slip or two away is still that word.
-var commonSlips = strings.Fields(`benefits benefit guarantee percentage replacement insurance allowance commission entitlement agreement medical hybrid dental annual maternity paternity`)
+var commonSlips = strings.Fields(`benefits benefit guarantee percentage replacement insurance allowance commission entitlement agreement medical hybrid dental annual maternity paternity highest lowest average`)
 
 // ownWords are words as near to one of those that are no slip of it: "the
 // rate with Alliance" asks for no allowance.
@@ -179,7 +179,7 @@ var knownWords = func() map[string]bool {
 	out := map[string]bool{}
 	for _, set := range []map[string]bool{
 		clientFiller, goesOn, besideTerms, besideBenefits, besideMedical, besideHours, besideSteps, besideCompared, weakTerms, otherRates, otherFees, moneyEarned, aboutAJob, pointing,
-		everyDetail, besideDetail, askedBeside,
+		everyDetail, besideDetail, askedBeside, mostWords, leastWords, againstWords, signedFirst,
 	} {
 		for w := range set {
 			out[w] = true

@@ -176,17 +176,54 @@ func termsIn(ctx context.Context, tx pgx.Tx, companyID string, check bool) (Term
 	if err != nil {
 		return Terms{}, err
 	}
-	var tiers []Tier
-	if err := json.Unmarshal(row.Tiers, &tiers); err != nil {
+	tiers, err := tiersOf(row.Tiers)
+	if err != nil {
 		return Terms{}, err
-	}
-	for i, t := range tiers { // "18.00" (terms saved before tiers) reads "18"
-		tiers[i].FeePercent, tiers[i].SalaryFrom, tiers[i].SalaryBelow = trimZeros(t.FeePercent), trimZeros(t.SalaryFrom), trimZeros(t.SalaryBelow)
 	}
 	return Terms{
 		Tiers: tiers, SalaryCurrency: row.SalaryCurrency, SignedOn: dateOf(row.SignedOn), Notes: row.Notes,
 		Version: int(row.Version), UpdatedAt: &row.UpdatedAt,
 	}, nil
+}
+
+// tiersOf reads rates as saved.
+func tiersOf(saved []byte) (tiers []Tier, err error) {
+	if err := json.Unmarshal(saved, &tiers); err != nil {
+		return nil, err
+	}
+	for i, t := range tiers { // "18.00" (terms saved before tiers) reads "18"
+		tiers[i].FeePercent, tiers[i].SalaryFrom, tiers[i].SalaryBelow = trimZeros(t.FeePercent), trimZeros(t.SalaryFrom), trimZeros(t.SalaryBelow)
+	}
+	return tiers, nil
+}
+
+// TermsRow are one company's terms among everyone's.
+type TermsRow struct {
+	CompanyID, CompanyName, Type string
+	OwnerID                      *string
+	Terms
+}
+
+// EveryTerms are the terms of every company that has rates saved and of every
+// client that has none, by name.
+func (s *Service) EveryTerms(ctx context.Context, p authz.Principal) (out []TermsRow, err error) {
+	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		rows, err := store.New(tx).EveryCompanyTerms(ctx)
+		if err != nil {
+			return err
+		}
+		out = make([]TermsRow, len(rows))
+		for i, r := range rows {
+			tiers, err := tiersOf(r.Tiers)
+			if err != nil {
+				return err
+			}
+			out[i] = TermsRow{CompanyID: r.ID, CompanyName: r.Name, Type: r.Type, OwnerID: r.OwnerID,
+				Terms: Terms{Tiers: tiers, SalaryCurrency: r.SalaryCurrency, SignedOn: dateOf(r.SignedOn)}}
+		}
+		return nil
+	})
+	return out, err
 }
 
 // PutTerms saves a client's terms. expectedVersion is the version the person

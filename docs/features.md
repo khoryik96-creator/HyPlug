@@ -1635,7 +1635,8 @@ on the client's page (`bola/BolaClientCards.tsx`; of more than seven benefits
 the first five, then Show all) and a link to its Terms & benefits. The client
 is named by its name without the legal words, by a first word, or with a slip
 in it; without a name it is the client of the page open or the one the chat was
-about ("and the benefits?", "and Bluewater?"). Two that could be meant are asked
+about ("and the benefits?", "and Bluewater?"), also when the AI named it ("30%,
+with Maju Foods": "and their guarantee?"). Two that could be meant are asked
 about, a name no client has says so with the closest one, and what is not saved
 is said for each. English and Malay ("berapa kadar yuran dengan Northwind?",
 "cuti tahunan di Bluewater").
@@ -1663,8 +1664,11 @@ fast as any other; for the rest the AI says what it needs, at most twice for a
 question, and the recruiter sees one answer. Candidates are found by what their
 CV or profile says, a skill, a place, notice, expected pay, a folder or how long
 nobody was in touch; clients by industry and town; contacts by their role in
-hiring. A list gives its first 25 and says how many there are, two people of the
-same name are told apart, and what is not saved is said so.
+hiring. "What is the highest rate we signed so far?" (the owner's question too)
+compares the terms of every client: fee, guarantee and time to pay, highest or
+lowest first, with the average, who has none saved, and by when they were signed
+or whose client it is. A list gives its first 25 and says how many there are, two
+people of the same name are told apart, and what is not saved is said so.
 **Each person gets what their own role shows**: everything is read through
 HyPlug's own API as them, so someone who may not see salaries is told that their
 role does not show them, and one who sees only their own candidates hears of no

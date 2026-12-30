@@ -18,6 +18,7 @@ const (
 	// whichClient begins every answer that asks which client is meant: what
 	// is typed next is the client, for the same question.
 	whichClient     = "Which client do you mean"
+	onlyAICompares  = "Only the AI compares all your clients' terms" // begins one too: with the AI off, HyPlug shows a client's own
 	clientsToPick   = 5
 	clientRowMax    = 600  // letters of one benefit for the AI
 	clientSaidMax   = 6000 // of all of them
@@ -118,6 +119,15 @@ func (f *clientFacts) unknown() string {
 	return ""
 }
 
+// compares reports a question that sets all clients' terms side by side: the
+// AI answers it, told all of them (lookUpRates).
+func (f *clientFacts) compares() bool { return f.looksUp && f.ask.By != "" && f.unknown() == "" }
+
+// tells reports whether the AI is to be told of the clients asked about.
+func (f *clientFacts) tells() bool {
+	return f != nil && (len(f.of) > 0 || len(f.pick) > 0 || f.notRead || f.unknown() != "")
+}
+
 // settled reports a question HyPlug answers itself. With the AI off, also
 // one that asks more, as far as it goes.
 func (f *clientFacts) settled(aiOff bool) bool {
@@ -128,6 +138,8 @@ func (f *clientFacts) settled(aiOff bool) bool {
 		return aiOff || len(f.ask.Rest) == 0
 	case f.notRead:
 		return len(f.ask.Rest) == 0 && (f.ask.Fee || f.ask.Ours)
+	case f.compares() || f.several:
+		return aiOff
 	case len(f.ask.Rest) == 0: // "what is the rate?", never "what is the EPF percentage?"
 		return f.ask.Fee || f.ask.Ours || f.ask.Many || f.ask.Points || f.ask.Here
 	}
@@ -154,6 +166,8 @@ func (f *clientFacts) answer() string {
 		switch name := f.unknown(); {
 		case len(pick) > 0:
 			return whichClient + ": " + listOf(pick, "or") + "?"
+		case f.compares():
+			return onlyAICompares + ", and it is off, or its allowance is used up. Tell me whose you want to see, up to three clients at a time. The Companies page shows each client's fee."
 		case f.ask.Many:
 			return whichClient + "? I show up to three at a time: tell me their names."
 		case name != "":

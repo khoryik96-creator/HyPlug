@@ -14530,6 +14530,20 @@ class CompanyFacts(BaseModel):
     ]
 
 
+class CompanyTermsRow(BaseModel):
+    companyId: CompanyId
+    companyName: str
+    type: CompanyType
+    ownerId: Annotated[str | None, Field(description="The colleague who looks after the company.")]
+    tiers: Annotated[
+        list[CompanyTermsTier], Field(description="The rates, by annual salary; empty when none is saved.")
+    ]
+    salaryCurrency: Annotated[
+        str, Field(description="The currency of the tiers' salary limits.", pattern="^[A-Z]{3}$")
+    ]
+    signedOn: Annotated[date_aliased | None, Field(description="When the terms were signed.")]
+
+
 class CompanyTermsReading(BaseModel):
     id: CompanyTermsReadingId
     companyId: CompanyId
@@ -17803,6 +17817,10 @@ class CareersPage(BaseModel):
 
 class CompanyFactsList(BaseModel):
     items: list[CompanyFacts]
+
+
+class CompanyTermsList(BaseModel):
+    items: list[CompanyTermsRow]
 
 
 class CompanyBenefitsReading(BaseModel):

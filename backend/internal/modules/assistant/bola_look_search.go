@@ -76,7 +76,7 @@ func newestWords(shown, total int, more bool) string {
 	if total <= shown && !more {
 		return ""
 	}
-	return fmt.Sprintf("\n(these are the newest %d; narrow the look-up to see others)", shown)
+	return fmt.Sprintf("\n(these are the newest %d; narrow the look-up to see others: these alone do not tell the highest, lowest or most of all)", shown)
 }
 
 // lookUpCandidates are the candidates the Candidates page's own search finds.

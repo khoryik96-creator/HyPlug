@@ -1732,6 +1732,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/companies/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The terms of business of every client, side by side
+         * @description By name, every company with rates saved and every client without any (its `tiers` are empty). For questions about all of them: the highest fee, the usual guarantee, who signed this year (1.301.0).
+         */
+        get: operations["listCompanyTerms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/companies/duplicates": {
         parameters: {
             query?: never;
@@ -11626,6 +11646,25 @@ export interface components {
             version: number;
             /** Format: date-time */
             updatedAt: string | null;
+        };
+        CompanyTermsList: {
+            items: components["schemas"]["CompanyTermsRow"][];
+        };
+        CompanyTermsRow: {
+            companyId: components["schemas"]["CompanyId"];
+            companyName: string;
+            type: components["schemas"]["CompanyType"];
+            /** @description The colleague who looks after the company. */
+            ownerId: string | null;
+            /** @description The rates, by annual salary; empty when none is saved. */
+            tiers: components["schemas"]["CompanyTermsTier"][];
+            /** @description The currency of the tiers' salary limits. */
+            salaryCurrency: string;
+            /**
+             * Format: date
+             * @description When the terms were signed.
+             */
+            signedOn: string | null;
         };
         CompanyTermsInput: {
             version: number;
@@ -24601,6 +24640,28 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listCompanyTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyTermsList"];
+                };
+            };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
         };

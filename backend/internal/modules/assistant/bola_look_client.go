@@ -186,14 +186,8 @@ func lookUpTerms(ctx context.Context, l *looker, ask lookUpAsk) (string, error) 
 	}
 	for _, r := range t.Tiers {
 		salary := "any salary"
-		from, below := given(r.SalaryFrom), given(r.SalaryBelow)
-		switch {
-		case from != "" && below != "":
-			salary = fmt.Sprintf("yearly salary from %s to below %s", money(t.SalaryCurrency, from), money(t.SalaryCurrency, below))
-		case from != "":
-			salary = "yearly salary from " + money(t.SalaryCurrency, from)
-		case below != "":
-			salary = "yearly salary below " + money(t.SalaryCurrency, below)
+		if band := salaryBand(t.SalaryCurrency, r); band != "" {
+			salary = "yearly salary " + band
 		}
 		fee, pays, guarantee := "not saved", "", ""
 		if v := given(r.FeePercent); v != "" {

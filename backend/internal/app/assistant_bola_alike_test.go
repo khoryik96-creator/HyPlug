@@ -91,7 +91,7 @@ func TestAListIsCountedToItsEnd(t *testing.T) {
 		firm := a.createCompany(d.token, map[string]any{"name": fmt.Sprintf("Contoh Bakery %c%c Sdn Bhd", 'A'+i/26, 'A'+i%26), "type": "prospect"})
 		a.createContact(d.token, map[string]any{"companyId": firm.Id, "firstName": "Farah", "lastName": fmt.Sprintf("Aziz%c%c", 'a'+i/26, 'a'+i%26), "title": "Baker"})
 	}
-	const newest = "(these are the newest 25; narrow the look-up to see others)"
+	const newest = "(these are the newest 25; narrow the look-up to see others: these alone do not tell the highest, lowest or most of all)"
 	found, _ := d.lookUp(t, d.token, "candidates | search: auditor", "candidates | tag: Night shift", "candidates | owner: me", "clients | search: contoh bakery", "clients | type: prospect", "contacts | search: baker")
 	for line, first := range map[string]string{
 		"candidates | search: auditor":    "Candidates that match: 131 (looked for in their name, job title or company only",

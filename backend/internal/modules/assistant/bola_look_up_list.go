@@ -64,7 +64,7 @@ var lookUpWords = map[string][]string{
 	"skills": {"skill"}, "tags": {"tag"}, "industry": {"cv"}, "sector": {"industry", "cv"}, "resume": {"cv"}, "profile": {"cv"},
 	"location": {"place"}, "town": {"place"}, "city": {"place"}, "country": {"place"}, "in": {"place"},
 	"salary": {"expects"}, "expected": {"expects"}, "since": {"from"}, "start": {"from"}, "until": {"to"}, "till": {"to"}, "end": {"to"},
-	"recruiter": {"owner"}, "consultant": {"owner"}, "colleague": {"owner"}, "stage": {"status"},
+	"recruiter": {"owner"}, "consultant": {"owner"}, "colleague": {"owner"}, "stage": {"status"}, "sort": {"by"}, "order": {"by"}, "signed": {"from"},
 }
 
 // readLookUp reads "contacts | company: Northwind Trading"; false when there
@@ -230,6 +230,7 @@ func init() { //nolint:gochecknoinits // the readers look the list up themselves
 		{"client", company, "a company's details, how many contacts and jobs it has, its open jobs, what is saved of it", "company", needs(companies), lookUpClient},
 		{"clients", "search: NAME | industry: WORDS | place: TOWN, not a country | type: client or prospect | " + more, "the companies that match all of it, counted and listed", "search", needs(companies), lookUpClients},
 		{"terms", company, "the terms of business signed with a client (fee, guarantee, payment) and, for a role that sees fees, what was billed", "company", needs(companies), lookUpTerms},
+		{"rates", "by: highest or lowest fee, longest or shortest guarantee, longest or shortest payment, newest or oldest signed | " + owner + " | " + days + " (when signed)", "the terms of every client side by side: the highest, lowest, average and usual fee, guarantee and time to pay, with whose they are, and who has none saved", "by", needs(companies), lookUpRates},
 		{"benefits", company, "a client's staff benefits and what it asks before an offer", "company", needs(companies), lookUpBenefits},
 		{"contacts", company + " | search: NAME or JOB TITLE | role: what they do in hiring, as HR or hiring manager | status: active or left | " + more, "the people at a client, counted and listed (or, with no company, those anywhere that match all of it)", "company", needs(api.PermissionContactsRead), lookUpContacts},
 		{"contact", who, "one contact in full", "who", needs(api.PermissionContactsRead), lookUpContact},

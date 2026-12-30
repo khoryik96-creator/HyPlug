@@ -183,7 +183,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 		}
 	}
 	text := deskText(desk, out.labels)
-	if name := facts.unknown(); facts != nil && text.names(name) == name { // more than HyPlug answers itself: the AI does, with the client's terms or benefits under its answer (a candidate's name is no unknown client's, and never told)
+	if name := facts.unknown(); facts.tells() && text.names(name) == name { // more than HyPlug answers itself: the AI does, with the client's terms or benefits under its answer (a candidate's name is no unknown client's, and never told)
 		out.sections = append(out.sections, facts.section())
 		out.offers = append(out.offers, facts.offers()...) // every one: the AI is told they are shown
 	}

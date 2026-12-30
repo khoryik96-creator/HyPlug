@@ -758,7 +758,7 @@ asks only for what is saved never becomes a job: Go answers it at once.
 including client fees and salaries"). What comes with a question is the
 recruiter's own work and what the question names. For anything else a chat
 question brings the section `What you can look up in HyPlug` (Go's
-`LookUpSection`, `assistant/bola_look_up_list.go`: 27 look-ups, from `contacts`
+`LookUpSection`, `assistant/bola_look_up_list.go`: 28 look-ups, from `contacts`
 to `forecast`: those the asker's role allows, and by name those it does not)
 and `lookUps`, how many more times the AI may use it. In place of an answer the
 AI then writes up to six lines such as `DO look up | contacts | company:
@@ -811,6 +811,13 @@ waits for one answer only.
   some by name, job title or skill says that `cv` looks further. A part a
   look-up does not take is told to the AI, never dropped or read as another: a
   number is only worth something when it is clear what was counted.
+- **All clients' terms at once** (`rates`, `bola_look_rates.go`): "what is the
+  highest rate we signed so far?" is no question about one client, so HyPlug
+  works out the highest, the lowest, the average and who has none saved over
+  every client's terms (`GET /v1/companies/terms`), and the AI only words it. A
+  model that added up 60 clients itself would get it wrong. Remarks and notes
+  stay with `terms`, each client's own. With the AI off HyPlug says that only
+  the AI compares them, and shows up to three clients by name as before.
 - **Files go by their kind**, never by their name, which often holds the
   candidate's.
 - **A new look-up** goes into `lookUps` with the permissions it needs, takes
