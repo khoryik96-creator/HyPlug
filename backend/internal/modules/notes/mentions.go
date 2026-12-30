@@ -8,7 +8,6 @@ package notes
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -170,7 +169,8 @@ type Mentioned struct {
 }
 
 // MentionsOf returns the notes that tag a user, and the replies that do,
-// written since then, newest first, as the user in tx may see them.
+// since then, as the user in tx may see them, in no order of their own: the
+// bell and the Today list each put them in theirs.
 func (m *Module) MentionsOf(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]Mentioned, error) {
 	q := store.New(tx)
 	rows, err := q.MentionsOf(ctx, store.MentionsOfParams{UserID: userID, Since: since})
@@ -190,7 +190,6 @@ func (m *Module) MentionsOf(ctx context.Context, tx pgx.Tx, userID string, since
 		out = append(out, Mentioned{NoteID: r.NoteID, ReplyID: r.ReplyID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, Kind: r.Kind, Excerpt: r.Excerpt,
 			AuthorName: r.TaggedByName, Yourself: r.TaggedBy == userID, Answered: r.Answered, Sensitive: r.Sensitive, At: r.CreatedAt})
 	}
-	slices.SortStableFunc(out, func(a, b Mentioned) int { return b.At.Compare(a.At) })
 	return out, nil
 }
 

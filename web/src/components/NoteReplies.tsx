@@ -2,7 +2,7 @@
 // other about it, oldest first, and one line to write the next. Who is in the
 // note's conversation is told in their bell; that is the server's to settle.
 // Your own can be edited and deleted as your own notes can (noteEditing.lacks).
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
@@ -110,7 +110,11 @@ function WriteReply({ note, text, onText, box }: { note: Note; text: string; onT
   const form = useRef<HTMLFormElement>(null);
   const tags = useMentionPicker({ subjectType: note.subjectType, subjectId: note.subjectId, value: text, onValue: onText, sensitive: note.sensitive });
   useListInView(box, tags.list !== false);
+  const sendsTo = ["note-reply", note.id];
+  // One on its way, sent from here or before another note was read meanwhile: its words stand here until it is there.
+  const onItsWay = useIsMutating({ mutationKey: sendsTo }) > 0;
   const send = useMutation({
+    mutationKey: sendsTo,
     mutationFn: async () => {
       const mentions = tags.tagged.map((t) => t.id);
       return unwrap(await api.POST("/v1/notes/{noteId}/replies", { params: { path: { noteId: note.id } }, body: { body: text.trim(), ...(mentions.length > 0 && { mentions }) } }));
@@ -129,7 +133,7 @@ function WriteReply({ note, text, onText, box }: { note: Note; text: string; onT
   // A second press before the button is drawn off sends nothing: one reply.
   const sending = useRef(false);
   useEffect(() => { if (!send.isPending) sending.current = false; });
-  const waits = send.isPending || !text.trim() || tags.looking || tags.cannotReadIt.length > 0;
+  const waits = onItsWay || !text.trim() || tags.looking || tags.cannotReadIt.length > 0;
   return (
     <form ref={form} className="reply-write" aria-label="Reply to this note" onSubmit={(e) => {
       e.preventDefault();
@@ -139,7 +143,7 @@ function WriteReply({ note, text, onText, box }: { note: Note; text: string; onT
     }}>
       <div className="reply-line">
         <div className="mention-box">
-          <textarea ref={box} rows={1} aria-label="Reply" placeholder="Write a reply, @ to tag" value={text} readOnly={send.isPending}
+          <textarea ref={box} rows={1} aria-label="Reply" placeholder="Write a reply, @ to tag" value={text} readOnly={onItsWay}
             onChange={(e) => { onText(e.target.value); }} {...tags.boxProps} />
           {tags.list}
         </div>

@@ -134,6 +134,30 @@ describe("writing a reply", () => {
     expect(document.activeElement).toBe(note);
   });
 
+  it("waits for one on its way when its note is read again meanwhile: nothing is sent twice", async () => {
+    held.notes = [noteOf("note_1", "Their HR is back"), noteOf("note_2", "Asked for two more CVs")];
+    open();
+    await reader();
+    let answer: (v: never) => void = () => undefined;
+    const post = vi.spyOn(api, "POST").mockReturnValue(new Promise((done) => { answer = done; }));
+    type("I'll call them");
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => { expect(box().readOnly).toBe(true); });
+    fireEvent.click(screen.getByRole("button", { name: /Asked for two more/ }));
+    expect(box().readOnly, "another note's line is its own").toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /Their HR is back/ }));
+    expect(box().value).toBe("I'll call them");
+    expect(box().readOnly).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Send" }).disabled).toBe(true);
+    fireEvent.submit(screen.getByRole("form", { name: "Reply to this note" }));
+    held.notes = [noteOf("note_1", "Their HR is back", { replies: [replyOf("nrep_1", "I'll call them")] }), noteOf("note_2", "Asked for two more CVs")];
+    answer(ok(replyOf("nrep_1", "I'll call them")));
+    await waitFor(() => { expect(said()).toEqual(["I'll call them"]); });
+    await waitFor(() => { expect(box().readOnly).toBe(false); });
+    expect(box().value).toBe("");
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
   it("tags a teammate with @, and offers only who may read a sensitive note", async () => {
     held.notes = [noteOf("note_1", "Their budget", { sensitive: true })];
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(replyOf("nrep_1", "@Ben Tan see this")));

@@ -135,10 +135,15 @@ func TestPeopleNamedInWhatGoesWithAQuestionAreLabels(t *testing.T) {
 	d.a.createCandidate(d.token, map[string]any{"firstName": "Arif", "lastName": "Rahman"})
 	res := d.a.request(http.MethodPost, "/v1/notes", d.token, map[string]any{"subjectType": "candidate", "subjectId": d.dana.Id, "kind": "general", "body": "Heard of the depot from Arif Rahman."})
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var heard api.Note
+	res.JSON(&heard)
+	d.a.createCandidate(d.token, map[string]any{"firstName": "Hafiz", "lastName": "Ismail"})
+	d.a.mustReply(d.token, heard.Id, "Hafiz Ismail said so too.") // nobody else names him
 	d.a.createJob(d.token, map[string]any{"companyId": d.northwind.Id, "title": "Treasury Lead", "description": "Reports to Grace Goh, on 012-345 6789."})
 
 	for question, says := range map[string]struct{ name, text string }{
 		"what's the latest on Dana Lim?":                  {"Arif Rahman", "Heard of the depot from %."},
+		"catch me up on Dana Lim":                         {"Hafiz Ismail", "% said so too."},
 		"is Dana Lim a fit for the Treasury Lead job?":    {"Grace Goh", "Reports to %, on [phone removed]."},
 		"which of my open jobs suit Dana Lim? match them": {"Grace Goh", "Description: Reports to %, on [phone removed]."},
 	} {
@@ -147,7 +152,7 @@ func TestPeopleNamedInWhatGoesWithAQuestionAreLabels(t *testing.T) {
 		require.NotEmpty(t, label, question)
 		all := told(t, asked)
 		assert.Contains(t, all, strings.Replace(says.text, "%", label, 1), question)
-		for _, name := range []string{"Arif", "Rahman", "Grace", "Goh", "345 6789"} {
+		for _, name := range []string{"Arif", "Rahman", "Hafiz", "Ismail", "Grace", "Goh", "345 6789"} {
 			assert.NotContains(t, all, name, question)
 		}
 	}
