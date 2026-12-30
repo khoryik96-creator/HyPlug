@@ -45,6 +45,20 @@ describe("the files kept with a contact, a job or a placement (1.301.0)", () => 
     await waitFor(() => { expect(get.mock.calls.length, "the list is read again").toBeGreaterThan(reads); });
   });
 
+  it("tries every file dropped, and names those not added", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [] }));
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation((_, init) => Promise.resolve(((init?.body as FormData).get("file") as File).name === "Scan.pdf"
+      ? new Response(JSON.stringify({ error: { code: "PAYLOAD_TOO_LARGE", message: "The file is too large.", requestId: "r1" } }), { status: 413 })
+      : new Response("{}", { status: 201 })));
+    renderWithClient(<RecordFiles of="contact" id="cont_1" permissions={[...CONTACT, "contacts:update", "attachments:create"]} />);
+    const drop = (...names: string[]) => { fireEvent.change(screen.getByLabelText("Drop a file here"), { target: { files: names.map((n) => new File(["%PDF-1.4"], n)) } }); };
+    drop("Card.pdf", "Scan.pdf", "Brief.pdf");
+    expect((await screen.findByRole("alert")).textContent).toBe("Not added: Scan.pdf (The file is too large). The others were added.");
+    expect(fetch).toHaveBeenCalledTimes(3);
+    drop("Scan.pdf");
+    await waitFor(() => { expect(screen.getByRole("alert").textContent).toBe("The file is too large.Reference: r1"); });
+  });
+
   it("are added by those who may change the record, and deleted by those given attachments:delete", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ items: listed }));
     const del = vi.spyOn(api, "DELETE").mockResolvedValue({ data: undefined, error: undefined, response: new Response(null, { status: 204 }) });

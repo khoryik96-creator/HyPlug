@@ -2264,6 +2264,7 @@ type JobadderRecord struct {
 	EditedAt       *time.Time
 	ScoredAs       *string
 	DetailsAt      *time.Time
+	FilesGoneAt    *time.Time
 }
 
 type JobadderRecordPay struct {

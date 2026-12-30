@@ -4,7 +4,8 @@ package jobadder
 // with it in HyPlug (the attachments module) once it is live, each once
 // (placed_at), by the run that makes it live or the next one. So those made
 // live before 1.301.0 get theirs by the next import, of the export HyPlug has
-// already. One in HyPlug's Bin waits until it is restored. A placement's
+// already. One in HyPlug's Bin waits until it is restored; one deleted for
+// good takes its files along, the archive's too. A placement's
 // files show pay: only those who may see its salary and fee see them.
 
 import (
@@ -17,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
 // Attachments keeps files with contacts, jobs and placements in HyPlug
@@ -80,7 +82,18 @@ func (im *importer) giveFiles(ctx context.Context, r store.JobadderRecordsToGive
 	subject, placed, not := subjects[r.Entity], []string{}, 0
 	err = im.write(ctx, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		if there, err := im.s.deps.Attachments.Has(ctx, tx, subject, r.TargetID); err != nil || !there {
+		// Not while it is deleted for good or merged in HyPlug: what is given here goes along with it, or to the one kept.
+		if err := im.keepStill(ctx, q, []string{r.ID}); err != nil {
+			return err
+		}
+		target, err := q.JobadderRecordTarget(ctx, r.ID)
+		if database.IsNoRows(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if there, err := im.s.deps.Attachments.Has(ctx, tx, subject, target); err != nil || !there {
 			return err
 		}
 		files, err := q.JobadderRecordFiles(ctx, []string{r.ID})
@@ -93,7 +106,7 @@ func (im *importer) giveFiles(ctx context.Context, r store.JobadderRecordsToGive
 			}
 			id, err := im.placeFile(ctx, q, f, &undo, func(data []byte) (string, func(), error) {
 				meta := []byte(ptr(f.Meta))
-				return im.s.deps.Attachments.AddFile(ctx, tx, im.opts.Tenant, subject, r.TargetID,
+				return im.s.deps.Attachments.AddFile(ctx, tx, im.opts.Tenant, subject, target,
 					RecordFile{Name: f.FileName, Kind: KindInWords(FileKind(meta)), AddedAt: FileDate(meta), Data: data})
 			})
 			if err != nil {
@@ -108,7 +121,7 @@ func (im *importer) giveFiles(ctx context.Context, r store.JobadderRecordsToGive
 		if len(placed) == 0 {
 			return nil
 		}
-		return im.s.audit(ctx, tx, "jobadder."+subject+"_files", subject, r.TargetID, map[string]any{"record": r.ID, "attachments": placed})
+		return im.s.audit(ctx, tx, "jobadder."+subject+"_files", subject, target, map[string]any{"record": r.ID, "attachments": placed})
 	})
 	if err != nil {
 		return err
@@ -124,6 +137,15 @@ func (im *importer) giveFiles(ctx context.Context, r store.JobadderRecordsToGive
 		c.Placements += len(placed)
 	}
 	return nil
+}
+
+// keepStill keeps records as they are until the transaction ends (not on a dry
+// run, one long transaction that would keep people waiting).
+func (im *importer) keepStill(ctx context.Context, q *store.Queries, recordIDs []string) error {
+	if im.opts.DryRun || len(recordIDs) == 0 {
+		return nil
+	}
+	return q.HoldJobadderRecords(ctx, recordIDs)
 }
 
 // KindInWords is a file's type in JobAdder as shown beside it
@@ -144,11 +166,32 @@ func KindInWords(kind *string) *string {
 	return opt(cut(string(out), 60))
 }
 
+// recordEntity names a kind of record of HyPlug as JobAdder does.
+var recordEntity = map[string]string{"company": "companies", "contact": "contacts", "job": "jobs"}
+
+// ForgetRecordFiles deletes the archive's files of companies, contacts or
+// jobs deleted for good, in the Bin's transaction: the stored files to
+// remove. A later import leaves them out (files_gone_at).
+func (m *Module) ForgetRecordFiles(ctx context.Context, tx pgx.Tx, subjectType string, ids []string) (keys []string, err error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	err = asSystem(ctx, tx, func(q *store.Queries) error {
+		records, err := q.LoseJobadderFilesOf(ctx, store.LoseJobadderFilesOfParams{Entity: recordEntity[subjectType], TargetIds: ids})
+		if err != nil || len(records) == 0 {
+			return err
+		}
+		keys, err = q.DeleteJobadderFilesOfRecords(ctx, records)
+		return err
+	})
+	return keys, err
+}
+
 // forgetPlacementFiles deletes the files of the placements of people deleted
 // for good, in the archive and in HyPlug (an offer letter is about them): the
-// stored files to remove. A later import leaves them out (JobadderFileOwners).
+// stored files to remove. A later import leaves them out (files_gone_at).
 func (s *Service) forgetPlacementFiles(ctx context.Context, tx pgx.Tx, q *store.Queries, personIDs []string) ([]string, error) {
-	rows, err := q.JobadderPlacementsOfPeople(ctx, personIDs)
+	rows, err := q.LoseJobadderFilesOfPlacementsOf(ctx, personIDs)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}

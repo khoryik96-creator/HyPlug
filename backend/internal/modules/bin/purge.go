@@ -133,6 +133,9 @@ func (s *Service) purgeRecords(ctx context.Context, tx pgx.Tx, e store.BinEntry)
 		err = d.Files.DeleteNotes(ctx, tx, "company", []string{e.RecordID})
 	}
 	if err == nil {
+		err = keep(d.Files.DeleteAttachments(ctx, tx, "company", []string{e.RecordID}))
+	}
+	if err == nil {
 		err = keep(d.Companies.Purge(ctx, tx, e.RecordID))
 	}
 	return keys, err

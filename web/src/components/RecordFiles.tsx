@@ -11,6 +11,7 @@ import { addRecordFile, downloadFrom } from "../api/files";
 import { placementFileCountsKey, recordFilesKey } from "../api/keys";
 import { formatWhen } from "../labels";
 import { DownloadIcon, IconButton, PaperclipIcon, TrashIcon, ViewIcon } from "./ActionIcons";
+import { addEach } from "./addEach";
 import { CV_TYPES, DropZone } from "./DropZone";
 import { ErrorMessage } from "./ErrorMessage";
 import { FileViewer } from "./FileViewer";
@@ -38,7 +39,7 @@ export function RecordFiles({ of, id, permissions, title }: {
     ...(of === "placement" ? [queryClient.invalidateQueries({ queryKey: placementFileCountsKey })] : []),
   ]);
   const upload = useMutation({
-    mutationFn: async (list: File[]) => { for (const f of list) await addRecordFile(of, id, f); },
+    mutationFn: (list: File[]) => addEach(list, (f) => addRecordFile(of, id, f)),
     onSettled: again,
   });
   const remove = useMutation({

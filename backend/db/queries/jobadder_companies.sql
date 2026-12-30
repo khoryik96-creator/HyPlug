@@ -4,13 +4,13 @@
 -- Run inside a tenant-scoped transaction.
 
 -- The archive rows of these JobAdder records (whose files are kept), "jobs/7"
--- each. Not a placement of someone deleted for good in HyPlug: no file of
--- theirs is kept.
+-- each. Not one deleted for good in HyPlug, nor a placement of someone who
+-- was: no file of theirs is kept.
 -- name: JobadderFileOwners :many
 SELECT r.id, r.entity, r.jobadder_id FROM unnest(@owners::text[]) AS w (owner)
 JOIN jobadder_record r ON r.entity = split_part(w.owner, '/', 1) AND r.jobadder_id = split_part(w.owner, '/', 2)
-WHERE r.entity <> 'placements' OR NOT EXISTS (
-  SELECT 1 FROM jobadder_person p WHERE p.jobadder_id = r.person_ref AND p.erased_at IS NOT NULL);
+WHERE r.files_gone_at IS NULL AND (r.entity <> 'placements' OR NOT EXISTS (
+  SELECT 1 FROM jobadder_person p WHERE p.jobadder_id = r.person_ref AND p.erased_at IS NOT NULL));
 
 -- The files of some records, the oldest kept first (meta: as JobAdder
 -- listed each, its type among it).
@@ -45,11 +45,27 @@ WHERE r.entity IN ('contacts', 'jobs', 'placements') AND r.target_id IS NOT NULL
   AND (@chosen_run::text = '' OR EXISTS (SELECT 1 FROM jobadder_transfer_run_record c WHERE c.run_id = @chosen_run::text AND c.record_id = r.id))
 ORDER BY r.id LIMIT @row_limit;
 
+-- Keeps these records as they are until the transaction ends: one being
+-- deleted for good or merged in HyPlug waits, or is waited for (what reads
+-- them next sees what it did).
+-- name: HoldJobadderRecords :exec
+SELECT id FROM jobadder_record WHERE id = ANY(@ids::text[]) ORDER BY id FOR SHARE;
+
+-- What a record is in HyPlug now, unless its files went for good.
+-- name: JobadderRecordTarget :one
+SELECT target_id::text AS target_id FROM jobadder_record WHERE id = @id AND target_id IS NOT NULL AND files_gone_at IS NULL;
+
 -- Someone deleted for good in HyPlug: their JobAdder placements (target_id:
 -- in HyPlug), whose files go with them.
--- name: JobadderPlacementsOfPeople :many
-SELECT r.id, r.target_id FROM jobadder_person p JOIN jobadder_record r ON r.entity = 'placements' AND r.person_ref = p.jobadder_id
-WHERE p.id = ANY(@person_ids::text[]);
+-- name: LoseJobadderFilesOfPlacementsOf :many
+UPDATE jobadder_record r SET files_gone_at = now() FROM jobadder_person p
+WHERE r.entity = 'placements' AND r.person_ref = p.jobadder_id AND p.id = ANY(@person_ids::text[])
+RETURNING r.id, r.target_id;
+
+-- Companies, contacts or jobs deleted for good in HyPlug: what they are in
+-- the archive, whose files go with them.
+-- name: LoseJobadderFilesOf :many
+UPDATE jobadder_record SET files_gone_at = now() WHERE entity = @entity AND target_id = ANY(@target_ids::text[]) RETURNING id;
 
 -- name: DeleteJobadderFilesOfRecords :many
 DELETE FROM jobadder_file WHERE record_id = ANY(@record_ids::text[]) RETURNING storage_key;

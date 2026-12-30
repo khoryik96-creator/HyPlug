@@ -107,8 +107,9 @@ type Files interface {
 	PurgeDocument(ctx context.Context, tx pgx.Tx, id string) ([]string, error)
 	PurgeCandidate(ctx context.Context, tx pgx.Tx, candidateID string) ([]string, error)
 	DeleteNotes(ctx context.Context, tx pgx.Tx, subjectType string, ids []string) error
-	// DeleteAttachments deletes the files kept with contacts or jobs: the
-	// stored ones to remove (attachments module).
+	// DeleteAttachments deletes the files kept with contacts or jobs
+	// (attachments module), and the JobAdder archive's of them or of
+	// companies: the stored ones to remove.
 	DeleteAttachments(ctx context.Context, tx pgx.Tx, subjectType string, ids []string) ([]string, error)
 }
 

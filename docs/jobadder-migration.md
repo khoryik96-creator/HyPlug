@@ -879,7 +879,8 @@ words ("Terms", "Job description"; not "Other") and its date there.
 - **Records live before 1.301.0** get theirs from the next import, also while an
   import is held: **Import again** reads the export the server has already.
 - **A record in the Bin** waits until it is restored; one deleted for good
-  takes its files along. A contact merged into another: they go to the one kept.
+  takes its files along, the archive's copies too (a company's as well), and
+  later imports leave them out (`jobadder_record.files_gone_at`). A contact merged into another: they go to the one kept.
 - **A placement's files show pay** (an offer letter, a contract). Reading them
   takes `placements.fees:read` and `candidates.compensation:read`, in the
   service and in the database (`placement_pay`, also on the archive's

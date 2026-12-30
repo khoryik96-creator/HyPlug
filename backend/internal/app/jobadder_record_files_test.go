@@ -6,11 +6,14 @@ package app_test
 // Made-up data only.
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -195,4 +198,116 @@ func TestSomeoneDeletedForGoodTakesTheirPlacementsFilesAlong(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, [2]int{0, 1}, [2]int{again.RecordFiles.Added, again.RecordFiles.NoOwner})
 	assert.Equal(t, "placement Offer of another.pdf", filesNow(t, tenant.ID))
+}
+
+// A contact, a job or a company deleted for good takes the archive's copies of
+// their files along too, and no import brings them back.
+func TestARecordDeletedForGoodTakesTheArchivesFilesAlong(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
+	admin := tenant.Users[api.RoleAdmin].Token
+	account := func() *jobaddertest.Export {
+		e := recordsWithFiles()
+		e.CompanyFile("1002", "31", "Rates.pdf", pdf, []byte("%PDF-1.4 rates"), `{"attachmentId":31,"type":"Other","fileName":"Rates.pdf"}`)
+		return e
+	}
+	_, err := a.importJobAdder(tenant.ID, account(), false)
+	require.NoError(t, err)
+	archived := func() string {
+		return adminText(t, `SELECT string_agg(f.file_name, ', ' ORDER BY f.file_name COLLATE "C") FROM jobadder_file f WHERE f.tenant_id = $1 AND f.record_id IS NOT NULL`, tenant.ID)
+	}
+	require.Equal(t, "Brief.docx, Offer Aina 8500.pdf, Rates.pdf, Routes.pdf, Signed terms.pdf, card.bin", archived())
+	keys := splitKeys(adminText(t, `SELECT string_agg(storage_key, ',') FROM jobadder_file WHERE tenant_id = $1 AND file_name IN ('Rates.pdf', 'Routes.pdf', 'Signed terms.pdf', 'card.bin')`, tenant.ID))
+	require.Len(t, keys, 4)
+
+	_, err = testutil.Current.Admin.Exec(context.Background(), `DELETE FROM placement WHERE id = $1`, recordTarget(t, tenant.ID, "placements", "1502")) // a company with one cannot be deleted
+	require.NoError(t, err)
+	for kind, id := range map[string]string{"contact": recordTarget(t, tenant.ID, "contacts", "1101"), "company": recordTarget(t, tenant.ID, "companies", "1002")} {
+		res := a.bin(admin, map[string]any{"kind": kind, "id": id})
+		require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	}
+	purgeNow(t, a, tenant.ID)
+	assert.Equal(t, "Brief.docx, Offer Aina 8500.pdf", archived(), "a company's job goes with it")
+	for _, key := range keys {
+		_, err := a.deps.Files.Open(key)
+		require.Error(t, err, "the stored file %s is removed", key)
+	}
+	again, err := a.importJobAdder(tenant.ID, account(), false)
+	require.NoError(t, err)
+	assert.Equal(t, [2]int{0, 3}, [2]int{again.RecordFiles.Added, again.RecordFiles.NoOwner})
+	assert.Equal(t, [2]int{0, 1}, [2]int{again.CompanyFiles.Added, again.CompanyFiles.NoOwner})
+	assert.Equal(t, "job Brief.docx, placement Offer Aina 8500.pdf", filesNow(t, tenant.ID))
+}
+
+// whileWaiting runs what while another transaction has done first, uncommitted,
+// and commits that one once what waits for it.
+func whileWaiting(t *testing.T, first func(tx pgx.Tx), what func()) {
+	t.Helper()
+	ctx := context.Background()
+	tx, err := testutil.Current.Admin.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(ctx) }()
+	var pid int
+	require.NoError(t, tx.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&pid))
+	first(tx)
+	done := make(chan struct{})
+	go func() { defer close(done); what() }()
+	require.Eventually(t, func() bool {
+		var waits bool
+		err := testutil.Current.Admin.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))`, pid).Scan(&waits)
+		return err == nil && waits
+	}, 30*time.Second, 20*time.Millisecond, "it waits for the other")
+	require.NoError(t, tx.Commit(ctx))
+	<-done
+}
+
+func TestAnImportGivesNoFileToARecordBeingDeletedForGood(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	ctx := context.Background()
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
+	admin := tenant.Users[api.RoleAdmin].Token
+	_, err := a.importJobAdder(tenant.ID, twoClients("https://northwind.example"), false)
+	require.NoError(t, err)
+	dana := recordTarget(t, tenant.ID, "contacts", "1101")
+	require.Equal(t, http.StatusCreated, a.bin(admin, map[string]any{"kind": "contact", "id": dana}).Status)
+	_, err = a.importJobAdder(tenant.ID, recordsWithFiles(), false) // archived, not given: in the Bin
+	require.NoError(t, err)
+	require.Equal(t, http.StatusNoContent, a.request(http.MethodPost, "/v1/bin/"+a.binList(admin)[0].Id+"/restore", admin, nil).Status)
+
+	whileWaiting(t, func(tx pgx.Tx) { // as the Bin's purge does
+		_, err := tx.Exec(ctx, `UPDATE jobadder_record SET files_gone_at = now() WHERE target_id = $1`, dana)
+		require.NoError(t, err)
+		_, err = tx.Exec(ctx, `DELETE FROM jobadder_file WHERE record_id IN (SELECT id FROM jobadder_record WHERE target_id = $1)`, dana)
+		require.NoError(t, err)
+	}, func() {
+		did, err := a.importJobAdder(tenant.ID, recordsWithFiles(), false)
+		assert.NoError(t, err)
+		assert.Zero(t, did.Given.Contacts)
+	})
+	assert.Equal(t, "job Brief.docx, job Routes.pdf, placement Offer Aina 8500.pdf", filesNow(t, tenant.ID))
+}
+
+func TestAFileGivenToAContactWhileTheyAreMergedComesAlong(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	ctx := context.Background()
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
+	admin := tenant.Users[api.RoleAdmin].Token
+	_, err := a.importJobAdder(tenant.ID, twoClients("https://northwind.example"), false)
+	require.NoError(t, err)
+	keep := a.createContact(admin, map[string]any{"companyId": recordTarget(t, tenant.ID, "companies", "1001"), "firstName": "Dana", "lastName": "Lim"})
+	dup := recordTarget(t, tenant.ID, "contacts", "1101")
+	whileWaiting(t, func(tx pgx.Tx) { // as the import does
+		_, err := tx.Exec(ctx, `SELECT id FROM jobadder_record WHERE target_id = $1 FOR SHARE`, dup)
+		require.NoError(t, err)
+		_, err = tx.Exec(ctx, `INSERT INTO attachment (tenant_id, subject_type, subject_id, file_name, content_type, size_bytes, sha256, storage_key, created_by)
+			VALUES ($1, 'contact', $2, 'card.pdf', 'application/pdf', 1, repeat('a', 64), 'k', 'system')`, tenant.ID, dup)
+		require.NoError(t, err)
+	}, func() {
+		res := a.request(http.MethodPost, "/v1/contacts/"+keep.Id+"/merge", admin, map[string]any{"duplicateId": dup, "version": keep.Version})
+		assert.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	})
+	assert.Equal(t, []string{"card.pdf"}, a.attachments(admin, "contact", keep.Id))
 }

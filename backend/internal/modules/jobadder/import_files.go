@@ -179,14 +179,6 @@ func (im *importer) writeFiles(ctx context.Context, tx pgx.Tx, batch []served, c
 	var keys, candidates, notes, records []string
 	for _, f := range batch {
 		keys = append(keys, f.key)
-		switch f.entity {
-		case "candidates":
-			candidates = append(candidates, f.ownerID)
-		case "notes":
-			notes = append(notes, f.ownerID)
-		default:
-			records = append(records, f.of())
-		}
 	}
 	have, err := q.JobadderFilesBySourceKeys(ctx, keys)
 	if err != nil {
@@ -195,6 +187,19 @@ func (im *importer) writeFiles(ctx context.Context, tx pgx.Tx, batch []served, c
 	kept := make(map[string]bool, len(have))
 	for _, h := range have {
 		kept[h.SourceKey] = true
+	}
+	for _, f := range batch {
+		if kept[f.key] {
+			continue
+		}
+		switch f.entity {
+		case "candidates":
+			candidates = append(candidates, f.ownerID)
+		case "notes":
+			notes = append(notes, f.ownerID)
+		default:
+			records = append(records, f.of())
+		}
 	}
 	owners, inHyPlug, err := im.owners(ctx, q, candidates, notes, records)
 	if err != nil {
@@ -272,8 +277,19 @@ func (im *importer) owners(ctx context.Context, q *store.Queries, candidates, no
 		out["notes/"+n.JobadderID] = n.ID
 	}
 	if len(records) > 0 {
+		// Read, held, and read again: none that is deleted for good just then.
 		rows, err := q.JobadderFileOwners(ctx, records)
 		if err != nil {
+			return nil, nil, err
+		}
+		ids := make([]string, len(rows))
+		for i, r := range rows {
+			ids[i] = r.ID
+		}
+		if err := im.keepStill(ctx, q, ids); err != nil {
+			return nil, nil, err
+		}
+		if rows, err = q.JobadderFileOwners(ctx, records); err != nil {
 			return nil, nil, err
 		}
 		for _, r := range rows {

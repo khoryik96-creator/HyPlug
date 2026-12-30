@@ -4,7 +4,8 @@
 --   through its module, and its files go when it does (the Bin), so there
 --   is no foreign key.
 -- jobadder module: jobadder_file.record_id is now also the contact, job or
---   placement a file is of (so far a company's), document_id what it became.
+--   placement a file is of (so far a company's), document_id what it became;
+--   jobadder_record.files_gone_at: when its files went with it for good.
 -- Committed migrations are never edited (CI enforces this): add a new file.
 
 -- +goose Up
@@ -45,7 +46,12 @@ CREATE POLICY placement_pay ON jobadder_file AS RESTRICTIVE FOR SELECT
 -- The records in HyPlug that still have a file to be put on them.
 CREATE INDEX jobadder_file_unplaced_idx ON jobadder_file (tenant_id, record_id) WHERE record_id IS NOT NULL AND placed_at IS NULL;
 
+-- Deleted for good in HyPlug (or a placement of someone who was): its files
+-- went with it, here too, and no import keeps them again.
+ALTER TABLE jobadder_record ADD COLUMN files_gone_at timestamptz;
+
 -- +goose Down
+ALTER TABLE jobadder_record DROP COLUMN IF EXISTS files_gone_at;
 DROP INDEX IF EXISTS jobadder_file_unplaced_idx;
 DROP POLICY IF EXISTS placement_pay ON jobadder_file;
 DELETE FROM jobadder_file f USING jobadder_record r WHERE r.id = f.record_id AND r.entity <> 'companies';
