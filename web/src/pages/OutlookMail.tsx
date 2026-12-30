@@ -295,8 +295,8 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
       </section>
     </>}
     {scheduled && <OutlookScheduledList onOpen={(id) => { openDraft(id); }}/>}
-    {atsComposer && <OutlookATSComposer permissions={permissions} profile={profile} onClose={() => { setATSComposer(false); }} />}
-    {draft && <OutlookDraftEditor key={draft.id ?? "new"} id={draft.id} focusMessage={draft.focusMessage} fresh={draft.fresh}
+    {atsComposer && <OutlookATSComposer inDock={docked} permissions={permissions} profile={profile} onClose={() => { setATSComposer(false); }} />}
+    {draft && <OutlookDraftEditor inDock={docked} key={draft.id ?? "new"} id={draft.id} focusMessage={draft.focusMessage} fresh={draft.fresh}
       permissions={permissions} about={profile ?? {}} onClose={(operation, sendId) => {
       setDraft(undefined);
       // Stay where you were (as Outlook does); a line says how the send goes.

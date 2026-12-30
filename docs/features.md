@@ -1117,7 +1117,7 @@ editor's own title at once. Only formatted CVs are renamed (the candidate's
 own keep the name they came with); who may format CVs may rename them; in the
 audit log as *document.renamed*, with the name it had.
 
-**The About Him / Her box in the Word-like editor ✅ (1.85.0, 1.301.2)**:
+**The About Him / Her box in the Word-like editor ✅ (1.85.0, 1.302.0)**:
 every click in the box lands in it. In the CV the box is a group of drawings
 with the title and the summary in text boxes on it, and the editor (ONLYOFFICE
 10) loses a text box that is in a group: after a double click in the empty

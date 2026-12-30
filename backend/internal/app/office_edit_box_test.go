@@ -1,6 +1,6 @@
 package app_test
 
-// The About Him / Her box of a formatted CV in the Word-like editor (1.301.2):
+// The About Him / Her box of a formatted CV in the Word-like editor (1.302.0):
 // the editor loses its text box when that is in a group of drawings, so it is
 // given the box as one text box, which takes every click. The CV itself is
 // changed by nothing but a saved edit.

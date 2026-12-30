@@ -1,6 +1,9 @@
 // An Outlook draft as the draft window's form holds it, and what saving it sends (only what changed).
-import type { Schemas } from "../../api/client";
+import { api, type Schemas, unwrap } from "../../api/client";
+import { wallTime } from "../calendar/dates";
 import { plainToHtml, withoutCaretMarks } from "../clientEmail/richText";
+import { FormInvalid } from "../forms";
+import { wholeAddresses } from "../keepOnClose";
 import { outlookAddresses } from "./outlookAddresses";
 
 type Draft = Schemas["OutlookDraft"];
@@ -23,3 +26,46 @@ export const markupOf = (draft: Draft) => draft.bodyHtml ?? (draft.body ? plainT
 export const formOf = (draft?: Draft) => draft ? {
   to: draft.to.join(", "), cc: draft.cc.join(", "), bcc: draft.bcc.join(", "), subject: draft.subject, html: markupOf(draft),
 } : emptyDraft;
+
+/** The time chosen for Send later, for the server; one that is over, or none, is said at its box. */
+export function sendTime(at: string, zone: string): string {
+  try {
+    const date = wallTime(at, zone);
+    if (date <= new Date()) throw new Error("Choose a future date and time.");
+    return date.toISOString();
+  } catch (error) {
+    throw new FormInvalid({ sendAt: error instanceof Error ? error.message : "Choose a valid send time." });
+  }
+}
+
+const whole = (value: string) => wholeAddresses(value).join(", ");
+
+/**
+ * Keeps what was written in Outlook's Drafts when its window is gone and nobody
+ * is there to mend it: an address half typed stays out, and a draft Outlook does
+ * not let change any more (changed there meanwhile) is kept as a new one.
+ */
+export async function keepInDrafts(value: typeof emptyDraft, before?: Draft) {
+  const kept = { ...value, to: whole(value.to), cc: whole(value.cc), bcc: whole(value.bcc) };
+  if (before) {
+    const changes = inputOf(kept, before);
+    if (Object.keys(changes).length === 0) return;
+    const { data } = await api.PATCH("/v1/outlook/drafts/{messageId}", { params: { path: { messageId: before.messageId } }, body: { ...changes, version: before.version } });
+    if (data || before.bodyTruncated) return; // cut short here: Outlook alone has the whole message
+  }
+  unwrap(await api.POST("/v1/outlook/drafts", { body: inputOf(kept) }));
+}
+
+const beingKept = new Map<string, Promise<unknown>>();
+
+/** A draft whose window is gone, still being kept: until then, opening it again waits (keptFirst). */
+export function whileKept(id: string, kept: Promise<unknown>) {
+  const over = kept.catch(() => undefined).then(() => { if (beingKept.get(id) === over) beingKept.delete(id); });
+  beingKept.set(id, over);
+}
+
+/** Before a draft is read: its last words are in it, and the version they left. */
+export async function keptFirst(id: string) {
+  await Promise.resolve(); // a window the same click closed says first that it is keeping it (useWhenGone)
+  await beingKept.get(id);
+}

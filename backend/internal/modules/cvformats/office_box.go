@@ -1,6 +1,6 @@
 package cvformats
 
-// The About Him / Her box as the Word-like editor opens it (1.301.2).
+// The About Him / Her box as the Word-like editor opens it (1.302.0).
 //
 // In a formatted CV that box is a group of drawings: a light purple rectangle
 // with the title and the summary in text boxes on it. The editor (ONLYOFFICE

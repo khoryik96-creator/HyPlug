@@ -30,6 +30,10 @@ export const DETAILS: Detail[] = [
   { id: "remark", token: "", key: "", label: "Remark", blank: true }, // last: the column to write in after the others
 ];
 export const DEFAULT_DETAILS = ["currentSalary", "expectedSalary", "noticePeriod", "residence"];
+/** A table's first column: who each row is about. */
+export const NAMES = { id: "candidate", label: "Candidate" };
+/** How wide columns are to be, in pixels, by what they show: a detail's id, or NAMES.id (tableWidths.ts). */
+export type Widths = Record<string, number>;
 
 /** One candidate as the message shows them: their values by field token ("[Expected salary]"). */
 export type Person = { id?:string; name: string; values: Record<string, string> };
@@ -52,18 +56,22 @@ export function blocksHtml(people: Person[], details: Detail[]): string {
   }).join("") + "<p><br></p>";
 }
 
-/** One table, a row for each candidate and a column for each detail. */
-export function tableHtml(people: Person[], details: Detail[]): string {
-  const cell = CELL_LOOK;
-  const head = ["Candidate", ...details.map((d) => d.label)].map((h) => `<th style="${HEADING_LOOK}">${escapeHtml(h)}</th>`).join("");
+/** One table, a row for each candidate and a column for each detail, as wide as widths says (else as its words need). */
+export function tableHtml(people: Person[], details: Detail[], widths: Widths = {}): string {
+  /** A cell's look; its column's width as a style and as Outlook's, as a resized one has them (tableResize.ts). */
+  const look = (id: string, style: string, unsized = "") => {
+    const width = widths[id];
+    return width ? `width="${String(width)}" style="${style};width:${String(width)}px"` : `style="${style}${unsized}"`;
+  };
+  const head = [NAMES, ...details].map((c) => `<th ${look(c.id, HEADING_LOOK)}>${escapeHtml(c.label)}</th>`).join("");
   const rows = people.map((p) => {
     const who = escapeHtml(p.name);
     const cells = details.map((d) => {
-      if (d.blank) return `<td style="${cell};min-width:140px">${BLANK}</td>`;
+      if (d.blank) return `<td ${look(d.id, CELL_LOOK, ";min-width:140px")}>${BLANK}</td>`;
       const v = p.values[d.token];
-      return `<td style="${cell}">${v ? field(d, v) : missing(d)}</td>`;
+      return `<td ${look(d.id, CELL_LOOK)}>${v ? field(d, v) : missing(d)}</td>`;
     }).join("");
-    return `<tr${p.id?` data-candidate-id="${escapeHtml(p.id)}"`:""}><td style="${cell}">${who}</td>${cells}</tr>`;
+    return `<tr${p.id?` data-candidate-id="${escapeHtml(p.id)}"`:""}><td ${look(NAMES.id, CELL_LOOK)}>${who}</td>${cells}</tr>`;
   }).join("");
   return `<table style="border-collapse:collapse"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table><p><br></p>`;
 }

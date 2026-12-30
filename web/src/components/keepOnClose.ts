@@ -15,7 +15,7 @@ export type Unsent = { to: string; cc: string; bcc: string; subject: string; htm
 const PREFIX = "hyplug.email.unsent.";
 // Outlook takes only whole addresses: anything half typed stays out of the draft.
 const EMAIL = /^[^\s@,;<>()]+@[^\s@,;<>()]+\.[^\s@,;<>()]+$/;
-const valid = (text: string) => addresses(text).filter((a) => EMAIL.test(a)).slice(0, 100);
+export const wholeAddresses = (text: string) => addresses(text).filter((a) => EMAIL.test(a)).slice(0, 100);
 
 /** The email kept on this computer for this record, if any. */
 export function keptEmail(key: string): Unsent | null {
@@ -53,7 +53,7 @@ export function useKeepOnClose(key: string, written: boolean, unsent: () => Unse
       if (box?.connected && box.provider === "microsoft") {
         try {
           unwrap(await api.POST("/v1/outlook/drafts", {
-            body: { to: valid(u.to), cc: valid(u.cc), bcc: valid(u.bcc), subject: u.subject.slice(0, 200), bodyHtml: withoutCaretMarks(u.html) },
+            body: { to: wholeAddresses(u.to), cc: wholeAddresses(u.cc), bcc: wholeAddresses(u.bcc), subject: u.subject.slice(0, 200), bodyHtml: withoutCaretMarks(u.html) },
           }));
           forgetEmail(key);
           void client.invalidateQueries({ queryKey: ["outlook", "list"] });

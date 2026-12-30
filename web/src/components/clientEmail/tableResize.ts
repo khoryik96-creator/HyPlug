@@ -3,8 +3,11 @@
 // of the column's cells, as a style and as Outlook's width, so the email
 // shows it too (1.141.0). Letting go sets every column to the width it is
 // shown at, as Outlook does: the message box fits a wide table to itself,
-// and the email would otherwise show it wider than it looked here.
+// and the email would otherwise show it wider than it looked here. A table of
+// candidates' widths are kept for the next one too (tableWidths.ts).
 import { useRef, type RefObject } from "react";
+
+import { keepWidths } from "./tableWidths";
 
 const EDGE = 5; // how near (px) a cell's edge the pointer must be
 const MIN_WIDTH = 30;
@@ -71,7 +74,8 @@ export function useTableResize(box: RefObject<HTMLDivElement | null>, done: () =
   const end = (e: React.PointerEvent) => {
     if (!drag.current) return;
     const { cell, moved } = drag.current;
-    if (moved) keepShownWidths(cell);
+    const table = cell.closest("table");
+    if (moved && table) { keepShownWidths(cell); keepWidths(table); }
     drag.current = null;
     box.current?.classList.remove("col-resizing");
     if (box.current?.hasPointerCapture(e.pointerId)) box.current.releasePointerCapture(e.pointerId);

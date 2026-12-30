@@ -2093,8 +2093,9 @@ td > .doc-btn { white-space: nowrap; }
 .booking-ask input[type="checkbox"] { width: auto; margin: 0; }
 .booking-asks { display: grid; gap: 0.6rem; margin: 0.75rem 0; }
 .booking-asks .booking-privacy { margin: 0; }
-/* The mail dock is wider than the calendar's: a message needs room to be read. */
-.mail-docked .shell-content { grid-template-columns: minmax(0,1fr) clamp(380px,36vw,620px); }
+/* The mail dock is wider than the calendar's: a message needs room to be read (dockWidth in OutlookDialog.tsx).
+   An email written from it stands in its place, and the page makes room when that is dragged wider. */
+.mail-docked .shell-content { grid-template-columns: minmax(0,1fr) max(clamp(380px,36vw,620px), var(--outlook-docked, 0px)); }
 
 /* A contact or company nobody touched for a year: quiet, beside the name. */
 .stale-tag { display: inline-block; margin-left: 0.35rem; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.72rem;
