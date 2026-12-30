@@ -20,15 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Bola looks up anything in HyPlug, client fees and salaries included
-
-- Who: Claude (account A), session "HyPlug pipeline"
-- Branch: `claude/bola-reads-all`
-- Touches: Bola's chat (`backend/internal/modules/assistant`, `backend/internal/app/assistant_*`, `ai/src/hiringplug_ai/jobs/assistant_ask.py` and `bola_*`, `web/src/components/bola`), one migration for `assistant_answer`, rule 7 of AGENTS.md
-- Started: 2026-12-30. Last update: 2026-12-30.
-- State: in progress. Bola's look-ups go through HyPlug's own API as the person who asks, so each gets what their role allows.
-- Next: replies on notes (all records), then a WhatsApp button on a candidate's job.
-
 ### JobAdder's files of contacts, jobs and placements come over
 
 - Who: Claude (JobAdder migration session)
