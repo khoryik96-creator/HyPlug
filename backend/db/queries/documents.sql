@@ -36,9 +36,10 @@ FROM (SELECT least(now(),
 -- created_by: who added it (the person whose edit or formatting it is, when a worker saves it).
 -- imported: it came with an import (AddImported): the free rules alone read it (read_free), until a person asks.
 -- created_at: now, or an archive's date (PlaceArchivedDocument).
-INSERT INTO document (id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, created_by, imported, read_free, created_at)
+-- is_main: it is the candidate's main CV from the start, by itself (BecomesMainCV).
+INSERT INTO document (id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, created_by, imported, read_free, created_at, is_main, main_auto)
 VALUES (@id, app_current_tenant(), @candidate_id, @source, @file_name, @content_type, @size_bytes, @sha256, @storage_key, @created_by, @imported, @imported,
-  coalesce(sqlc.narg(created_at)::timestamptz, now()))
+  coalesce(sqlc.narg(created_at)::timestamptz, now()), @is_main, @is_main)
 RETURNING *;
 
 -- name: GetDocument :one
@@ -48,7 +49,7 @@ SELECT * FROM document WHERE id = @id;
 SELECT id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key,
        status, NULL::text AS extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at,
        parse_status, NULL::jsonb AS parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at,
-       is_main, first_source, imported, read_free
+       is_main, first_source, imported, read_free, main_auto
 FROM document WHERE candidate_id = @candidate_id AND (@with_references::boolean OR source <> 'reference')
 ORDER BY created_at DESC, id DESC;
 
@@ -356,12 +357,13 @@ SELECT id FROM document WHERE candidate_id = @candidate_id AND binned_at IS NULL
   AND (source = 'formatted') = @formatted::boolean;
 
 -- The first of an archive's CVs on a full profile that a newer one from there
--- may take the place of (over: the oldest there first); never their main CV.
+-- may take the place of (over: the oldest there first); never one a person made
+-- their main CV, and one that is it by itself only when there is no other.
 -- name: OldestArchivedCV :one
-SELECT id FROM document
+SELECT id, is_main FROM document
 WHERE candidate_id = @candidate_id AND id = ANY(@over::text[]) AND binned_at IS NULL AND source NOT IN ('formatted', 'reference')
-  AND NOT is_main
-ORDER BY array_position(@over::text[], id) LIMIT 1;
+  AND (NOT is_main OR main_auto)
+ORDER BY is_main, array_position(@over::text[], id) LIMIT 1;
 
 -- How many files a candidate keeps now (all of them, those the caller may not see too).
 -- name: CandidateFileCount :one
@@ -582,10 +584,13 @@ SELECT count(*)::integer AS n FROM document_recheck WHERE batch_id = @batch_id A
 -- move through app_move_candidate_reference_files_noted (all of them when
 -- only_ids is NULL).
 -- name: MoveDocumentsToCandidateNoted :many
-UPDATE document SET candidate_id = @to_id, is_main = false WHERE candidate_id = @from_id RETURNING id; -- the kept one's main CV stays theirs
+-- keep_main: the duplicate's main CV is the kept one's now (main_cv.go), else the kept one's stays theirs.
+UPDATE document SET candidate_id = @to_id, is_main = is_main AND @keep_main::boolean WHERE candidate_id = @from_id RETURNING id;
 
+-- keep_main: the main CV, when it is among them, is it for who they go back to too.
 -- name: MoveDocumentsBack :many
-UPDATE document SET candidate_id = @to_id WHERE candidate_id = @from_id AND id = ANY(@ids::text[]) RETURNING id;
+UPDATE document SET candidate_id = @to_id, is_main = is_main AND @keep_main::boolean
+WHERE candidate_id = @from_id AND id = ANY(@ids::text[]) RETURNING id;
 
 -- name: MoveReferenceFilesNoted :many
 SELECT x::text AS id FROM app_move_candidate_reference_files_noted(@from_id::text, @to_id::text, sqlc.narg(only_ids)::text[]) AS x;
@@ -615,10 +620,48 @@ RETURNING *;
 -- name: ClearMainDocument :exec
 UPDATE document SET is_main = false, updated_at = now() WHERE candidate_id = @candidate_id AND is_main;
 
+-- auto: by itself, not a person's choice.
 -- name: SetMainDocument :one
-UPDATE document SET is_main = true, updated_at = now()
+UPDATE document SET is_main = true, main_auto = @auto::boolean, updated_at = now()
 WHERE id = @id AND binned_at IS NULL AND source <> 'reference'
 RETURNING *;
+
+-- name: MainCV :one
+SELECT id, source FROM document WHERE candidate_id = @candidate_id AND is_main;
+
+-- Whether a CV of a candidate's own becomes their main CV by itself (main_cv.go):
+-- it takes the main one's place (leaving: those that go for it), or nothing is
+-- before it. A CV they sent is, and one a person made the main CV; for a file
+-- that is not a CV they sent (sent false), any other of their own and the main CV.
+-- name: BecomesMainCV :one
+SELECT (
+  EXISTS (SELECT 1 FROM document l WHERE l.candidate_id = @candidate_id AND l.is_main AND l.id = ANY(@leaving::text[]))
+  OR NOT EXISTS (
+    SELECT 1 FROM document d
+    WHERE d.candidate_id = @candidate_id AND d.binned_at IS NULL AND d.source <> 'reference' AND NOT d.id = ANY(@leaving::text[])
+      AND (d.source IN ('original', 'jobstreet') OR (d.is_main AND NOT d.main_auto)
+           OR (NOT @sent::boolean AND (d.source <> 'formatted' OR d.is_main))))
+)::boolean AS becomes;
+
+-- Tagged formatted, a CV that was the main one by itself gives way to those of their own.
+-- name: FormattedGivesWay :exec
+UPDATE document d SET is_main = false
+WHERE d.candidate_id = @candidate_id AND d.is_main AND d.main_auto AND d.source = 'formatted'
+  AND EXISTS (SELECT 1 FROM document o WHERE o.candidate_id = @candidate_id AND o.binned_at IS NULL AND o.source NOT IN ('formatted', 'reference'));
+
+-- With no main CV, the only CV of their own is it by itself.
+-- name: OnlyCVIsMain :many
+UPDATE document d SET is_main = true, main_auto = true
+WHERE d.candidate_id = @candidate_id AND NOT d.is_main AND d.binned_at IS NULL AND d.source NOT IN ('formatted', 'reference')
+  AND NOT EXISTS (SELECT 1 FROM document o WHERE o.candidate_id = @candidate_id AND o.id <> d.id AND o.binned_at IS NULL
+                  AND (o.is_main OR o.source NOT IN ('formatted', 'reference')))
+RETURNING d.id, d.file_name;
+
+-- An undone merge: the main CV someone had before it is theirs again, unless one is main now.
+-- name: GiveMainBack :exec
+UPDATE document d SET is_main = true
+WHERE d.id = @id AND d.candidate_id = @candidate_id AND d.binned_at IS NULL AND d.source <> 'reference'
+  AND NOT EXISTS (SELECT 1 FROM document m WHERE m.candidate_id = @candidate_id AND m.is_main);
 
 -- A candidate's CVs that may go on a client link (never a reference file nor
 -- one in the Bin), newest first, or only one of them, each with its text.

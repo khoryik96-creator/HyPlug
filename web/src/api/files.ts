@@ -4,7 +4,7 @@ import { getToken } from "../auth";
 import { browserShows } from "../fileShown";
 import { type Document, type Schemas, throwFor } from "./client";
 
-export async function uploadCandidateDocument(candidateId: string, source: Schemas["DocumentSource"], file: Blob, fileName: string, replace: string[] = []): Promise<void> {
+export async function uploadCandidateDocument(candidateId: string, source: Schemas["DocumentSource"], file: Blob, fileName: string, replace: string[] = []): Promise<Schemas["Document"]> {
   const body = new FormData();
   body.append("source", source);
   body.append("file", file, fileName);
@@ -15,6 +15,7 @@ export async function uploadCandidateDocument(candidateId: string, source: Schem
     headers: { Authorization: `Bearer ${getToken() ?? ""}` },
   });
   if (!res.ok) await throwFor(res);
+  return await res.json() as Schemas["Document"];
 }
 
 /** Uploads a receipt as a new draft claim (it is read in the background). */

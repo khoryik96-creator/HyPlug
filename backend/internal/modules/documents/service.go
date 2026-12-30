@@ -163,7 +163,12 @@ func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, can
 			return Document{}, "", err
 		}
 	}
-	if err := s.binReplaced(ctx, tx, tenantID, actorID, replace); err != nil {
+	main, err := becomesMain(ctx, tx, candidateID, source, replace, imported) // the first CV of a profile is its main CV
+	if err != nil {
+		return Document{}, "", err
+	}
+	gone, err := s.binReplaced(ctx, tx, tenantID, actorID, replace)
+	if err != nil {
 		return Document{}, "", err
 	}
 	// At most 8 files a profile, reference files too; those replaced are in the Bin now.
@@ -179,10 +184,15 @@ func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, can
 	if err := s.files.Put(key, data); err != nil {
 		return Document{}, "", err
 	}
+	if main { // one that gives way to it
+		if err := q.ClearMainDocument(ctx, candidateID); err != nil {
+			return Document{}, key, err
+		}
+	}
 	row, err := q.InsertDocument(ctx, store.InsertDocumentParams{
 		ID: id, CandidateID: candidateID, Source: source, FileName: CleanFileName(fileName),
 		ContentType: contentType, SizeBytes: int64(len(data)), Sha256: SumOf(data), StorageKey: key, CreatedBy: addedBy(actorID),
-		Imported: imported != nil, CreatedAt: at,
+		Imported: imported != nil, CreatedAt: at, IsMain: main,
 	})
 	if err != nil {
 		return Document{}, key, err
@@ -215,12 +225,18 @@ func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, can
 	if row.ReadFree {
 		uploaded["readFree"] = true
 	}
+	if main {
+		uploaded["main"] = true
+	}
 	if !IsCV(source) {
 		delete(uploaded, "fileName") // ids only: a referee's file name may say who they are
 	}
 	if err := audit.Record(ctx, tx, audit.Entry{
 		Action: "document.uploaded", EntityType: "document", EntityID: id, Changes: uploaded,
 	}); err != nil {
+		return Document{}, key, err
+	}
+	if err := leftMain(ctx, tx, gone...); err != nil {
 		return Document{}, key, err
 	}
 	return fromRow(row), key, nil

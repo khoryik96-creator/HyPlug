@@ -1,6 +1,7 @@
 // Tagging a candidate's CVs (1.228.0), from a CV's ⋯ menu on CV and files:
-// the main CV (shown first and opened by default), and moving a CV between
-// the candidate's own and formatted (a formatted CV uploaded as theirs, say).
+// the main CV (shown first and opened by default; the first of theirs is it
+// by itself, 1.303.0), and moving a CV between the candidate's own and
+// formatted (a formatted CV uploaded as theirs, say).
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Document, type Schemas, unwrap } from "../api/client";

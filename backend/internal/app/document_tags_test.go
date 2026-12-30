@@ -53,7 +53,8 @@ func TestTaggingCVs(t *testing.T) {
 	cv := upload("original", "Aina CV.docx")
 	older := upload("linkedin", "Aina LinkedIn.docx")
 	sentFormatted := upload("original", "Aina - Agency CV.docx") // a formatted CV uploaded as their own
-	assert.False(t, cv.Main)
+	assert.True(t, cv.Main, "the first of their own (first_cv_main_test.go)")
+	assert.False(t, older.Main)
 	assert.Equal(t, api.DocumentSourceOriginal, cv.UploadedAs)
 
 	// The main CV: one a candidate.

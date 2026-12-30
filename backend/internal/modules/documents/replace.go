@@ -49,7 +49,7 @@ func (m *Module) ReplaceFormatted(ctx context.Context, tx pgx.Tx, tenantID, acto
 		}
 		return m.AddFormatted(ctx, tx, tenantID, actorID, candidateID, fileName, data, nil)
 	}
-	if err := m.service.binReplaced(ctx, tx, tenantID, actorID, []string{replaceID}); err != nil {
+	if _, err := m.service.binReplaced(ctx, tx, tenantID, actorID, []string{replaceID}); err != nil {
 		return "", none, err
 	}
 	documentID, undo, err = m.AddFormatted(ctx, tx, tenantID, actorID, candidateID, fileName, data, nil)
@@ -57,7 +57,7 @@ func (m *Module) ReplaceFormatted(ctx context.Context, tx pgx.Tx, tenantID, acto
 		return documentID, undo, err
 	}
 	// The main CV stays the main CV (the Bin took the mark off the one replaced).
-	if _, err := q.SetMainDocument(ctx, documentID); err != nil {
+	if _, err := q.SetMainDocument(ctx, store.SetMainDocumentParams{ID: documentID, Auto: was.MainAuto}); err != nil {
 		return documentID, undo, err
 	}
 	return documentID, undo, nil

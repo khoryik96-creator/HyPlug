@@ -172,7 +172,9 @@ its last date, and so does one a person uploaded here that JobAdder has too
 (1.280.1). On a full profile (four CVs of their own, or eight files) it
 takes the place of the oldest of them, which goes to the Bin and stays on the
 JobAdder page (`replaced_document` says which); never of one a person added, also when JobAdder has the same
-file (`made_document` tells them apart), nor the main CV. When there is
+file (`made_document` tells them apart), nor of one a person made the main CV.
+One that is the main CV by itself (the first brought in, 1.303.0) goes last,
+and the newer one is the main CV then. When there is
 none, it has no date or HyPlug does not take it, it stays on the JobAdder page
 and is counted, and no CV gives its place. Undoing a merge takes what came for
 the duplicate since the merge back to them; a note or file that is also the

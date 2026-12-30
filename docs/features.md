@@ -816,6 +816,27 @@ matching follow, as when a CV goes to the Bin. A CV the candidate sent stays
 theirs to keep: tagged formatted, it still cannot be deleted. Every change is
 in the audit log.
 
+**The first CV is the main CV by itself** (1.303.0): the first CV of a
+candidate's own, by whatever route it came (an upload, an import, the
+careers page, WhatsApp, the LinkedIn companion, JobAdder), is marked as their
+main CV; so is the only CV of each profile there was before. A CV that comes
+later changes nothing: a person makes it the main CV, from its ⋯ menu. Never
+marked by itself: a formatted CV or a referee's file. A mark HyPlug set itself
+(`main_auto`) gives way where a person's choice stays: LinkedIn's PDF of a
+profile (the companion's Add to HyPlug begins with it), a file tagged Other
+and an own CV tagged formatted since give way to the first CV the candidate
+sent; and on a full profile it does not keep a newer CV from JobAdder out. The
+CV uploaded in place of the main one is the main CV. Whenever one of their own
+goes (to the Bin, replaced, or tagged formatted) and only one is left with no
+main CV, that one is it; with several left a person chooses, and the newest is
+opened until then. In a merge the kept profile's stays, or the duplicate's
+comes along where the kept one has no CV they sent; undone, each has theirs
+again. Each time HyPlug marks a CV that is there already, the audit log says
+why. The mark changes only what is shown first (their page, the
+lists' CV, beside calls, the first of the uploaded ones on a client link): job
+matching, search by meaning, formatting and profile updates go by the newest
+CV as before.
+
 **CV files** ✅: CVs and job descriptions come in the files CV Studio takes:
 PDF, Word (.docx and .doc), text (.txt), RTF, OpenDocument text (.odt), and
 pictures of the CV (PNG, JPG, TIFF, BMP, WEBP, and HEIC: an iPhone photo sent as a file, as from WhatsApp, 1.118.0), told by their bytes, never
@@ -2377,7 +2398,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   The owner of an open job is told on their Today list and by Bola (section
   3.5).
 - **New CVs checked against open jobs** (1.252.0, `match.auto_profiles`): a
-  profile made from a CV by any route, or a new main CV, is queued; a few
+  profile made from a CV by any route, or a newer CV of theirs, is queued; a few
   minutes later (once its text and meaning are read; never one that came with
   an import, 1.254.15) the AI scope check reads
   it against its closest open jobs (up to 10 a profile, shortlisted by meaning
