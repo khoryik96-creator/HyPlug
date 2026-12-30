@@ -1322,8 +1322,9 @@ API (`/v1/assistant/answers` with a candidate or a job) is as it was.
   (`redact.WithoutSalary`). A salary or fee on record goes to the AI only in
   what Bola looks up for a question, for someone whose role shows it (1.301.0,
   below). The question you type is cleaned the same way, but for its amounts;
-  you still see it as you wrote it. Nationality is left out as well: the right
-  to work says what matters for a job.
+  you still see it as you wrote it. Nationality is left out as well, but for
+  what Bola looks up of one candidate: the right to work says what matters for
+  a job.
 - **The prompts** (in `ai/src/hiringplug_ai/jobs/assistant_ask.py`) tell the
   model to answer only from the data, say when something is missing, never
   judge or guess race, religion, age, gender, marital status, health or
@@ -1659,9 +1660,11 @@ placements with their fees and invoices, reports and the forecast, leads,
 claims, tasks, folders, colleagues, who changed what. "How many contacts do we
 have at Northwind?" is looked up before the AI is asked, so its answer comes as
 fast as any other; for the rest the AI says what it needs, at most twice for a
-question, and the recruiter sees one answer. A list gives its first 25 and says
-how many there are, two of the same name are asked about, and what is not saved
-is said so.
+question, and the recruiter sees one answer. Candidates are found by what their
+CV or profile says, a skill, a place, notice, expected pay, a folder or how long
+nobody was in touch; clients by industry and town; contacts by their role in
+hiring. A list gives its first 25 and says how many there are, two people of the
+same name are told apart, and what is not saved is said so.
 **Each person gets what their own role shows**: everything is read through
 HyPlug's own API as them, so someone who may not see salaries is told that their
 role does not show them, and one who sees only their own candidates hears of no

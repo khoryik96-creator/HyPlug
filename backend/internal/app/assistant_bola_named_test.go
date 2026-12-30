@@ -118,7 +118,7 @@ func TestAColleaguesCandidateInANoteIsNeverNamed(t *testing.T) {
 	require.NotEmpty(t, is["Dana Lim"])
 	assert.Empty(t, is["Arif Rahman"])
 	assert.Contains(t, found[onNorthwind], "a candidate said no; "+is["Dana Lim"]+" may do.")
-	assert.Contains(t, found["candidates | search: finance"], "Candidates that match: 1\n")
+	assert.Contains(t, found["candidates | search: finance"], "Candidates that match: 1 (looked")
 	assert.Contains(t, found["candidate | who: "+theirs.Id], "Not in HyPlug, or not the recruiter's to see.")
 	for _, name := range []string{"Arif", "Rahman", "Finance Controller"} {
 		assert.NotContains(t, all, name)

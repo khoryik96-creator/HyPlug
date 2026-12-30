@@ -109,7 +109,13 @@ func TestALookUpSearchesAsTheListsDo(t *testing.T) {
 			asked = string(raw)
 		}
 		assert.Equal(t, want, asked, line)
-		assert.Contains(t, got, " match: 1\n", line)
+		looked := "" // where, when it was not in all there is of them
+		for part, where := range map[string]string{`{"q":`: "in their name, job title or company", `{"skills":`: "among their skills"} {
+			if strings.HasPrefix(want, part) {
+				looked = " (looked for " + where + " only; cv: looks in their whole CV and profile)"
+			}
+		}
+		assert.Contains(t, got, " match: 1"+looked+"\n", line)
 	}
 }
 
@@ -178,7 +184,7 @@ func TestALongListIsCountedWithoutAnyonesPay(t *testing.T) {
 	for line, counted := range map[string]bool{"candidates | search: finance": false, "candidates | tag: Night shift": true, "contacts | search: baker": false, "clients | type: prospect": true} {
 		door := &searchDoor{found: []int{5000}}
 		got := lookerFor(api.RoleOwner, door).read(t.Context(), line)
-		assert.Contains(t, got, " that match: more than 1,025\n", line)
+		assert.Contains(t, got, " that match: more than 1,025", line)
 		if first := door.asked[0]; strings.HasPrefix(line, "candidates") {
 			assert.Contains(t, first, "includeSalary", line)
 		}

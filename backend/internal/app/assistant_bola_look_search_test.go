@@ -43,7 +43,7 @@ func TestBolaFindsPeopleByWhatIsSavedOfThem(t *testing.T) {
 		first string
 		rows  []string // of each row in turn, what tells whose it is
 	}{
-		"candidates | skill: python":                {"Candidates that match: 1", []string{"Data Engineer"}},
+		"candidates | skill: python":                {"Candidates that match: 1 (looked for among their skills only; cv: looks in their whole CV and profile)", []string{"Data Engineer"}},
 		"candidates | cv: python":                   {"Candidates that match: 3", []string{"Python Trainer", "Storekeeper", "Data Engineer"}},
 		"candidates | cv: python NOT engineer":      {"Candidates that match: 2", []string{"Python Trainer", "Storekeeper"}},
 		"candidates | skill: reach truck":           {"None has it among their skills. Candidates who have it in their CV or elsewhere on their profile: 1", []string{"Storekeeper"}},
@@ -103,7 +103,7 @@ func TestBolaSearchesByNothingTheRoleHides(t *testing.T) {
 		assert.Contains(t, found[line], hidden, line)
 	}
 	assert.NotContains(t, found["candidates | quiet: 5"], "match: ")
-	assert.True(t, strings.HasPrefix(found["candidates | search: finance"], "Candidates that match: 1\n"), "their own: %s", found["candidates | search: finance"])
+	assert.True(t, strings.HasPrefix(found["candidates | search: finance"], "Candidates that match: 1 (looked"), "their own: %s", found["candidates | search: finance"])
 	assert.NotContains(t, found["candidates | search: finance"], "Director")
 	assert.NotContains(t, found["candidates | search: finance"], "pay")
 	assert.True(t, strings.HasPrefix(found["candidates | skill: python"], "No candidate in HyPlug matches that"), found["candidates | skill: python"])

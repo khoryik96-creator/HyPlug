@@ -88,8 +88,12 @@ func lookUpCandidates(ctx context.Context, l *looker, ask lookUpAsk) (string, er
 	if by == (api.CandidateSearch{}) {
 		return "", inWords("Say whom to look for: search: a name, job title or company; skill; cv: words of their CV or profile; place; tag; owner: a colleague, or me.")
 	}
-	first, limit := "Candidates that match: ", rowsShown
-	by.Limit = &limit
+	first, only := "Candidates that match: ", ""
+	in := lookedIn(by)
+	if len(in) > 0 {
+		only = " (looked for " + strings.Join(in, " and ") + " only; cv: looks in their whole CV and profile)"
+	}
+	by.Limit = ptr(rowsShown)
 	if l.p.Can(api.PermissionCandidatesCompensationRead) {
 		by.IncludeSalary = ptr(true)
 		l.needs[api.PermissionCandidatesCompensationRead] = true
@@ -99,11 +103,11 @@ func lookUpCandidates(ctx context.Context, l *looker, ask lookUpAsk) (string, er
 		return "", err
 	}
 	if len(page.Items) == 0 {
-		wide, not := wider(by)
-		if not == "" {
+		if len(in) == 0 {
 			return "No candidate in HyPlug matches all of that. Fewer or other words may find some.", nil
 		}
-		by, page = wide, api.CandidateSearchPage{}
+		not := strings.Join(in, " nor ")
+		by, page, only = wider(by), api.CandidateSearchPage{}, ""
 		if err := l.search(ctx, by, &page); err != nil {
 			return "", err
 		}
@@ -127,7 +131,7 @@ func lookUpCandidates(ctx context.Context, l *looker, ask lookUpAsk) (string, er
 	if err != nil {
 		return "", err
 	}
-	return first + howMany(n, more) + "\n" + strings.Join(rows, "\n") + newestWords(len(rows), n, more), nil
+	return first + howMany(n, more) + only + "\n" + strings.Join(rows, "\n") + newestWords(len(rows), n, more), nil
 }
 
 func (l *looker) search(ctx context.Context, by api.CandidateSearch, into any) error {
@@ -233,22 +237,29 @@ func (l *looker) mostExpected(v string) (*api.SalaryCap, error) {
 	return &api.SalaryCap{Amount: amount, Currency: currency}, nil
 }
 
-// wider has the words of a search that found nobody looked for in the whole
-// CV and profile; not says where they were looked for before ("": there are
-// none, or they were looked for there).
-func wider(by api.CandidateSearch) (wide api.CandidateSearch, not string) {
-	var all, in []string
-	if by.Q != nil && by.QInCvs == nil {
-		all, in = append(all, *by.Q), append(in, "in their name, job title or company")
+// lookedIn is where the words of a search are looked for; nil when it has
+// none, or looks in the whole CV and profile anyway.
+func lookedIn(by api.CandidateSearch) (in []string) {
+	if by.Q != nil {
+		in = append(in, "in their name, job title or company")
 	}
 	if by.Skills != nil {
-		all, in = append(all, *by.Skills...), append(in, "among their skills")
+		in = append(in, "among their skills")
 	}
-	if len(all) == 0 {
-		return by, ""
+	return in
+}
+
+// wider has the words of a search looked for in the whole CV and profile.
+func wider(by api.CandidateSearch) api.CandidateSearch {
+	var all []string
+	if by.Q != nil {
+		all = append(all, *by.Q)
+	}
+	if by.Skills != nil {
+		all = append(all, *by.Skills...)
 	}
 	by.Q, by.QInCvs, by.Skills = ptr(clipRunes(strings.Join(all, " "), 200)), ptr(true), nil
-	return by, strings.Join(in, " nor ")
+	return by
 }
 
 // lookUpClients are the companies the Companies page's own search finds.

@@ -94,7 +94,7 @@ func TestAListIsCountedToItsEnd(t *testing.T) {
 	const newest = "(these are the newest 25; narrow the look-up to see others)"
 	found, _ := d.lookUp(t, d.token, "candidates | search: auditor", "candidates | tag: Night shift", "candidates | owner: me", "clients | search: contoh bakery", "clients | type: prospect", "contacts | search: baker")
 	for line, first := range map[string]string{
-		"candidates | search: auditor":    "Candidates that match: 131\n",
+		"candidates | search: auditor":    "Candidates that match: 131 (looked for in their name, job title or company only",
 		"candidates | tag: Night shift":   "Candidates that match: 131\n",
 		"candidates | owner: me":          "Candidates that match: 133\n",
 		"clients | search: contoh bakery": "Companies that match: 27\n",

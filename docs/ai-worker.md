@@ -804,6 +804,15 @@ waits for one answer only.
   without anyone's pay). The tokens of each round count towards
   the month's allowance. The audit log keeps which kinds were looked up
   (`assistant.looked_up`), never of whom or what was found; nor do the logs.
+- **Searches are the pages' own** (`bola_look_search.go`): candidates through
+  `POST /v1/candidates/search`, clients and contacts through their lists, so
+  Bola counts what the page would. One that finds nobody says where it looked
+  and looks through whole CVs, profiles or company pages next; one that found
+  some by name, job title or skill says that `cv` looks further. A part a
+  look-up does not take is told to the AI, never dropped or read as another: a
+  number is only worth something when it is clear what was counted.
+- **Files go by their kind**, never by their name, which often holds the
+  candidate's.
 - **A new look-up** goes into `lookUps` with the permissions it needs, takes
   what it reads from `l.get`, which notes them, and has names looked for with
   `l.meet` before any words people wrote are given. `TestNoLookUpNamesAnyone`
