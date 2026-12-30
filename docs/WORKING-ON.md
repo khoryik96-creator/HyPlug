@@ -35,5 +35,5 @@ How to write an entry (newest at the top, one per task):
 - Branch: `claude/outlook-attach-cancel`
 - Touches: only how the email windows close (`web/src/components/outlook/OutlookDialog.tsx`, `today/TodayCompose.tsx`, `shortlists/TellCandidate.tsx`, `LeadPitch.tsx`, `QuickAddDialog.tsx`), their tests, What's new. No contract, no migration.
 - Started: 2026-12-30. Last update: 2026-12-30.
-- State: in progress (1.304.1).
-- Next: tests, a look in the browser, review; then the owner says when to merge.
+- State: ready to merge (1.304.1, no migration), reviewed, every check green. If 1.305.0 goes first, it becomes 1.305.1.
+- Next: the owner says when to merge.
