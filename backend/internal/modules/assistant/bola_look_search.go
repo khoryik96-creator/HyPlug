@@ -14,13 +14,15 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 )
 
 const (
 	pageSize  = "100"
-	pagesRead = 10 // pages of a list counted through
+	pagesRead = 10                      // pages of a list counted through
+	countFor  = 1500 * time.Millisecond // and for how long: someone waits for the answer
 )
 
 // countedPage is a page of which only the number is read.
@@ -46,7 +48,7 @@ func (l *looker) pagesOf(need api.Permission, path string, q url.Values) pages {
 // how many that had, next where it goes on. By HyPlug's own counting, as the
 // list's page has it, where that counts (by: what it is asked; nil for a
 // search by words, which it does not count), else by reading on, up to
-// pagesRead pages more; more is whether there are others still.
+// pagesRead pages more or for countFor; more is whether there are others.
 func (l *looker) inAll(ctx context.Context, shown int, next, path string, by any, read pages) (n int, more bool, err error) {
 	if next == "" {
 		return shown, false, nil
@@ -61,7 +63,7 @@ func (l *looker) inAll(ctx context.Context, shown int, next, path string, by any
 		}
 	}
 	n = shown
-	for i := 0; i < pagesRead && next != ""; i++ {
+	for i, start := 0, time.Now(); i < pagesRead && next != "" && time.Since(start) < countFor; i++ {
 		page, err := read(ctx, next)
 		if err != nil {
 			return 0, false, err

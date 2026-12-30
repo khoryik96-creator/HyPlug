@@ -800,8 +800,8 @@ waits for one answer only.
   the answer is not shown any more and its buttons do nothing.
 - **Limits.** 7,000 characters a look-up and 18,000 a round; a list gives its
   first 25 rows and how many there are in all: by HyPlug's own counting, or read
-  on for a search by words (`inAll`: up to 1,000 more, then "more than", and
-  without anyone's pay). The tokens of each round count towards
+  on for a search by words (`inAll`: up to 1,000 more and for a second and a
+  half, then "more than", and without anyone's pay). The tokens of each round count towards
   the month's allowance. The audit log keeps which kinds were looked up
   (`assistant.looked_up`), never of whom or what was found; nor do the logs.
 - **Searches are the pages' own** (`bola_look_search.go`): candidates through

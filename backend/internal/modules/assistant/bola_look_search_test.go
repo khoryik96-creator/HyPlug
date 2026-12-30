@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -22,10 +24,12 @@ import (
 type searchDoor struct {
 	found []int
 	asked []string
+	takes time.Duration // how long a page takes it
 }
 
 func (d *searchDoor) page(asked string, limit int, into any) error {
 	d.asked = append(d.asked, asked)
+	time.Sleep(d.takes)
 	n := d.found[min(len(d.asked), len(d.found))-1]
 	one := map[string]any{"id": siti, "fullName": "Siti Aisyah", "candidate": map[string]any{"id": siti, "fullName": "Siti Aisyah"}}
 	page := map[string]any{"items": slices.Repeat([]map[string]any{one}, min(n, limit))}
@@ -198,6 +202,17 @@ func TestALongListIsCountedWithoutAnyonesPay(t *testing.T) {
 	door := &searchDoor{found: []int{5000}}
 	assert.Contains(t, lookerFor(api.RoleOwner, door).read(t.Context(), "candidates | expects: MYR 8000"), "Candidates that match: more than 25\n")
 	assert.Len(t, door.asked, 1)
+}
+
+// Among very many people a page takes a while (0.3 seconds with 20,000 who
+// match): the answer does not wait for the last of them.
+func TestALongListIsNotCountedForLong(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		got := lookerFor(api.RoleOwner, &searchDoor{found: []int{5000}, takes: 400 * time.Millisecond}).read(t.Context(), "candidates | cv: month-end closing")
+		assert.Contains(t, got, "Candidates that match: more than 425\n")
+		assert.Equal(t, 2*time.Second, time.Since(start), "the first page, and four more")
+	})
 }
 
 // What tells of notes, or of someone's pay, is only for who may read them:
