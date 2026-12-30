@@ -190,7 +190,7 @@ func lookUpForecast(ctx context.Context, l *looker, _ lookUpAsk) (string, error)
 	if n := len(f.Gaps); n > 0 {
 		fmt.Fprintf(&b, "\nNot counted, since no fee could be worked out: %d.", n)
 	}
-	return b.String() + moreWords(rowsShown, len(f.Lines)), nil
+	return b.String() + onlyWords("largest", rowsShown, len(f.Lines)), nil
 }
 
 // applicant is a candidate a page names without saying which record: their
@@ -212,12 +212,18 @@ func (l *looker) applicant(name string) string {
 // each stage, by job, and who has not moved for long.
 func lookUpPipeline(ctx context.Context, l *looker, ask lookUpAsk) (string, error) {
 	q := url.Values{}
-	if d, err := strconv.Atoi(ask.args["stuck"]); err == nil && d > 0 {
-		q.Set("stuckDays", strconv.Itoa(min(d, 365)))
-	}
-	if err := l.ownedBy(ctx, ask, q); err != nil {
+	stuck, err := ask.number("stuck", 1, 365)
+	if err != nil {
 		return "", err
 	}
+	if stuck != nil {
+		q.Set("stuckDays", strconv.Itoa(*stuck))
+	}
+	owner, err := l.owner(ctx, ask)
+	if err != nil {
+		return "", err
+	}
+	setIf(q, "owner", owner)
 	var s api.PipelineSummary
 	if err := l.get(ctx, api.PermissionPipelineRead, "/v1/pipeline/summary", q, &s); err != nil {
 		return "", err

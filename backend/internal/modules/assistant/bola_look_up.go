@@ -38,10 +38,12 @@ import (
 )
 
 // Door reads HyPlug through its own API as p, with no transaction open: a
-// GET of path with query into into, or how many of a list each of filters
-// finds. An answer other than OK is an *apperr.Error with the API's code.
+// GET of path with query into into, a list searched by more filters than an
+// address holds, or how many of a list each of filters finds. An answer other
+// than OK is an *apperr.Error with the API's code.
 type Door interface {
 	Get(ctx context.Context, p authz.Principal, path string, query url.Values, into any) error
+	Search(ctx context.Context, p authz.Principal, path string, filters, into any) error
 	Counts(ctx context.Context, p authz.Principal, path string, filters any) ([]int, error)
 }
 
@@ -208,7 +210,7 @@ func (l *looker) readAll(ctx context.Context, lines []string) []Section {
 		}
 		seen[strings.ToLower(line)] = true
 		text := clipLines(strings.TrimSpace(l.read(ctx, line)), min(lookUpChars, max(room, 500)))
-		room -= len(text)
+		room -= len([]rune(text))
 		out = append(out, Section{Title: lookedUpTitle + l.asked(line), Text: text})
 	}
 	return out
@@ -236,14 +238,17 @@ func (l *looker) read(ctx context.Context, line string) string {
 	if !ask.of.allowed(l.p) {
 		return lookUpNoRights
 	}
+	if id, ok := l.labelled(ask.args["search"]); ok && l.names[id] != "" { // "search: Candidate 3" in the notes: by their name
+		ask.args["search"] = l.names[id]
+	}
 	text, err := ask.of.read(ctx, l, ask)
 	var instead inWords
 	refused, isRefused := apperr.As(err)
 	switch {
 	case err == nil:
-		return text
+		return ask.unused() + text
 	case errors.As(err, &instead):
-		return string(instead)
+		return ask.unused() + string(instead)
 	case isRefused && refused.Code == api.ErrorCodeFORBIDDEN:
 		return lookUpNoRights
 	case isRefused && refused.Code == api.ErrorCodeNOTFOUND:

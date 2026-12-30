@@ -13,11 +13,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 )
 
-const (
-	pageSize  = "100"
-	pagesRead = 10 // pages of a list counted through
-	aboutText = 1500
-)
+const aboutText = 1500 // characters of what is written about a company
 
 // jobsWhere are the jobs a filter finds, up to pagesRead pages.
 func (l *looker) jobsWhere(ctx context.Context, q url.Values) (all []api.JobOrderSummary, more bool, err error) {
@@ -92,7 +88,7 @@ func lookUpClient(ctx context.Context, l *looker, ask lookUpAsk) (string, error)
 		b.WriteString("\nAbout them: " + l.said(about, aboutText))
 	}
 	if l.p.Can(api.PermissionContactsRead) {
-		contacts, more, err := l.contactsOf(ctx, id)
+		contacts, more, err := l.contactsOf(ctx, id, url.Values{})
 		if err != nil {
 			return "", err
 		}
@@ -146,8 +142,12 @@ func (l *looker) savedOf(ctx context.Context, id string) (string, error) {
 	if len(benefits.Benefits) > 0 || len(benefits.PreOffer) > 0 {
 		out = append(out, "benefits")
 	}
-	if n := len(files.Items); n > 0 {
-		out = append(out, fmt.Sprintf("%d documents", n))
+	if n := len(files.Items); n > 0 { // never by their names, which may be someone's
+		of := map[api.CompanyDocumentSection]int{}
+		for _, f := range files.Items {
+			of[f.Section]++
+		}
+		out = append(out, fmt.Sprintf("documents: %d (with the terms %d, with the benefits %d, others %d)", n, of[api.CompanyDocumentSectionTerms], of[api.CompanyDocumentSectionBenefits], of[api.CompanyDocumentSectionOther]))
 	}
 	if len(out) == 0 {
 		return "no terms of business, benefits or documents", nil
@@ -347,80 +347,4 @@ func lookUpTotals(ctx context.Context, l *looker, _ lookUpAsk) (string, error) {
 		return lookUpNoRights, nil
 	}
 	return "In HyPlug, as the recruiter may see it:\n" + strings.Join(out, "\n"), nil
-}
-
-// lookUpClients are the companies a search finds.
-func lookUpClients(ctx context.Context, l *looker, ask lookUpAsk) (string, error) {
-	q := url.Values{"limit": {strconv.Itoa(rowsShown)}}
-	kind, err := ask.oneOf("type", "client", "prospect", "internal")
-	if err != nil {
-		return "", err
-	}
-	if kind != "" {
-		q.Set("type", kind)
-	}
-	if s := ask.args["search"]; s != "" {
-		q.Set("q", s)
-	}
-	if err := l.ownedBy(ctx, ask, q); err != nil {
-		return "", err
-	}
-	if d, err := strconv.Atoi(ask.args["quiet"]); err == nil && d > 0 {
-		q.Set("quietDays", strconv.Itoa(min(d, 3650)))
-	}
-	var page api.CompanyPage
-	if err := l.get(ctx, api.PermissionCompaniesRead, "/v1/companies", q, &page); err != nil {
-		return "", err
-	}
-	if len(page.Items) == 0 {
-		return "No company in HyPlug matches that.", nil
-	}
-	rows := make([]string, len(page.Items))
-	for i, c := range page.Items {
-		rows[i] = "- " + l.company(c.Name) + ": " + facts("", plain(c.Type), "Industry", l.line(given(c.Industry), 120), "Where", strings.Trim(l.line(given(c.City), 80)+", "+given(c.Country), ", "),
-			"Owner", given(c.OwnerName), "Last touched", l.day(c.TouchedAt))
-	}
-	n, more, err := l.inAll(ctx, api.PermissionCompaniesRead, "/v1/companies", q, len(rows), page.NextCursor.GetOrEmpty(), companiesBy(q))
-	if err != nil {
-		return "", err
-	}
-	return "Companies that match: " + howMany(n, more) + "\n" + strings.Join(rows, "\n") + newestWords(len(rows), n), nil
-}
-
-// companiesBy asks how many companies of a kind, an owner's or left alone
-// for some days there are; nil when words are searched for.
-func companiesBy(q url.Values) map[string]any {
-	if q.Has("q") {
-		return nil
-	}
-	by := map[string]any{}
-	if v := q.Get("type"); v != "" {
-		by["type"] = v
-	}
-	if v := q.Get("owner"); v != "" {
-		by["owners"] = []string{v}
-	}
-	if d, err := strconv.Atoi(q.Get("quietDays")); err == nil {
-		by["quietDays"] = d
-	}
-	return map[string]any{"filters": []any{by}}
-}
-
-// ownedBy narrows a list to one colleague's.
-func (l *looker) ownedBy(ctx context.Context, ask lookUpAsk, q url.Values) error {
-	who := ask.args["owner"]
-	switch {
-	case ask.is("mine"):
-		q.Set("owner", "me")
-	case who == "":
-	case isOneOf(strings.ToLower(who), "nobody", "no one", "none"):
-		q.Set("owner", "none")
-	default:
-		id, _, err := l.colleague(ctx, who)
-		if err != nil {
-			return err
-		}
-		q.Set("owner", id)
-	}
-	return nil
 }

@@ -4,7 +4,7 @@ package app
 // inside the process as the person who asks: every permission, "own or team
 // only" rule, hidden salary or fee and "who was shown a salary" record is the
 // one the pages have, and a rule added there later holds for Bola too. It
-// reads only: GET, and the lists' own counts.
+// reads only: GET, the lists' own counts, and the candidates' own search.
 
 import (
 	"bytes"
@@ -25,8 +25,11 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/httpserver"
 )
 
-// countPaths are the POSTs that only count: a list's filters are too long for an address.
-var countPaths = []string{"/v1/companies/counts", "/v1/contacts/counts", "/v1/candidates/counts"}
+// The POSTs that only read: a list's filters are too long for an address.
+var (
+	countPaths  = []string{"/v1/companies/counts", "/v1/contacts/counts", "/v1/candidates/counts"}
+	searchPaths = []string{"/v1/candidates/search"}
+)
 
 // askerKey is where a call through the door holds who it is for.
 type askerKey struct{}
@@ -60,6 +63,18 @@ func (a assistantDoor) Get(ctx context.Context, p authz.Principal, path string, 
 		path += "?" + query.Encode()
 	}
 	return a.call(ctx, p, http.MethodGet, path, http.NoBody, into)
+}
+
+// Search implements assistant.Door.
+func (a assistantDoor) Search(ctx context.Context, p authz.Principal, path string, filters, into any) error {
+	if !slices.Contains(searchPaths, path) {
+		return fmt.Errorf("assistant: %s does not search", path)
+	}
+	body, err := json.Marshal(filters)
+	if err != nil {
+		return err
+	}
+	return a.call(ctx, p, http.MethodPost, path, bytes.NewReader(body), into)
 }
 
 // Counts implements assistant.Door.

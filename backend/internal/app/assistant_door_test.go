@@ -24,11 +24,12 @@ func TestBolaReadsHyPlugThroughItsOwnAPI(t *testing.T) {
 		status int
 		body   string
 	}{
-		"/v1/offers":          {http.StatusOK, `{"items": [], "pay": "8250"}`},
-		"/v1/tasks":           {http.StatusOK, `{"items": "MYR 8250 a month"}`},
-		"/v1/contacts":        {http.StatusForbidden, `{"error": {"code": "FORBIDDEN", "message": "Your role does not allow this.", "requestId": "r", "details": {"permission": "contacts:read"}}}`},
-		"/v1/jobs":            {http.StatusBadGateway, `<html>8250</html>`},
-		"/v1/contacts/counts": {http.StatusOK, `{"counts": [4, null]}`},
+		"/v1/offers":            {http.StatusOK, `{"items": [], "pay": "8250"}`},
+		"/v1/tasks":             {http.StatusOK, `{"items": "MYR 8250 a month"}`},
+		"/v1/contacts":          {http.StatusForbidden, `{"error": {"code": "FORBIDDEN", "message": "Your role does not allow this.", "requestId": "r", "details": {"permission": "contacts:read"}}}`},
+		"/v1/jobs":              {http.StatusBadGateway, `<html>8250</html>`},
+		"/v1/contacts/counts":   {http.StatusOK, `{"counts": [4, null]}`},
+		"/v1/candidates/search": {http.StatusOK, `{"items": [{}, {}]}`},
 	}
 	door := app.AssistantDoorOn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		asked = r
@@ -62,9 +63,14 @@ func TestBolaReadsHyPlugThroughItsOwnAPI(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []int{4, 0}, counts)
 	assert.Equal(t, http.MethodPost, asked.Method)
+	var found api.CandidateSearchPage
+	require.NoError(t, door.Search(t.Context(), p, "/v1/candidates/search", api.CandidateSearch{}, &found))
+	assert.Len(t, found.Items, 2)
+	assert.Equal(t, http.MethodPost, asked.Method)
 	asked = nil
 	_, err = door.Counts(t.Context(), p, "/v1/contacts", map[string]any{"firstName": "Dana"})
-	require.Error(t, err, "it only counts: nothing is ever saved through it")
+	require.Error(t, err, "it only counts and searches: nothing is ever saved through it")
+	require.Error(t, door.Search(t.Context(), p, "/v1/candidates", map[string]any{"firstName": "Dana"}, &found))
 	assert.Nil(t, asked)
 }
 

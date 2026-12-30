@@ -35,6 +35,10 @@ func (fullDoor) Get(_ context.Context, _ authz.Principal, _ string, _ url.Values
 	return nil
 }
 
+func (d fullDoor) Search(ctx context.Context, p authz.Principal, path string, _, into any) error {
+	return d.Get(ctx, p, path, nil, into)
+}
+
 func (fullDoor) Counts(context.Context, authz.Principal, string, any) ([]int, error) {
 	return []int{3, 2, 1}, nil
 }
@@ -124,8 +128,10 @@ func fill(v reflect.Value, of, field string) {
 // clients', and nobody's phone number or email.
 func TestNoLookUpNamesAnyone(t *testing.T) {
 	asks := map[string][]string{
-		"contacts": {"company: Contoh Berhad", "search: finance"}, "notes": {"who: Candidate 1", "who: Contact 2", "company: Contoh Berhad", "job: Finance Manager"}, "history": {"who: Contact 2"},
-		"candidate": {"who: Candidate 1"}, "contact": {"who: Contact 2"}, "emails": {"who: Candidate 1", "who: Contact 2"}, "candidates": {"search: finance"}, "job": {"job: Finance Manager"},
+		"contacts": {"company: Contoh Berhad", "search: finance", "company: Contoh Berhad | search: Mei", "folder: x"}, "history": {"who: Contact 2"},
+		"notes":     {"who: Candidate 1", "who: Contact 2", "company: Contoh Berhad", "job: Finance Manager", "who: Candidate 1 | search: Arif Rahman"},
+		"candidate": {"who: Candidate 1"}, "contact": {"who: Contact 2"}, "emails": {"who: Candidate 1", "who: Contact 2", "who: Contact 2 | search: arif rahman"}, "job": {"job: Finance Manager"},
+		"candidates": {"search: finance", "cv: finance", "folder: x"}, "clients": {"search: contoh", "industry: logistics", "folder: x"},
 		"client": {"company: Contoh Berhad"}, "terms": {"company: Contoh Berhad"}, "benefits": {"company: Contoh Berhad"},
 	}
 	met := 0

@@ -8,7 +8,10 @@ package assistant
 import (
 	"context"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -39,17 +42,29 @@ func (k *lookUpKind) allowed(p authz.Principal) bool {
 	return true
 }
 
+// takes reports an argument the look-up reads: one it is written with.
+func (k *lookUpKind) takes(key string) bool {
+	return strings.Contains(" "+k.how, " "+key+": ") || key == "mine" && k.takes("owner")
+}
+
 // lookUpAsk is one look-up as asked for.
 type lookUpAsk struct {
 	of   *lookUpKind
 	args map[string]string
 }
 
-// lookUpWords are other words for the arguments the look-ups take.
-var lookUpWords = map[string]string{
-	"client": "company", "employer": "company", "candidate": "who", "contact": "who", "person": "who", "about": "who", "of": "who", "name": "who",
-	"title": "job", "role": "job", "q": "search", "query": "search", "words": "search", "keyword": "search", "keywords": "search", "skill": "search", "skills": "search",
-	"since": "from", "start": "from", "until": "to", "till": "to", "end": "to", "recruiter": "owner", "consultant": "owner", "colleague": "owner", "stage": "status",
+// lookUpWords are other words for the arguments the look-ups take: the first
+// of them that a look-up does take is meant.
+var lookUpWords = map[string][]string{
+	"client": {"company", "search"}, "employer": {"company", "search"}, "at": {"company", "search"}, "company": {"search"},
+	"candidate": {"who", "search"}, "contact": {"who", "search"}, "person": {"who", "search"}, "name": {"who", "job", "search", "company"},
+	"about": {"who", "company", "search"}, "of": {"who", "company", "search"},
+	"title": {"job", "search"}, "role": {"job", "search"}, "position": {"job", "search"},
+	"search": {"job"}, "q": {"search", "job"}, "query": {"search", "job"}, "words": {"search", "job"}, "text": {"search"}, "keyword": {"search", "job"}, "keywords": {"search", "job"},
+	"skills": {"skill"}, "tags": {"tag"}, "industry": {"cv"}, "sector": {"industry", "cv"}, "resume": {"cv"}, "profile": {"cv"},
+	"location": {"place"}, "town": {"place"}, "city": {"place"}, "country": {"place"}, "in": {"place"},
+	"salary": {"expects"}, "expected": {"expects"}, "since": {"from"}, "start": {"from"}, "until": {"to"}, "till": {"to"}, "end": {"to"},
+	"recruiter": {"owner"}, "consultant": {"owner"}, "colleague": {"owner"}, "stage": {"status"},
 }
 
 // readLookUp reads "contacts | company: Northwind Trading"; false when there
@@ -71,16 +86,40 @@ func readLookUp(line string) (lookUpAsk, bool) {
 			key = strings.ToLower(strings.TrimSpace(key))
 			if !named || strings.Contains(key, " ") {
 				key, value = k.main, p
-			} else if of := lookUpWords[key]; of != "" {
-				key = of
+			} else if !k.takes(key) {
+				if i := slices.IndexFunc(lookUpWords[key], k.takes); i >= 0 {
+					key = lookUpWords[key][i]
+				}
 			}
-			if value = strings.Trim(strings.TrimSpace(value), `"“”'`); value != "" && key != "" {
+			if value = strings.TrimSpace(value); key != "cv" { // there a phrase is one by its quotes
+				value = strings.TrimSpace(strings.Trim(value, `"“”'`))
+			}
+			if value != "" && key != "" {
+				if had := ask.args[key]; had != "" { // "company: Northwind | title: engineer", both a candidate's search
+					value = had + map[bool]string{true: ", ", false: " "}[key == "skill" || key == "tag"] + value
+				}
 				ask.args[key] = clipRunes(value, 200)
 			}
 		}
 		return ask, true
 	}
 	return lookUpAsk{}, false
+}
+
+// unused says which parts of a look-up it has no use for: what it gives is
+// not narrowed by them, and must not be told as if it were ("clients | on: a
+// job" would give them all).
+func (a lookUpAsk) unused() string {
+	var not []string
+	for _, key := range slices.Sorted(maps.Keys(a.args)) {
+		if !a.of.takes(key) {
+			not = append(not, strconv.Quote(key))
+		}
+	}
+	if len(not) == 0 {
+		return ""
+	}
+	return "(This look-up takes no " + strings.Join(not, " or ") + ": what follows is not narrowed by it.)\n"
 }
 
 func isLookUp(name string) bool {
@@ -141,6 +180,21 @@ func (a lookUpAsk) oneOf(key string, words ...string) (string, error) {
 	return "", inWords(fmt.Sprintf("%q is no %s HyPlug knows. Those there are: %s.", a.args[key], key, strings.Join(words, ", ")))
 }
 
+// number is the argument as a number of days, at least least and cut at most;
+// nil when none is given.
+func (a lookUpAsk) number(key string, least, most int) (*int, error) {
+	v := strings.ToLower(a.args[key])
+	if v == "" {
+		return nil, nil //nolint:nilnil // nil: not asked for
+	}
+	n, err := strconv.Atoi(strings.TrimRight(v, "days ")) // "30 days"
+	if err != nil || n < least {
+		return nil, inWords(fmt.Sprintf("Write %s as a number of days (it was %q).", key, a.args[key]))
+	}
+	n = min(n, most)
+	return &n, nil
+}
+
 var writtenDay = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 
 // day is the argument as a day (2026-12-31), or otherwise when none is given.
@@ -166,6 +220,7 @@ func init() { //nolint:gochecknoinits // the readers look the list up themselves
 		who     = "who: LABEL or NAME"
 		days    = "from: YYYY-MM-DD | to: YYYY-MM-DD"
 		owner   = "owner: COLLEAGUE or me"
+		more    = owner + " | folder: NAME | quiet: DAYS nobody was in touch"
 		about   = "who: LABEL or NAME (or company: NAME, or job: TITLE)"
 	)
 	companies := api.PermissionCompaniesRead
@@ -173,17 +228,17 @@ func init() { //nolint:gochecknoinits // the readers look the list up themselves
 	lookUps = []lookUpKind{
 		{"totals", "", "how many candidates, companies, contacts and jobs HyPlug holds", "", nil, lookUpTotals},
 		{"client", company, "a company's details, how many contacts and jobs it has, its open jobs, what is saved of it", "company", needs(companies), lookUpClient},
-		{"clients", "search: WORDS | type: client or prospect | " + owner + " | quiet: DAYS not touched", "the companies that match", "search", needs(companies), lookUpClients},
+		{"clients", "search: NAME | industry: WORDS | place: TOWN, not a country | type: client or prospect | " + more, "the companies that match all of it, counted and listed", "search", needs(companies), lookUpClients},
 		{"terms", company, "the terms of business signed with a client (fee, guarantee, payment) and, for a role that sees fees, what was billed", "company", needs(companies), lookUpTerms},
 		{"benefits", company, "a client's staff benefits and what it asks before an offer", "company", needs(companies), lookUpBenefits},
-		{"contacts", company + " | search: WORDS", "the people at a client, counted and listed (or, with search alone, contacts anywhere)", "company", needs(api.PermissionContactsRead), lookUpContacts},
+		{"contacts", company + " | search: NAME or JOB TITLE | role: what they do in hiring, as HR or hiring manager | status: active or left | " + more, "the people at a client, counted and listed (or, with no company, those anywhere that match all of it)", "company", needs(api.PermissionContactsRead), lookUpContacts},
 		{"contact", who, "one contact in full", "who", needs(api.PermissionContactsRead), lookUpContact},
-		{"jobs", company + " | search: WORDS | status: open, on_hold, filled or closed | " + owner, "the jobs that match (all parts may be left out)", "search", needs(api.PermissionJobsRead), lookUpJobs},
+		{"jobs", company + " | job: TITLE | place: TOWN | status: open, on_hold, filled or closed | " + owner, "the jobs that match all of it, counted and listed (all parts may be left out)", "job", needs(api.PermissionJobsRead), lookUpJobs},
 		{"job", "job: TITLE | company: NAME", "one job in full: salary budget, description, its candidates by stage, ads, retainer", "job", needs(api.PermissionJobsRead), lookUpJob},
-		{"candidates", "search: WORDS | tag: TAG | " + owner, "candidates by name, job title, company or skill", "search", needs(api.PermissionCandidatesRead), lookUpCandidates},
-		{"candidate", who, "one candidate in full: profile, current and expected salary, work history, the jobs they are on", "who", needs(api.PermissionCandidatesRead), lookUpCandidate},
-		{"notes", about, "the notes, calls and meetings written on a candidate, contact, client or job", "who", needs(api.PermissionNotesRead), lookUpNotes},
-		{"emails", who, "the emails HyPlug sent to a candidate or contact", "who", needs(api.PermissionEmailsRead), lookUpEmails},
+		{"candidates", "search: NAME, JOB TITLE or COMPANY | skill: SKILL | cv: WORDS in their CV or profile (AND, OR, NOT) | place: TOWN or COUNTRY | tag: TAG | availability: looking, passive, not_looking or placed | notice: DAYS at most | expects: the most a month, as MYR 8000 | " + more, "the candidates that match all of it, counted and listed; for what someone knows or did ask by skill and by cv", "search", needs(api.PermissionCandidatesRead), lookUpCandidates},
+		{"candidate", who, "one candidate in full: profile, current and expected salary, work history, the jobs they are on, their files", "who", needs(api.PermissionCandidatesRead), lookUpCandidate},
+		{"notes", about + " | search: WORDS in them", "the notes, calls and meetings written on a candidate, contact, client or job", "who", needs(api.PermissionNotesRead), lookUpNotes},
+		{"emails", who + " | search: WORDS in them", "the emails HyPlug sent to a candidate or contact", "who", needs(api.PermissionEmailsRead), lookUpEmails},
 		{"history", about, "who changed what on a record", "who", needs(api.PermissionNotesActivityRead), lookUpHistory},
 		{"interviews", days + " | mine: yes", "interviews of those days with their feedback", "", needs(api.PermissionInterviewsRead), lookUpInterviews},
 		{"calendar", days, "the recruiter's own calendar", "", needs(api.PermissionCalendarsUse), lookUpCalendar},
@@ -193,10 +248,10 @@ func init() { //nolint:gochecknoinits // the readers look the list up themselves
 		{"report", days, "the agency's funnel, sources, placements by recruiter, time to fill", "", needs(api.PermissionReportsRead), lookUpReport},
 		{"forecast", "", "the fees expected from the pipeline, by month and recruiter", "", needs(api.PermissionReportsForecastRead), lookUpForecast},
 		{"pipeline", owner + " | stuck: DAYS", "candidates by stage and job, and who has not moved for long", "owner", needs(api.PermissionPipelineRead), lookUpPipeline},
-		{"leads", "search: WORDS | status: new, to_contact, contacted, follow_up, client or ignored", "job leads: companies hiring elsewhere", "search", needs(api.PermissionLeadsRead), lookUpLeads},
+		{"leads", "search: COMPANY or JOB TITLE | place: TOWN | status: new, to_contact, contacted, follow_up, client or ignored", "job leads: companies hiring elsewhere", "search", needs(api.PermissionLeadsRead), lookUpLeads},
 		{"claims", days + " | status: draft, submitted, approved, rejected or paid | mine: yes", "expense claims", "status", needs(api.PermissionClaimsCreate), lookUpClaims},
 		{"tasks", "", "the recruiter's tasks", "", needs(api.PermissionAutomationsTasksRead), lookUpTasks},
-		{"folders", "type: candidate, contact, company or lead", "the recruiter's folders", "type", needs(api.PermissionFoldersUse), lookUpFolders},
+		{"folders", "type: candidate, contact, company or lead", "the recruiter's folders and how many are in each", "type", needs(api.PermissionFoldersUse), lookUpFolders},
 		{"team", "", "the colleagues in HyPlug with their roles, and the teams", "", nil, lookUpTeam},
 	}
 }

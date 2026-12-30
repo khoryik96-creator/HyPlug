@@ -82,6 +82,8 @@ func TestASharedNameWordSaysWhoeverHasIt(t *testing.T) {
 	assert.Equal(t, "Ask a candidate", both.withAmounts("Ask Lim", 100))
 	same := deskText(Desk{Names: map[string]string{danaLim: "Lim Lim"}}, Labels{danaLim})
 	assert.Equal(t, "Ask Candidate 1", same.withAmounts("Ask Lim", 100), "twice in one name is one person")
+	same = deskText(Desk{Names: map[string]string{danaLim: "ALI bin Ali"}}, Labels{danaLim})
+	assert.Equal(t, "Ask Candidate 1", same.withAmounts("Ask Ali", 100), "in whatever letters")
 }
 
 // "placements since 2026-12-01" lost its day: eight digits with dashes look

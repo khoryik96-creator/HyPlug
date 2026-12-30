@@ -7,7 +7,6 @@ package assistant
 import (
 	"context"
 	"fmt"
-	"maps"
 	"net/url"
 	"slices"
 	"strconv"
@@ -206,59 +205,28 @@ func pay(currency api.CurrencyCode, lowest string, most *string, period api.PayP
 	return out + " a " + string(period)
 }
 
-// inAll is how many a list finds that goes on after its first page: shown is
-// how many that had, next where it goes on. By HyPlug's own counting, as the
-// list's page has it, where that counts (by: what it is asked; nil for a
-// search by words, which it does not count), else by reading on, up to
-// pagesRead pages more; more is whether there are others still.
-func (l *looker) inAll(ctx context.Context, need api.Permission, path string, q url.Values, shown int, next string, by map[string]any) (n int, more bool, err error) {
-	if next == "" {
-		return shown, false, nil
-	}
-	if by != nil {
-		counts, err := l.door.Counts(ctx, l.p, path+"/counts", by)
-		if err != nil {
-			return 0, false, err
-		}
-		if len(counts) == 1 && counts[0] > shown { // else it was not counted
-			return counts[0], false, nil
-		}
-	}
-	q = maps.Clone(q)
-	q.Del("includeSalary") // nobody is shown these
-	q.Set("limit", pageSize)
-	n = shown
-	for range pagesRead {
-		if next == "" {
-			break
-		}
-		q.Set("cursor", next)
-		var page struct {
-			Items      []struct{} `json:"items"`
-			NextCursor string     `json:"nextCursor"`
-		}
-		if err := l.get(ctx, need, path, q, &page); err != nil {
-			return 0, false, err
-		}
-		n, next = n+len(page.Items), page.NextCursor
-	}
-	return n, next != "", nil
-}
-
-// newestWords says which of a longer list were written out.
-func newestWords(shown, total int) string {
-	if total <= shown {
-		return ""
-	}
-	return fmt.Sprintf("\n(these are the newest %d; narrow the look-up to see others)", shown)
-}
-
 // moreWords says how many of a list were left out, and how to see them.
 func moreWords(shown, total int) string {
 	if total <= shown {
 		return ""
 	}
 	return fmt.Sprintf("\n(the first %d of %d; narrow the look-up to see others)", shown, total)
+}
+
+// newestOf says so of what was written, of which search: finds the older.
+func newestOf(shown, total int) string {
+	if total <= shown {
+		return ""
+	}
+	return fmt.Sprintf("\n(the newest %d of %d; search: a word of them finds the older ones)", shown, total)
+}
+
+// onlyWords says so of a list that no look-up narrows: "the newest 40 of 57".
+func onlyWords(which string, shown, total int) string {
+	if total <= shown {
+		return ""
+	}
+	return fmt.Sprintf("\n(the %s %d of %d)", which, shown, total)
 }
 
 // companyNamed is the one company a look-up names, by its id, its name or
@@ -302,7 +270,8 @@ func (l *looker) companyNamed(ctx context.Context, name string) (id, called stri
 	for _, c := range like[:min(len(like), maxListed)] {
 		names = append(names, l.company(c.Name))
 	}
-	return "", "", inWords(fmt.Sprintf("%d companies in HyPlug match %q: %s. Look up the one the recruiter means by its whole name, or ask them which.", len(like), name, strings.Join(names, "; ")))
+	many := howMany(len(like), len(like) == len(found.Items) && given(found.NextCursor) != "")
+	return "", "", inWords(fmt.Sprintf("%s companies in HyPlug match %q: %s. Look up the one the recruiter means by its whole name, or ask them which.", many, name, strings.Join(names, "; ")))
 }
 
 // companySpelt is the one company of the same name but for its legal form
@@ -357,35 +326,44 @@ func (l *looker) someone(ctx context.Context, who string, candidates, contacts b
 		}
 		return id, nil
 	}
-	type hit struct{ id, says string }
+	type hit struct {
+		id, name string
+		is       func() string
+	}
 	var exact, like []hit
-	add := func(id, name, says string) {
-		h := hit{id, l.person(id, name) + " (" + says + ")"}
+	more := false
+	add := func(id, name string, is func() string) {
+		h := hit{id, name, is}
 		if strings.EqualFold(strings.Join(strings.Fields(name), " "), strings.Join(strings.Fields(who), " ")) {
 			exact = append(exact, h)
 		}
 		like = append(like, h)
 	}
+	q := url.Values{"q": {who}, "limit": {"50"}} // the one of that very name may be older than many it is part of
 	if candidates && l.p.Can(api.PermissionCandidatesRead) {
 		var found api.CandidatePage
-		if err := l.get(ctx, api.PermissionCandidatesRead, "/v1/candidates", url.Values{"q": {who}, "limit": {"10"}}, &found); err != nil {
+		if err := l.get(ctx, api.PermissionCandidatesRead, "/v1/candidates", q, &found); err != nil {
 			return "", err
 		}
 		for _, c := range found.Items {
-			add(c.Id, c.FullName, "candidate, "+orWords(l.line(given(c.CurrentTitle), 80), "no job title"))
+			add(c.Id, c.FullName, func() string { return "candidate, " + orWords(l.line(given(c.CurrentTitle), 80), "no job title") })
 		}
+		more = given(found.NextCursor) != ""
 	}
 	if contacts && l.p.Can(api.PermissionContactsRead) {
 		var found api.ContactPage
-		if err := l.get(ctx, api.PermissionContactsRead, "/v1/contacts", url.Values{"q": {who}, "limit": {"10"}}, &found); err != nil {
+		if err := l.get(ctx, api.PermissionContactsRead, "/v1/contacts", q, &found); err != nil {
 			return "", err
 		}
 		for _, c := range found.Items {
-			add(c.Id, c.FullName, "contact at "+l.company(c.CompanyName)+", "+orWords(l.line(given(c.Title), 80), "no job title"))
+			add(c.Id, c.FullName, func() string {
+				return "contact at " + l.company(c.CompanyName) + ", " + orWords(l.line(given(c.Title), 80), "no job title")
+			})
 		}
+		more = more || given(found.NextCursor) != ""
 	}
 	if len(exact) > 0 {
-		like = exact
+		like, more = exact, false
 	}
 	switch len(like) {
 	case 0:
@@ -393,11 +371,14 @@ func (l *looker) someone(ctx context.Context, who string, candidates, contacts b
 	case 1:
 		return like[0].id, nil
 	}
-	says := make([]string, len(like))
-	for i, h := range like {
-		says[i] = h.says
+	says := make([]string, 0, maxListed)
+	for _, h := range like[:min(len(like), maxListed)] { // only these get a label
+		says = append(says, l.person(h.id, h.name)+" ("+h.is()+")")
 	}
-	return "", inWords(fmt.Sprintf("%d people match that name: %s. Look up the one the recruiter means by label, or ask which.", len(like), strings.Join(says, "; ")))
+	if n := len(like) - len(says); n > 0 {
+		says = append(says, "and others")
+	}
+	return "", inWords(fmt.Sprintf("%s people match that name: %s. Look up the one the recruiter means by label, or ask which.", howMany(len(like), more), strings.Join(says, "; ")))
 }
 
 // colleague is the user a look-up names, by "me" or their name.

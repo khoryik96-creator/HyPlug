@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -58,75 +59,8 @@ func (l *looker) candidateRow(c api.CandidateSummary) string {
 		"Current pay", now, "Expects", wants, "Tags", l.line(strings.Join(c.Tags, ", "), 200), "Last changed", l.day(c.UpdatedAt))
 }
 
-// lookUpCandidates are the candidates a search finds: words of their name,
-// title, company or skills, one skill or tag, or one colleague's.
-func lookUpCandidates(ctx context.Context, l *looker, ask lookUpAsk) (string, error) {
-	q := url.Values{"limit": {strconv.Itoa(rowsShown)}}
-	for key, as := range map[string]string{"search": "q", "tag": "tag"} {
-		if v := ask.args[key]; v != "" {
-			q.Set(as, v)
-		}
-	}
-	if err := l.ownedBy(ctx, ask, q); err != nil {
-		return "", err
-	}
-	if len(q) == 1 {
-		return "", inWords("Say what to search for (search: a name, job title, company or skill), a tag, or whose they are (owner: a colleague, or me).")
-	}
-	if l.p.Can(api.PermissionCandidatesCompensationRead) {
-		q.Set("includeSalary", "true")
-		l.needs[api.PermissionCandidatesCompensationRead] = true
-	}
-	var page api.CandidatePage
-	if err := l.get(ctx, api.PermissionCandidatesRead, "/v1/candidates", q, &page); err != nil {
-		return "", err
-	}
-	if len(page.Items) == 0 && q.Get("q") != "" && q.Get("skill") == "" { // no name, title or company: a skill
-		q.Set("skill", q.Get("q"))
-		q.Del("q")
-		if err := l.get(ctx, api.PermissionCandidatesRead, "/v1/candidates", q, &page); err != nil {
-			return "", err
-		}
-	}
-	if len(page.Items) == 0 {
-		return "No candidate in HyPlug matches that.", nil
-	}
-	var tags []string
-	for _, c := range page.Items {
-		tags = append(tags, c.Tags...)
-	}
-	if err := l.meet(ctx, tags...); err != nil {
-		return "", err
-	}
-	rows := make([]string, len(page.Items))
-	for i, c := range page.Items {
-		rows[i] = l.candidateRow(c)
-	}
-	n, more, err := l.inAll(ctx, api.PermissionCandidatesRead, "/v1/candidates", q, len(rows), page.NextCursor.GetOrEmpty(), candidatesBy(q))
-	if err != nil {
-		return "", err
-	}
-	return "Candidates that match: " + howMany(n, more) + "\n" + strings.Join(rows, "\n") + newestWords(len(rows), n), nil
-}
-
-// candidatesBy asks how many candidates a tag or an owner finds; nil when
-// words are searched for.
-func candidatesBy(q url.Values) map[string]any {
-	if q.Has("q") || q.Has("skill") {
-		return nil
-	}
-	by := map[string]any{}
-	if v := q.Get("tag"); v != "" {
-		by["tags"] = []string{v}
-	}
-	if v := q.Get("owner"); v != "" {
-		by["owners"] = []string{v}
-	}
-	return map[string]any{"searches": []any{by}}
-}
-
 // lookUpCandidate is one candidate in full: profile, pay, the jobs they are
-// on and the files on their page; never how to reach them.
+// on and which files are on their page; never how to reach them.
 func lookUpCandidate(ctx context.Context, l *looker, ask lookUpAsk) (string, error) {
 	id, err := l.someone(ctx, ask.args["who"], true, false)
 	if err != nil {
@@ -175,7 +109,41 @@ func lookUpCandidate(ctx context.Context, l *looker, ask lookUpAsk) (string, err
 	if err != nil {
 		return "", err
 	}
-	return b.String() + jobs, nil
+	files, err := l.filesOf(ctx, id)
+	return b.String() + jobs + files, err
+}
+
+// filesOf says which files a candidate's page has: their kind, length and
+// day, not what they are called, since most are named after the candidate.
+func (l *looker) filesOf(ctx context.Context, id string) (string, error) {
+	if !l.p.Can(api.PermissionDocumentsRead) {
+		return "", nil
+	}
+	var on api.DocumentList
+	if err := l.get(ctx, api.PermissionDocumentsRead, "/v1/candidates/"+id+"/documents", nil, &on); err != nil {
+		return "", err
+	}
+	if len(on.Items) == 0 {
+		return "\nNo CV or other file on their page.", nil
+	}
+	out := fmt.Sprintf("\nFiles on their page: %d", len(on.Items))
+	for _, d := range on.Items[:min(len(on.Items), 10)] {
+		main, pages := "", ""
+		if d.Main {
+			main = "their main CV"
+		}
+		if n, err := d.PageCount.Get(); err == nil {
+			pages = strconv.Itoa(n)
+		}
+		out += "\n- " + facts("", orWords(fileWords[d.Source], plain(d.Source)), "", main, "Pages", pages, "Added", l.day(d.CreatedAt))
+	}
+	return out + onlyWords("newest", 10, len(on.Items)), nil
+}
+
+// fileWords are the kinds of files on a candidate's page.
+var fileWords = map[api.DocumentSource]string{
+	api.DocumentSourceOriginal: "Their own CV", api.DocumentSourceFormatted: "A CV formatted for clients", api.DocumentSourceJobstreet: "A CV from JobStreet",
+	api.DocumentSourceLinkedin: "A profile from LinkedIn", api.DocumentSourceOther: "Another file",
 }
 
 // writtenOn are the texts on a candidate's profile that may name others.
@@ -310,16 +278,20 @@ func lookUpNotes(ctx context.Context, l *looker, ask lookUpAsk) (string, error) 
 	if err := l.get(ctx, api.PermissionNotesRead, "/v1/notes", url.Values{"subjectType": {of.kind}, "subjectId": {of.id}}, &notes); err != nil {
 		return "", err
 	}
-	shown := notes.Items[:min(len(notes.Items), notesRead)]
+	all, search := notes.Items, ask.args["search"]
+	if want := words(search); len(want) > 0 {
+		all = slices.DeleteFunc(slices.Clone(all), func(n api.Note) bool { return !beginWords(whatItSays(n), want) })
+	}
+	shown := all[:min(len(all), notesRead)]
 	texts := make([]string, len(shown))
 	for i, n := range shown {
 		texts[i] = clipRunes(whatItSays(n), noteText)
 	}
-	if err := l.meet(ctx, texts...); err != nil {
+	if err := l.meet(ctx, append(texts, search)...); err != nil {
 		return "", err
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Notes and calls on %s: %s", of.called, howMany(len(notes.Items), len(notes.Items) >= notesAtOnce))
+	fmt.Fprintf(&b, "Notes and calls on %s: %s%s", of.called, howMany(len(notes.Items), len(notes.Items) >= notesAtOnce), l.withIt(search, len(all)))
 	if notes.HiddenSensitive > 0 {
 		fmt.Fprintf(&b, ", and %d marked sensitive that the recruiter may not read", notes.HiddenSensitive)
 	}
@@ -338,7 +310,15 @@ func lookUpNotes(ctx context.Context, l *looker, ask lookUpAsk) (string, error) 
 		}
 		b.WriteString("\n- " + facts("", l.day(n.CreatedAt), "", orWords(kind, "Note"), "By", n.AuthorName) + ": " + l.line(texts[i], noteText))
 	}
-	return b.String() + moreWords(notesRead, len(notes.Items)), nil
+	return b.String() + newestOf(notesRead, len(all)), nil
+}
+
+// withIt says how many of what was written have the words searched for.
+func (l *looker) withIt(search string, n int) string {
+	if search == "" {
+		return ""
+	}
+	return fmt.Sprintf("; with %q in them: %d", l.line(search, 80), n)
 }
 
 // callHeadings are the parts of a call's summary, in words.
@@ -380,8 +360,12 @@ func lookUpEmails(ctx context.Context, l *looker, ask lookUpAsk) (string, error)
 	if err := l.get(ctx, api.PermissionEmailsRead, "/v1/emails", q, &sent); err != nil {
 		return "", err
 	}
-	shown := sent.Items[:min(len(sent.Items), notesRead)]
-	var texts []string
+	all, search := sent.Items, ask.args["search"]
+	if want := words(search); len(want) > 0 {
+		all = slices.DeleteFunc(slices.Clone(all), func(e api.Email) bool { return !beginWords(e.Subject+" "+e.Body, want) })
+	}
+	shown := all[:min(len(all), notesRead)]
+	texts := []string{search}
 	for _, e := range shown {
 		texts = append(texts, e.Subject, clipRunes(e.Body, noteText))
 	}
@@ -389,14 +373,14 @@ func lookUpEmails(ctx context.Context, l *looker, ask lookUpAsk) (string, error)
 		return "", err
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Emails to %s from HyPlug: %s.", l.labels.of(id), howMany(len(sent.Items), len(sent.Items) >= emailsAtOnce))
+	fmt.Fprintf(&b, "Emails to %s from HyPlug: %s%s.", l.labels.of(id), howMany(len(sent.Items), len(sent.Items) >= emailsAtOnce), l.withIt(search, len(all)))
 	for _, e := range shown {
 		if e.Salary { // shown to them: the page hides it from a role that may not see pay
 			l.needs[api.PermissionCandidatesCompensationRead] = true
 		}
 		b.WriteString("\n- " + facts("", l.moment(e.CreatedAt), "", plain(e.Status), "By", e.SentByName, "Subject", l.line(e.Subject, 200)) + ": " + l.line(e.Body, noteText))
 	}
-	return b.String() + moreWords(notesRead, len(sent.Items)), nil
+	return b.String() + newestOf(notesRead, len(all)), nil
 }
 
 // lookUpHistory is who changed what on a record, newest first.
@@ -414,5 +398,5 @@ func lookUpHistory(ctx context.Context, l *looker, ask lookUpAsk) (string, error
 	for _, a := range h.Items[:min(len(h.Items), 2*notesRead)] {
 		b.WriteString("\n- " + facts("", l.moment(a.At), "", strings.NewReplacer(".", " ", "_", " ").Replace(a.Action), "By", a.ActorName))
 	}
-	return b.String() + moreWords(2*notesRead, len(h.Items)), nil
+	return b.String() + onlyWords("newest", 2*notesRead, len(h.Items)), nil
 }

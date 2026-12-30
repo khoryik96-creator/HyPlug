@@ -63,7 +63,7 @@ func (c *catchUpText) add(id redact.Identity, label string) {
 	if c.has == nil {
 		c.has = map[string]nameUse{}
 	}
-	for _, w := range p.names {
+	for _, w := range slices.Compact(slices.Sorted(slices.Values(p.names))) { // "ALI bin Ali" has it once
 		u := c.has[w]
 		if strings.Contains(strings.ToLower(label), ScreenContact) {
 			u.contacts++

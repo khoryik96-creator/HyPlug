@@ -157,9 +157,7 @@ func lookUpLeads(ctx context.Context, l *looker, ask lookUpAsk) (string, error) 
 	if status != "" {
 		q.Set("status", status)
 	}
-	if s := orWords(ask.args["search"], ask.args["company"]); s != "" {
-		q.Set("q", clipRunes(s, 100))
-	}
+	setIf(q, "q", clipRunes(strings.TrimSpace(ask.args["search"]+" "+ask.args["place"]), 100))
 	var found api.JobLeadList
 	if err := l.get(ctx, api.PermissionLeadsRead, "/v1/job-leads", q, &found); err != nil {
 		return "", err
@@ -172,7 +170,7 @@ func lookUpLeads(ctx context.Context, l *looker, ask lookUpAsk) (string, error) 
 	if err := l.meet(ctx, texts...); err != nil {
 		return "", err
 	}
-	n, more, err := l.inAll(ctx, api.PermissionLeadsRead, "/v1/job-leads", q, len(found.Items), found.NextCursor.GetOrEmpty(), nil)
+	n, more, err := l.inAll(ctx, len(found.Items), found.NextCursor.GetOrEmpty(), "/v1/job-leads", nil, l.pagesOf(api.PermissionLeadsRead, "/v1/job-leads", q))
 	if err != nil {
 		return "", err
 	}
@@ -265,7 +263,7 @@ func lookUpTasks(ctx context.Context, l *looker, _ lookUpAsk) (string, error) {
 		}
 		b.WriteString("\n- " + facts("Due", t.DueOn.Format("2 Jan 2006"), "", l.line(t.Title, 200), "About", who, "Job", l.job(given(t.JobTitle)), "", done))
 	}
-	return b.String() + moreWords(2*rowsShown, len(found.Items)), nil
+	return b.String() + onlyWords("first", 2*rowsShown, len(found.Items)), nil
 }
 
 // subject is what a task made on a record's page is about.
@@ -315,7 +313,7 @@ func lookUpFolders(ctx context.Context, l *looker, ask lookUpAsk) (string, error
 			rows = append(rows, fmt.Sprintf("- %s (%s folder, %s): %d in it", l.line(f.Name, 120), k, whose, f.ItemCount))
 		}
 	}
-	return fmt.Sprintf("Folders: %d.\n", len(rows)) + strings.Join(rows[:min(len(rows), 2*rowsShown)], "\n") + moreWords(2*rowsShown, len(rows)), nil
+	return fmt.Sprintf("Folders: %d.\n", len(rows)) + strings.Join(rows[:min(len(rows), 2*rowsShown)], "\n") + onlyWords("first", 2*rowsShown, len(rows)), nil
 }
 
 // lookUpTeam are the colleagues in HyPlug, with their roles, and the teams.

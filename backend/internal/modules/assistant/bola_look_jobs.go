@@ -84,9 +84,7 @@ func lookUpJobs(ctx context.Context, l *looker, ask lookUpAsk) (string, error) {
 		q.Set("companyId", id)
 		of = "at " + name
 	}
-	if s := orWords(ask.args["search"], ask.args["job"]); s != "" {
-		q.Set("q", s)
-	}
+	setIf(q, "q", strings.TrimSpace(ask.args["job"]+" "+ask.args["place"]))
 	jobs, more, err := l.jobsWhere(ctx, q)
 	if err != nil {
 		return "", err
@@ -100,7 +98,7 @@ func lookUpJobs(ctx context.Context, l *looker, ask lookUpAsk) (string, error) {
 		of += " owned by " + called
 	}
 	if len(jobs) == 0 {
-		return "No such jobs " + of + ".", nil
+		return "No such jobs " + of + map[bool]string{true: ", by their title, place and client's name"}[q.Has("q")] + ".", nil
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Jobs %s: %s (%s).", of, howMany(len(jobs), more), jobStatuses(jobs))
@@ -194,7 +192,7 @@ func (l *looker) peopleOnJob(ctx context.Context, id string) (string, error) {
 		out += "\n- " + l.person(a.CandidateId, a.CandidateName) + ": " + facts("", stageWord(string(a.Stage), stepOf(a)), "Since", l.day(a.StageChangedAt), "", l.line(given(a.CandidateTitle), 100),
 			"Why closed", plain(given(a.Reason)))
 	}
-	return out + moreWords(peopleOnIt, len(apps)), nil
+	return out + onlyWords("furthest", peopleOnIt, len(apps)), nil
 }
 
 func (l *looker) adsAndRetainer(ctx context.Context, id string) (string, error) {

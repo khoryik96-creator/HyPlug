@@ -8,16 +8,17 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"strconv"
+	"slices"
 	"strings"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 )
 
-// contactsOf are a company's contacts, all of them up to pagesRead pages;
-// more is whether there are others still.
-func (l *looker) contactsOf(ctx context.Context, companyID string) (all []api.ContactSummary, more bool, err error) {
-	q := url.Values{"companyId": {companyID}, "limit": {pageSize}}
+// contactsOf are a company's contacts, or those of them that q asks for: all
+// up to pagesRead pages; more is whether there are others still.
+func (l *looker) contactsOf(ctx context.Context, companyID string, q url.Values) (all []api.ContactSummary, more bool, err error) {
+	q.Set("companyId", companyID)
+	q.Set("limit", pageSize)
 	for range pagesRead {
 		var page api.ContactPage
 		if err := l.get(ctx, api.PermissionContactsRead, "/v1/contacts", q, &page); err != nil {
@@ -64,6 +65,18 @@ func (l *looker) contactRow(c api.ContactSummary, company bool) string {
 		"", savedWays(given(c.Email), given(c.Phone), given(c.Mobile)), "Owner", given(c.OwnerName), "Last touched", l.day(c.TouchedAt))
 }
 
+// beginWords reports a text in which each of want begins a word: "hr" is in
+// "HR Manager" and not in "Christopher".
+func beginWords(text string, want []string) bool {
+	has := words(text)
+	for _, w := range want {
+		if !slices.ContainsFunc(has, func(h string) bool { return strings.HasPrefix(h, w) }) {
+			return false
+		}
+	}
+	return true
+}
+
 // lookUpContacts are the people at one client, counted and written out, or
 // those a search finds anywhere.
 func lookUpContacts(ctx context.Context, l *looker, ask lookUpAsk) (string, error) {
@@ -74,7 +87,11 @@ func lookUpContacts(ctx context.Context, l *looker, ask lookUpAsk) (string, erro
 	if err != nil {
 		return "", err
 	}
-	all, more, err := l.contactsOf(ctx, id)
+	role, status, err := l.contactKind(ctx, ask)
+	if err != nil {
+		return "", err
+	}
+	all, more, err := l.contactsOf(ctx, id, url.Values{})
 	if err != nil {
 		return "", err
 	}
@@ -83,43 +100,27 @@ func lookUpContacts(ctx context.Context, l *looker, ask lookUpAsk) (string, erro
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Contacts at %s in HyPlug: %s (%s).", name, howMany(len(all), more), contactStatuses(all))
-	if s := strings.ToLower(ask.args["search"]); s != "" {
-		found := all[:0]
-		for _, c := range all {
-			if strings.Contains(strings.ToLower(c.FullName+" "+given(c.Title)+" "+plain(given(c.Role))), s) {
-				found = append(found, c)
-			}
+	only := url.Values{} // what only the page's own list knows of them
+	if err := l.narrowed(ctx, ask, api.FolderKindContact, only); err != nil {
+		return "", err
+	}
+	want := words(ask.args["search"])
+	narrow := len(only) > 0 || role != "" || status != "" || len(want) > 0
+	if len(only) > 0 {
+		if all, more, err = l.contactsOf(ctx, id, only); err != nil {
+			return "", err
 		}
-		all = found
-		fmt.Fprintf(&b, " With %q in their name, title or role: %d.", l.line(ask.args["search"], 80), len(all))
+	}
+	all = slices.DeleteFunc(all, func(c api.ContactSummary) bool {
+		return role != "" && given(c.Role) != role || status != "" && string(c.Status) != status || !beginWords(c.FullName+" "+given(c.Title)+" "+plain(given(c.Role)), want)
+	})
+	if narrow {
+		fmt.Fprintf(&b, " Of them that match (a search looks in their name, job title and role in hiring): %s.", howMany(len(all), more))
 	}
 	for _, c := range all[:min(len(all), rowsShown)] {
 		b.WriteString("\n" + l.contactRow(c, false))
 	}
 	return b.String() + moreWords(rowsShown, len(all)), nil
-}
-
-func (l *looker) contactsAnywhere(ctx context.Context, ask lookUpAsk) (string, error) {
-	if ask.args["search"] == "" {
-		return "", inWords("Say of which client (company: their name), or what to search for (search: a name, job title or role).")
-	}
-	q := url.Values{"q": {ask.args["search"]}, "limit": {strconv.Itoa(rowsShown)}}
-	var page api.ContactPage
-	if err := l.get(ctx, api.PermissionContactsRead, "/v1/contacts", q, &page); err != nil {
-		return "", err
-	}
-	if len(page.Items) == 0 {
-		return "No contact in HyPlug matches that.", nil
-	}
-	rows := make([]string, len(page.Items))
-	for i, c := range page.Items {
-		rows[i] = l.contactRow(c, true)
-	}
-	n, more, err := l.inAll(ctx, api.PermissionContactsRead, "/v1/contacts", q, len(rows), page.NextCursor.GetOrEmpty(), nil)
-	if err != nil {
-		return "", err
-	}
-	return "Contacts that match: " + howMany(n, more) + "\n" + strings.Join(rows, "\n") + newestWords(len(rows), n), nil
 }
 
 // lookUpContact is one contact in full, but for how to reach them.

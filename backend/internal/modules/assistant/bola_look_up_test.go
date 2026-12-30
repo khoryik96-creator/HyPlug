@@ -2,12 +2,11 @@ package assistant
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -39,6 +38,10 @@ func (d someDoor) Get(_ context.Context, _ authz.Principal, _ string, _ url.Valu
 	return apperr.NotFound("record")
 }
 
+func (d someDoor) Search(ctx context.Context, p authz.Principal, path string, _, into any) error {
+	return d.Get(ctx, p, path, nil, into)
+}
+
 func (someDoor) Counts(context.Context, authz.Principal, string, any) ([]int, error) {
 	return nil, nil
 }
@@ -57,6 +60,15 @@ func TestALookUpIsReadHoweverTheAIWritesIt(t *testing.T) {
 		"Contact | name: Mei Tan":                              "contact who=Mei Tan",
 		"job | role: Finance Manager | client: “Northwind”":    "job company=Northwind job=Finance Manager",
 		"jobs | status: open | recruiter: me":                  "jobs owner=me status=open",
+		"jobs | search: accountant | location: Penang":         "jobs job=accountant place=Penang",
+		"contacts | role: HR | client: Northwind":              "contacts company=Northwind role=HR",
+		"candidates | skills: Python, SQL | city: Penang":      "candidates place=Penang skill=Python, SQL",
+		"candidates | company: Northwind | title: Engineer":    "candidates search=Northwind Engineer",
+		"candidates | role: Engineer | skill: SQL | skill: Go": "candidates search=Engineer skill=SQL, Go",
+		`candidates | cv: "night shift"`:                       `candidates cv="night shift"`,
+		`candidates | cv: "night shift" OR "shift lead"`:       `candidates cv="night shift" OR "shift lead"`,
+		"candidates | job: Finance Manager":                    "candidates job=Finance Manager", // on that job: it takes none, and says so
+		"leads | company: Contoh | town: Ipoh":                 "leads place=Ipoh search=Contoh",
 		"benefit | Northwind":                                  "benefits company=Northwind",
 		"client | Goh & Lim: Contoh":                           "client company=Goh & Lim: Contoh",
 		"placements | company: | owner: me | since:2026-01-31": "placements from=2026-01-31 owner=me",
@@ -120,40 +132,79 @@ func TestAListAsLongAsOneRequestGivesMayGoOn(t *testing.T) {
 	}
 }
 
-// endlessDoor is a list without an end, and what was asked of it.
-type endlessDoor struct{ asked []url.Values }
+// Notes and emails are searched for a word of them, of all there are and not
+// only of the newest written out.
+func TestNotesAndEmailsAreSearched(t *testing.T) {
+	notes, emails := make([]api.Note, 40), make([]api.Email, 40)
+	for i := range notes {
+		notes[i] = api.Note{Kind: api.NoteKindGeneral, Body: "Likes tea", AuthorName: "Farah Aziz"}
+		emails[i] = api.Email{Subject: "Hello", Body: "Coffee?", SentByName: "Farah Aziz"}
+	}
+	notes[33].Body, emails[38].Subject = "She holds a forklift licence.", "Your forklift licence"
+	door := someDoor{api.NoteList{Items: notes}, api.EmailList{Items: emails}, api.Candidate{Id: siti, FullName: "Siti Aisyah"}}
+	read := func(line string) string { return lookerFor(api.RoleOwner, door).read(t.Context(), line) }
 
-func (d *endlessDoor) Get(_ context.Context, _ authz.Principal, _ string, q url.Values, into any) error {
-	d.asked = append(d.asked, q)
-	n, err := strconv.Atoi(q.Get("limit"))
-	if err != nil {
-		return err
-	}
-	raw, err := json.Marshal(map[string]any{"items": slices.Repeat([]map[string]string{{"id": siti, "fullName": "Siti Aisyah"}}, n), "nextCursor": "on"})
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(raw, into)
+	assert.Equal(t, "Notes and calls on Candidate 1: 40; with \"Forklift licences\" in them: 0.", read("notes | who: Candidate 1 | search: Forklift licences"))
+	got := read("notes | who: Candidate 1 | search: licence forklift")
+	assert.Contains(t, got, "Notes and calls on Candidate 1: 40; with \"licence forklift\" in them: 1.\n")
+	assert.Contains(t, got, "She holds a forklift licence.")
+	got = read("emails | who: Candidate 1 | search: forklift")
+	assert.Contains(t, got, "Emails to Candidate 1 from HyPlug: 40; with \"forklift\" in them: 1.\n")
+	assert.Contains(t, got, "Subject: Your forklift licence")
+
+	notes[7].Body = "Knows Mei Tan from school."
+	got = read("notes | who: Candidate 1 | search: Contact 2")
+	assert.Contains(t, got, "Notes and calls on Candidate 1: 40; with \"Contact 2\" in them: 1.\n", "by the name behind the label")
+	assert.Contains(t, got, "Knows Contact 2 from school.")
+
+	got = read("notes | who: Candidate 1")
+	assert.True(t, strings.HasPrefix(got, "Notes and calls on Candidate 1: 40.\n"), got)
+	assert.True(t, strings.HasSuffix(got, "\n(the newest 20 of 40; search: a word of them finds the older ones)"), got)
 }
 
-func (d *endlessDoor) Counts(context.Context, authz.Principal, string, any) ([]int, error) {
-	return []int{0}, nil // not counted
+// A list that no look-up narrows does not send the AI looking for a way.
+func TestAListThatCannotBeNarrowedSaysOnlyWhichOfItAreGiven(t *testing.T) {
+	door := someDoor{api.ActivityList{Items: make([]api.ActivityEntry, 57)}, api.TaskList{Items: make([]api.Task, 80)}, api.FolderList{Items: make([]api.Folder, 60)},
+		api.Forecast{Lines: make([]api.ForecastLine, 31)}, api.Candidate{Id: siti, FullName: "Siti Aisyah"}}
+	for line, end := range map[string]string{
+		"history | who: Candidate 1": "\n(the newest 40 of 57)", "tasks": "\n(the first 50 of 80)", "folders | type: contact": "\n(the first 50 of 60)", "forecast": "\n(the largest 25 of 31)",
+	} {
+		assert.True(t, strings.HasSuffix(lookerFor(api.RoleOwner, door).read(t.Context(), line), end), line)
+	}
 }
 
-// A list is counted by reading on, but not for ever, and only those shown
-// are read with their pay: each is a line in the log of who was shown one.
-func TestALongListIsCountedWithoutAnyonesPay(t *testing.T) {
-	for _, line := range []string{"candidates | search: finance", "candidates | tag: Night shift"} {
-		door := &endlessDoor{}
-		got := lookerFor(api.RoleOwner, door).read(t.Context(), line)
-		assert.True(t, strings.HasPrefix(got, "Candidates that match: more than 1,025\n"), "%.80s", got)
-		require.Len(t, door.asked, 1+pagesRead)
-		assert.Equal(t, "true", door.asked[0].Get("includeSalary"))
-		for _, q := range door.asked[1:] {
-			assert.False(t, q.Has("includeSalary"))
-			assert.Equal(t, door.asked[0].Get("q")+door.asked[0].Get("tag"), q.Get("q")+q.Get("tag"))
-		}
+// Several people of a name are counted as many as they are, and only those
+// told of get a label; the one of that very name is found behind them.
+func TestSeveralPeopleOfANameAreCounted(t *testing.T) {
+	people := make([]api.CandidateSummary, 12)
+	for i := range people {
+		people[i] = api.CandidateSummary{Id: fmt.Sprintf("cand_%026d", i), FullName: "Aina Yusof " + string(rune('A'+i))}
 	}
+	l := lookerFor(api.RoleOwner, someDoor{api.CandidatePage{Items: people}, api.ContactPage{}})
+	got := l.read(t.Context(), "candidate | who: Aina")
+	assert.True(t, strings.HasPrefix(got, "12 people match that name: Candidate 3 (candidate, no job title); "), got)
+	assert.Contains(t, got, "; Candidate 12 (candidate, no job title); and others. ")
+	assert.Len(t, l.labels, 12)
+	l = lookerFor(api.RoleOwner, someDoor{api.CandidatePage{Items: people, NextCursor: nullable.NewNullableWithValue("on")}, api.ContactPage{}})
+	assert.True(t, strings.HasPrefix(l.read(t.Context(), "candidate | who: Aina"), "more than 12 people match that name: "))
+
+	people[11].FullName = "Aina Yusof"
+	l = lookerFor(api.RoleOwner, someDoor{api.CandidatePage{Items: people}, api.ContactPage{}, api.Candidate{Id: people[11].Id, FullName: "Aina Yusof"}, api.ApplicationList{}, api.DocumentList{}})
+	assert.Contains(t, l.read(t.Context(), "candidate | who: aina yusof"), "Candidate 3: no job title")
+	assert.Equal(t, people[11].Id, l.labels[2])
+}
+
+// Which files a candidate's page has, not what they are called: most are
+// named after the candidate, in ways no search for a name finds.
+func TestACandidatesFilesAreNamedByTheirKind(t *testing.T) {
+	door := someDoor{api.Candidate{Id: siti, FullName: "Siti Aisyah"}, api.ApplicationList{}, api.DocumentList{Items: []api.Document{
+		{FileName: "SitiAisyah-CV.pdf", Source: api.DocumentSourceOriginal, Main: true, PageCount: nullable.NewNullableWithValue(3)}, {FileName: "CV_siti.docx", Source: api.DocumentSourceFormatted}}}}
+	l := lookerFor(api.RoleOwner, door)
+	got := l.read(t.Context(), "candidate | who: Candidate 1")
+	assert.Contains(t, got, "\nFiles on their page: 2\n- Their own CV; their main CV; Pages: 3; Added: ")
+	assert.Contains(t, got, "\n- A CV formatted for clients; Added: ")
+	assert.NotContains(t, strings.ToLower(got), "siti")
+	assert.Contains(t, l.needed(), "documents:read")
 }
 
 // What an answer is made of decides who may read it later: an email that
@@ -254,6 +305,15 @@ func TestWhatIsLookedUpAtOnceIsBounded(t *testing.T) {
 	assert.Equal(t, []string{"Looked up: notes | who: Candidate 1", "Looked up: notes | who: Contact 2", "Looked up: notes | company: Contoh Berhad", "Looked up: notes | who: Candidate 1", "Looked up: weather"}, titles)
 	assert.LessOrEqual(t, all, lookUpsChars+1500)
 	assert.True(t, strings.HasSuffix(got[0].Text, "\n(cut here: there is more in HyPlug)"), "says that it was cut")
+}
+
+// The bounds are of characters: a text in Chinese is not cut three times as
+// early as one in English.
+func TestTheBoundsCountCharacters(t *testing.T) {
+	door := someDoor{api.NoteList{Items: slices.Repeat([]api.Note{{Kind: "general", Body: strings.Repeat("他們明年開新倉庫。", 130), AuthorName: "Farah Aziz"}}, 20)}, api.Candidate{Id: siti, FullName: "Siti Aisyah"}, api.Contact{Id: meiTan, FullName: "Mei Tan"}}
+	got := lookerFor(api.RoleOwner, door).readAll(t.Context(), []string{"notes | who: Candidate 1", "notes | who: Contact 2"})
+	require.Len(t, got, 2)
+	assert.Greater(t, len([]rune(got[1].Text)), lookUpChars-1500)
 }
 
 func TestTheAIIsToldWhatARoleMayLookUp(t *testing.T) {
