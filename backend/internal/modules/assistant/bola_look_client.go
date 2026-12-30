@@ -79,15 +79,15 @@ func lookUpClient(ctx context.Context, l *looker, ask lookUpAsk) (string, error)
 	if err := l.get(ctx, api.PermissionCompaniesRead, "/v1/companies/"+id, nil, &c); err != nil {
 		return "", err
 	}
+	if err := l.meet(ctx, given(c.Address), given(c.About)); err != nil {
+		return "", err
+	}
 	name := l.company(c.Name)
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s: %s", name, facts("", plain(c.Type), "Industry", l.line(given(c.Industry), 200), "Category", plain(given(c.Category)), "Size", plain(given(c.Size)),
 		"Where", strings.Trim(l.line(given(c.City), 80)+", "+given(c.Country), ", "), "Address", l.line(given(c.Address), 300), "Company phone", given(c.Phone),
 		"Website", given(c.Website), "Registration number", given(c.RegistrationNumber), "Owner", orWords(given(c.OwnerName), "nobody"),
 		"In HyPlug since", l.day(c.CreatedAt), "Last changed", l.day(c.UpdatedAt)))
-	if err := l.meet(ctx, given(c.About)); err != nil {
-		return "", err
-	}
 	if about := given(c.About); about != "" {
 		b.WriteString("\nAbout them: " + l.said(about, aboutText))
 	}
@@ -245,6 +245,21 @@ func lookUpBenefits(ctx context.Context, l *looker, ask lookUpAsk) (string, erro
 	}
 	if len(s.Benefits) == 0 && len(s.PreOffer) == 0 {
 		return "No benefits are saved for " + name + ".", nil
+	}
+	var texts []string
+	for _, r := range s.Benefits {
+		texts = append(texts, r.Label, given(r.Value), given(r.Remarks))
+		if r.ByGrade != nil {
+			for _, g := range *r.ByGrade {
+				texts = append(texts, g.Grade, g.Value)
+			}
+		}
+	}
+	for _, r := range s.PreOffer {
+		texts = append(texts, r.Label, given(r.Remarks))
+	}
+	if err := l.meet(ctx, texts...); err != nil {
+		return "", err
 	}
 	var b strings.Builder
 	b.WriteString("Benefits of " + name + ":")

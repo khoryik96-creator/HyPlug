@@ -1,7 +1,9 @@
 package assistant
 
 // Looking up offers and placements with their fees and pay (1.301.0), each as
-// its own page shows it to the recruiter.
+// its own page shows it to the recruiter. The pay is read for the rows
+// written out only, one application at a time: every row of a list read with
+// pay counts as shown in the log of who was shown a salary.
 
 import (
 	"context"
@@ -24,10 +26,6 @@ func lookUpOffers(ctx context.Context, l *looker, ask lookUpAsk) (string, error)
 	if status != "" {
 		q.Set("status", status)
 	}
-	if l.p.Can(api.PermissionOffersSalaryRead) {
-		q.Set("includeSalary", "true")
-		l.needs[api.PermissionOffersSalaryRead] = true
-	}
 	var found api.OfferList
 	if err := l.get(ctx, api.PermissionOffersRead, "/v1/offers", q, &found); err != nil {
 		return "", err
@@ -38,27 +36,61 @@ func lookUpOffers(ctx context.Context, l *looker, ask lookUpAsk) (string, error)
 	} else if id != "" {
 		found.Items = keepIf(found.Items, func(o api.Offer) bool { return strings.EqualFold(l.company(o.CompanyName), name) })
 	}
+	shown := found.Items[:min(len(found.Items), rowsShown)]
+	pays, err := l.offered(ctx, shown)
+	if err != nil {
+		return "", err
+	}
+	terms := make([]string, len(shown))
+	for i, o := range shown {
+		terms[i] = given(o.Terms)
+	}
+	if err := l.meet(ctx, terms...); err != nil {
+		return "", err
+	}
 	var b strings.Builder
 	b.WriteString("Offers: " + strconv.Itoa(len(found.Items)))
 	if more {
 		fmt.Fprintf(&b, " among the newest %d made", offersAtOnce)
 	}
 	b.WriteString(".")
-	for _, o := range found.Items[:min(len(found.Items), rowsShown)] {
-		amount, starts, ends := "", "", ""
-		if s, err := o.Salary.Get(); err == nil {
-			amount = salaryWords(s)
-		}
+	for _, o := range shown {
+		starts, ends := "", ""
 		if d, err := o.StartDate.Get(); err == nil {
 			starts = d.Format("2 Jan 2006")
 		}
 		if d, err := o.ExpiresOn.Get(); err == nil {
 			ends = d.Format("2 Jan 2006")
 		}
-		b.WriteString("\n- " + facts("", l.person(o.CandidateId, o.CandidateName), "For", l.job(o.JobTitle), "At", l.company(o.CompanyName), "", plain(o.Status), "Pay", amount, "Starts", starts, "Open until", ends,
+		b.WriteString("\n- " + facts("", l.person(o.CandidateId, o.CandidateName), "For", l.job(o.JobTitle), "At", l.company(o.CompanyName), "", plain(o.Status), "Pay", pays[o.Id], "Starts", starts, "Open until", ends,
 			"Made", l.day(o.CreatedAt), "Terms", l.line(given(o.Terms), 300)))
 	}
 	return b.String() + moreWords(rowsShown, len(found.Items)), nil
+}
+
+// offered is the pay in these offers, by their id, for someone who may see it.
+func (l *looker) offered(ctx context.Context, shown []api.Offer) (map[string]string, error) {
+	out, read := map[string]string{}, map[string]bool{}
+	if !l.p.Can(api.PermissionOffersSalaryRead) {
+		return out, nil
+	}
+	for _, o := range shown {
+		if read[o.ApplicationId] {
+			continue
+		}
+		read[o.ApplicationId] = true
+		l.needs[api.PermissionOffersSalaryRead] = true
+		var of api.OfferList
+		if err := l.get(ctx, api.PermissionOffersRead, "/v1/offers", url.Values{"applicationId": {o.ApplicationId}, "includeSalary": {"true"}}, &of); err != nil {
+			return nil, err
+		}
+		for _, o := range of.Items {
+			if s, err := o.Salary.Get(); err == nil {
+				out[o.Id] = salaryWords(s)
+			}
+		}
+	}
+	return out, nil
 }
 
 // onlyCompany is the company a list is narrowed to, "" when none is named.
@@ -103,7 +135,6 @@ func lookUpPlacements(ctx context.Context, l *looker, ask lookUpAsk) (string, er
 	}
 	fees := l.p.Can(api.PermissionPlacementsFeesRead)
 	if fees {
-		q.Set("includeSalary", "true")
 		l.needs[api.PermissionPlacementsFeesRead] = true
 	}
 	company, _, err := l.onlyCompany(ctx, ask)
@@ -131,6 +162,11 @@ func lookUpPlacements(ctx context.Context, l *looker, ask lookUpAsk) (string, er
 			among = fmt.Sprintf(" among the newest %d of %d (from and to, days, find the others)", read, found.Total)
 		}
 	}
+	shown := found.Items[:min(len(found.Items), rowsShown)]
+	pays, err := l.placedAt(ctx, shown)
+	if err != nil {
+		return "", err
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Placements: %d%s.", total, among)
 	if fees && !narrowed && found.FeeTotals != nil {
@@ -139,8 +175,8 @@ func lookUpPlacements(ctx context.Context, l *looker, ask lookUpAsk) (string, er
 	if !fees {
 		b.WriteString(" Their fees and pay are not shown to the recruiter's role.")
 	}
-	for _, p := range found.Items[:min(len(found.Items), rowsShown)] {
-		b.WriteString("\n- " + l.placement(p))
+	for _, p := range shown {
+		b.WriteString("\n- " + l.placement(p, pays[p.Id]))
 	}
 	return b.String() + moreWords(rowsShown, total), nil
 }
@@ -176,8 +212,35 @@ func (l *looker) placements(ctx context.Context, q url.Values, narrowed bool) (o
 	return out, false, nil
 }
 
-func (l *looker) placement(p api.Placement) string {
-	fee, paid, invoiced := "", "", ""
+// placedAt is the pay agreed for these placements, by their id, for someone
+// who may see it; not for one that JobAdder had, which no application here is.
+func (l *looker) placedAt(ctx context.Context, shown []api.Placement) (map[string]string, error) {
+	out := map[string]string{}
+	if !l.p.Can(api.PermissionPlacementsFeesRead) {
+		return out, nil
+	}
+	for _, p := range shown {
+		of := given(p.ApplicationId)
+		if of == "" {
+			continue
+		}
+		var found api.PlacementList
+		if err := l.get(ctx, api.PermissionPlacementsRead, "/v1/placements", url.Values{"applicationId": {of}, "includeSalary": {"true"}}, &found); err != nil {
+			return nil, err
+		}
+		for _, p := range found.Items {
+			if m, err := p.Money.Get(); err == nil {
+				if s, err := m.Salary.Get(); err == nil {
+					out[p.Id] = salaryWords(s)
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+func (l *looker) placement(p api.Placement, paid string) string {
+	fee, invoiced := "", ""
 	if m, err := p.Money.Get(); err == nil {
 		if v := given(m.FeeAmount); v != "" {
 			fee = money(m.FeeCurrency.GetOrEmpty(), v)
@@ -185,18 +248,15 @@ func (l *looker) placement(p api.Placement) string {
 				fee += " (" + money("", share) + "%)"
 			}
 		}
-		if s, err := m.Salary.Get(); err == nil {
-			paid = salaryWords(s)
-		}
 	}
 	if d, err := p.InvoicedOn.Get(); err == nil {
 		invoiced = d.Format("2 Jan 2006")
 	}
-	who := l.line(p.CandidateName, 120)
+	who := "a candidate no longer in HyPlug"
 	if id := given(p.CandidateId); id != "" {
 		who = l.person(id, p.CandidateName)
-	} else if p.CandidateName != "" {
-		who = "a candidate no longer in HyPlug"
+	} else if given(p.ImportedFrom) != "" {
+		who = "a candidate of the JobAdder archive"
 	}
 	return facts("", who, "As", l.job(p.JobTitle), "At", l.company(p.CompanyName), "", plain(p.JobType), "", plain(p.Status), "Starts", p.StartDate.Format("2 Jan 2006"), "Fee", fee, "Pay", paid,
 		"Invoice", plain(p.InvoiceStatus), "Invoiced on", invoiced, "Guarantee ends", p.GuaranteeEndsOn.Format("2 Jan 2006"), "Replacement", strings.TrimPrefix(plain(p.Replacement), "none"), "Recruiter", given(p.RecruiterName))

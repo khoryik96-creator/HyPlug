@@ -21,6 +21,8 @@ type Desk struct {
 	Jobs    []DeskJob
 	Apps    []DeskApp         // candidates on those jobs, still in the running
 	Names   map[string]string // candidate id → name: only to take the names out
+	Named   []string          // those a task, a note or the page open names besides (1.301.0)
+	Hidden  map[string]string // and those of them the recruiter may not see: never told who, to the reader neither
 	Clients []string          // the clients this and the chat's earlier questions may name: their names stay whole (1.301.0)
 	NotRead []string          // what they may not see ("the Today list"), so nothing is known of it
 	Found   *Found            // the candidates found for a job the question asks about (1.217.0); nil: none asked
@@ -28,6 +30,32 @@ type Desk struct {
 	Screen  *OnScreen         // the job, company or contact open on screen (1.224.0); nil: none
 	JobsFor *JobsFor          // the jobs to match the one candidate read against (1.225.0); nil: not asked
 	PitchTo *PitchTo          // the companies the one candidate read can be pitched to (1.283.0); nil: not asked
+}
+
+// written is what people wrote that the desk holds, for the names in it.
+func (d Desk) written() []string {
+	var out []string
+	for _, t := range d.Today {
+		out = append(out, t.Text, t.Why)
+	}
+	var jobs []*Job
+	if s := d.Screen; s != nil {
+		out, jobs = append(out, deref(s.About)), append(jobs, s.Job)
+	}
+	if d.Read != nil {
+		jobs = append(jobs, d.Read.Job)
+	}
+	if d.JobsFor != nil {
+		for i := range d.JobsFor.Jobs {
+			jobs = append(jobs, &d.JobsFor.Jobs[i].Job)
+		}
+	}
+	for _, j := range jobs {
+		if j != nil {
+			out = append(out, clipRunes(deref(j.Description), maxDescription))
+		}
+	}
+	return out
 }
 
 // ToDo is one row of the Today list.
@@ -164,6 +192,7 @@ func DeskSections(d Desk, known Labels, now time.Time, zone *time.Location) ([]S
 	shown = append(shown, foundIDs(d.Found)...)
 	shown = append(shown, readIDs(d.Read)...)
 	shown = append(shown, screenIDs(d.Screen)...)
+	shown = append(shown, d.Named...)
 	labels := labelsFor(known, shown)
 	text := deskText(d, labels)
 	day := func(t time.Time) string { return t.In(zone).Format("Mon 2 Jan 2006") }
@@ -234,8 +263,8 @@ func DeskSections(d Desk, known Labels, now time.Time, zone *time.Location) ([]S
 	if f := foundSection(d.Found, labels, text, day); f != nil {
 		out = append(out, *f)
 	}
-	out = append(out, readSections(d.Read, labels)...)
-	out = append(out, jobsForSection(d.JobsFor, labels)...)
+	out = append(out, readSections(d.Read, labels, text)...)
+	out = append(out, jobsForSection(d.JobsFor, labels, text)...)
 	out = append(out, pitchToSection(d.PitchTo, labels, day)...)
 	out = append(out, screenSections(d.Screen, labels, text, day)...)
 	if len(clientOrder) > 0 {

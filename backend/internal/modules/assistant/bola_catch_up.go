@@ -67,12 +67,19 @@ func (s *Service) catchUpFor(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 	if desk.Names == nil {
 		desk.Names = map[string]string{}
 	}
+	var people []string
 	for _, person := range historyPeople(h) {
 		if desk.Names[person.ID] == "" {
 			desk.Names[person.ID] = person.Name
 		}
-		if len(out.labels) < deskPeopleMax && !slices.Contains(out.labels, person.ID) {
-			out.labels = append(slices.Clone(out.labels), person.ID)
+		people = append(people, person.ID)
+	}
+	if err := s.meetIn(ctx, tx, p, desk, h.written()...); err != nil {
+		return err
+	}
+	for _, id := range append(people, desk.Named...) {
+		if len(out.labels) < deskPeopleMax && !slices.Contains(out.labels, id) {
+			out.labels = append(slices.Clone(out.labels), id)
 		}
 	}
 	labels := out.labels
@@ -89,6 +96,27 @@ func (s *Service) catchUpFor(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		out.sections = append(out.sections, Section{Title: "History of " + about + ": " + part.Title, Text: part.Text})
 	}
 	return nil
+}
+
+// written is what people wrote in a history, for the names in it.
+func (h History) written() []string {
+	var out []string
+	for _, n := range h.Notes {
+		out = append(out, n.Body)
+	}
+	for _, iv := range h.Interviews {
+		out = append(out, iv.Title)
+		for _, f := range iv.Feedback {
+			out = append(out, deref(f.Comments))
+		}
+	}
+	for _, a := range h.ClientAnswers {
+		out = append(out, a.Comment)
+	}
+	for _, t := range h.Tasks {
+		out = append(out, t.Title)
+	}
+	return out
 }
 
 // historyPeople are the candidates a history names, once each, in its order.

@@ -72,7 +72,7 @@ func TestBolaWritesTheJobsToMatchACandidateAgainst(t *testing.T) {
 			{Job: Job{ID: "jo_2", Title: "Audit Lead", CompanyName: "", Status: "on_hold", Description: &pay, Openings: 1}},
 		},
 	}
-	got := jobsForSection(jf, Labels{"cand_a", "cand_b"})
+	got := jobsForSection(jf, Labels{"cand_a", "cand_b"}, catchUpText{})
 	require.Len(t, got, 1)
 	s := got[0]
 	assert.Equal(t, "Open jobs to match Candidate 2 against", s.Title)
@@ -89,7 +89,7 @@ func TestBolaWritesTheJobsToMatchACandidateAgainst(t *testing.T) {
 	first = first[:strings.Index(first, "[... cut here]")]
 	assert.LessOrEqual(t, len([]rune(first)), len("Description: ")+jobForDescription+1, "the line break before the cut")
 
-	assert.Contains(t, jobsForSection(&JobsFor{CandidateID: "cand_a", NotRead: true}, Labels{"cand_a"})[0].Text, "may not see jobs")
-	assert.Contains(t, jobsForSection(&JobsFor{CandidateID: "cand_a"}, Labels{"cand_a"})[0].Text, "No other open jobs")
-	assert.Nil(t, jobsForSection(nil, nil))
+	assert.Contains(t, jobsForSection(&JobsFor{CandidateID: "cand_a", NotRead: true}, Labels{"cand_a"}, catchUpText{})[0].Text, "may not see jobs")
+	assert.Contains(t, jobsForSection(&JobsFor{CandidateID: "cand_a"}, Labels{"cand_a"}, catchUpText{})[0].Text, "No other open jobs")
+	assert.Nil(t, jobsForSection(nil, nil, catchUpText{}))
 }

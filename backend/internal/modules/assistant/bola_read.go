@@ -251,7 +251,7 @@ func joinAnd(parts []string) string {
 }
 
 // readSections is what the AI sees of the candidates read (none: nothing).
-func readSections(r *Read, labels Labels) []Section {
+func readSections(r *Read, labels Labels, text catchUpText) []Section {
 	if r == nil || len(r.People) == 0 {
 		return nil
 	}
@@ -283,7 +283,7 @@ func readSections(r *Read, labels Labels) []Section {
 	out = append(out, editingSections(r, labels)...)
 	if r.Job != nil {
 		for _, s := range JobSections(*r.Job) {
-			out = append(out, Section{Title: "The job asked about: " + s.Title, Text: s.Text})
+			out = append(out, Section{Title: "The job asked about: " + s.Title, Text: text.row(s.Text, maxDescription)})
 		}
 	}
 	return out

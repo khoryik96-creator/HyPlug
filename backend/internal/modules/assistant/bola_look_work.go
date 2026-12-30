@@ -105,7 +105,7 @@ func lookUpCalendar(ctx context.Context, l *looker, ask lookUpAsk) (string, erro
 	}
 	var texts []string
 	for _, e := range shown {
-		texts = append(texts, e.Title, e.Notes)
+		texts = append(texts, e.Title, e.Location, e.Notes)
 	}
 	if err := l.meet(ctx, texts...); err != nil {
 		return "", err
@@ -211,13 +211,21 @@ func lookUpClaims(ctx context.Context, l *looker, ask lookUpAsk) (string, error)
 	for i, t := range found.Totals {
 		totals[i] = money(t.Currency, t.Amount)
 	}
+	shown := found.Items[:min(len(found.Items), rowsShown)]
+	var texts []string
+	for _, c := range shown {
+		texts = append(texts, given(c.Merchant), given(c.Purpose))
+	}
+	if err := l.meet(ctx, texts...); err != nil {
+		return "", err
+	}
 	var b strings.Builder
 	b.WriteString(whose + ": " + strconv.Itoa(found.Total))
 	if len(totals) > 0 {
 		b.WriteString(", in all " + strings.Join(totals, " and "))
 	}
 	b.WriteString(".")
-	for _, c := range found.Items[:min(len(found.Items), rowsShown)] {
+	for _, c := range shown {
 		on := ""
 		if d, err := c.ReceiptDate.Get(); err == nil {
 			on = d.Format("2 Jan 2006")
@@ -286,6 +294,13 @@ func lookUpFolders(ctx context.Context, l *looker, ask lookUpAsk) (string, error
 	for _, k := range kinds {
 		var found api.FolderList
 		if err := l.get(ctx, api.PermissionFoldersUse, "/v1/folders", url.Values{"kind": {k}}, &found); err != nil {
+			return "", err
+		}
+		names := make([]string, len(found.Items))
+		for i, f := range found.Items {
+			names[i] = f.Name
+		}
+		if err := l.meet(ctx, names...); err != nil {
 			return "", err
 		}
 		for _, f := range found.Items {

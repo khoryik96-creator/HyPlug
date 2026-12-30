@@ -87,7 +87,7 @@ func TestBolaWritesOutTheCandidatesItRead(t *testing.T) {
 	}
 	labels := Labels{"cand_x", "cand_a", "cand_b"}
 	var all strings.Builder
-	for _, s := range readSections(r, labels) {
+	for _, s := range readSections(r, labels, catchUpText{}) {
 		all.WriteString(s.Title + "\n" + s.Text + "\n")
 	}
 	got := all.String()
@@ -97,13 +97,13 @@ func TestBolaWritesOutTheCandidatesItRead(t *testing.T) {
 	for _, gone := range []string{"Cara", "Bea", "12,000", "cara@example.com"} {
 		assert.NotContains(t, got, gone)
 	}
-	assert.Empty(t, readSections(&Read{}, labels), "nobody read: nothing")
+	assert.Empty(t, readSections(&Read{}, labels, catchUpText{}), "nobody read: nothing")
 	assert.Equal(t, []string{"cand_a", "cand_b"}, readIDs(r))
 
 	r.NoCV = true
 	r.Job = &Job{Title: "DevOps Engineer", CompanyName: "Bluewater Logistics", Status: "open", Openings: 1}
 	all.Reset()
-	for _, s := range readSections(r, labels) {
+	for _, s := range readSections(r, labels, catchUpText{}) {
 		all.WriteString(s.Title + "\n" + s.Text + "\n")
 	}
 	assert.Contains(t, all.String(), "not their CVs: the recruiter may not read CVs")
@@ -113,7 +113,7 @@ func TestBolaWritesOutTheCandidatesItRead(t *testing.T) {
 // Who "her" or "them" means (1.241.0) is said where the candidates read start.
 func TestBolaSaysWhoTheQuestionMeans(t *testing.T) {
 	labels := Labels{"cand_a", "cand_b", "cand_c"}
-	text := func(r *Read) string { return readSections(r, labels)[0].Text }
+	text := func(r *Read) string { return readSections(r, labels, catchUpText{})[0].Text }
 	two := []ReadPerson{{Candidate: Candidate{ID: "cand_a"}}, {Candidate: Candidate{ID: "cand_b"}}}
 
 	dropped := text(&Read{People: two[:1], Meant: "cand_a", MeantWhy: whyDropped})

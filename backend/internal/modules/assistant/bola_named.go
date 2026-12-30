@@ -85,26 +85,26 @@ var postWords = wordSet(`hr human resource resources department dept manager man
 	finance sales marketing general line enquiry enquiries reception receptionist team recruiter recruitment talent acquisition head people operations
 	account accounts accounting procurement purchasing engineering the of and test candidate contact contacts company client unknown name no na tbc tba first last new`)
 
-// named are the candidates and contacts called by one of these names, as the
-// caller may see them.
-func (s *Service) named(ctx context.Context, tx pgx.Tx, p authz.Principal, names []string) (map[string]string, error) {
+// named are the candidates and contacts called by one of these names, that
+// tx may read.
+func (s *Service) named(ctx context.Context, tx pgx.Tx, names []string) (map[string]string, error) {
 	names = slices.DeleteFunc(names, func(n string) bool {
 		return !slices.ContainsFunc(words(n), func(w string) bool { return !postWords[w] })
 	})
 	if s.deps.Desk == nil || len(names) == 0 {
 		return nil, nil
 	}
-	found, err := s.deps.Desk.Called(ctx, tx, names)
-	return namesFor(p, found), err
+	return s.deps.Desk.Called(ctx, tx, names)
 }
 
 // calledIn labels whom a question calls by their whole name: a client's
 // contact, and a candidate past the few that were read for it.
 func (s *Service) calledIn(ctx context.Context, tx pgx.Tx, p authz.Principal, question string, desk *Desk, out *chat) error {
-	called, err := s.named(ctx, tx, p, NameRuns(question))
+	called, err := s.named(ctx, tx, NameRuns(question))
 	if err != nil {
 		return err
 	}
+	called = namesFor(p, called)
 	for _, id := range slices.Sorted(maps.Keys(called)) {
 		if desk.Names == nil {
 			desk.Names = map[string]string{}
@@ -146,37 +146,94 @@ func askedLately(rows []store.AssistantAnswer) []string {
 	return out
 }
 
-// finder is how a look-up finds whom and which clients a text names.
-type finder func(ctx context.Context, text string) (people map[string]string, clients []string, err error)
+// inText is whom, by id, and which clients a text names.
+type inText struct {
+	people  map[string]string
+	hidden  map[string]string // those the recruiter may not see: a colleague's candidate, in a note on a client
+	clients []string
+}
+
+// whoIsIn finds who and what a text names, in p's transaction.
+func (s *Service) whoIsIn(ctx context.Context, tx pgx.Tx, p authz.Principal, text string) (inText, error) {
+	var found inText
+	err := database.AsSystem(ctx, tx, p.TenantID, func() (err error) {
+		found.hidden, err = s.named(ctx, tx, WrittenNames(text))
+		return err
+	})
+	if err != nil {
+		return found, err
+	}
+	if len(found.hidden) > 0 {
+		theirs, err := s.deps.Desk.Names(ctx, tx, slices.Collect(maps.Keys(found.hidden)))
+		if err != nil {
+			return found, err
+		}
+		found.people = namesFor(p, theirs)
+		maps.DeleteFunc(found.hidden, func(id, _ string) bool { return found.people[id] != "" })
+	}
+	found.clients, err = s.clientsIn(ctx, tx, p, text)
+	return found, err
+}
+
+// meetIn has the desk know whom these texts name, beside those it knows
+// already: Named when the recruiter may see them, else Hidden.
+func (s *Service) meetIn(ctx context.Context, tx pgx.Tx, p authz.Principal, desk *Desk, texts ...string) error {
+	text := strings.TrimSpace(strings.Join(texts, "\n"))
+	if text == "" {
+		return nil
+	}
+	found, err := s.whoIsIn(ctx, tx, p, deskText(*desk, nil).put(text, false)) // those it knows need no search
+	if err != nil {
+		return err
+	}
+	if desk.Names == nil {
+		desk.Names = map[string]string{}
+	}
+	if desk.Hidden == nil {
+		desk.Hidden = map[string]string{}
+	}
+	maps.Copy(desk.Names, found.people)
+	maps.Copy(desk.Hidden, found.hidden)
+	desk.Named = append(desk.Named, slices.Sorted(maps.Keys(found.people))...)
+	desk.Clients = append(slices.Clone(desk.Clients), found.clients...)
+	return nil
+}
+
+// finder is how a look-up finds who and what a text names.
+type finder func(ctx context.Context, text string) (inText, error)
 
 func (s *Service) finderFor(p authz.Principal) finder {
-	return func(ctx context.Context, text string) (people map[string]string, clients []string, err error) {
-		err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-			if people, err = s.named(ctx, tx, p, WrittenNames(text)); err != nil {
-				return err
-			}
-			clients, err = s.clientsIn(ctx, tx, p, text)
+	return func(ctx context.Context, text string) (found inText, err error) {
+		err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) (err error) {
+			found, err = s.whoIsIn(ctx, tx, p, text)
 			return err
 		})
-		return people, clients, err
+		return found, err
 	}
 }
 
 // meet finds whom and which clients the texts of a look-up name, before any
-// of it is written for the AI.
+// of it is written for the AI: every text people wrote goes through here
+// (TestNoLookUpNamesAnyone). Someone the recruiter may not see has no label,
+// and is not named either: "a candidate".
 func (l *looker) meet(ctx context.Context, texts ...string) error {
 	text := strings.TrimSpace(strings.Join(texts, "\n"))
 	if l.find == nil || text == "" {
 		return nil
 	}
-	people, clients, err := l.find(ctx, text)
+	found, err := l.find(ctx, text)
 	if err != nil {
 		return err
 	}
-	for _, id := range slices.Sorted(maps.Keys(people)) {
-		l.person(id, people[id])
+	for _, id := range slices.Sorted(maps.Keys(found.people)) {
+		l.person(id, found.people[id])
 	}
-	for _, c := range clients {
+	for id, name := range found.hidden {
+		if l.names[id] == "" {
+			l.names[id], l.cleaner = name, nil
+		}
+	}
+	for _, c := range found.clients {
 		l.keep(c)
 	}
 	return nil

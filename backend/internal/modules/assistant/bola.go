@@ -120,6 +120,9 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 					}
 				}
 			}
+			if err := s.meetIn(ctx, tx, p, &desk, desk.written()...); err != nil {
+				return chat{}, err
+			}
 			out.sections, out.labels = DeskSections(desk, known, time.Now(), s.deps.Zone)
 			out.offers = pitchOffers(desk.PitchTo, out.labels)
 			var clients ClientHistory
@@ -149,8 +152,11 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			if ref, err = s.readFor(ctx, tx, p, q, known, prev, fresh, true, &desk, &out); err != nil {
 				return chat{}, err
 			}
-			out.labels = labelsFor(known, readIDs(desk.Read))
-			out.sections = append(out.sections, readSections(desk.Read, out.labels)...)
+			if err := s.meetIn(ctx, tx, p, &desk, desk.written()...); err != nil {
+				return chat{}, err
+			}
+			out.labels = labelsFor(known, append(readIDs(desk.Read), desk.Named...))
+			out.sections = append(out.sections, readSections(desk.Read, out.labels, deskText(desk, out.labels))...)
 		}
 		if err := s.calledIn(ctx, tx, p, question, &desk, &out); err != nil {
 			return chat{}, err

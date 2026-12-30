@@ -91,6 +91,13 @@ func lookUpCandidates(ctx context.Context, l *looker, ask lookUpAsk) (string, er
 	if len(page.Items) == 0 {
 		return "No candidate in HyPlug matches that.", nil
 	}
+	var tags []string
+	for _, c := range page.Items {
+		tags = append(tags, c.Tags...)
+	}
+	if err := l.meet(ctx, tags...); err != nil {
+		return "", err
+	}
 	rows := make([]string, len(page.Items))
 	for i, c := range page.Items {
 		rows[i] = l.candidateRow(c)
@@ -161,8 +168,17 @@ func writtenOn(c api.Candidate) []string {
 	for _, w := range c.Experience[:min(len(c.Experience), 12)] {
 		out = append(out, clipRunes(given(w.Description), profileText))
 	}
+	if w, err := c.WorkAuthorization.Get(); err == nil {
+		out = append(out, given(w.Note))
+	}
 	if pays, err := c.Compensation.Get(); err == nil {
 		out = append(out, given(pays.SalaryNotes))
+		if s, err := pays.CurrentSalary.Get(); err == nil {
+			out = append(out, deref(s.Breakdown), deref(s.Description))
+		}
+		if s, err := pays.ExpectedSalary.Get(); err == nil {
+			out = append(out, deref(s.Description))
+		}
 	}
 	return out
 }
@@ -198,6 +214,13 @@ func (l *looker) jobsOfCandidate(ctx context.Context, id string) (string, error)
 	if len(on.Items) == 0 {
 		return "\nOn no job in HyPlug.", nil
 	}
+	notes := make([]string, len(on.Items))
+	for i, a := range on.Items {
+		notes[i] = given(a.ReasonNote)
+	}
+	if err := l.meet(ctx, notes...); err != nil {
+		return "", err
+	}
 	out := ""
 	for _, a := range on.Items {
 		out += "\n- On the job: " + facts("", l.job(a.JobTitle), "At", l.company(a.CompanyName), "Stage", stageWord(string(a.Stage), stepOf(a)), "Since", l.day(a.StageChangedAt),
@@ -213,10 +236,10 @@ func stepOf(a api.Application) *string {
 	return nil
 }
 
-// record is what a look-up of notes, emails or history is about.
+// lookedAt is what a look-up of notes or history is about.
 type lookedAt struct{ kind, id, called string }
 
-// record finds the candidate, contact, client or job a look-up names.
+// about finds the candidate, contact, client or job a look-up names.
 func (l *looker) about(ctx context.Context, ask lookUpAsk) (lookedAt, error) {
 	if ask.args["job"] != "" {
 		j, err := l.jobNamed(ctx, ask)
@@ -234,14 +257,15 @@ func (l *looker) about(ctx context.Context, ask lookUpAsk) (lookedAt, error) {
 	if isKind(id, ScreenContact) {
 		kind = ScreenContact
 	}
-	if l.names[id] == "" { // so that their name is taken out of what is written about them
-		if err := l.nameOf(ctx, kind, id); err != nil {
-			return lookedAt{}, err
-		}
+	if err := l.nameOf(ctx, kind, id); err != nil {
+		return lookedAt{}, err
 	}
 	return lookedAt{kind, id, l.labels.of(id)}, nil
 }
 
+// nameOf reads a person as the recruiter may see them now, so that their name
+// is taken out of what is written about them. An error when they may not:
+// their label can be from before the recruiter's role changed.
 func (l *looker) nameOf(ctx context.Context, kind, id string) error {
 	if kind == ScreenContact {
 		var c api.Contact

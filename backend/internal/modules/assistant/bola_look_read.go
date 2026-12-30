@@ -27,7 +27,7 @@ type looker struct {
 	now     time.Time
 	zone    *time.Location
 	labels  Labels
-	names   map[string]string // whom it met, by id: taken out of what people wrote
+	names   map[string]string // whom it met, by id, also without a label: taken out of what people wrote
 	clients []string          // the companies met, and those the question names: left whole in it
 	called  map[string]string // the companies looked up by id: what the AI reads in place of one
 	needs   map[api.Permission]bool

@@ -189,7 +189,7 @@ func wholeNames(text string, here []labelled, typed bool) string {
 }
 
 // nameBreak is a sign between two words that no name goes on after: "I met
-// Tan. Chong was there" names no Tan Chong Motor.
+// Tan. Contoh was shut" names no Tan Contoh Motor.
 var nameBreak = regexp.MustCompile(`[,;:!?\n]|\.\s`)
 
 // kept is where a text has a kept company's name: all of it, or two words
@@ -350,6 +350,9 @@ func deskText(d Desk, labels Labels) catchUpText {
 		if name := strings.TrimSpace(d.Names[id]); name != "" && !known[id] {
 			t.add(redact.IdentityOf(name, "", ""), unlabelled(id))
 		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(d.Hidden)) {
+		t.add(redact.IdentityOf(d.Hidden[id], "", ""), labels.of(id))
 	}
 	for _, name := range d.companies() {
 		t.keep(name)
