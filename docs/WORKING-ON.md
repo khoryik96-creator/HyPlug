@@ -20,15 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### The first CV of a profile is its main CV
-
-- Who: Claude (account A), session "HyPlug pipeline"
-- Branch: `claude/first-cv-main`
-- Touches: the documents module (`service.go`, `merge.go`, `retention.go`, `backend/db/queries/documents.sql`, one migration), the words about the main CV in the contract, Help and docs.
-- Started: 2026-12-30. Last update: 2026-12-30.
-- State: in progress.
-- Next: the code and its tests; then replies on every note (notes module, its panel) and a WhatsApp button on a candidate's job row.
-
 ### JobAdder's files of contacts, jobs and placements come over
 
 - Who: Claude (JobAdder migration session)
