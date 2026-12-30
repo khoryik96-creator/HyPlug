@@ -972,8 +972,12 @@ salary", "current package") is refused, since pay is never sent to the AI
 (work that only sounds like pay, "compensation and benefits design", is fine). **From their profile** is
 the template way below. Either way the file is named after the agency as CV
 Studio names it, "Hyppies CV - Siti Aisyah.docx": the agency's name is in
-Settings > General (Agency). A blind CV's bullets keep the indents of the
-bullets they were made from, even where blinding changed their words.
+Settings > General (Agency). Numbered titles ("1. New warehouse") stand at the
+normal bullet and the points under them one step in, with a hollow bullet
+(1.301.1; before, the titles were the ones moved in: such a CV comes right when
+it is formatted again or, without the Word-like editor on the server, opened on
+its page and saved). A blind CV's bullets keep the indents of the bullets they
+were made from, even where blinding changed their words.
 **Downloading** a formatted CV (the download button above the CV) saves the
 Word file under its own name; the preview of a Word file is a PDF copy and
 hides the viewer's own download, which would save the copy under a made-up name.

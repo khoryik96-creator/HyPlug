@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.301.1
+
+- Formatted CVs: numbered achievements and projects ("1. New warehouse") now stand at the normal bullet, with their points one step in under them and a hollow bullet. Before, the titles were the ones moved to the right.
+- A CV you formatted before this version keeps its old bullets: format it again to get the new ones.
+
 ## 1.301.0
 
 - Bola can look up anything in HyPlug you could open yourself: a client's contacts, a phone number, a candidate's expected salary, notes, offers, placements, fees, reports. Try "what is the highest rate we signed so far?" or "how many contacts do we have at" and a client.

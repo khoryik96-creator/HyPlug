@@ -7,7 +7,11 @@ import re
 import html
 from cvstudio_blind_mask import _BLIND_SUMMARY_MARKER_RE
 from cvstudio_document_safety import validate_zip_payload as _validate_zip_payload
-from cvstudio_cv_normalize import _CV_LEADING_BULLET_MARKER_RE
+from cvstudio_cv_normalize import (
+    _CV_LEADING_BULLET_MARKER_RE,
+    _CV_SECTION_HEADING_RE,
+    _strip_leading_bullet_marker,
+)
 
 # Copied from app.py:12333-12346
 def _cv_bullet_match_key(text):
@@ -46,6 +50,10 @@ _LABEL_BARE_RE = re.compile(
 )
 
 
+# HyPlug: a bullet sign before the label ("• 1. Title"); both come off the drawn line.
+_LEADING_GLYPH_RE = re.compile(r"^\s*[•●▪◦‣∙·▶►➤⁃»›]\s*")
+
+
 # Copied from app.py:12359-12364
 def _label_body_kind(body):
     if body.isdigit():
@@ -77,37 +85,134 @@ def _bullet_label_style(text):
     return None
 
 
-# Copied from app.py:12388-12410
-def _infer_outline_levels(texts):
-    """Infer a nesting level per bullet from the sequence of outline labels.
+_ROMAN_VALUES = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100, "d": 500, "m": 1000}
 
-    Appearance-order stack: an unlabeled line is level 0 and resets the outline;
-    the first labelled style below it is level 1; a new deeper style nests one
-    level further; returning to a seen style pops back to that level. Mirrors
-    cvInferLevelsForSequence in index.html.
+
+def _roman_number(body):
+    values = [_ROMAN_VALUES[ch] for ch in body.lower()]
+    return sum(-value if value < after else value for value, after in zip(values, values[1:] + [0]))
+
+
+def _outline_labels(texts):
+    """HyPlug: each line's outline label as (style, number), None without one.
+
+    A single letter that begins or goes on a roman numbering is read as one:
+    "(i)" but not after "(h)", "(v)" after "(iv)". Read as letters they were a
+    style of their own, and a list numbered (i) to (vi) stood on two depths.
     """
-    levels = []
-    stack = []
+    labels = []
+    last = {}
     for text in texts:
-        style = _bullet_label_style(text)
+        line = _LEADING_GLYPH_RE.sub("", str(text or "")).lstrip()
+        style = _bullet_label_style(line)
         if style is None:
-            stack = []
-            levels.append(0)
-        elif style in stack:
-            idx = stack.index(style)
-            del stack[idx + 1:]
-            levels.append(idx + 1)
+            labels.append(None)
+            continue
+        family, kind = style
+        body = re.match(r"\(?([a-z]+|\d+)", line, re.I).group(1).lower()
+        if kind == "digit":
+            number = int(body)
+        elif kind == "roman":
+            number = _roman_number(body)
         else:
-            stack.append(style)
-            levels.append(len(stack))
+            number, roman = ord(body) - 96, {"i": 1, "v": 5, "x": 10}.get(body)
+            before = last.get(family)
+            if roman and (before == ("roman", roman - 1) or (roman == 1 and before != ("alpha", 8))):
+                kind, number = "roman", roman
+        last[family] = (kind, number)
+        labels.append(((family, kind), number))
+    return labels
+
+
+def _points_of_a_title(labels, texts, start, i, end, stack, titled):
+    """How many of the unlabelled lines i..end are points of the labelled line above them."""
+    row = end + 1 < len(labels) and labels[end + 1] is not None  # two or more labelled lines follow
+    introduces = end < len(labels) and str(texts[end - 1]).rstrip().endswith(":")
+    numbers = dict(stack)
+    after = next((label for label in labels[end:] if label is not None and label[0] in numbers), None)
+    if after is None:  # the numbering ends here: the last title's points, or a single title's
+        introduced = start > 0 and str(texts[start - 1]).rstrip().endswith(":")
+        lone = i - start == 1 and (start == 0 or labels[start][1] == 1) and not introduced
+        return end - i if titled or lone else 0
+    if after[1] > numbers[after[0]]:  # it goes on after them
+        return end - i - 1 if introduces and row else end - i
+    # It starts again: titles that all say "1.", or a new list under its own line.
+    if not introduces and not row and (i < 2 or labels[i - 2] is None):
+        return end - i
+    return end - i - 1 if titled else 0
+
+
+# Copied from app.py:12388-12410 (HyPlug: numbered titles stand above their
+# points; they were drawn a step in, and the points at the edge).
+def _infer_outline_levels(texts):
+    """How deep each line of one list sits, from its outline labels.
+
+    Labelled lines nest by their styles, in the order these appear ("1." over
+    "a)" over "(i)"); going back to a style goes back to its depth. A line
+    without a label is a point of the labelled line above it, one step deeper,
+    when the numbering goes on after it ("1. Project", its points, "2.
+    Project", its points: titles, at the edge). Otherwise it is a line of the
+    list itself, and labelled lines right under it are its items, one step in
+    ("Responsible for:", "1. …", "2. …"). A list's first line is at the edge.
+    """
+    labels = _outline_labels(texts)
+    levels = [0] * len(labels)
+    stack = []  # the labels above, outermost first: (style, the number it stands at)
+    start = base = 0  # where the labelled lines now read began; 1: they are items of the line above them
+    titled = False  # one of them has points of its own
+    i = 0
+    while i < len(labels):
+        if labels[i] is not None:
+            at = next((k for k, (style, _) in enumerate(stack) if style == labels[i][0]), len(stack))
+            stack[at:] = [labels[i]]
+            levels[i] = base + at
+            i += 1
+            continue
+        end = next((k for k in range(i, len(labels)) if labels[k] is not None), len(labels))
+        points = _points_of_a_title(labels, texts, start, i, end, stack, titled) if stack else 0
+        if points:
+            for k in range(start, i):
+                levels[k] -= base
+            base, titled = 0, True
+            levels[i:i + points] = [len(stack)] * points
+        if i + points < end:
+            stack, titled, start = [], False, end
+            row = end + 1 < len(labels) and labels[end + 1] is not None
+            base = 1 if row or str(texts[end - 1]).rstrip().endswith(":") else 0
+        i = end
     return levels
 
 
-# Copied from app.py:12413-12439
+def _drawn_lists(bullets):
+    """HyPlug: a role's lines as they are drawn, a new list after each heading.
+
+    A line that is a section's name alone ("Key achievements:") becomes a
+    heading later (cvstudio_cv_normalize), so it ends a list here too.
+    """
+    lists = [[]]
+
+    def add(items, top):
+        for item in items if isinstance(items, list) else [items]:
+            if isinstance(item, str):
+                if top and _CV_SECTION_HEADING_RE.fullmatch(_strip_leading_bullet_marker(item).strip()):
+                    lists.append([])
+                else:
+                    lists[-1].append(item)
+            elif isinstance(item, dict):
+                if str(item.get("heading") or item.get("title") or "").strip():
+                    lists.append([])
+                add(item.get("bullets") or item.get("items") or [], False)
+
+    add(bullets or [], True)
+    return [lines for lines in lists if lines]
+
+
+# Copied from app.py:12413-12439 (HyPlug: list by list, so a list under a
+# heading never hangs below the lines before the heading).
 def _infer_label_bullet_levels(cv_data):
     """Outline-label nesting levels for a parsed CV's role bullets.
 
-    Runs _infer_outline_levels over each role's bullet sequence (raw text, before
+    Runs _infer_outline_levels over each list of a role (raw text, before
     labels are stripped) and returns [{text: match_key, level}] for levels >= 1.
     """
     out = []
@@ -117,19 +222,12 @@ def _infer_label_bullet_levels(cv_data):
         for role in exp.get("roles") or []:
             if not isinstance(role, dict):
                 continue
-            texts = []
-            for item in role.get("bullets") or []:
-                if isinstance(item, str):
-                    texts.append(item)
-                elif isinstance(item, dict):
-                    for sub in item.get("bullets") or []:
-                        if isinstance(sub, str):
-                            texts.append(sub)
-            for text, level in zip(texts, _infer_outline_levels(texts)):
-                if level >= 1:
-                    key = _cv_bullet_match_key(text)
-                    if key:
-                        out.append({"text": key, "level": min(level, 8)})
+            for texts in _drawn_lists(role.get("bullets")):
+                for text, level in zip(texts, _infer_outline_levels(texts)):
+                    if level >= 1:
+                        key = _cv_bullet_match_key(text)
+                        if key:
+                            out.append({"text": key, "level": min(level, 8)})
     return out
 
 
