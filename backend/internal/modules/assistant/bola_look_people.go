@@ -282,9 +282,14 @@ func lookUpNotes(ctx context.Context, l *looker, ask lookUpAsk) (string, error) 
 		return "", err
 	}
 	all, search := notes.Items, ask.args["search"]
-	if want := words(search); len(want) > 0 {
+	want := words(search)
+	if len(want) > 0 {
 		all = slices.DeleteFunc(slices.Clone(all), func(n api.Note) bool {
-			return !beginWords(whatItSays(n)+"\n"+strings.Join(repliesTo(n, len(repliesOf(n))), "\n"), want)
+			text := whatItSays(n)
+			for _, r := range repliesOf(n) {
+				text += "\n" + r.Body
+			}
+			return !beginWords(text, want)
 		})
 	}
 	shown := all[:min(len(all), notesRead)]
@@ -292,7 +297,10 @@ func lookUpNotes(ctx context.Context, l *looker, ask lookUpAsk) (string, error) 
 	met := []string{search}
 	for i, n := range shown {
 		texts[i] = clipRunes(whatItSays(n), noteText)
-		met = append(append(met, texts[i]), repliesTo(n, repliesRead)...)
+		met = append(met, texts[i])
+		for _, r := range repliesShown(repliesOf(n), want) {
+			met = append(met, clipRunes(r.Body, replyText))
+		}
 	}
 	if err := l.meet(ctx, met...); err != nil {
 		return "", err
@@ -316,20 +324,24 @@ func lookUpNotes(ctx context.Context, l *looker, ask lookUpAsk) (string, error) 
 			kind += " (" + outcomeWords[string(*n.Outcome)] + ")"
 		}
 		b.WriteString("\n- " + facts("", l.day(n.CreatedAt), "", orWords(kind, "Note"), "By", n.AuthorName) + ": " + l.line(texts[i], noteText))
-		b.WriteString(l.replies(repliesOf(n)))
+		b.WriteString(l.replies(repliesOf(n), want))
 	}
 	return b.String() + newestOf(notesRead, len(all)), nil
 }
 
-// replies are the latest replies under a note, oldest first, each on its own
-// line under the note's.
-func (l *looker) replies(all []api.NoteReply) string {
+// replies are the replies under a note that are written out, oldest first,
+// each on its own line under the note's.
+func (l *looker) replies(all []api.NoteReply, want []string) string {
 	var b strings.Builder
-	shown := all[max(0, len(all)-repliesRead):]
-	if len(shown) < len(all) {
-		fmt.Fprintf(&b, "\n  (the latest %d of %d replies)", len(shown), len(all))
+	if shown := repliesShown(all, want); len(shown) < len(all) {
+		which := "\n  (the latest %d of %d replies)"
+		if shown[0].Id != all[len(all)-len(shown)].Id {
+			which = "\n  (%d of its %d replies, with what was searched for)"
+		}
+		fmt.Fprintf(&b, which, len(shown), len(all))
+		all = shown
 	}
-	for _, r := range shown {
+	for _, r := range all {
 		b.WriteString("\n  " + facts("Reply", l.day(r.CreatedAt), "By", r.AuthorName) + ": " + l.line(r.Body, replyText))
 	}
 	return b.String()
@@ -343,14 +355,15 @@ func repliesOf(n api.Note) []api.NoteReply {
 	return *n.Replies
 }
 
-// repliesTo are the words of a note's last replies.
-func repliesTo(n api.Note, last int) []string {
-	all := repliesOf(n)
-	out := make([]string, 0, last)
-	for _, r := range all[max(0, len(all)-last):] {
-		out = append(out, clipRunes(r.Body, replyText))
+// repliesShown are those of a note's replies that are written out: the latest,
+// or the latest of those with the words searched for when some have them.
+func repliesShown(all []api.NoteReply, want []string) []api.NoteReply {
+	if len(all) > repliesRead && len(want) > 0 {
+		if with := slices.DeleteFunc(slices.Clone(all), func(r api.NoteReply) bool { return !beginWords(r.Body, want) }); len(with) > 0 {
+			all = with
+		}
 	}
-	return out
+	return all[max(0, len(all)-repliesRead):]
 }
 
 // withIt says how many of what was written have the words searched for.
