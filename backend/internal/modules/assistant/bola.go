@@ -34,6 +34,7 @@ type chat struct {
 	records    []RecordName          // the jobs and companies its sections name (Bola never exports, 1.241.0)
 	lessons    []Lesson              // the agency's newest lessons, for the AI worker to rank by meaning (Bola learns, 1.244.0)
 	offers     []api.AssistantAction // what HyPlug itself offers under the answer: whom to pitch the candidate to (1.283.0)
+	about      []string              // the candidates it asks about: the one meant alone, when one is (1.301.0)
 }
 
 // chatSections gathers a chat question's sections: the earlier turns, then
@@ -176,7 +177,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 	}
 	out.sections = append(out.sections, HowToSections(q.HowTo, roleOf(p))...) // Bola and Owl, beside a page too (1.242.0)
 	out.names = desk.Names
-	// The earlier turns as the AI may see them now: renumbered when the labels started again, no money, not the page's person.
+	// The earlier turns as the AI may see them now: renumbered when the labels started again, not the page's person.
 	person := PageIdentity(q.Page)
 	out.sections = append(ChatSections(q.Page, RecentTurns(earlierTurns(rows, desk, out.labels, person))), out.sections...)
 	if clean := CleanChat(q.Question, person); clean != nil {
@@ -185,6 +186,7 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 		out.questionAI = clipPtr(labelled, 1200) // kept as the AI saw it: candidates as labels, never their names
 	}
 	out.focus = NextFocus(prev, fresh, q, desk.Read, on, desk.Screen, ref, q.Page != nil)
+	out.about = desk.Read.about()
 	out.dropped = droppedID(q)
 	if out.lessons, err = lessonsFor(ctx, tx); err != nil { // this agency's only (tenant_isolation)
 		return chat{}, err

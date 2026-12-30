@@ -49,7 +49,7 @@ func TestBolaSeesTheRecordOnScreen(t *testing.T) {
 		res.JSON(&s.answer)
 		asked := aiAnswers(t, a, aiConn, s.answer.Id, api.AssistantAnsweredJob{Answer: nullable.NewNullableWithValue("Done."), Model: nullable.NewNullableWithValue("m"), InputTokens: 10, OutputTokens: 5})
 		var all strings.Builder
-		for _, sec := range asked.Sections {
+		for _, sec := range withTheQuestion(asked) {
 			all.WriteString(sec.Title + "\n" + sec.Text + "\n")
 		}
 		s.all = all.String()
@@ -88,7 +88,7 @@ func TestBolaSeesTheRecordOnScreen(t *testing.T) {
 	assert.Contains(t, onCompany.all, "- Senior Auditor: open")
 
 	onContact := ask("What roles is this contact hiring for?", map[string]any{"type": "contact", "id": contact.Id})
-	assert.Contains(t, onContact.all, "The recruiter has a contact open (not named here): \"this contact\"")
+	assert.Contains(t, onContact.all, "The recruiter has a contact, Contact 2, open (not named here): \"this contact\"")
 	assert.Contains(t, onContact.all, "Their job title: Head of Finance. They work at the client Northwind Trading Sdn Bhd.")
 	assert.Contains(t, onContact.all, "Jobs for Northwind Trading Sdn Bhd, newest first")
 

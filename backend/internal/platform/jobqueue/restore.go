@@ -45,13 +45,14 @@ var Outbound = []api.JobKind{
 }
 
 // PaidAI are the AI-queue kinds that exist to ask a paid AI: held after any
-// restore too (the backup may hold work already asked and billed once).
+// restore too (the backup may hold work already asked and billed once), with
+// what Bola looks up in HyPlug for a question on its way to the AI.
 // PaidAIIfUsed are those that ask it only when their payload says useAi
 // (reading a CV's details, a job description): held then. Reading text and
 // scans, PDF copies and search by meaning are local and run again.
 var (
 	PaidAI = []api.JobKind{
-		api.JobKindAiproviderCheck, api.JobKindAssistantAsk, api.JobKindAssistantEmail, api.JobKindCompanyIndustry,
+		api.JobKindAiproviderCheck, api.JobKindAssistantAsk, api.JobKindAssistantLookUp, api.JobKindAssistantEmail, api.JobKindCompanyIndustry,
 		api.JobKindCvFormatStudio, api.JobKindInterviewPrepWrite, api.JobKindJdBlind, api.JobKindMatchScore,
 		api.JobKindTalentRank, api.JobKindDictationSort, api.JobKindTalentWriteSearch, api.JobKindLeadTitlesSuggest,
 		api.JobKindCallSummaryWrite, api.JobKindCompanionSuggestFix, api.JobKindCompanyReadBenefits,

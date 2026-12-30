@@ -69,15 +69,16 @@ func lookUpCalendar(ctx context.Context, l *looker, ask lookUpAsk) (string, erro
 	if err != nil {
 		return "", err
 	}
+	cut := ""
 	if most := from.AddDate(0, 0, 31); to.After(most) {
-		to = most
+		to, cut = most, " (a month at a time)"
 	}
 	var found api.CalendarEventList
 	if err := l.get(ctx, api.PermissionCalendarsUse, "/v1/calendar/events", url.Values{"from": {from.Format(time.RFC3339)}, "to": {to.AddDate(0, 0, 1).Format(time.RFC3339)}}, &found); err != nil {
 		return "", err
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "On the recruiter's calendar from %s: %d.", l.between(from, to), len(found.Items))
+	fmt.Fprintf(&b, "On the recruiter's calendar from %s%s: %d.", l.between(from, to), cut, len(found.Items))
 	for _, e := range found.Items[:min(len(found.Items), 2*rowsShown)] {
 		when := l.moment(e.StartsAt) + " to " + e.EndsAt.In(l.zone).Format("3:04 PM")
 		if e.AllDay {
@@ -113,7 +114,7 @@ func lookUpOffers(ctx context.Context, l *looker, ask lookUpAsk) (string, error)
 	if id, name, err := l.onlyCompany(ctx, ask); err != nil {
 		return "", err
 	} else if id != "" {
-		found.Items = keepIf(found.Items, func(o api.Offer) bool { return strings.EqualFold(l.company(o.CompanyName), name) })
+		found.Items = keepIf(found.Items, func(o api.Offer) bool { return strings.EqualFold(l.line(o.CompanyName, 120), name) })
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Offers: %d.", len(found.Items))
@@ -301,7 +302,11 @@ func lookUpClaims(ctx context.Context, l *looker, ask lookUpAsk) (string, error)
 		totals[i] = money(t.Currency, t.Amount)
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s: %d, in all %s.", whose, found.Total, orWords(strings.Join(totals, " and "), "nothing"))
+	b.WriteString(whose + ": " + strconv.Itoa(found.Total))
+	if len(totals) > 0 {
+		b.WriteString(", in all " + strings.Join(totals, " and "))
+	}
+	b.WriteString(".")
 	for _, c := range found.Items[:min(len(found.Items), rowsShown)] {
 		on := ""
 		if d, err := c.ReceiptDate.Get(); err == nil {

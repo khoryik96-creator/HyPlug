@@ -17,19 +17,17 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
 
-const (
-	firstClients = 2 // clients HyPlug looks up by itself
-	firstPeople  = 3 // and candidates
-)
+const firstPeople = 3 // candidates whose pay HyPlug looks up by itself
 
 // Words that say what is asked of a client, a candidate, or HyPlug as a whole.
 var (
-	contactAsk = wordSet(`contact contacts people person persons who whom whose anyone anybody someone manager managers hr pic hod head heads director directors`)
-	feeAsk     = wordSet(`rate rates fee fees percent percentage terms term guarantee guarantees billing billed bill invoice invoiced invoices revenue earn earned made commission charge charges`)
-	giveAsk    = wordSet(`benefit benefits perks allowance allowances leave insurance medical bonus`)
-	jobAsk     = wordSet(`job jobs role roles vacancy vacancies opening openings position positions hiring requisition requisitions`)
-	noteAsk    = wordSet(`note notes discussed discuss call calls called said spoke meeting meetings talked wrote history`)
-	payAsk     = wordSet(`salary salaries pay paid earning earns compensation package expected expecting expectation expectations expects asking budget current ctc offer notice`)
+	contactAsk = wordSet(`contact contacts pic hr hod know reach`)
+	whoAsk     = wordSet(`who whom whose who's whos anyone anybody someone person people`)
+	roleAsk    = wordSet(`manager managers director directors head heads boss charge call ring talk speak maker makers`)
+	feeAsk     = wordSet(`rate rates fee fees percent percentage terms guarantee guarantees billing billed bill invoice invoiced invoices revenue earned commission charge charges`)
+	giveAsk    = wordSet(`benefit benefits perks allowance allowances medical insurance`)
+	noteAsk    = wordSet(`note notes discussed discuss called said spoke meeting meetings talked wrote`)
+	payAsk     = wordSet(`salary salaries pay paid earning earns compensation package expected expecting expectation expectations expects asking budget ctc`)
 	totalAsk   = wordSet(`candidate candidates contact contacts client clients company companies prospect prospects job jobs`)
 	herePoints = wordSet(`this they them their theirs here`)
 )
@@ -40,13 +38,17 @@ func hasWord(said []string, of map[string]bool) bool {
 
 // enqueue has the question answered: by the AI at once, told what it can
 // look up, or first by HyPlug's own look at what is plainly asked for.
-func (s *Service) enqueue(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, c chat, job api.AssistantAskJob) error {
+func (s *Service) enqueue(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, c chat, facts *clientFacts, job api.AssistantAskJob) error {
 	if q.SubjectType == SubjectChat && s.deps.Door != nil && s.deps.Askers != nil && q.Editing == "" && !AsksToExport(asked(q)) { // beside the CV editor the CV is all there is; Bola never exports
-		if list := LookUpSection(p, time.Now(), s.deps.Zone); list != nil {
+		who, isUser, err := s.deps.Askers.PrincipalFor(ctx, tx, p.UserID) // as the look-up will read: an API key is nobody, and looks up nothing
+		if err != nil {
+			return err
+		}
+		if list := LookUpSection(who, time.Now(), s.deps.Zone); isUser && list != nil {
 			left := lookUpsForAI
 			job.Sections = append(job.Sections, toAPISections([]Section{*list})...)
 			job.LookUps = &left
-			lines, err := s.firstLook(ctx, tx, p, q, c)
+			lines, err := s.firstLook(ctx, tx, p, q, c, facts)
 			if err != nil {
 				return err
 			}
@@ -65,7 +67,7 @@ func (s *Service) enqueue(ctx context.Context, tx pgx.Tx, p authz.Principal, q Q
 // firstLook are the look-ups a question plainly asks for (none: the AI is
 // asked at once): of the clients it names, or the one whose page is open, of
 // the candidates it is about, or how much HyPlug holds in all.
-func (s *Service) firstLook(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, c chat) ([]string, error) {
+func (s *Service) firstLook(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, c chat, facts *clientFacts) ([]string, error) {
 	said := askWords(asked(q))
 	if len(said) == 0 || len(said) > clientAskWords {
 		return nil, nil
@@ -82,29 +84,32 @@ func (s *Service) firstLook(ctx context.Context, tx pgx.Tx, p authz.Principal, q
 			}
 		}
 	}
-	clients, err := s.clientsMeant(ctx, tx, p, q, said)
+	clients, err := s.clientsMeant(ctx, tx, p, q, c, facts, said)
 	if err != nil {
 		return nil, err
 	}
 	for _, id := range clients {
 		of, before := "company: "+id, len(lines)
-		for _, k := range []struct {
-			look  string
-			words map[string]bool
-		}{{"contacts", contactAsk}, {"terms", feeAsk}, {"benefits", giveAsk}, {"jobs", jobAsk}, {"notes", noteAsk}} {
-			if hasWord(said, k.words) {
-				add(k.look, of)
-			}
+		if hasWord(said, contactAsk) || hasWord(said, whoAsk) && hasWord(said, roleAsk) {
+			add("contacts", of)
 		}
-		if len(lines) == before {
+		if hasWord(said, feeAsk) || facts != nil && facts.ask.Terms {
+			add("terms", of)
+		}
+		if hasWord(said, giveAsk) || facts != nil && facts.ask.Benefits {
+			add("benefits", of)
+		}
+		if hasWord(said, noteAsk) {
+			add("notes", of)
+		}
+		if len(lines) == before { // its jobs go with every question that names it
 			add("client", of)
 		}
 	}
 	if len(clients) == 0 {
-		people := c.focus.Candidates
 		switch {
-		case len(people) > 0 && len(people) <= firstPeople && hasWord(said, payAsk):
-			for _, id := range people {
+		case len(c.about) > 0 && len(c.about) <= firstPeople && hasWord(said, payAsk):
+			for _, id := range c.about {
 				add("candidate", "who: "+id)
 			}
 		case containsWords(said, []string{"how", "many"}) && hasWord(said, totalAsk):
@@ -114,10 +119,23 @@ func (s *Service) firstLook(ctx context.Context, tx pgx.Tx, p authz.Principal, q
 	return lines[:min(len(lines), lookUpsAtOnce)], nil
 }
 
-// clientsMeant are the ids of the clients a question names, each when it is
-// plain which one is meant, else of the one whose page is open when it points
-// there ("who are their contacts?").
-func (s *Service) clientsMeant(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, said []string) ([]string, error) {
+// clientsMeant are the ids of the clients a question asks about: those whose
+// terms or benefits it asks for, those it names (each when it is plain which
+// one is meant), else the one whose own page, or whose contact's, is open
+// when it points there ("who are their contacts?") and no candidate is meant.
+func (s *Service) clientsMeant(ctx context.Context, tx pgx.Tx, p authz.Principal, q Question, c chat, facts *clientFacts, said []string) ([]string, error) {
+	var ids []string
+	add := func(of NamedClient) {
+		if !slices.Contains(ids, of.ID) && len(ids) < clientsAsked {
+			ids = append(ids, of.ID)
+		}
+	}
+	if facts != nil && len(facts.of) > 0 {
+		for _, of := range facts.of {
+			add(of)
+		}
+		return ids, nil
+	}
 	book := s.deps.Clientele
 	if book == nil || !book.MayRead(p) {
 		return nil, nil
@@ -127,18 +145,19 @@ func (s *Service) clientsMeant(ctx context.Context, tx pgx.Tx, p authz.Principal
 		return nil, err
 	}
 	spans, _ := ClientsNamed(askWords(question), found)
-	var ids []string
 	for _, span := range spans {
-		if of := span.oneOf(ClientAsk{}); len(of) == 1 && !slices.Contains(ids, of[0].ID) && len(ids) < firstClients {
-			ids = append(ids, of[0].ID)
+		if of := span.oneOf(ClientAsk{}); len(of) == 1 {
+			add(of[0])
 		}
 	}
-	if len(spans) > 0 || q.Screen == nil || !hasWord(said, herePoints) && !hasWord(said, contactAsk) {
+	points := hasWord(said, herePoints) || hasWord(said, contactAsk)
+	if len(spans) > 0 || !points || len(c.about) > 0 || q.Screen == nil || q.Screen.Type != ScreenCompany && q.Screen.Type != ScreenContact {
 		return ids, nil
 	}
 	on, ok, err := book.On(ctx, tx, p, *q.Screen)
 	if err != nil || !ok {
 		return ids, err
 	}
-	return append(ids, on.ID), nil
+	add(on)
+	return ids, nil
 }

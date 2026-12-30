@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
@@ -51,6 +53,14 @@ func lookedUp(asked api.AssistantAskJob) map[string]string {
 		}
 	}
 	return out
+}
+
+// withTheQuestion are the sections that go with a question by themselves: not
+// the list of what can be looked up, nor what was.
+func withTheQuestion(asked api.AssistantAskJob) []api.AssistantSection {
+	return slices.DeleteFunc(slices.Clone(asked.Sections), func(s api.AssistantSection) bool {
+		return s.Title == "What you can look up in HyPlug" || strings.HasPrefix(s.Title, "Looked up: ")
+	})
 }
 
 func done(answer string) api.AssistantAnsweredJob {
@@ -133,4 +143,47 @@ func section(asked api.AssistantAskJob, title string) string {
 		}
 	}
 	return ""
+}
+
+// A look-up that runs twice (its worker was stopped at the end) asks the AI
+// once; one for someone who has left since reads nothing for them.
+func TestALookUpRunsOnceAndOnlyForSomeoneWhoMaySignIn(t *testing.T) {
+	t.Parallel()
+	c := newClientele(t, assistantOn)
+	aiConn := aiConnFor(t)
+	ctx := context.Background()
+	c.a.createContact(c.token, map[string]any{"companyId": c.northwind.Id, "firstName": "Mei", "lastName": "Tan", "title": "HR Manager"})
+	lookUp := c.a.modules.OutsideJobHandlers()[api.JobKindAssistantLookUp]
+	require.NotNil(t, lookUp)
+	first := func(answerID string) (raw []byte) {
+		t.Helper()
+		require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT payload FROM job WHERE kind = 'assistant.look_up' AND payload->'ask'->>'answerId' = $1`, answerID).Scan(&raw))
+		return raw
+	}
+	asked := func(answerID string) (n int) {
+		t.Helper()
+		require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT count(*) FROM job WHERE kind = 'assistant.ask' AND payload->>'answerId' = $1`, answerID).Scan(&n))
+		return n
+	}
+
+	a := c.ask(t, "who are our contacts at northwind?")
+	assert.Zero(t, asked(a.Id), "looked up first: the AI is asked once, with what was found")
+	job := jobqueue.Job{TenantID: c.tenant.ID, Payload: first(a.Id)}
+	require.NoError(t, lookUp(ctx, job))
+	require.NoError(t, lookUp(ctx, job))
+	assert.Equal(t, 1, asked(a.Id))
+	var kinds string
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT string_agg(changes::text, ' ') FROM audit_log WHERE action = 'assistant.looked_up' AND entity_id = $1`, a.Id).Scan(&kinds))
+	assert.JSONEq(t, `{"kinds":["contacts"]}`, kinds, "which kind, never of whom")
+	seen := aiAnswers(t, c.a, aiConn, a.Id, done("Contact 1."))
+	assert.Contains(t, lookedUp(seen)["contacts | company: Northwind Trading Sdn Bhd"], "HR Manager")
+
+	a = c.ask(t, "who are our contacts at northwind?")
+	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE app_user SET active = false WHERE id = $1`, c.tenant.Users[api.RoleRecruiter].ID)
+	require.NoError(t, err)
+	require.NoError(t, lookUp(ctx, jobqueue.Job{TenantID: c.tenant.ID, Payload: first(a.Id)}))
+	var raw string
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT payload::text FROM job WHERE kind = 'assistant.ask' AND payload->>'answerId' = $1`, a.Id).Scan(&raw))
+	assert.NotContains(t, raw, "Looked up: ")
+	assert.NotContains(t, raw, "HR Manager")
 }

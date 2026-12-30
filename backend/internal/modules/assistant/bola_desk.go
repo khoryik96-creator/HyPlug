@@ -303,7 +303,7 @@ func (c catchUpText) row(text string, n int) string {
 // withAmounts is row with its amounts kept: what Bola looks up may hold a
 // salary or a fee, for someone whose role shows it (1.301.0).
 func (c catchUpText) withAmounts(text string, n int) string {
-	return clip(c.labelled(redact.Scrub(strings.TrimSpace(text), redact.Identity{})), n)
+	return clip(keepDays(strings.TrimSpace(text), func(s string) string { return c.labelled(redact.Scrub(s, redact.Identity{})) }), n)
 }
 
 // labelled puts the labels in place of the names.

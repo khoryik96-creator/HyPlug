@@ -103,7 +103,11 @@ func (a assistantDoor) call(ctx context.Context, p authz.Principal, method, targ
 		if err := json.Unmarshal(answer.body.Bytes(), &e); err != nil || e.Error.Code == "" {
 			return fmt.Errorf("assistant: a look-up was answered %d", answer.status)
 		}
-		return apperr.New(e.Error.Code, e.Error.Message)
+		refused := apperr.New(e.Error.Code, e.Error.Message)
+		if e.Error.Details != nil {
+			refused.Details = *e.Error.Details // which part of the request, and why
+		}
+		return refused
 	}
 	return json.Unmarshal(answer.body.Bytes(), into)
 }

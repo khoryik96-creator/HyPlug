@@ -31,6 +31,7 @@ type bolaTurn struct {
 	answer   api.AssistantAnswer
 	sections []api.AssistantSection
 	all      string                     // every section's title and text
+	lookedUp map[string]string          // what HyPlug looked up for it first (1.301.0)
 	question string                     // the question as the AI saw it
 	lessons  []api.AssistantLessonForAI // the agency's lessons sent with it (Bola learns, 1.244.0)
 }
@@ -73,10 +74,10 @@ func (c *bolaChat) reply(queued api.AssistantAnswer, with api.AssistantAnsweredJ
 	c.t.Helper()
 	asked := aiAnswers(c.t, c.a, c.aiConn, queued.Id, with)
 	var all strings.Builder
-	for _, sec := range asked.Sections {
+	for _, sec := range withTheQuestion(asked) {
 		all.WriteString(sec.Title + "\n" + sec.Text + "\n")
 	}
-	turn := bolaTurn{answer: queued, sections: asked.Sections, all: all.String(), question: asked.Question.MustGet()}
+	turn := bolaTurn{answer: queued, sections: asked.Sections, all: all.String(), lookedUp: lookedUp(asked), question: asked.Question.MustGet()}
 	if asked.Lessons != nil {
 		turn.lessons = *asked.Lessons
 	}
@@ -162,13 +163,20 @@ func TestBolaRemembersTheCandidateDropped(t *testing.T) {
 	assert.Contains(t, onCara.all, meantLine(caraLabel, whyScreen))
 	assert.Contains(t, onCara.all, alsoLine(danaLabel, whyChat))
 
-	// (d) No pay: not her compensation, her CV's figure, nor the earlier answer's.
-	pay := c.ask(map[string]any{"question": "And her expected salary?"}, "I can't see pay.")
-	for _, gone := range []string{"8,500", "8500"} {
-		assert.NotContains(t, pay.all, gone)
-		assert.NotContains(t, pay.question, gone)
+	// (d) Her pay is looked up, in her compensation alone (1.301.0): what goes
+	// with every question, her CV too, stays without an amount.
+	pay := c.ask(map[string]any{"question": "And her expected salary?"}, "None saved.")
+	assert.Contains(t, pay.lookedUp["candidate | who: "+caraLabel], "Their pay: nothing saved.")
+	require.Len(t, pay.lookedUp, 1, "of the one meant alone")
+	c.drop(dana.Id, "Done.")
+	pay = c.ask(map[string]any{"question": "And her expected salary?"}, "RM 8,500.")
+	require.Len(t, pay.lookedUp, 1)
+	assert.Contains(t, pay.lookedUp["candidate | who: "+danaLabel], "8,500")
+	for _, s := range pay.sections {
+		if !strings.HasPrefix(s.Title, "Looked up: ") && s.Title != "Earlier in this chat" {
+			assert.False(t, anyRM.MatchString(s.Text), "no amount in ringgit goes with every question: %s", s.Title)
+		}
 	}
-	assert.False(t, anyRM.MatchString(pay.all), "no amount in ringgit reaches the AI")
 
 	// (e) "Move her" is offered for her label, and kept with her id.
 	move := c.send(map[string]any{"question": "Move her to Interview for the Finance Manager job"})

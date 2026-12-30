@@ -45,8 +45,9 @@ func TestBolaReadsTheRecruitersHyPlugWithCandidatesUnnamed(t *testing.T) {
 	res.JSON(&first)
 	asked := aiAnswers(t, a, aiConn, first.Id, api.AssistantAnsweredJob{Answer: nullable.NewNullableWithValue("Candidate 1 is at Interview."), Model: nullable.NewNullableWithValue("m"), InputTokens: 10, OutputTokens: 5})
 	var all strings.Builder
-	titles := make([]string, len(asked.Sections))
-	for i, s := range asked.Sections {
+	withIt := withTheQuestion(asked)
+	titles := make([]string, len(withIt))
+	for i, s := range withIt {
 		titles[i] = s.Title
 		all.WriteString(s.Text + "\n")
 	}

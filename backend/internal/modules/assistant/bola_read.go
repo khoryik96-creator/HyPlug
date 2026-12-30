@@ -59,6 +59,24 @@ type Read struct {
 	Editing                        *EditedCV // the CV open in the editor beside the chat (nil: none)
 }
 
+// about are the candidates the question asks about, of those read: the one
+// meant ("her salary?"), else those meant ("their"), else all.
+func (r *Read) about() []string {
+	switch {
+	case r == nil:
+		return nil
+	case len(r.Plural) > 0:
+		return r.Plural
+	case r.Meant != "" && !r.Named:
+		return []string{r.Meant}
+	}
+	ids := make([]string, 0, len(r.People))
+	for _, p := range r.People {
+		ids = append(ids, p.Candidate.ID)
+	}
+	return ids
+}
+
 // ReadPerson is one candidate read.
 type ReadPerson struct {
 	Candidate Candidate

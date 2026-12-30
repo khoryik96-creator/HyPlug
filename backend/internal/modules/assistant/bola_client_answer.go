@@ -287,7 +287,8 @@ func (f *clientFacts) offers() []api.AssistantAction {
 const maxClientItems = 12
 
 // section is what the AI is told, for a question that asks more: a client's
-// benefits in words, without any amount, and never a rate.
+// benefits in words, without any amount. A rate or an amount it gets only from
+// what is looked up (1.301.0).
 func (f *clientFacts) section() Section {
 	var b strings.Builder
 	line := func(s string) { b.WriteString(s + "\n") }
@@ -295,7 +296,7 @@ func (f *clientFacts) section() Section {
 	case f.notRead:
 		line("The recruiter's role does not let them see companies: a client's terms of business and benefits cannot be shown to them. Say so if they ask for one.")
 	case len(f.of) > 0:
-		line("HyPlug shows these to the recruiter itself, right under your answer, with every figure (the benefits in short, with a button for the full list): never say that they are not shown, and do not repeat them line by line. You are not told any fee, rate or amount: never give, guess or work out one; say it is shown below.")
+		line("HyPlug shows these to the recruiter itself, right under your answer, with every figure (the benefits in short, with a button for the full list): never say that they are not shown, and do not repeat them line by line. Give a fee, a rate or an amount only as something looked up for you says it: never guess one.")
 	case len(f.pick) == 0:
 		line(`No client in HyPlug is called "` + f.unknown() + `". If the question asks for the terms of business agreed with a client of that name or the benefits they give, say so, and that they can ask with the name as it is in HyPlug or with the client's page open: never guess a fee or a benefit. Any other question, answer as usual.`)
 	}

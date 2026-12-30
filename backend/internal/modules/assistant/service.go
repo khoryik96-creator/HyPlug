@@ -152,7 +152,7 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (out s
 			AnswerId: out.ID, Kind: api.AssistantKind(q.Kind), SubjectType: ptr(api.AssistantSubjectType(q.SubjectType)), Question: apiconv.OrNull(question), Sections: toAPISections(sections), Ai: ai,
 			Records: recordsToAPI(c.records), Lessons: lessonsToAPI(c.lessons),
 		}
-		if err := s.enqueue(ctx, tx, p, q, c, job); err != nil {
+		if err := s.enqueue(ctx, tx, p, q, c, facts, job); err != nil {
 			return err
 		}
 		if q.SubjectType == SubjectChat {

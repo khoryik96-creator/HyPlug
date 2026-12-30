@@ -74,7 +74,7 @@ func (s *Service) lookUp(ctx context.Context, job jobqueue.Job) error {
 		return err
 	}
 	var sections []Section
-	if l != nil {
+	if l != nil && l.p.Role != "" { // nobody's rights read nothing
 		sections = l.readAll(ctx, in.Lines)
 	}
 	return database.InTx(ctx, s.pool, authz.System(job.TenantID), func(tx pgx.Tx) error {
@@ -111,7 +111,7 @@ func (s *Service) looker(ctx context.Context, tenantID, answerID string, round i
 		if err != nil {
 			return err
 		}
-		if !ok { // someone who may no longer sign in: answered from what it has, by no one's rights
+		if !ok { // someone who may no longer sign in: answered from what it has
 			p = authz.Principal{TenantID: tenantID, UserID: row.UserID}
 		}
 		l = &looker{door: s.deps.Door, p: p, now: time.Now(), zone: zoneOr(s.deps.Zone), labels: row.People, names: map[string]string{}, called: map[string]string{}, needs: map[api.Permission]bool{}}
@@ -218,7 +218,7 @@ func (l *looker) asked(line string) string {
 	for _, id := range l.labels {
 		line = strings.ReplaceAll(line, id, l.labels.of(id))
 	}
-	return l.text().names(line)
+	return keepDays(line, l.text().names)
 }
 
 // read is what one look-up gives, in words, also when it gives nothing.
@@ -244,10 +244,23 @@ func (l *looker) read(ctx context.Context, line string) string {
 	case isRefused && refused.Code == api.ErrorCodeNOTFOUND:
 		return "Not in HyPlug, or not the recruiter's to see."
 	case isRefused && refused.Code == api.ErrorCodeVALIDATIONFAILED:
-		return "HyPlug did not understand this look-up (" + clip(refused.Message, 200) + ")."
+		return "HyPlug did not understand this look-up (" + clip(refusedWords(refused), 300) + ")."
 	}
 	logx.From(ctx).Error("assistant: a look-up failed", "look_up", ask.of.name, "error", err) // its kind only, never what was asked
 	return "This could not be read just now: say so, and that asking again may help."
+}
+
+// refusedWords are what was wrong with each part of a request: "from: a range
+// covers at most a year".
+func refusedWords(e *apperr.Error) string {
+	fields, _ := e.Details["fields"].([]any)
+	says := make([]string, 0, len(fields))
+	for _, f := range fields {
+		if m, ok := f.(map[string]any); ok {
+			says = append(says, fmt.Sprintf("%v: %v", m["field"], m["message"]))
+		}
+	}
+	return orWords(strings.Join(says, "; "), e.Message)
 }
 
 // inWords is an error that is what the AI is told in place of what it asked

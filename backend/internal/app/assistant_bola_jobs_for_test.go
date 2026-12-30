@@ -54,7 +54,7 @@ func bolaAsk(t *testing.T, a *testApp, aiConn *pgx.Conn, token string, body map[
 	res.JSON(&s.answer)
 	asked := aiAnswers(t, a, aiConn, s.answer.Id, api.AssistantAnsweredJob{Answer: nullable.NewNullableWithValue("Done."), Model: nullable.NewNullableWithValue("m"), InputTokens: 10, OutputTokens: 5})
 	var all strings.Builder
-	for _, sec := range asked.Sections {
+	for _, sec := range withTheQuestion(asked) {
 		all.WriteString(sec.Title + "\n" + sec.Text + "\n")
 	}
 	s.all, s.question = all.String(), asked.Question.MustGet()

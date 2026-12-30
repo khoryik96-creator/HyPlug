@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -63,6 +64,29 @@ func (l *looker) text() catchUpText {
 		l.cleaner = &t
 	}
 	return *l.cleaner
+}
+
+// writtenDate is a day as people write it with dashes or dots: 2026-12-31,
+// 31.12.2026.
+var writtenDate = regexp.MustCompile(`(?:19|20)\d{2}[-.](?:0?[1-9]|1[0-2])[-.](?:[12]\d|3[01]|0?[1-9])|(?:[12]\d|3[01]|0?[1-9])[-.](?:0?[1-9]|1[0-2])[-.](?:19|20)\d{2}`)
+
+// keepDays cleans the text between the days written in it, which are left as
+// they are: "2026-12-31" would be taken out as a phone number. One that is
+// part of a longer number is no day.
+func keepDays(text string, clean func(string) string) string {
+	var b strings.Builder
+	part := func(at int) bool {
+		return at >= 0 && at < len(text) && strings.ContainsRune("0123456789+-", rune(text[at]))
+	}
+	from := 0
+	for _, m := range writtenDate.FindAllStringIndex(text, -1) {
+		if part(m[0]-1) || part(m[1]) {
+			continue
+		}
+		b.WriteString(clean(text[from:m[0]]) + text[m[0]:m[1]])
+		from = m[1]
+	}
+	return b.String() + clean(text[from:])
 }
 
 // said is what people wrote, as the AI may read it: names as labels, no

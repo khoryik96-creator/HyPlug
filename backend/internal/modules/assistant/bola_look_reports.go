@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apiconv"
 )
 
 // monthStart is the first day of the asker's month.
@@ -34,9 +35,12 @@ func lookUpPerformance(ctx context.Context, l *looker, ask lookUpAsk) (string, e
 	if err != nil {
 		return "", err
 	}
+	if first := to.AddDate(-1, 0, 1); from.Before(first) { // at most a year of it is counted
+		from = first
+	}
 	q := url.Values{"from": {from.Format("2006-01-02")}, "to": {to.Format("2006-01-02")}}
 	var work api.ActivityReport
-	if err := l.get(ctx, api.PermissionReportsRead, "/v1/reports/activity", url.Values{"period": {"custom"}, "from": q["from"], "to": q["to"]}, &work); err != nil {
+	if err := l.get(ctx, api.PermissionReportsRead, "/v1/reports/activity", q, &work); err != nil {
 		return "", err
 	}
 	var sums api.Report
@@ -67,7 +71,7 @@ func lookUpPerformance(ctx context.Context, l *looker, ask lookUpAsk) (string, e
 	for _, r := range rows[:min(len(rows), 2*rowsShown)] {
 		b.WriteString("\n- " + r.UserName + ": " + activityWords(r.Done))
 		if t, err := r.Target.Get(); err == nil {
-			fmt.Fprintf(&b, "; target: %d calls with candidates, %d CVs sent, %d interviews, %d placements", t.Calls, t.CvsSent, t.Interviews, t.Placements)
+			b.WriteString("; target: " + orWords(strings.Join(goalWords(t), ", "), "none set"))
 		}
 		if f := fees[r.UserId]; f != "" {
 			b.WriteString("; " + f)
@@ -83,8 +87,37 @@ func lookUpPerformance(ctx context.Context, l *looker, ask lookUpAsk) (string, e
 }
 
 func activityWords(d api.ActivityCounts) string {
-	return fmt.Sprintf("%d calls with candidates, %d calls with clients, %d client meetings, %d internal interviews, %d CVs sent, %d interviews, %d placements",
-		d.Calls, d.ClientCalls, d.ClientMeetings, d.InternalInterviews, d.CvsSent, d.Interviews, d.Placements)
+	var out []string
+	for _, c := range []struct {
+		n    int
+		what string
+	}{
+		{d.Calls, "calls with candidates"}, {d.ClientCalls, "calls with clients"}, {d.ClientMeetings, "client meetings"}, {d.InternalInterviews, "internal interviews"},
+		{d.CvsSent, "CVs sent"}, {d.Interviews, "interviews arranged"}, {d.Placements, "placements"},
+	} {
+		if c.n > 0 {
+			out = append(out, strconv.Itoa(c.n)+" "+c.what)
+		}
+	}
+	return orWords(strings.Join(out, ", "), "nothing recorded")
+}
+
+// goalWords are the counts a colleague is asked to reach, those that are set.
+func goalWords(t api.ActivityGoal) []string {
+	var out []string
+	add := func(n *int, what string) {
+		if n != nil {
+			out = append(out, strconv.Itoa(*n)+" "+what)
+		}
+	}
+	add(apiconv.ValueOrNil(t.Calls), "calls with candidates")
+	add(apiconv.ValueOrNil(t.ClientCalls), "calls with clients")
+	add(apiconv.ValueOrNil(t.ClientMeetings), "client meetings")
+	add(apiconv.ValueOrNil(t.InternalInterviews), "internal interviews")
+	add(apiconv.ValueOrNil(t.CvsSent), "CVs sent")
+	add(apiconv.ValueOrNil(t.Interviews), "interviews")
+	add(apiconv.ValueOrNil(t.Placements), "placements")
+	return out
 }
 
 // lookUpReport is the agency's funnel, where candidates come from and how

@@ -41,7 +41,7 @@ func TestEarlierTurnsAsTheAISeesThemNow(t *testing.T) {
 	assert.Empty(t, got[2].Question, "a failed one is left out")
 	assert.Equal(t, "Candidate 3 vs Candidate 2?", got[3].Question, "relabelled before the names: Candidate 1 was Dana")
 	assert.Contains(t, got[3].Answer, "Candidate 3 is stronger.")
-	assert.NotContains(t, got[3].Answer, "8,500", "an earlier answer's money never goes back")
+	assert.Contains(t, got[3].Answer, "8,500", "an amount the recruiter was shown goes back (1.301.0)")
 	assert.Len(t, RecentTurns(got), 3)
 }
 
