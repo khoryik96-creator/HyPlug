@@ -20,6 +20,15 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Formatted CVs: bullets the right way round, the summary box, and New email docked
+
+- Who: Claude (account A), session "HyPlug pipeline"
+- Branch: `claude/cv-bullet-indent`
+- Touches: CV Studio's bullets and About Him / Her box (`ai/cvstudio/engine/generate.js`, `cvstudio_docx_extract.py`, `ai/src/hiringplug_ai/cvstudio.py`, `jobs/format_studio.py`), the page editor of a formatted CV (`web/src/components/cvEditor`), then the docked email pane's New email.
+- Started: 2026-12-30. Last update: 2026-12-30.
+- State: the bullets are done and pushed (1.301.1), in their checks; the summary box and the docked New email come next.
+- Next: merge the bullets when green; then the summary box.
+
 ### JobAdder's files of contacts, jobs and placements come over
 
 - Who: Claude (JobAdder migration session)
