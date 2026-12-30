@@ -187,14 +187,14 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "The bell in the top bar lists what needs you: new applicants on your jobs, tasks due today or overdue and your interviews today and tomorrow.",
           "It also says when a CV you uploaded (any way) became a profile, and when a job you made from a job description is created.",
           "Tag a teammate in a note by typing @ and picking their name (on a candidate, contact, company or job): they get \"X mentioned you in a note on Y\", which opens that note. Only teammates who can see the record are offered; with Sensitive ticked, only those who may read sensitive notes.",
-          "Picked under Colleagues who joined on a client meeting or an internal interview, a colleague gets \"X tagged you on a client meeting with Y\", which opens it.",
+          "Picked under Colleagues who joined on a client meeting or an internal interview, a colleague gets \"X tagged you on a client meeting with Y\", which opens it. Replies to your notes, and to notes you replied to or are tagged in, are told as well (see Notes and replies).",
           "A red number shows what is new since you last opened it. Each item opens the candidate.",
         ],
       },
       {
         heading: "The morning email",
         points: [
-          "At 8:00 you get the same list by email, only on mornings when there is something. A note that tags you, or a meeting you are tagged on, is named there, but its words stay in HyPlug.",
+          "At 8:00 you get the same list by email, only on mornings when there is something. A note that tags you, one with replies, or a meeting you are tagged on, is named there, but its words stay in HyPlug.",
           "Settings › Your account › Notifications has a switch for each kind and for the morning email.",
         ],
       },

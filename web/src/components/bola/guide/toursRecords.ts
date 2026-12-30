@@ -56,6 +56,16 @@ const notes = RECORDS.map(([kind, own, tab], i): WrittenTour => ({
     { at: { role: "button", name: "Add note" }, say: "Then press Add note." }],
 }));
 
+/** Asked of no kind ("how do I reply to a note?"): the record open now, else a candidate. */
+const replies = RECORDS.map(([kind, own, tab], i): WrittenTour => ({
+  id: kind === "candidate" ? "reply-note" : `reply-note-${kind}`, title: kind === "candidate" ? "Reply to a note" : `Reply to a note on a ${kind}`, on: kind, needs: ["notes:create"],
+  words: [["reply", "replies", "respond", "answer", "balas", "jawab"], NOTE, [...own, ...NOTE]], not: ["email", "whatsapp", "linkedin", "delete", ...RECORDS.flatMap(([, others], k) => (k === i ? [] : [...others]))],
+  steps: [
+    { at: { role: "tab", name: tab }, press: true, say: `Notes and calls are under ${tab}. Press the one to answer in the list.` },
+    { at: { role: "box", name: "Reply" }, say: "Write your reply under it, then press Send. Type @ to tag a teammate.", missing: "I see no note to reply to here. Add one first." },
+    { say: "Whoever wrote the note, is tagged in it or replied before is told in the bell." }],
+}));
+
 const tagged: WrittenTour = {
   id: "tag-teammate", title: "Tag a teammate in a note", on: "candidate", needs: ["notes:create"],
   words: [["tag", "mention", "notify", "tagging"], ["teammate", "teammates", "colleague", "colleagues", "team", "coworker", "someone in a note", "in a note", "in notes"]],
@@ -64,4 +74,4 @@ const tagged: WrittenTour = {
     { at: { role: "box", name: "Note" }, say: "Type @ and pick their name. They are told, and it opens your note." }],
 };
 
-export const RECORD_TOURS: readonly WrittenTour[] = [...notes, tagged, ...owner, ...exported, ...merged, ...columns];
+export const RECORD_TOURS: readonly WrittenTour[] = [...notes, ...replies, tagged, ...owner, ...exported, ...merged, ...columns];

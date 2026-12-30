@@ -105,6 +105,7 @@ describe("writing a reply", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Send" }).disabled, "nothing to send yet").toBe(true);
     type("  I'll call them \n");
     const before = reads().length;
+    screen.getByRole("button", { name: "Send" }).focus(); // as a press does
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     fireEvent.submit(screen.getByRole("form", { name: "Reply to this note" })); // pressed twice
     await waitFor(() => { expect(said()).toEqual(["I'll call them"]); });
@@ -120,9 +121,9 @@ describe("writing a reply", () => {
   it("shows it before the notes are read again, and leaves the cursor where they went on typing meanwhile", async () => {
     open();
     await reader();
-    vi.mocked(api.GET).mockReturnValue(new Promise(() => undefined) as never); // read again: no answer yet
+    vi.mocked(api.GET).mockReturnValue(new Promise(() => undefined)); // read again: no answer yet
     let answer: (v: never) => void = () => undefined;
-    vi.spyOn(api, "POST").mockReturnValue(new Promise((done) => { answer = done; }) as never);
+    vi.spyOn(api, "POST").mockReturnValue(new Promise((done) => { answer = done; }));
     type("I'll call them");
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     const note = screen.getByRole("textbox", { name: "Note" });
@@ -162,7 +163,7 @@ describe("writing a reply", () => {
 
   it("brings the teammates to choose from into view: the line is often the last thing on the screen", async () => {
     const seen = vi.fn(function (this: Element, how: unknown) { return [this.getAttribute("aria-label"), how]; });
-    Element.prototype.scrollIntoView = seen as never;
+    Element.prototype.scrollIntoView = seen;
     open();
     await reader();
     type("Hello");
@@ -190,13 +191,21 @@ describe("writing a reply", () => {
     await reader();
     type("I'll call them");
     expect(document.querySelector(".activity-unsent"), "the note is open: its line says it").toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Asked for two more/ }));
+    const another = () => { fireEvent.click(screen.getByRole("button", { name: /Asked for two more/ })); };
+    const back = () => { fireEvent.click(screen.getByRole("button", { name: /Their HR is back/ })); };
+    another();
     expect(box().value).toBe("");
     expect(document.querySelector("#note-note_1 .activity-unsent")?.textContent).toBe("Reply not sent yet");
     expect(screen.getByTestId("kept").textContent).toBe("A reply is not sent yet");
-    fireEvent.click(screen.getByRole("button", { name: /Their HR is back/ }));
-    expect(box().value).toBe("I'll call them");
+    type("Two for the same team?");
+    back();
+    expect(box().value, "each note's own").toBe("I'll call them");
     vi.spyOn(api, "POST").mockResolvedValue(ok(replyOf("nrep_1", "I'll call them")));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => { expect(box().value).toBe(""); });
+    expect(screen.getByTestId("kept").textContent, "the other one is not sent yet").toBe("A reply is not sent yet");
+    another();
+    expect(box().value).toBe("Two for the same team?");
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => { expect(box().value).toBe(""); });
     expect(screen.getByTestId("kept").textContent, "nothing to come back for").toBe("");

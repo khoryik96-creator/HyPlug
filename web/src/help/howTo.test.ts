@@ -41,6 +41,17 @@ describe("the Help sent with a how-to question", () => {
     }
   });
 
+  it("finds how to write a note, reply to one, and who is told (1.305.0)", () => {
+    for (const q of ["how do I reply to a note?", "where do I reply to a colleague's note?", "how do I answer a note on a company?", "macam mana nak balas nota?"]) {
+      expect(howToFor(q)?.[0]?.id, q).toBe("notes");
+      expect(first(q), q).toBe("Reply to a note");
+    }
+    expect(first("how do I add a note?")).toBe("Add a note");
+    expect(first("how do I make a note private?")).toBe("Add a note");
+    expect(headings("how do I reply to a note and who is told?")[0]).toEqual(["Who is told of a reply", "Reply to a note"]);
+    for (const q of ["how do I reply to an email?", "how do I reply to a candidate?"]) expect(howToFor(q)?.map((t) => t.id), q).toContain("emails");
+  });
+
   it("finds things on the screen by any of the words people use for them", () => {
     for (const word of ["icon", "indicator", "dot", "orb", "ball", "bubble", "marker", "handle"]) {
       expect(headings(`what is the bola ${word} beside the name?`)[0], word).toContain("The Bola icon beside a name or file");

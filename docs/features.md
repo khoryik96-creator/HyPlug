@@ -2504,6 +2504,8 @@ for each of their jobs, with **Score fit** / **Score again**.
   **Meetings you are tagged on ✅ (1.296.0):** "X tagged you on a client meeting
   with Y", or on an internal interview, when a colleague lists you as having
   joined it (see *Who joined a client meeting or internal interview*).
+  **Replies to notes ✅ (1.305.0):** "X replied to your note on Y", one item a
+  note, for seven days or until you reply yourself (see *Reply to a note*).
 - **Exports and Excel import** ✅ (1.34.0): **Export** (Excel .xlsx or CSV)
   on Candidates, Companies, Contacts, Jobs, Placements and Reports gives what
   the page's search and filters find (candidates: the advanced search too),
@@ -4543,6 +4545,52 @@ that tag you* but leaves the note's words in HyPlug. It can be turned off in
 Settings › Your account › Notifications (`mention`). Deleting the note
 takes the item away, and the tag rows are hidden by the database from anyone
 who cannot see the note. The audit entry says who was tagged.
+
+✅ **Reply to a note** (1.305.0; the owner: "also note on
+cdd/company/contact/jobs and all function, give a reply too", "and replies
+ought to trigger notification too"): every note, call or meeting open under
+*Notes & activity*, and in the panel beside a list, has a line under it to
+write a reply; the arrow at the note's top goes to it. Replies stand under the
+note they answer, oldest first, with who wrote each and when; the note's row
+says how many there are, by whom the latest is and when, and the search finds
+their words. Under a call kept with its full call, the replies to both are
+shown together. A reply begun is kept with its note while others are read (its
+row says *Reply not sent yet*), and leaving the page keeps it; in the panel
+beside a list you are asked before another person or note takes it away. Beside
+a CV being edited the replies under the call notes are there to read.
+- **Who may**: anyone who may write notes, under any note they can read,
+  whoever wrote it and whatever its kind (a whole recorded call and WhatsApp
+  messages too). A reply is as visible as its note: under a sensitive one the
+  database hides it with it. Your own can be edited and deleted as your own
+  notes can, anyone's by a role that may change anyone's notes; "Edited 9 Dec
+  by Aisyah" is said as on a note, and an edit someone else made meanwhile is
+  never written over. At most 200 under a note, 10,000 characters each; the
+  note deleted, they go with it (you are told how many first).
+- **Who is told**: everyone in the note's conversation, from then on: who
+  wrote it, who is tagged in it or listed as having joined, who replied to it
+  before, and who an earlier reply tags. One bell item a note however many
+  replies there are, "Ben Tan and Hana Aziz replied to your note on Mei Tan"
+  ("a note" when it is not yours), with the newest one's first words (never
+  a sensitive note's), which opens the note with that reply in view and marked.
+  It goes once you reply, after seven days, or when the reply is deleted. A
+  note copied from JobAdder counts as nobody's own. The morning email says how
+  many notes have replies and on whom, never the words. It has its own switch
+  (`note_reply`).
+- **Tags in a reply** (**@**, as in a note) are told as tags: "Ben Tan
+  mentioned you in a reply on Mei Tan", under the tags' switch and on the
+  Dashboard's Today list, where a note that tags you, in itself or in a reply,
+  is one row and leaves once you have replied. Other replies are not on Today:
+  they ask nothing by themselves.
+- **What it counts for**: nothing in the numbers. A reply is no call, meeting
+  or note of its own in the dashboard, reports or targets, and does not change
+  when someone was last contacted. It does count as work on a contact or a
+  company, so they are not shown as untouched. The record's Activity says when
+  one was edited or deleted, never its words.
+- Bola reads them with the notes ("what did we say about …", *Catch me up*:
+  those under notes that are not sensitive), and a person's data copy holds
+  them after the note they answer. `POST /v1/notes/{id}/replies`,
+  `PATCH` and `DELETE /v1/notes/{id}/replies/{replyId}`; `replies` on each note
+  of `GET /v1/notes`; kept in `note_reply` and `note_reply_mention`.
 
 ✅ **Remind yourself with /date** (1.131.0): typing **/date** in *Add a note*
 opens a small calendar under it (Today, Tomorrow, In a week, or any day from

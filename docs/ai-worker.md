@@ -852,10 +852,10 @@ above (no export, nothing the information does not hold). The log line says how
 many lessons came, never their words.
 
 Catch me up (kind `catch_up`, 1.189.0) is asked the same way: Go sends what
-the record is and its last 90 days that are not sensitive, dated and already
-without candidates' names, contact details, salary or any number
-(`[number]`; what the asker may not see says "not read", never none), gathered
-in `internal/app/assistant_history.go` from the modules that own each part
+the record is and its last 90 days that are not sensitive (its notes, and what
+colleagues replied under them, 1.305.0), dated and already without candidates'
+names, contact details, salary or any number (`[number]`; what the asker may
+not see says "not read", never none), gathered in `internal/app/assistant_history.go` from the modules that own each part
 and turned into sections by `assistant/catchup_sections.go`.
 `jobs/assistant_catch_up.py` holds its prompt (four parts: where things
 stand, who we are waiting on, risks, the next step) and puts the answer's
