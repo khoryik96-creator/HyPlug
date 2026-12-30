@@ -296,6 +296,45 @@ func (q *Queries) CandidateNamesWithWords(ctx context.Context, arg CandidateName
 	return items, nil
 }
 
+const candidateWays = `-- name: CandidateWays :many
+SELECT id, email, alt_email, phone, alt_phone FROM candidate WHERE id = ANY($1::text[])
+`
+
+type CandidateWaysRow struct {
+	ID       string
+	Email    *string
+	AltEmail *string
+	Phone    *string
+	AltPhone *string
+}
+
+// How to reach candidates, as saved (Bola's [phone of Candidate 2], 1.301.0).
+func (q *Queries) CandidateWays(ctx context.Context, ids []string) ([]CandidateWaysRow, error) {
+	rows, err := q.db.Query(ctx, candidateWays, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CandidateWaysRow
+	for rows.Next() {
+		var i CandidateWaysRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.AltEmail,
+			&i.Phone,
+			&i.AltPhone,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const candidateWithLinkedin = `-- name: CandidateWithLinkedin :one
 SELECT id::text FROM app_candidate_with_linkedin($1::text)
 `

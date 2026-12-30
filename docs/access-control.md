@@ -359,7 +359,7 @@ details get their own permissions.
 | `intake:create` (Import CVs: from a file, Outlook, WhatsApp and LinkedIn; follow your imports) | ✓ | ✓ | ✓ | ✓ | | |
 | `settings:read` (See dropdowns and fields: the company's own options, call sections and mandatory fields; without it forms and imports use HyPlug's own) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `settings:manage` (change them) | ✓ | ✓ | | | | |
-| `assistant:use` (Bola, the AI assistant; it sees only what you may see, never contact details or salary; Settings › Bola to choose how its ball looks, for yourself alone, 1.279.0) | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| `assistant:use` (Bola, the AI assistant; it sees only what you may see, a salary or fee only where your role shows it (1.301.0), and never contact details; Settings › Bola to choose how its ball looks, for yourself alone, 1.279.0) | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | `assistant.lessons:manage` (in Settings › Bola: see, approve for everyone and delete what Bola learned from the agency's thumbs and corrections, 1.244.0) | ✓ | | | | | |
 | `matching:read` (fit scores and reasons; the CV quotes in them also need `documents:read`) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `interview_prep:read`, `interview_prep:manage` (a job's interview insights: questions asked and the AI's interview prep) | ✓ | ✓ | ✓ | ✓ | | |
@@ -464,7 +464,10 @@ trail (ids and counts only).
 The same permissions also bound what leaves the system. Audit entries record
 that a salary changed but never the amounts, and the AI (the assistant and
 CV vs job matching) only receives what the user may see, never contact
-details or salary. A formatted CV made with the salary is a copy of it: the
+details, and a salary or fee only in what Bola looks up for someone whose role
+shows it (1.301.0): it reads HyPlug through HyPlug's own API as the person who
+asks, so every rule on this page holds, and an answer made from what a role no
+longer shows is hidden from the chat too. A formatted CV made with the salary is a copy of it: the
 documents module asks cvformats whether a document is one, and refuses to
 open, download, turn into a PDF, show the text of or attach it for anyone
 without `candidates.compensation:read`.

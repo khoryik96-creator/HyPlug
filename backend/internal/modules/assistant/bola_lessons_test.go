@@ -13,12 +13,13 @@ var anyDigit = regexp.MustCompile(`\p{Nd}`)
 func TestLessonTextKeepsNoNamesLabelsContactsOrNumbers(t *testing.T) {
 	names := LessonNames{People: []string{"Dana Lim", "Arif Rahman"}}
 	got := LessonText("No, Dana's notice period is in her CV under Availability. Candidate 2 (arif) expects RM 8,500, "+
-		"fee 20% — call him on 012-345 6789 or arif@mail.com. Compare candidates 3 and 4.", names, MaxLessonCorrection)
-	for _, gone := range []string{"Dana", "Arif", "arif", "Candidate 2", "8,500", "RM", "20", "%", "012", "@", "candidates 3"} {
+		"fee 20% — call him on 012-345 6789 or arif@mail.com. Compare candidates 3 and 4. Contact 5 is HR.", names, MaxLessonCorrection)
+	for _, gone := range []string{"Dana", "Arif", "arif", "Candidate 2", "8,500", "RM", "20", "%", "012", "@", "candidates 3", "Contact 5"} {
 		assert.NotContains(t, got, gone)
 	}
 	assert.Contains(t, got, "a candidate's notice period is in her CV under Availability", "a name's possessive stays")
 	assert.Contains(t, got, "some candidates")
+	assert.Contains(t, got, "a contact is HR")
 
 	assert.Equal(t, "Say it shorter.", LessonText("  Say it   shorter. ", LessonNames{}, MaxLessonCorrection))
 	assert.Equal(t, "first line\nsecond line", LessonText("first line\n\n  \nsecond line", LessonNames{}, 100))

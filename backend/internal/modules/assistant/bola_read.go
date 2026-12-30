@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
@@ -59,6 +60,24 @@ type Read struct {
 	Editing                        *EditedCV // the CV open in the editor beside the chat (nil: none)
 }
 
+// about are the candidates the question asks about, of those read: the one
+// meant ("her salary?"), else those meant ("their"), else all.
+func (r *Read) about() []string {
+	switch {
+	case r == nil:
+		return nil
+	case len(r.Plural) > 0:
+		return r.Plural
+	case r.Meant != "" && !r.Named:
+		return []string{r.Meant}
+	}
+	ids := make([]string, 0, len(r.People))
+	for _, p := range r.People {
+		ids = append(ids, p.Candidate.ID)
+	}
+	return ids
+}
+
 // ReadPerson is one candidate read.
 type ReadPerson struct {
 	Candidate Candidate
@@ -76,17 +95,28 @@ const (
 // ReadTitle heads what the AI sees of the candidates read.
 const ReadTitle = "Candidates the recruiter asks about, from HyPlug"
 
-var labelRe = regexp.MustCompile(`(?i)\bcandidate\s+(\d{1,3})\b`)
+var labelRe = regexp.MustCompile(`(?i)\b(candidate|contact)\s+(\d{1,3})\b`)
 
-// LabelledIn is who the question names by the chat's labels, in order.
+// LabelledIn are the candidates the question names by the chat's labels, in order.
 func LabelledIn(question string, labels Labels) []string {
+	return labelledIn(question, labels, "candidate")
+}
+
+// contactsIn are the clients' contacts it names by them.
+func contactsIn(question string, labels Labels) []string {
+	return labelledIn(question, labels, ScreenContact)
+}
+
+func labelledIn(question string, labels Labels, kind string) []string {
 	var out []string
 	for _, m := range labelRe.FindAllStringSubmatch(question, -1) {
-		n, err := strconv.Atoi(m[1])
-		if err != nil || n < 1 || n > len(labels) || slices.Contains(out, labels[n-1]) {
+		n, err := strconv.Atoi(m[2])
+		if err != nil || !strings.EqualFold(m[1], kind) || n < 1 || n > len(labels) {
 			continue
 		}
-		out = append(out, labels[n-1])
+		if id := labels[n-1]; !slices.Contains(out, id) && isKind(id, ScreenContact) == (kind == ScreenContact) {
+			out = append(out, id)
+		}
 	}
 	return out
 }
@@ -95,6 +125,7 @@ func LabelledIn(question string, labels Labels) []string {
 // someone's whole name, as written ("is mei ling tan good?" holds "mei ling
 // tan"), and each with its surname moved, as a name is often said surname
 // first ("tan mei ling"): the database matches them ignoring case and accents.
+// "Mei Tans" may be Mei Tan's, typed without the apostrophe.
 func NameRuns(question string) []string {
 	var ws []string
 	for _, f := range strings.Fields(question) {
@@ -116,7 +147,11 @@ func NameRuns(question string) []string {
 	}
 	for n := 2; n <= nameRunMax; n++ {
 		for i := 0; i+n <= len(ws); i++ {
-			add(surnameMoved(ws[i : i+n]))
+			run := ws[i : i+n]
+			add(surnameMoved(run))
+			if last := strings.TrimSuffix(run[n-1], "s"); last != run[n-1] && utf8.RuneCountInString(last) > 1 {
+				add(surnameMoved(append(slices.Clone(run[:n-1]), last)))
+			}
 		}
 	}
 	return out
@@ -216,7 +251,7 @@ func joinAnd(parts []string) string {
 }
 
 // readSections is what the AI sees of the candidates read (none: nothing).
-func readSections(r *Read, labels Labels) []Section {
+func readSections(r *Read, labels Labels, text catchUpText) []Section {
 	if r == nil || len(r.People) == 0 {
 		return nil
 	}
@@ -248,7 +283,7 @@ func readSections(r *Read, labels Labels) []Section {
 	out = append(out, editingSections(r, labels)...)
 	if r.Job != nil {
 		for _, s := range JobSections(*r.Job) {
-			out = append(out, Section{Title: "The job asked about: " + s.Title, Text: s.Text})
+			out = append(out, Section{Title: "The job asked about: " + s.Title, Text: text.row(s.Text, maxDescription)})
 		}
 	}
 	return out

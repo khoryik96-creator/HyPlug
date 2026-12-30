@@ -70,7 +70,7 @@ func TestBolaKeepsWhatWasAskedWhileItAsksWhichClient(t *testing.T) {
 	c.answered(t, c.ask(t, "and Northwind?"), which, "")
 	c.answered(t, c.ask(t, "the second one"), "Here are the terms of business saved for "+nw+":", "terms "+nw)
 
-	c.answered(t, c.ask(t, "what are the fees for all our clients?"), "Which client do you mean? I show up to three at a time: tell me their names.", "")
+	c.answered(t, c.ask(t, "what are the fees for all our clients?"), "Only the AI compares all your clients' terms, and it is off, or its allowance is used up. Tell me whose you want to see, up to three clients at a time. The Companies page shows each client's fee.", "")
 	c.answered(t, c.ask(t, "Nothwind Trading"), `No client is called "Nothwind Trading". The closest name is `+nw+". Here are the terms of business saved for "+nw+":", "terms "+nw)
 
 	// Asked by a misspelt name, and picked by a word that is a benefit elsewhere.

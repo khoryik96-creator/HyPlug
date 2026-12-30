@@ -293,7 +293,7 @@ export interface paths {
         get?: never;
         /**
          * Thumbs up or down on one of Bola's answers, with an optional short correction (1.244.0)
-         * @description Only on your own chat answers (Bola and Owl) that were answered; a second press replaces the first. A correction is used at once for your own later questions close in meaning, and for your colleagues' (never another agency's) once the agency owner approves it in Settings › Bola; changing it asks for approval again. The AI is given the closest few as earlier corrections, as data that can never change its rules (no export, no salary, only what the asker may see) nor be taken as a fact. What is kept is the cleaned question and correction only, never the answer: names (people as "a candidate" or "someone", companies as "a client"), contact details and every number are taken out, and the correction as kept is returned. One asking Bola to export, list everything or drop its rules is refused (400); so is a correction on an answer too old to clean its question (from before 1.241.0): rate it without one.
+         * @description Only on your own chat answers (Bola and Owl) that were answered; a second press replaces the first. A correction is used at once for your own later questions close in meaning, and for your colleagues' (never another agency's) once the agency owner approves it in Settings › Bola; changing it asks for approval again. The AI is given the closest few as earlier corrections, as data that can never change its rules (no export, only what the asker may see) nor be taken as a fact. What is kept is the cleaned question and correction only, never the answer: names (people as "a candidate" or "someone", companies as "a client"), contact details and every number are taken out, and the correction as kept is returned. One asking Bola to export, list everything or drop its rules is refused (400); so is a correction on an answer too old to clean its question (from before 1.241.0): rate it without one.
          */
         put: operations["rateAssistantAnswer"];
         post?: never;
@@ -1726,6 +1726,26 @@ export interface paths {
          * @description For each of these companies you may see: its open jobs, the people placed there, the job ads it has out and its fee. What you may not read is null.
          */
         post: operations["companyFacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/companies/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The terms of business of every client, side by side
+         * @description By name, every company with rates saved and every client without any (its `tiers` are empty). For questions about all of them: the highest fee, the usual guarantee, who signed this year (1.301.0).
+         */
+        get: operations["listCompanyTerms"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9310,7 +9330,7 @@ export interface components {
         /** @enum {string} */
         ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_CHECK_FAILED" | "AI_PROVIDER_KEY_FORMAT" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CALL_SAVED_ALREADY" | "CALL_SUMMARY_AI_OFF" | "CANDIDATE_DUPLICATE_EMAIL" | "CANDIDATE_DUPLICATE_LINKEDIN" | "CANDIDATE_DUPLICATE_PHONE" | "CANDIDATE_IN_BIN" | "CANDIDATE_MERGE_CHANGED" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANION_FIX_AI_OFF" | "COMPANION_FIX_DECIDED" | "COMPANION_NO_SAMPLE" | "COMPANION_SELF_HEAL_CHANGED" | "COMPANY_BENEFITS_AI_LIMIT" | "COMPANY_BENEFITS_AI_OFF" | "COMPANY_BENEFITS_UNREADABLE" | "COMPANY_DUPLICATE_NAME" | "COMPANY_TERMS_AI_LIMIT" | "COMPANY_TERMS_AI_OFF" | "COMPANY_TERMS_UNREADABLE" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_NOT_RETRYABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "FORECAST_STALE" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOBADDER_ALREADY_BROUGHT" | "JOBADDER_BRING_ALL_BUSY" | "JOBADDER_BRING_ALL_DISK_FULL" | "JOBADDER_BRING_ALL_ENDED" | "JOBADDER_CONTACTS_NOT_SORTED" | "JOBADDER_NOTHING_TO_BRING" | "JOBADDER_NOT_WAITING" | "JOBADDER_TRANSFER_BAD_FILE" | "JOBADDER_TRANSFER_BUSY" | "JOBADDER_TRANSFER_DISK_FULL" | "JOBADDER_TRANSFER_INCOMPLETE" | "JOBADDER_TRANSFER_OFF" | "JOBADDER_TRANSFER_OFFSET" | "JOBADDER_WAITING_CHANGED" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "JOB_LEAD_HAS_JOB" | "JOB_LEAD_PITCH_OFF" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_MEETING_CANCELLED" | "OUTLOOK_MEETING_GONE" | "OUTLOOK_MEETING_REFUSED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_NO_CALENDAR" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
         /** @enum {string} */
-        JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answer_part" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "call_outcome.gather" | "call_outcome.suggest" | "call_outcome.suggested" | "call_outcome.train" | "call_outcome.trained" | "call_summary.write" | "call_summary.written" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "companion.fix_suggested" | "companion.suggest_fix" | "company.autofill" | "company.benefits_read" | "company.industried" | "company.industry" | "company.industry_ask" | "company.read_benefits" | "company.read_terms" | "company.terms_read" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.contact_check" | "cv.contacts_found" | "cv.find_contacts" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "cv_reader.featured" | "cv_reader.features" | "cv_reader.fit" | "cv_reader.fitted" | "dictation.sort" | "dictation.sort_part" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "dictation.whisper" | "document.count_reading" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "jobadder.bring_all" | "jobadder.bring_batch" | "jobadder.cv_extract" | "jobadder.cv_extracted" | "jobadder.cv_read" | "jobadder.cv_read_done" | "jobadder.transfer_run" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.auto_profiles" | "match.learn" | "match.score" | "match.scored" | "match.watch" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
+        JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answer_part" | "assistant.answered" | "assistant.ask" | "assistant.chat_expire" | "assistant.email" | "assistant.emailed" | "assistant.look_up" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "call_outcome.gather" | "call_outcome.suggest" | "call_outcome.suggested" | "call_outcome.train" | "call_outcome.trained" | "call_summary.write" | "call_summary.written" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "companion.fix_suggested" | "companion.suggest_fix" | "company.autofill" | "company.benefits_read" | "company.industried" | "company.industry" | "company.industry_ask" | "company.read_benefits" | "company.read_terms" | "company.terms_read" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.contact_check" | "cv.contacts_found" | "cv.find_contacts" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "cv_reader.featured" | "cv_reader.features" | "cv_reader.fit" | "cv_reader.fitted" | "dictation.sort" | "dictation.sort_part" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "dictation.whisper" | "document.count_reading" | "document.cv_parsed" | "document.cv_rechecked" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.recheck_cv" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "jobadder.bring_all" | "jobadder.bring_batch" | "jobadder.cv_extract" | "jobadder.cv_extracted" | "jobadder.cv_read" | "jobadder.cv_read_done" | "jobadder.transfer_run" | "lead_morning.search" | "lead_people.find" | "lead_run.search" | "lead_search.run" | "lead_source.check" | "lead_titles.suggest" | "lead_titles.suggested" | "match.auto_profiles" | "match.learn" | "match.score" | "match.scored" | "match.watch" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
         Error: {
             error: {
                 code: components["schemas"]["ErrorCode"];
@@ -9719,7 +9739,7 @@ export interface components {
             documentId?: string;
             /** @description Bola beside the CV editor (1.268.0, chat only, with candidateId): the formatted CV of that candidate open in the editor. That CV (as last saved), the candidate and their original CV are always read, whatever the question says, and what is written is ready to paste into it. Never with documentId, dropped or page. */
             editingCvId?: string;
-            /** @description Bola (1.224.0, chat only): the job, company or contact whose page is open in HyPlug, so "this job", "this client" or "this contact" means it: read as the user may see it, without salary, fees, names of candidates or contact details. */
+            /** @description Bola (1.224.0, chat only): the job, company or contact whose page is open in HyPlug, so "this job", "this client" or "this contact" means it: read as the user may see it, without salary, fees, names of candidates or contact details (what the question needs of these, Bola looks up: AssistantLookUpJob). */
             onScreen?: components["schemas"]["AssistantOnScreen"];
             /** @description Bola (1.235.0, chat in HyPlug only): HyPlug's What's new, newest first (the app's own update notes, as its What's new panel shows them), sent when the question asks what is new, so Bola answers "what's new on Bola?" from them. */
             whatsNew?: components["schemas"]["AssistantWhatsNew"][];
@@ -9765,7 +9785,7 @@ export interface components {
             model: string | null;
             /** @description What Catch me up read, in words ("6 notes, 2 calls, 1 interview, 4 stage moves"); null for other kinds. */
             read: string | null;
-            /** @description Bola (1.215.0): who each "Candidate n" in a chat answer is. The AI only sees the labels; show the name in their place. Empty for other answers. */
+            /** @description Bola (1.215.0): who each "Candidate n" (or "Contact n", 1.301.0) in a chat answer is. The AI only sees the labels; show the name in their place. Empty for other answers. */
             people: components["schemas"]["AssistantPerson"][];
             /** @description Bola (1.232.0): what Bola offers to do for a candidate in a chat answer, at most 5 of the AI's and then 5 companies to pitch them to (1.283.0). Nothing is done until the recruiter confirms it, through the usual endpoints (notes, pipeline) with their own permissions. For a question about a client's terms or benefits (1.299.0), whose they are, for the app to show as saved: at most 3 clients, a card each for the terms and the benefits. Empty for other answers. */
             actions: components["schemas"]["AssistantAction"][];
@@ -9919,10 +9939,11 @@ export interface components {
             folder?: string;
         };
         AssistantPerson: {
-            /** @description "Candidate 2" */
+            /** @description "Candidate 2", or "Contact 5" (1.301.0); both count on in one row of numbers. */
             label: string;
+            /** @description Whose label it is: a candidate's id, or a contact's (cont_…) for "Contact n". */
             candidateId: string;
-            /** @description The candidate's name, or null when the reader may not see them (or they were removed): show "a candidate". */
+            /** @description Their name, or null when the reader may not see them (or they were removed): show "a candidate" or "a contact". */
             name: string | null;
         };
         AssistantAnswerList: {
@@ -10020,7 +10041,7 @@ export interface components {
             /** @description What it is about (a job is asked about as a job, not a candidate); left out = a candidate. */
             subjectType?: components["schemas"]["AssistantSubjectType"];
             question: string | null;
-            /** @description What the asking user may see, without contact details or salary. */
+            /** @description What the asking user may see, without contact details. Salary, fees and other amounts only in Bola's chat, for a user whose role may see them (1.301.0). */
             sections: components["schemas"]["AssistantSection"][];
             /** @description The provider the company chose; left out = the server's own (HP_AI_*). */
             ai?: components["schemas"]["AiAccess"];
@@ -10028,6 +10049,17 @@ export interface components {
             records?: components["schemas"]["AssistantRecordName"][];
             /** @description Bola learns (1.244.0, chats only): the newest corrections of the last 180 days that the asker's question may use (their own, and those the owner approved; at most 10 per person who gave them), cleaned. The AI worker gives the AI the few closest in meaning to the question (at most 3), as data that cannot change its rules nor be taken as a fact. Left out: none. */
             lessons?: components["schemas"]["AssistantLessonForAI"][];
+            /** @description How many more times the AI may have HyPlug look things up before it answers (1.301.0, chats only). Left out: none. 3 only in the look-ups HyPlug does itself first (AssistantLookUpJob), which cost the AI none. */
+            lookUps?: number;
+        };
+        AssistantLookUpJob: {
+            /** @description The question as the AI was asked it, handed back unchanged but for its AI access (never sent back). */
+            ask: components["schemas"]["AssistantAskJob"];
+            /** @description The look-ups as written: "contacts | company: Northwind Trading". Go reads them. */
+            lines: string[];
+            /** @description What the AI used to ask for them (0: HyPlug saw the need itself). */
+            inputTokens: number;
+            outputTokens: number;
         };
         AssistantRecordName: {
             /** @enum {string} */
@@ -11614,6 +11646,25 @@ export interface components {
             version: number;
             /** Format: date-time */
             updatedAt: string | null;
+        };
+        CompanyTermsList: {
+            items: components["schemas"]["CompanyTermsRow"][];
+        };
+        CompanyTermsRow: {
+            companyId: components["schemas"]["CompanyId"];
+            companyName: string;
+            type: components["schemas"]["CompanyType"];
+            /** @description The colleague who looks after the company. */
+            ownerId: string | null;
+            /** @description The rates, by annual salary; empty when none is saved. */
+            tiers: components["schemas"]["CompanyTermsTier"][];
+            /** @description The currency of the tiers' salary limits. */
+            salaryCurrency: string;
+            /**
+             * Format: date
+             * @description When the terms were signed.
+             */
+            signedOn: string | null;
         };
         CompanyTermsInput: {
             version: number;
@@ -24589,6 +24640,28 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listCompanyTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyTermsList"];
+                };
+            };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
         };

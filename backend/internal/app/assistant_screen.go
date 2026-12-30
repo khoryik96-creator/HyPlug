@@ -74,7 +74,8 @@ func (a assistantScreen) Screen(ctx context.Context, tx pgx.Tx, p authz.Principa
 		if !ok {
 			return nil, nil //nolint:nilnil // a contact removed, or one the user may not see: nothing open
 		}
-		out.Title = c.Title // never their name or contact details
+		out.ContactID, out.Title = s.ID, c.Title // never their name or contact details
+		out.Names[s.ID] = c.Name
 		if !p.Can(api.PermissionCompaniesRead) {
 			out.CompanyID = c.CompanyID // what the agency did for them is still read, as the jobs show it
 			return out, nil

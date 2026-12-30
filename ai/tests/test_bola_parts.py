@@ -68,6 +68,23 @@ def test_whole_lines_show_up_to_an_offer_a_fence_or_a_table() -> None:
     assert shown(f"{FIRST}\n2) Mei Tan was sent. She") == f"{FIRST}\n2) Mei Tan was sent."
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "DO look up | contacts | company: J. Walter Sdn. Bhd.",
+        "- DO look up | contacts | company: J. Walter Sdn. Bhd.",
+        "1. DO look up | contacts | company: J. Walter Sdn. Bhd.",
+        "**DO look up | contacts | company: J. Walter Sdn. Bhd.**",
+        "`DO look up | contacts | company: J. Walter Sdn. Bhd.`",
+    ],
+)
+def test_a_look_up_never_shows_nor_what_follows_it(line: str) -> None:
+    for i in range(len(line) + 1):
+        assert shown(line[:i]) == "", line[:i]
+    assert shown(f"{line}\n") == ""
+    assert shown(f"{line}\nThey have four contacts. And") == ""
+
+
 def test_the_first_sentence_goes_at_once_then_at_most_one_part_a_second() -> None:
     now = [0.0]
     sent: list[str] = []

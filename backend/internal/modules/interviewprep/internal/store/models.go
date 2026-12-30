@@ -192,6 +192,8 @@ type AssistantAnswer struct {
 	Focus        []byte
 	Dropped      *string
 	QuestionAi   *string
+	Looked       int16
+	Needs        []string
 }
 
 type AssistantEmail struct {

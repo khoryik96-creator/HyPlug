@@ -139,6 +139,18 @@ func whole(text string, m []int, word string) bool {
 	return (m[0] == 0 || !isWordRune(before)) && (m[1] == len(text) || !isWordRune(after))
 }
 
+// bareS reports a whole name someone typed with an s and no apostrophe
+// ("whats dana lims salary?"): it ends before that s.
+func bareS(text string, m []int) bool {
+	before, _ := utf8.DecodeLastRuneInString(text[:m[0]])
+	rest := text[m[1]:]
+	if m[0] > 0 && isWordRune(before) || rest == "" || rest[0] != 's' && rest[0] != 'S' {
+		return false
+	}
+	after, _ := utf8.DecodeRuneInString(rest[1:])
+	return len(rest) == 1 || !isWordRune(after)
+}
+
 // wordMatches is every place a word stands whole in text, in any case.
 func wordMatches(text, word string) [][2]int {
 	var out [][2]int
@@ -168,7 +180,7 @@ func (id Identity) nameSpans(text string, typed bool) [][2]int {
 			parts[i] = regexp.QuoteMeta(p)
 		}
 		for _, m := range pattern(`(?i)`+strings.Join(parts, phraseBoundary)).FindAllStringIndex(text, -1) {
-			if whole(text, m, strings.Join(id.Full, "")) {
+			if whole(text, m, strings.Join(id.Full, "")) || typed && bareS(text, m) {
 				spans = append(spans, [2]int{m[0], m[1]})
 			}
 		}
@@ -209,11 +221,21 @@ func (id Identity) nameSpans(text string, typed bool) [][2]int {
 	return out
 }
 
-// replaceNames puts label wherever text names the person.
-func (id Identity) replaceNames(text, label string, typed bool) string {
+// WholeName is where text has the person's whole name, of two words or more.
+func (id Identity) WholeName(text string, typed bool) [][2]int {
+	return Identity{Full: id.Full}.nameSpans(text, typed)
+}
+
+// ReplaceNames puts label wherever text names the person, and changes nothing
+// else; typed as with ScrubTyped.
+func (id Identity) ReplaceNames(text, label string, typed bool) string {
 	spans := id.nameSpans(text, typed)
 	for i := len(spans) - 1; i >= 0; i-- {
-		text = text[:spans[i][0]] + label + text[spans[i][1]:]
+		put := label
+		if typed && bareS(text, spans[i][:]) {
+			put += "'"
+		}
+		text = text[:spans[i][0]] + put + text[spans[i][1]:]
 	}
 	return text
 }

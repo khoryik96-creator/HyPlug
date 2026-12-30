@@ -122,7 +122,7 @@ func scrub(text string, id Identity, name string, typed bool) string {
 			return m
 		})
 	}
-	return id.replaceNames(text, name, typed)
+	return id.ReplaceNames(text, name, typed)
 }
 
 // isTheirs says whether a written number holds one of the person's phones.

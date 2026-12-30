@@ -117,7 +117,9 @@ queue. Every module's API is a contract in `contracts/modules/*.yaml`.
 - **Real CVs are never committed.** Tests use invented people and CV
   Studio's synthetic example (`ai/cvstudio/examples`).
 - **Salary** never goes into audit entries, logs, AI prompts or help text
-  examples; salary in emails only per the rules in features.md.
+  examples; salary in emails only per the rules in features.md. The AI gets a
+  salary or fee in one place only: what Bola looks up for someone whose role
+  shows it (1.301.0, the owner's word).
 - No secrets in code; settings are `HP_*` variables listed in `.env.example`.
 
 ## What is next (roadmap "Product pipeline")

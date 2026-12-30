@@ -37,8 +37,9 @@ const (
 const numberMark = "\uE000"
 
 var (
-	// A chat's labels ("Candidate 2") mean someone else in every other chat.
-	lessonLabel = regexp.MustCompile(`(?i)\bcandidates?\s+\d+\b`)
+	// A chat's labels ("Candidate 2", "Contact 3") mean someone else in every
+	// other chat.
+	lessonLabel = regexp.MustCompile(`(?i)\b(?:candidate|contact)s?\s+\d+\b`)
 	// Percent in any of HyPlug's languages: the number before it goes too.
 	lessonPercent = regexp.MustCompile(`(?i)%|％|百分之|\b(percent|per\s?cent|pct|perc|peratus|persen)\b`)
 	lessonDigits  = regexp.MustCompile(`\p{N}+(?:[.,:/]\p{N}+)*`)
@@ -69,8 +70,13 @@ const hanNums = `零〇二两兩三四五六七八九十百千万萬亿億壹贰
 func LessonText(text string, names LessonNames, n int) string {
 	text = redact.Scrub(text, redact.Identity{})
 	text = lessonLabel.ReplaceAllStringFunc(text, func(m string) string {
-		if strings.HasPrefix(strings.ToLower(m), "candidates") {
+		switch said := strings.ToLower(m); {
+		case strings.HasPrefix(said, "candidates"):
 			return "some candidates"
+		case strings.HasPrefix(said, "contacts"):
+			return "some contacts"
+		case strings.HasPrefix(said, "contact"):
+			return "a contact"
 		}
 		return lessonPerson
 	})

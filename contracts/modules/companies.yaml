@@ -376,6 +376,25 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /v1/companies/terms:
+    get:
+      operationId: listCompanyTerms
+      tags: [companies]
+      summary: The terms of business of every client, side by side
+      description: >
+        By name, every company with rates saved and every client without any
+        (its `tiers` are empty). For questions about all of them: the highest
+        fee, the usual guarantee, who signed this year (1.301.0).
+      x-permission: companies:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanyTermsList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /v1/companies/duplicates:
     get:
       operationId: listCompanyDuplicates
@@ -1024,6 +1043,25 @@ components:
         notes: { type: string, nullable: true }
         version: { type: integer, description: 0 before the first save. }
         updatedAt: { type: string, format: date-time, nullable: true }
+    CompanyTermsList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/CompanyTermsRow' } }
+    CompanyTermsRow:
+      type: object
+      required: [companyId, companyName, type, ownerId, tiers, salaryCurrency, signedOn]
+      properties:
+        companyId: { $ref: '#/components/schemas/CompanyId' }
+        companyName: { type: string }
+        type: { $ref: '#/components/schemas/CompanyType' }
+        ownerId: { type: string, nullable: true, description: The colleague who looks after the company. }
+        tiers:
+          type: array
+          description: The rates, by annual salary; empty when none is saved.
+          items: { $ref: '#/components/schemas/CompanyTermsTier' }
+        salaryCurrency: { type: string, pattern: '^[A-Z]{3}$', description: The currency of the tiers' salary limits. }
+        signedOn: { type: string, format: date, nullable: true, description: When the terms were signed. }
     CompanyTermsInput:
       type: object
       additionalProperties: false

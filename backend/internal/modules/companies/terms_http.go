@@ -19,6 +19,21 @@ func (h *HTTP) GetCompanyTerms(ctx context.Context, req api.GetCompanyTermsReque
 	return api.GetCompanyTerms200JSONResponse(termsToAPI(t)), nil
 }
 
+// ListCompanyTerms handles GET /v1/companies/terms.
+func (h *HTTP) ListCompanyTerms(ctx context.Context, _ api.ListCompanyTermsRequestObject) (api.ListCompanyTermsResponseObject, error) {
+	rows, err := h.svc.EveryTerms(ctx, authz.MustFromContext(ctx))
+	if err != nil {
+		return nil, err
+	}
+	out := api.CompanyTermsList{Items: make([]api.CompanyTermsRow, len(rows))}
+	for i, r := range rows {
+		t := termsToAPI(r.Terms)
+		out.Items[i] = api.CompanyTermsRow{CompanyId: r.CompanyID, CompanyName: r.CompanyName, Type: api.CompanyType(r.Type), OwnerId: nullOf(r.OwnerID),
+			Tiers: t.Tiers, SalaryCurrency: t.SalaryCurrency, SignedOn: t.SignedOn}
+	}
+	return api.ListCompanyTerms200JSONResponse(out), nil
+}
+
 // PutCompanyTerms handles PUT /v1/companies/{companyId}/terms.
 func (h *HTTP) PutCompanyTerms(ctx context.Context, req api.PutCompanyTermsRequestObject) (api.PutCompanyTermsResponseObject, error) {
 	b := req.Body

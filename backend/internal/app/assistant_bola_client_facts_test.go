@@ -152,7 +152,7 @@ func TestBolaAnswersAClientsRateAndBenefitsAtOnce(t *testing.T) {
 	assert.Equal(t, 9, audited)
 	for _, figure := range []string{"23.5", "77", "41", "17%", "1,234", "155", "18 days", "25 days"} {
 		assert.NotContains(t, idsAndTimes.ReplaceAllString(kept, ""), figure, "no figure stays in the chat")
-		assert.NotContains(t, log, figure)
+		assert.NotContains(t, idsAndTimes.ReplaceAllString(log, ""), figure, "nor in the audit log")
 	}
 
 	res := c.a.ask(c.token, map[string]any{"subjectType": "chat", "subjectId": "me", "kind": "question", "question": "What should I do first today?"})
@@ -232,8 +232,9 @@ func TestBolaGoesOnWithTheClientsJustAnswered(t *testing.T) {
 	c.answered(t, c.ask(t, "and Bluewater?"), "No terms of business are saved for Bluewater Logistics yet.", "terms Bluewater Logistics")
 }
 
-// A question that asks more goes to the AI: it is told the benefits' words
-// without an amount and never a rate, and both are shown under its answer.
+// A question that asks more goes to the AI: what goes with every question
+// has no rate or amount; those come from what is looked up for it (1.301.0),
+// and both are shown under its answer.
 func TestBolaAnswersMoreThanTheTermsWithTheAI(t *testing.T) {
 	t.Parallel()
 	c := newClientele(t, assistantOn)
@@ -241,11 +242,12 @@ func TestBolaAnswersMoreThanTheTermsWithTheAI(t *testing.T) {
 	aiConn, err := pgx.Connect(ctx, testutil.Current.AIURL)
 	require.NoError(t, err)
 	defer func() { _ = aiConn.Close(ctx) }()
+	var asked api.AssistantAskJob
 	told := func(question string) (api.AssistantAnswer, string) {
 		t.Helper()
 		a := c.ask(t, question)
 		require.Equal(t, api.AssistantAnswerStatusQueued, a.Status, question)
-		asked := aiAnswers(t, c.a, aiConn, a.Id, api.AssistantAnsweredJob{Answer: nullable.NewNullableWithValue("Dear Mei, …"), Model: nullable.NewNullableWithValue("m"), InputTokens: 10, OutputTokens: 5})
+		asked = aiAnswers(t, c.a, aiConn, a.Id, api.AssistantAnsweredJob{Answer: nullable.NewNullableWithValue("Dear Mei, …"), Model: nullable.NewNullableWithValue("m"), InputTokens: 10, OutputTokens: 5})
 		raw, err := json.Marshal(asked)
 		require.NoError(t, err)
 		return c.a.answers(c.token, "chat", "me")[0], string(raw)
@@ -257,8 +259,11 @@ func TestBolaAnswersMoreThanTheTermsWithTheAI(t *testing.T) {
 	assert.Contains(t, sent, "Northwind Trading Sdn Bhd, terms of business: saved, shown below your answer.")
 	assert.Contains(t, sent, "- Annual leave: 18 days")
 	assert.Contains(t, sent, "- Reference check: Applies Two past managers")
+	with, err := json.Marshal(withTheQuestion(asked))
+	require.NoError(t, err)
 	for _, figure := range []string{"23.5", "77", "17%", "1,234", "155"} {
-		assert.NotContains(t, idsAndTimes.ReplaceAllString(sent, ""), figure, "no rate or amount goes to the AI")
+		assert.NotContains(t, idsAndTimes.ReplaceAllString(string(with), ""), figure, "no rate or amount goes with the question itself")
+		assert.Contains(t, sent, figure, "it is looked up")
 	}
 
 	a, _ = told("Draft an email to Northwind, Harmoni and Bluewater about our rate and explain their benefits")

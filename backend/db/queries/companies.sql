@@ -169,6 +169,15 @@ RETURNING version, updated_at;
 SELECT tiers, salary_currency, signed_on, notes, version, updated_at
 FROM company_terms WHERE company_id = @company_id;
 
+-- Every company with rates saved, and every client without any, by name (1.301.0).
+-- name: EveryCompanyTerms :many
+SELECT c.id, c.name, c.type, c.owner_id, coalesce(t.tiers, '[]')::jsonb AS tiers,
+       coalesce(t.salary_currency, 'MYR')::text AS salary_currency, t.signed_on
+FROM company c
+LEFT JOIN company_terms t ON t.tenant_id = c.tenant_id AND t.company_id = c.id
+WHERE c.type = 'client' OR jsonb_array_length(t.tiers) > 0
+ORDER BY lower(c.name), c.id;
+
 -- The first save (no row yet; none returned when someone saved first).
 -- name: InsertCompanyTerms :one
 INSERT INTO company_terms (tenant_id, company_id, tiers, salary_currency, signed_on, notes, updated_by)

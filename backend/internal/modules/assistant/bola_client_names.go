@@ -30,6 +30,9 @@ var askedBeside = wordSet(`job jobs role roles position positions vacancy vacanc
 func (a ClientAsk) runs(said []string) []wordRun {
 	var out []wordRun
 	for _, at := range a.restAt {
+		if compared(said[at]) && at+1 < len(said) && len(clientPhrases[said[at+1]]) > 0 { // "nothwind's highest rate"
+			continue
+		}
 		if askedBeside[said[at]] && (at > 0 && isOneOf(said[at-1], "and", "or", "plus", "dan") || at+1 < len(said) && (isOneOf(said[at+1], "and", "or", "plus", "dan") || len(clientPhrases[said[at+1]]) > 0)) {
 			continue
 		}
@@ -39,7 +42,11 @@ func (a ClientAsk) runs(said []string) []wordRun {
 		}
 		out = append(out, wordRun{at, at + 1})
 	}
-	return slices.DeleteFunc(out, func(r wordRun) bool { return r.to-r.from > clientNameWords })
+	return slices.DeleteFunc(out, func(r wordRun) bool {
+		name := said[r.from:r.to]
+		more := slices.ContainsFunc(name, func(w string) bool { return !compared(w) && !isAmount(w) })
+		return len(name) > clientNameWords || !more && slices.ContainsFunc(name, compared) // "our average", "the top 5": no client is called so
+	})
 }
 
 // nameLeft is the one run of left-over words that stands where a client's
