@@ -3,7 +3,7 @@
 x-module:
   name: attachments
   description: >
-    Files kept with a contact, a job or a placement (1.303.0): what JobAdder
+    Files kept with a contact, a job or a placement (1.304.0): what JobAdder
     had attached to them, brought over by its import, and any file added
     here. A company's files are kept by the companies module, with its terms
     and benefits; a candidate's by the documents module. A placement's files

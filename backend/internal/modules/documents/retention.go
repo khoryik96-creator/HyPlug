@@ -105,11 +105,13 @@ func checkCVSlots(ctx context.Context, tx pgx.Tx, candidateID string, formatted 
 	return nil
 }
 
-func (s *Service) binReplaced(ctx context.Context, tx pgx.Tx, tenantID, actorID string, replace []string) error {
+// binReplaced moves CVs that make room for another to the Bin, and returns
+// them as they were: the main CV is settled once the other one is in.
+func (s *Service) binReplaced(ctx context.Context, tx pgx.Tx, tenantID, actorID string, replace []string) (gone []store.Document, err error) {
 	if len(replace) == 0 {
-		return nil
+		return nil, nil
 	}
-	return withBinnedDocuments(ctx, tx, func() error {
+	err = withBinnedDocuments(ctx, tx, func() error {
 		q := store.New(tx)
 		for _, id := range replace {
 			row, err := q.GetDocument(ctx, id)
@@ -129,9 +131,11 @@ func (s *Service) binReplaced(ctx context.Context, tx pgx.Tx, tenantID, actorID 
 			if err := s.cvBinned(ctx, tx, tenantID, row.CandidateID, row.ID, row.Source, true); err != nil {
 				return err
 			}
+			gone = append(gone, row)
 		}
 		return nil
 	})
+	return gone, err
 }
 
 // DocumentLabel resolves an active CV through its visible candidate.
@@ -181,6 +185,9 @@ func (m *Module) BinActiveDocument(ctx context.Context, tx pgx.Tx, id string) er
 	if err != nil {
 		return err
 	}
+	if err := leftMain(ctx, tx, row); err != nil {
+		return err
+	}
 	return m.service.cvBinned(ctx, tx, row.TenantID, row.CandidateID, row.ID, row.Source, true)
 }
 
@@ -222,6 +229,9 @@ func (m *Module) RestoreDocument(ctx context.Context, tx pgx.Tx, id string) erro
 		return apperr.NotFound("binned document")
 	}
 	if err != nil {
+		return err
+	}
+	if err := restoredMain(ctx, tx, row); err != nil {
 		return err
 	}
 	return m.service.cvBinned(ctx, tx, row.TenantID, row.CandidateID, row.ID, row.Source, false)

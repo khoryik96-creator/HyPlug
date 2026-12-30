@@ -1,9 +1,9 @@
 package jobadder
 
-// The files JobAdder keeps of a contact, a job or a placement (1.303.0): put
+// The files JobAdder keeps of a contact, a job or a placement (1.304.0): put
 // with it in HyPlug (the attachments module) once it is live, each once
 // (placed_at), by the run that makes it live or the next one. So those made
-// live before 1.303.0 get theirs by the next import, of the export HyPlug has
+// live before 1.304.0 get theirs by the next import, of the export HyPlug has
 // already. One in HyPlug's Bin waits until it is restored; one deleted for
 // good takes its files along, the archive's too. A placement's
 // files show pay: only those who may see its salary and fee see them.

@@ -2,7 +2,7 @@ package jobadder
 
 // The importer's files: each file JobAdder served of a person, of a note
 // about them, or of a company (1.271.0), a contact, a job or a placement
-// (1.303.0), its bytes as served, kept in HyPlug's file store (checked for
+// (1.304.0), its bytes as served, kept in HyPlug's file store (checked for
 // viruses as an upload is) with its listing as extracted. Keyed by where
 // JobAdder served it, so a file is kept once; files are only added.
 

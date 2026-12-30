@@ -135,7 +135,12 @@ paths:
       summary: Upload a CV or other document (PDF, DOCX or old Word .doc, up to 10 MB)
       description: >
         Returns immediately with status `queued`; text extraction runs in the
-        background. Poll GET /v1/documents/{documentId} for the result.
+        background. Poll GET /v1/documents/{documentId} for the result. The
+        first CV of a candidate's own, by any route, is their main CV by itself
+        (main, 1.303.0); one that comes later is not, unless it takes the place
+        of the main one. A file they did not send (LinkedIn's PDF of their
+        profile, other) that is it by itself gives way to the first CV they
+        sent (original, jobstreet); one a person made the main CV stays.
       x-permission: documents:create
       requestBody:
         required: true
@@ -592,7 +597,7 @@ components:
             candidate sent stays theirs to keep, even tagged formatted (1.228.0).
         main:
           type: boolean
-          description: "The candidate's main CV: shown first and opened by default; at most one a candidate (1.228.0)."
+          description: "The candidate's main CV: shown first and opened by default; at most one a candidate (1.228.0). The first of their own is it by itself (1.303.0)."
         fileName: { type: string }
         contentType: { type: string }
         sizeBytes: { type: integer, format: int64 }

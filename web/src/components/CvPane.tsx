@@ -29,9 +29,9 @@ export function useDocument(id: string | undefined) {
 }
 
 /**
- * The CV a recruiter most likely wants: the one tagged the main CV (1.228.0), else the newest one the
- * candidate sent (not one the app formatted, nor a referee's file: only when there is nothing else, on CV
- * and files).
+ * The CV a recruiter most likely wants: the main CV (1.228.0; the first of theirs is it by itself, 1.303.0),
+ * else the newest one the candidate sent (not one the app formatted, nor a referee's file: only when there
+ * is nothing else, on CV and files).
  */
 export function latestCv(docs: Document[]): Document | undefined {
   const cvs = docs.filter((d) => !isReferenceFile(d));
@@ -41,7 +41,7 @@ export function latestCv(docs: Document[]): Document | undefined {
   return [...(theirs.length > 0 ? theirs : cvs.length > 0 ? cvs : docs)].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 }
 
-/** A candidate's CVs and the one shown: the newest they sent, until another is picked. */
+/** A candidate's CVs and the one shown: the main CV, else the newest they sent, until another is picked. */
 export function useCandidateCv(candidateId: string, enabled = true) {
   const docs = useQuery({
     queryKey: ["documents", candidateId],

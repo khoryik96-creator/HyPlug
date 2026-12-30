@@ -122,7 +122,7 @@ func TestALeadFinderSearchThatDiesFreesItsUser(t *testing.T) {
 	a.startRun(sourcer, ask)
 	runCoreJobsUntilIdle(t, a, tenant.ID)
 
-	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE document SET binned_at = now() WHERE id = $1`, cv) // as the retention rules bin it
+	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE document SET binned_at = now(), is_main = false WHERE id = $1`, cv) // as the retention rules bin it
 	require.NoError(t, err)
 	res := a.request(http.MethodPost, "/v1/lead-finder/runs", sourcer, ask)
 	assert.Equal(t, http.StatusNotFound, res.Status, "a CV in the bin is hidden, so refused as gone: %s", res.Body)

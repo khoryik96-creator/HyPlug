@@ -252,7 +252,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
         heading: "New CVs checked against open jobs",
         needs: ["matching:read"],
         points: [
-          "Each new profile (and each new main CV) is read by the AI against its closest open jobs, and each new or changed job against its top possible candidates.",
+          "Each new profile (and each newer CV of theirs) is read by the AI against its closest open jobs, and each new or changed job against its top possible candidates.",
           "Under the job's Possible candidates the AI's score and one line on level and job function come first; those it scored under 40 fold away under Not a fit, with its reason.",
           "Strong fits (70 or more) come as match alerts from Bola. Without the AI, someone two or more levels away or in another job function is moved down the list.",
           "Owners choose it in Settings › AI provider (Checking new CVs), with the most checks a day. Each pair is checked once, until the CV or the job changes.",

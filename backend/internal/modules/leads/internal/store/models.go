@@ -1215,6 +1215,7 @@ type Document struct {
 	FirstSource        *string
 	Imported           bool
 	ReadFree           bool
+	MainAuto           bool
 }
 
 type DocumentAiUse struct {

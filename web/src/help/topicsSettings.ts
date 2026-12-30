@@ -146,7 +146,7 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
         needs: ["jobadder.transfer:manage"],
         points: [
           "The files JobAdder has on a contact, a job or a placement come in with them: under Files on the contact's page, under Job details, Other files on the job's, and behind the paperclip on the Placements page. Each says From JobAdder, with its type and date there. The Waiting list says how many come with each.",
-          "If you imported before this came (1.303.0), press Import again once: the files are in the export HyPlug has already, and those in HyPlug already get theirs.",
+          "If you imported before this came (1.304.0), press Import again once: the files are in the export HyPlug has already, and those in HyPlug already get theirs.",
           "Each file comes once: one you delete in HyPlug is not brought back by a later import. A placement's files are seen only by those who see its salary and fee.",
         ],
       },
@@ -180,7 +180,7 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
         points: [
           "People you brought into HyPlug already get what is new of them with each import: new notes, dated as written in JobAdder, and new CVs. A newer CV updates the profile once it is read, as one you upload does; what your team filled in itself stays. What someone changes in JobAdder's own fields (a phone, a job title), or in a note copied before, is not copied.",
           "JobAdder's Residential Status, IT Skills and Currency fill in the profile when someone is brought in: the work authorization, the IT skills, and the salary with its currency. Only what the profile lacks is filled in. A salary with no Currency in JobAdder counts as ringgit for someone in Malaysia or with no country, and as Singapore dollars for someone in Singapore; for anyone else it stays on their JobAdder page. People brought in before get theirs once, with the next import.",
-          "A profile keeps four CVs of their own, and eight files in all. When it is full, a newer CV from JobAdder takes the place of their oldest one from JobAdder, which goes to the Bin; a CV your team added, or the main CV, is never moved.",
+          "A profile keeps four CVs of their own, and eight files in all. When it is full, a newer CV from JobAdder takes the place of their oldest one from JobAdder, which goes to the Bin; a CV your team added, or one it chose as the main CV, is never moved.",
           "Settings › JobAdder import says under Runs what they were given. A CV with no room, or of a kind HyPlug does not take, stays on their JobAdder page. Someone in the Bin gets theirs with the first import after they are restored.",
           "What comes for someone you merged into another goes to the one you kept. While that merge can be undone (30 days), such a CV does not change the profile by itself: open it and press Review details to use it sooner. Undo the merge, and it goes back with them; a CV that went to the Bin to make room comes back too.",
         ],

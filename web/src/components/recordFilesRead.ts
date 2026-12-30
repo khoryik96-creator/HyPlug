@@ -1,4 +1,4 @@
-// Reading the files kept with a contact, a job or a placement (1.303.0), and
+// Reading the files kept with a contact, a job or a placement (1.304.0), and
 // who may: the record's own permission too, and for a placement those of its
 // salary and fee, which its files show.
 import { useQuery } from "@tanstack/react-query";

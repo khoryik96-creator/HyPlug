@@ -1,6 +1,6 @@
 package app_test
 
-// The files JobAdder keeps of a contact, a job or a placement (1.303.0): put
+// The files JobAdder keeps of a contact, a job or a placement (1.304.0): put
 // with it in HyPlug when it is made live, or by the next import when it was
 // already, once each; a placement's only for those who may see its pay.
 // Made-up data only.
@@ -113,7 +113,7 @@ func TestThoseMadeLiveBeforeGetTheirFilesByTheNextImport(t *testing.T) {
 	a := newTestApp(t)
 	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
 	admin := tenant.Users[api.RoleAdmin].Token
-	_, err := a.importJobAdder(tenant.ID, twoClients("https://northwind.example"), false) // as before 1.303.0: no files
+	_, err := a.importJobAdder(tenant.ID, twoClients("https://northwind.example"), false) // as before 1.304.0: no files
 	require.NoError(t, err)
 	dana := recordTarget(t, tenant.ID, "contacts", "1101")
 	res := a.bin(admin, map[string]any{"kind": "contact", "id": dana})

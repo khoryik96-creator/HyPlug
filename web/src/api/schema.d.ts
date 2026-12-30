@@ -3133,7 +3133,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a CV or other document (PDF, DOCX or old Word .doc, up to 10 MB)
-         * @description Returns immediately with status `queued`; text extraction runs in the background. Poll GET /v1/documents/{documentId} for the result.
+         * @description Returns immediately with status `queued`; text extraction runs in the background. Poll GET /v1/documents/{documentId} for the result. The first CV of a candidate's own, by any route, is their main CV by itself (main, 1.303.0); one that comes later is not, unless it takes the place of the main one. A file they did not send (LinkedIn's PDF of their profile, other) that is it by itself gives way to the first CV they sent (original, jobstreet); one a person made the main CV stays.
          */
         post: operations["uploadCandidateDocument"];
         delete?: never;
@@ -13788,7 +13788,7 @@ export interface components {
             source: components["schemas"]["DocumentSource"];
             /** @description What it was when added (source, unless a recruiter tagged it otherwise since): a CV the candidate sent stays theirs to keep, even tagged formatted (1.228.0). */
             uploadedAs: components["schemas"]["DocumentSource"];
-            /** @description The candidate's main CV: shown first and opened by default; at most one a candidate (1.228.0). */
+            /** @description The candidate's main CV: shown first and opened by default; at most one a candidate (1.228.0). The first of their own is it by itself (1.303.0). */
             main: boolean;
             fileName: string;
             contentType: string;

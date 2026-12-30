@@ -5219,7 +5219,7 @@ paths:
       tags: [documents]
       summary: Upload a CV or other document (PDF, DOCX or old Word .doc, up to 10 MB)
       description: >
-        Returns immediately with status `queued`; text extraction runs in the background. Poll GET /v1/documents/{documentId} for the result.
+        Returns immediately with status `queued`; text extraction runs in the background. Poll GET /v1/documents/{documentId} for the result. The first CV of a candidate's own, by any route, is their main CV by itself (main, 1.303.0); one that comes later is not, unless it takes the place of the main one. A file they did not send (LinkedIn's PDF of their profile, other) that is it by itself gives way to the first CV they sent (original, jobstreet); one a person made the main CV stays.
 
       x-permission: documents:create
       requestBody:
@@ -20980,7 +20980,7 @@ components:
             What it was when added (source, unless a recruiter tagged it otherwise since): a CV the candidate sent stays theirs to keep, even tagged formatted (1.228.0).
         main:
           type: boolean
-          description: "The candidate's main CV: shown first and opened by default; at most one a candidate (1.228.0)."
+          description: "The candidate's main CV: shown first and opened by default; at most one a candidate (1.228.0). The first of their own is it by itself (1.303.0)."
         fileName: {type: string}
         contentType: {type: string}
         sizeBytes: {type: integer, format: int64}
@@ -32033,7 +32033,7 @@ x-modules:
   - name: assistant
     description: 'The AI assistant. Go gathers what the asking user may see (candidates and contacts as labels, never their contact details), queues it for the Python AI worker, which asks the AI provider; the answer comes back on the queue. In Bola''s chat the AI may ask for more: Go looks it up in HyPlug as the user who asked, with salaries and fees where their role shows them (1.301.0); elsewhere no salary or fee is sent. Answers are shown only to the person who asked. Off until an AI provider is set up; each company has a monthly token limit.'
   - name: attachments
-    description: 'Files kept with a contact, a job or a placement (1.303.0): what JobAdder had attached to them, brought over by its import, and any file added here. A company''s files are kept by the companies module, with its terms and benefits; a candidate''s by the documents module. A placement''s files (an offer letter, a contract) show pay, so they also need placements.fees:read and candidates.compensation:read; the database enforces it.'
+    description: 'Files kept with a contact, a job or a placement (1.304.0): what JobAdder had attached to them, brought over by its import, and any file added here. A company''s files are kept by the companies module, with its terms and benefits; a candidate''s by the documents module. A placement''s files (an offer letter, a contract) show pay, so they also need placements.fees:read and candidates.compensation:read; the database enforces it.'
   - name: auditlog
     description: 'Reads the company''s audit log (every change, who made it and when), and keeps the log of who was shown a salary: one line per person, kind, candidate and day (in the agency''s time zone, HP_TIME_ZONE), counted. A salary is counted when it is really returned to a person: a candidate''s page, a list or search with salary columns or sorted or filtered by salary, an export, an email''s fields, an email sent with it or read again, a copy of a candidate''s data, a formatted CV with it, a screening call''s salary, an offer, a placement or an invoice that prints it. Neither log ever holds an amount, and nothing in either is deleted automatically (a candidate merge moves the duplicate''s lines).'
   - name: automations

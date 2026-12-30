@@ -47,7 +47,7 @@ describe("placements", () => {
     expect(screen.queryByText("⋯"), "nothing to do: no menu").toBeNull();
   });
 
-  it("shows how many files a placement has to those who see its salary and fee, and lets those who may add one (1.303.0)", async () => {
+  it("shows how many files a placement has to those who see its salary and fee, and lets those who may add one (1.304.0)", async () => {
     const list = { items: [placement(), placement({ id: "plc_2", candidateName: "Dana Lim" })], total: 2, today: "2026-12-10" } as Schemas["PlacementList"];
     const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/attachments/placement-counts" ? { items: [{ subjectId: "plc_1", files: 2 }] } : list))) as never);
     const sees: Permission[] = ["attachments:read", "placements:read", "placements.fees:read", "candidates.compensation:read"];

@@ -108,7 +108,7 @@ func TestTheAIIsNotPaidForAnArchiveAnswerNoCVWouldGet(t *testing.T) {
 	}
 	assert.True(t, take(), "his CV here gets it")
 
-	exec(`UPDATE document SET binned_at = now() WHERE id = $1`, doc)
+	exec(`UPDATE document SET binned_at = now(), is_main = false WHERE id = $1`, doc)
 	assert.False(t, take(), "his CV is in the Bin")
 	exec(`UPDATE document SET binned_at = NULL WHERE id = $1`, doc)
 	exec(`UPDATE jobadder_cv_reading SET document_id = NULL WHERE person_id = $1`, tan)

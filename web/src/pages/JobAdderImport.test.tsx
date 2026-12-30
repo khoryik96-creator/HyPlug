@@ -250,7 +250,7 @@ describe("Settings › JobAdder import", () => {
       "Placements: 1 left out, 1 left in the archive (their company or job is left out)");
   });
 
-  it("says whose files were put with them (1.303.0)", () => {
+  it("says whose files were put with them (1.304.0)", () => {
     expect(runSummary(run({ action: "release", summary: { recordFilesGiven: { contacts: 1, jobs: 4, placements: 2, filesNotPlaced: 1 } } }))).toBe(
       "Files of contacts, jobs and placements: 1 put with its contact, 4 put with jobs, 2 put with placements, 1 not taken (empty, too large or with a virus)");
   });

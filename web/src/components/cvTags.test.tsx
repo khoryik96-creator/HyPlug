@@ -41,6 +41,23 @@ describe("tagging CVs (1.228.0)", () => {
     expect(latestCv([newest, doc({ id: "doc_old" })])?.id, "no main CV: the newest they sent").toBe("doc_new");
   });
 
+  it("opens the CV just added, beside a main CV too, and that one again next time (1.303.0)", async () => {
+    const main = doc({ id: "doc_main", main: true });
+    const added = doc({ id: "doc_new", fileName: "Siti CV 2026.txt", createdAt: "2026-12-01T00:00:00Z" });
+    const items = [main];
+    setup(items);
+    expect(await screen.findByText("text of doc_main")).toBeTruthy();
+    vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [] })); // no CV like it yet
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => { items.push(added); return Promise.resolve(Response.json(added, { status: 201 })); });
+    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+    fireEvent.change(screen.getByLabelText("Drop the file here"), { target: { files: [new File(["Siti"], "Siti CV 2026.txt")] } });
+    expect(await screen.findByText("text of doc_new")).toBeTruthy();
+    expect(within(screen.getByRole("navigation", { name: "Candidate files" })).getAllByRole("button")[0]?.textContent).toContain("Main CV");
+    cleanup();
+    setup(items);
+    expect(await screen.findByText("text of doc_main")).toBeTruthy();
+  });
+
   it("makes a CV the main one, and tags one as formatted, from its menu", async () => {
     const { patch } = setup([doc({ id: "doc_cv" })]);
     fireEvent.click(await screen.findByLabelText("More for Siti CV.txt"));

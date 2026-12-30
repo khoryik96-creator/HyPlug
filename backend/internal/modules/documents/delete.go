@@ -50,6 +50,9 @@ func (s *Service) DeleteFormatted(ctx context.Context, p authz.Principal, id str
 		if gone.PdfKey != nil {
 			keys = append(keys, *gone.PdfKey)
 		}
+		if err := leftMain(ctx, tx, row); err != nil {
+			return err
+		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "document.deleted", EntityType: "document", EntityID: id,
 			Changes: map[string]any{"candidateId": row.CandidateID, "fileName": row.FileName, "source": row.Source}})
 	})
