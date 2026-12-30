@@ -334,6 +334,9 @@ details get their own permissions.
 | `placements:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `placements:manage` (record and change) | ✓ | ✓ | ✓ | | | |
 | `placements.fees:read`, `placements.fees:update` (salary and fee) | ✓ | ✓ | ✓ | | | |
+| `attachments:read` (the files kept with a contact, a job or a placement you may see; a placement's also needs `placements.fees:read` and `candidates.compensation:read`: they show pay) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `attachments:create` (add one to a contact, a job or a placement you may change) | ✓ | ✓ | ✓ | ✓ | | |
+| `attachments:delete` (Delete files) | ✓ | ✓ | | | | |
 | `automations:read`, `automations:approve` (send or skip emails waiting for approval) | ✓ | ✓ | ✓ | | | |
 | `automations:manage` (add, change, switch on and off) | ✓ | ✓ | | | | |
 | `automations.tasks:read`, `automations.tasks:update` (your own tasks) | ✓ | ✓ | ✓ | ✓ | ✓ | |

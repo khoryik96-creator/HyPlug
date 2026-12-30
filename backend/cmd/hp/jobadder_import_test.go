@@ -106,4 +106,13 @@ func TestJobAdderRunsSayWhatFilesOfRecordsCame(t *testing.T) {
 		"                  2 put with their contact in HyPlug, 1 with their job, 1 with their placement\n"+
 		"                  1 files could not go with them (empty, or a virus found): they stay in the archive\n")
 	assert.Contains(t, out.String(), "                  their files: 3 added to the archive, 0 unchanged, 0 of no company in the archive, 0 not kept\n")
+
+	out.Reset() // Make live reads no export: only what it gave
+	c.RecordFiles, c.CompanyFiles = jobadder.FileCounts{}, jobadder.FileCounts{}
+	printJobAdderReleased(&out, false, false, jobadder.Released{Counts: c})
+	assert.Contains(t, out.String(), "\ntheir files       2 put with their contact in HyPlug, 1 with their job, 1 with their placement\n")
+	out.Reset()
+	c.Holding = true
+	printJobAdderHeld(&out, "tnt_x", c)
+	assert.Contains(t, out.String(), "only those live already were given their files", "a held import gives those live already theirs")
 }

@@ -79,6 +79,7 @@ func printJobAdderReleased(w io.Writer, dry, triage bool, r jobadder.Released) {
 		_, _ = fmt.Fprintf(w, "                  %d already in HyPlug given their contact, released now\n", j.Relinked)
 	}
 	_, _ = fmt.Fprintf(w, "placements        %d added, %d with no job, %d with no start date (archive only)\n", pl.Added, pl.NoJob, pl.NoStartDate)
+	printJobAdderRecordFiles(w, c)
 	_, _ = fmt.Fprintf(w, "invoices          %d put on their jobs\n", c.Invoices.Updated)
 	_, _ = fmt.Fprintf(w, "job applications\n")
 	printJobAdderPut(w, c.Applications)

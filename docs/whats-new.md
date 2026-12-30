@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.301.0
+- A contact, a job and a placement can keep files now: a contact's Files tab, a job's Job details (Other files), and the paperclip on the Placements page. Drop a file in, view it or download it. A placement's files are shown only to those who see its salary and fee.
+- The files JobAdder had on them come along with the JobAdder import. If you imported before, open Settings › JobAdder import and press Import again once: they are in the export HyPlug has already.
+
 ## 1.300.0
 - Ask Bola for a client's benefits and you get a short summary: a line for each, days and amounts first. Press "See the full list" under it, or type "show me the full list", for every detail.
 - A client's name typed with an s ("northwinds benefits") is understood now, and one question can ask for a client's jobs and benefits together.

@@ -31,10 +31,11 @@ const decoded = (slug: string | undefined) => { // LinkedIn writes some letters 
   try { return slug && decodeURIComponent(slug); } catch { return slug; }
 };
 
+const fileCount = (n: number) => (n === 1 ? "1 file" : `${n} files`);
 type Column = { head: string; cell: (it: Item) => ReactNode };
 const COLUMNS: Record<Entity, Column[]> = {
   companies: [
-    { head: "Category and files", cell: (it) => <><CategoryChip category={it.category} />{it.files > 0 && <><br /><span className="muted small">{it.files === 1 ? "1 file" : `${it.files} files`}</span></>}</> },
+    { head: "Category and files", cell: (it) => <><CategoryChip category={it.category} />{it.files > 0 && <><br /><span className="muted small">{fileCount(it.files)}</span></>}</> },
     { head: "LinkedIn page", cell: (it) => <LinkedinPage url={it.linkedinUrl} /> },
     { head: "Industry and location", cell: (it) => <>{dash(it.industry)}{it.location && <><br /><span className="muted small">{it.location}</span></>}</> },
     { head: "Website and phone", cell: (it) => <>{siteName(it.website)}{it.phone && <><br /><span className="muted small">{it.phone}</span></>}</> },
@@ -92,6 +93,7 @@ export function WaitingTable({ entity, view, items, selection, busy, running, on
               <button type="button" className="link" onClick={(e) => { e.stopPropagation(); onOpen(it); }}>{it.name}</button>
               {it.edited && <> <span className="badge jobadder-edited" title="Its details were changed here. JobAdder’s own record is kept as it was.">Edited</span></>}
               {it.position && <><br /><span className="muted small">{it.position}</span></>}
+              {entity !== "companies" && it.files > 0 && <><br /><span className="muted small">{fileCount(it.files)}</span></>}
               <Notes item={it} />
             </td>
             {COLUMNS[entity].map((c) => <td key={c.head} data-head={c.head}>{c.cell(it)}</td>)}

@@ -54,7 +54,7 @@ export function WaitingDetails({ item, running, busy, error, onClose, onMakeLive
         {(it.stays ?? it.forgotten) && <p><Notes item={{ ...it, leftOut: null }} /></p>}
         {it.leftOut && <p className="jobadder-waiting-note">{doneBy("Left out", it.leftOut.by, it.leftOut.at)}. Put it back to edit it.</p>}
         {d?.editedAt && d.editable.some((f) => f.changed) && <p className="muted small">{doneBy("Edited", d.editedBy, d.editedAt)}.</p>}
-        {d?.inHyplug && <InHyPlug entity={it.entity} match={d.inHyplug} />}
+        {d?.inHyplug && <InHyPlug entity={it.entity} match={d.inHyplug} withFiles={d.files.length > 0} />}
         {editing && d ? (
           <WaitingEdit record={d} running={running} onDirty={onDirty} onCancel={() => { setEditing(false); }}
             onReopen={() => { setEditing(false); void detail.refetch(); }}
@@ -64,7 +64,7 @@ export function WaitingDetails({ item, running, busy, error, onClose, onMakeLive
             {saved && <p className="jobadder-waiting-said" role="status">Saved.</p>}
             <Facts item={it} />
             {d && <Changed record={d} />}
-            {d && d.files.length > 0 && <Files files={d.files} />}
+            {d && d.files.length > 0 && <Files entity={it.entity} files={d.files} />}
             <h4>Every field in JobAdder’s record</h4>
             <p className="muted small">As JobAdder sent it. Pay and fees are never shown here{it.forgotten ? ", nor anything about a candidate deleted for good" : ""}.</p>
             <ErrorMessage error={detail.error} />
@@ -119,15 +119,19 @@ const companyFacts = (it: Item): [string, ReactNode][] => [
     : <span className="muted">None: press Edit to find it on LinkedIn</span>],
 ];
 
-const GOES_TO: Record<WaitingRecord["files"][number]["section"], string> = { terms: "Terms of business", benefits: "Benefits", other: "Other files" };
+type Goes = WaitingRecord["files"][number]["section"];
+const GOES_TO: Record<Exclude<Goes, "files">, string> = { terms: "Terms of business", benefits: "Benefits", other: "Other files" };
+/** Where the files of a contact, a job or a placement go (1.301.0). */
+const FILES_OF: Record<Item["entity"], string> = { companies: "Other files", contacts: "Files", jobs: "Job details, Other files", placements: "the placement’s Files" };
+const goesTo = (entity: Item["entity"], section: Goes) => (section === "files" ? FILES_OF[entity] : GOES_TO[section]);
 
-/** A company's files in JobAdder, and where on its page in HyPlug each goes. */
-function Files({ files }: { files: WaitingRecord["files"] }) {
+/** The record's files in JobAdder, and where on its page in HyPlug each goes. */
+function Files({ entity, files }: { entity: Item["entity"]; files: WaitingRecord["files"] }) {
   return (
     <>
       <h4>Files that come with it</h4>
       <ul className="jobadder-waiting-files" aria-label="Files that come with it">
-        {files.map((f, i) => <li key={i}>{f.name} <span className="muted small">{fileSize(f.sizeBytes)} · goes under {GOES_TO[f.section]}</span></li>)}
+        {files.map((f, i) => <li key={i}>{f.name} <span className="muted small">{fileSize(f.sizeBytes)} · goes under {goesTo(entity, f.section)}</span></li>)}
       </ul>
     </>
   );
@@ -161,13 +165,13 @@ function Changed({ record }: { record: WaitingRecord }) {
 
 const SAME: Record<NonNullable<WaitingRecord["inHyplug"]>["by"], string> = { website: "website", linkedin: "LinkedIn page", name: "name", email: "email" };
 
-/** Make live uses the company or contact HyPlug has already: a contact as it is, a company with its empty fields filled in and the files added. */
-function InHyPlug({ entity, match }: { entity: Item["entity"]; match: NonNullable<WaitingRecord["inHyplug"]> }) {
+/** Make live uses the company or contact HyPlug has already: a contact as it is (JobAdder’s files added), a company with its empty fields filled in and the files added. */
+function InHyPlug({ entity, match, withFiles }: { entity: Item["entity"]; match: NonNullable<WaitingRecord["inHyplug"]>; withFiles: boolean }) {
   return (
     <p className="small">
       <a href={`#/${entity}/${match.id}`} target="_blank" rel="noreferrer">Already in HyPlug</a> (same {SAME[match.by]}). {entity === "companies"
         ? "Make live uses the one in HyPlug: only its empty fields are filled in, and JobAdder’s files are added."
-        : "Make live uses the one in HyPlug and changes nothing in it."}
+        : `Make live uses the one in HyPlug and changes nothing in it${withFiles ? ", but adds JobAdder’s files" : ""}.`}
     </p>
   );
 }

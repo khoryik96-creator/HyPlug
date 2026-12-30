@@ -281,6 +281,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "Recording the placement marks the candidate Placed, makes the salary agreed (or, without one, the salary offered) their current salary and clears their expected salary; a later screening call sets both again, an update call what is given on it.",
           "The fee starts from the client's terms of business (on the company's page) and can be changed for that placement.",
           "The Placements page shows starts, guarantees ending, invoices not sent and overdue, with the fees billed and paid.",
+          "The paperclip on the Placements page (and Files on the placement's card) keeps the offer letter, the contract or any other file with it, for those who see its salary and fee.",
           "If someone leaves within the guarantee, mark it fell through: the client is owed a replacement until you mark it provided or refunded.",
         ],
       },

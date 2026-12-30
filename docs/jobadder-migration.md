@@ -864,6 +864,36 @@ edits of the waiting record. One that could not be saved stays chosen, for Save 
 try again; one that someone else put another page on meanwhile is left as it is.
 The server never opens LinkedIn.
 
+### Files of contacts, jobs and placements (1.301.0)
+
+The files JobAdder keeps on a contact, a job or a placement
+(`/contacts/{id}/attachments` and the like, also in every MigratorX export) go
+the same way (`record_files.go`): kept in the archive (`jobadder_file` with
+`record_id`), then put with the record once it is in HyPlug, in the
+`attachments` module's own table (`attachment`), one transaction a record, by
+the import and by Make live. Each comes with its name, its type in JobAdder in
+words ("Terms", "Job description"; not "Other") and its date there.
+
+- **Once each** (`placed_at`): one deleted in HyPlug is not brought back by a
+  later import. One of the same name and contents there already is not added again.
+- **Records live before 1.301.0** get theirs from the next import, also while an
+  import is held: **Import again** reads the export the server has already.
+- **A record in the Bin** waits until it is restored; one deleted for good
+  takes its files along. A contact merged into another: they go to the one kept.
+- **A placement's files show pay** (an offer letter, a contract). Reading them
+  takes `placements.fees:read` and `candidates.compensation:read`, in the
+  service and in the database (`placement_pay`, also on the archive's
+  `jobadder_file`), and their names are never in the audit trail. A candidate
+  deleted for good takes the files of their JobAdder placements along, and
+  later imports leave those out.
+- **A job's files** are listed under Job details, Other files, not among its job
+  description files: those are read by the AI, which would cost for every
+  old job.
+- An empty file or one with a virus stays out, counted in the run's line.
+
+The Waiting list says how many files come with each, and names them when it is
+opened (a placement's only to those who see pay).
+
 ### Changing the Waiting list before Make live
 
 `waiting_aside.go`, `waiting_edit.go` and migration 00348: a record waiting can

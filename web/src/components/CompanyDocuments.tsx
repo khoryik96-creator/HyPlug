@@ -15,7 +15,7 @@ import { CV_TYPES, DropZone } from "./DropZone";
 import { ErrorMessage } from "./ErrorMessage";
 import { FileViewer } from "./FileViewer";
 import { TermsDropReading } from "./TermsDropReading";
-import { fileKind, fileSize } from "./fileKind";
+import { fileBadge, fileSize } from "./fileKind";
 import { browserShows } from "../fileShown";
 
 type Doc = Schemas["CompanyDocument"];
@@ -28,9 +28,6 @@ const WORDS: Record<Section, { label: string; drop: string }> = {
   benefits: { label: "Benefits documents", drop: "Drop a benefits document here" },
   other: { label: "Other files", drop: "Drop any other file here" },
 };
-
-/** The badge: one of a type HyPlug does not read (a spreadsheet an import brought) by its name's ending. */
-const kindOf = (d: Doc) => (d.contentType === "application/octet-stream" ? /\.([a-z0-9]{1,4})$/i.exec(d.fileName)?.[1]?.toUpperCase() ?? "FILE" : fileKind(d.contentType));
 
 export function CompanyDocuments({ companyId, companyName = "", section, permissions }: {
   companyId: string; companyName?: string; section: Section; permissions: Permission[];
@@ -101,7 +98,7 @@ export function CompanyDocuments({ companyId, companyName = "", section, permiss
         <ul className="company-doc-list">
           {mine.map((d) => (
             <li key={d.id} className="doc-line">
-              <span className={`doc-icon ${kindOf(d).toLowerCase()}`} aria-hidden="true">{kindOf(d)}</span>
+              <span className={`doc-icon ${fileBadge(d).toLowerCase()}`} aria-hidden="true">{fileBadge(d)}</span>
               <div className="doc-main">
                 <button type="button" className="doc-name" title={viewable(d) ? "View" : "Download"}
                   onClick={() => { if (viewable(d)) setViewing(d); else download.mutate(d); }}>{d.fileName}</button>

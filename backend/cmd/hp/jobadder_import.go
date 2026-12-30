@@ -66,8 +66,8 @@ func printJobAdderHeld(w io.Writer, company string, c jobadder.ImportCounts) {
 		since = " (since " + c.HeldSince.UTC().Format("2 Jan 2006 15:04 UTC") + ")"
 	}
 	did := "nothing was made or changed in HyPlug"
-	if d := c.Detailed; d.Filled+d.Files > 0 {
-		did = "nothing was made in HyPlug, and only companies live already were given what was empty in them, and their files"
+	if d, g := c.Detailed, c.Given; d.Filled+d.Files+g.Contacts+g.Jobs+g.Placements > 0 {
+		did = "nothing was made in HyPlug, and only those live already were given their files, and companies what was empty in them"
 	}
 	_, _ = fmt.Fprintf(w, "\nheld in the archive%s: %s\n", since, did)
 	_, _ = fmt.Fprintf(w, "held              %d companies, %d contacts, %d jobs, %d placements, %d invoices of jobs held\n",
@@ -168,25 +168,31 @@ func printJobAdderCompanyDetails(w io.Writer, c jobadder.ImportCounts) {
 // printJobAdderRecordFiles says what the files of contacts, jobs and
 // placements came to (nothing when the export has none).
 func printJobAdderRecordFiles(w io.Writer, c jobadder.ImportCounts) {
-	printJobAdderArchived(w, "their files      ", "contact, job or placement", c.RecordFiles)
+	head := "their files      "
+	if printJobAdderArchived(w, head, "contact, job or placement", c.RecordFiles) {
+		head = "                 "
+	}
 	g := c.Given
-	if g.Contacts+g.Jobs+g.Placements > 0 {
-		_, _ = fmt.Fprintf(w, "                  %d put with their contact in HyPlug, %d with their job, %d with their placement\n", g.Contacts, g.Jobs, g.Placements)
+	if g.Contacts+g.Jobs+g.Placements+g.NotPlaced > 0 {
+		_, _ = fmt.Fprintf(w, "%s %d put with their contact in HyPlug, %d with their job, %d with their placement\n", head, g.Contacts, g.Jobs, g.Placements)
 	}
 	if g.NotPlaced > 0 {
 		_, _ = fmt.Fprintf(w, "                  %d files could not go with them (empty, or a virus found): they stay in the archive\n", g.NotPlaced)
 	}
 }
 
-// printJobAdderArchived says how many files of some records the archive kept.
-func printJobAdderArchived(w io.Writer, head, of string, f jobadder.FileCounts) {
-	if n := f.Added + f.Unchanged + f.NoOwner + len(f.NotKept); n > 0 {
+// printJobAdderArchived says how many files of some records the archive kept,
+// and whether there were any to say it of.
+func printJobAdderArchived(w io.Writer, head, of string, f jobadder.FileCounts) bool {
+	some := f.Added+f.Unchanged+f.NoOwner+len(f.NotKept) > 0
+	if some {
 		_, _ = fmt.Fprintf(w, "%s %d added to the archive, %d unchanged, %d of no %s in the archive, %d not kept\n",
 			head, f.Added, f.Unchanged, f.NoOwner, of, len(f.NotKept))
 	}
 	for _, key := range f.NotKept {
 		_, _ = fmt.Fprintf(w, "  not kept (too large, or a virus found): %s\n", key)
 	}
+	return some
 }
 
 // printJobAdderLeftOut says how many companies, contacts, jobs and

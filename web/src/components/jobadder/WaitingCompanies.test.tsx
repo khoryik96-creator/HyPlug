@@ -86,6 +86,19 @@ describe("companies waiting", () => {
       "Already in HyPlug (same LinkedIn page). Make live uses the one in HyPlug: only its empty fields are filled in, and JobAdder’s files are added.");
   });
 
+  it("opens a contact, a job or a placement with its files and where they go (1.301.0)", async () => {
+    const files: WaitingRecord["files"] = [{ name: "Signed terms.pdf", section: "files", sizeBytes: 245_000 }];
+    const contact = await open(record({ item: { ...NO_PAGE, entity: "contacts", name: "Dana Lim", category: null, bucket: "keep" }, inHyplug: { id: "cont_01macb0000000000000000000m", by: "email" }, files }));
+    const said = (d: typeof contact) => within(d.getByRole("list", { name: "Files that come with it" })).getByRole("listitem").textContent;
+    expect(said(contact)).toBe("Signed terms.pdf 239 KB · goes under Files");
+    expect(contact.getByRole("link", { name: "Already in HyPlug" }).parentElement?.textContent).toBe(
+      "Already in HyPlug (same email). Make live uses the one in HyPlug and changes nothing in it, but adds JobAdder’s files.");
+    cleanup();
+    expect(said(await open(record({ item: { ...NO_PAGE, entity: "jobs", name: "Driver", category: null }, files })))).toBe("Signed terms.pdf 239 KB · goes under Job details, Other files");
+    cleanup();
+    expect(said(await open(record({ item: { ...NO_PAGE, entity: "placements", name: "Aina Musa", category: null }, files })))).toBe("Signed terms.pdf 239 KB · goes under the placement’s Files");
+  });
+
   it("says when there is no category or page, and what a changed category was read from", async () => {
     const dialog = await open(record({ item: { ...NO_PAGE, category: null }, editedAt: "2026-12-22T04:00:00Z", editable: [
       field("category", null, { sent: "signed_client", sentShown: "Signed Agreement.pdf", changed: true }), field("country", "SG", { sent: "MY", changed: true }), field("size", "small", { changed: true, sent: null }),

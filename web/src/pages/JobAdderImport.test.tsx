@@ -250,6 +250,11 @@ describe("Settings › JobAdder import", () => {
       "Placements: 1 left out, 1 left in the archive (their company or job is left out)");
   });
 
+  it("says whose files were put with them (1.301.0)", () => {
+    expect(runSummary(run({ action: "release", summary: { recordFilesGiven: { contacts: 1, jobs: 4, placements: 2, filesNotPlaced: 1 } } }))).toBe(
+      "Files of contacts, jobs and placements: 1 put with its contact, 4 put with jobs, 2 put with placements, 1 not taken (empty, too large or with a virus)");
+  });
+
   it("says what companies were filled in with, and how many records a Make live was of (1.271.0)", async () => {
     const some = run({ action: "release", chosen: 14, summary: { companies: { added: 3 }, companyDetails: { filled: 3, categories: 2, files: 5, filesNotPlaced: 1 } } });
     expect(runSummary(some)).toBe("Companies: 3 made · Companies’ details: 3 filled in, 2 given a category, 5 files added, 1 files not taken (empty, too large or with a virus)");
