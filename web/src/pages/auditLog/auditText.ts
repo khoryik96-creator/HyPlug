@@ -85,6 +85,7 @@ export function whatHappened(entry: Pick<AuditEntry, "action" | "changes">): str
     case "role.access_reset": return "Reset a role's access";
     case "assistant.asked": return "Asked the AI assistant";
     case "assistant.answered": return "The AI assistant answered";
+    case "assistant.looked_up": return "Bola looked things up in HyPlug for a question";
     case "match.scored": return "Scored a candidate's fit";
     case "auditlog.exported": return "Downloaded the audit log";
     case "candidate.updated_from_cv": return "Updated a candidate from their CV";

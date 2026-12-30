@@ -243,7 +243,7 @@ func nameMatchers(known []RecordName) []nameMatcher {
 }
 
 // mentions are the records a text names, each where it first does, in
-// reading order: candidates by label, jobs and companies by name.
+// reading order: candidates and contacts by label, jobs and companies by name.
 func mentions(text string, names []nameMatcher) []mention {
 	first := map[string]mention{}
 	note := func(at int, kind, key string) {
@@ -252,16 +252,20 @@ func mentions(text string, names []nameMatcher) []mention {
 		}
 	}
 	for _, m := range labelMatches(text) {
+		kind := "candidate"
+		if ofContact(text, m) {
+			kind = "contact"
+		}
 		if m[4] >= 0 { // "Candidates 1, 2 and 3"
 			for _, n := range labelNumber.FindAllStringIndex(text[m[4]:m[5]], -1) {
 				at := m[4] + n[0]
 				if n[0] == 0 {
 					at = m[0]
 				}
-				note(at, "candidate", "candidate:"+text[m[4]+n[0]:m[4]+n[1]])
+				note(at, kind, kind+":"+text[m[4]+n[0]:m[4]+n[1]])
 			}
 		} else {
-			note(m[0], "candidate", "candidate:"+text[m[8]:m[9]])
+			note(m[0], kind, kind+":"+text[m[8]:m[9]])
 		}
 	}
 	var taken [][2]int // spans a longer name holds

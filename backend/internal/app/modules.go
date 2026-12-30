@@ -206,16 +206,18 @@ func NewModules(d Deps) *Modules {
 		Candidates: assistantCandidates{m.Candidates}, CVs: m.Documents, Jobs: assistantJobs{m.Jobs},
 		Applications: assistantApplications{m.Pipeline},
 		Market:       assistantMarket{m},
-		History:      assistantHistory{m},   // Catch me up (1.189.0)
-		Desk:         assistantDesk{m},      // Bola reads HyPlug (1.215.0)
-		Namer:        assistantNamer{m},     // and finds the names a lesson holds (1.244.0)
-		Clients:      assistantClients{m},   // and what the agency did for each client (1.216.0)
-		Finder:       assistantFinder{m},    // and finds candidates for a job (1.217.0)
-		Reader:       assistantReader{m},    // and reads a candidate asked about (1.220.0)
-		Screen:       assistantScreen{m},    // and the job, company or contact open on screen (1.224.0)
-		JobsFor:      assistantJobsFor{m},   // and matches a candidate to open jobs (1.225.0)
-		PitchTo:      assistantPitchTo{m},   // and says whom to pitch a candidate to (1.283.0)
-		Clientele:    assistantClientele{m}, // and answers what is saved of a client: terms, benefits (1.299.0)
+		History:      assistantHistory{m},    // Catch me up (1.189.0)
+		Desk:         assistantDesk{m},       // Bola reads HyPlug (1.215.0)
+		Namer:        assistantNamer{m},      // and finds the names a lesson holds (1.244.0)
+		Clients:      assistantClients{m},    // and what the agency did for each client (1.216.0)
+		Finder:       assistantFinder{m},     // and finds candidates for a job (1.217.0)
+		Reader:       assistantReader{m},     // and reads a candidate asked about (1.220.0)
+		Screen:       assistantScreen{m},     // and the job, company or contact open on screen (1.224.0)
+		JobsFor:      assistantJobsFor{m},    // and matches a candidate to open jobs (1.225.0)
+		PitchTo:      assistantPitchTo{m},    // and says whom to pitch a candidate to (1.283.0)
+		Clientele:    assistantClientele{m},  // and answers what is saved of a client: terms, benefits (1.299.0)
+		Door:         newAssistantDoor(d, m), // and looks up the rest as whoever asks (1.301.0)
+		Askers:       m.Identity,
 		Reminders:    assistantReminders{m}, // puts the reminders it sets on the calendar (1.253.13)
 		Zone:         d.Config.TimeZone,
 		AI:           m.AIProviders,

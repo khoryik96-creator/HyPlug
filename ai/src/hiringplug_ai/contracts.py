@@ -320,6 +320,7 @@ class JobKind(StrEnum):
     assistant_chat_expire = "assistant.chat_expire"
     assistant_email = "assistant.email"
     assistant_emailed = "assistant.emailed"
+    assistant_look_up = "assistant.look_up"
     automation_event = "automation.event"
     automation_run = "automation.run"
     background_job_ended = "background_job.ended"
@@ -1140,12 +1141,21 @@ class AssistantProposal(BaseModel):
 
 
 class AssistantPerson(BaseModel):
-    label: Annotated[str, Field(description='"Candidate 2"', max_length=20)]
-    candidateId: str
+    label: Annotated[
+        str,
+        Field(
+            description='"Candidate 2", or "Contact 5" (1.301.0); both count on in one row of numbers.',
+            max_length=20,
+        ),
+    ]
+    candidateId: Annotated[
+        str,
+        Field(description="Whose label it is: a candidate's id, or a contact's (cont_…) for \"Contact n\"."),
+    ]
     name: Annotated[
         str | None,
         Field(
-            description='The candidate\'s name, or null when the reader may not see them (or they were removed): show "a candidate".'
+            description='Their name, or null when the reader may not see them (or they were removed): show "a candidate" or "a contact".'
         ),
     ]
 
@@ -13592,7 +13602,7 @@ class AssistantQuestion(BaseModel):
     onScreen: Annotated[
         AssistantOnScreen | None,
         Field(
-            description='Bola (1.224.0, chat only): the job, company or contact whose page is open in HyPlug, so "this job", "this client" or "this contact" means it: read as the user may see it, without salary, fees, names of candidates or contact details.\n'
+            description='Bola (1.224.0, chat only): the job, company or contact whose page is open in HyPlug, so "this job", "this client" or "this contact" means it: read as the user may see it, without salary, fees, names of candidates or contact details (what the question needs of these, Bola looks up: AssistantLookUpJob).\n'
         ),
     ] = None
     whatsNew: Annotated[
@@ -13829,7 +13839,9 @@ class AssistantAskJob(BaseModel):
     question: Annotated[str | None, Field(...)]
     sections: Annotated[
         list[AssistantSection],
-        Field(description="What the asking user may see, without contact details or salary."),
+        Field(
+            description="What the asking user may see, without contact details. Salary, fees and other amounts only in Bola's chat, for a user whose role may see them (1.301.0).\n"
+        ),
     ]
     ai: Annotated[
         AiAccess | None,
@@ -13849,6 +13861,38 @@ class AssistantAskJob(BaseModel):
             max_length=40,
         ),
     ] = None
+    lookUps: Annotated[
+        int | None,
+        Field(
+            description="How many more times the AI may have HyPlug look things up before it answers (1.301.0, chats only). Left out: none. 3 only in the look-ups HyPlug does itself first (AssistantLookUpJob), which cost the AI none.\n",
+            ge=0,
+            le=3,
+        ),
+    ] = None
+
+
+class AssistantLookUpJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    ask: Annotated[
+        AssistantAskJob,
+        Field(
+            description="The question as the AI was asked it, handed back unchanged but for its AI access (never sent back)."
+        ),
+    ]
+    lines: Annotated[
+        list[Line],
+        Field(
+            description='The look-ups as written: "contacts | company: Northwind Trading". Go reads them.',
+            max_length=6,
+            min_length=1,
+        ),
+    ]
+    inputTokens: Annotated[
+        int, Field(description="What the AI used to ask for them (0: HyPlug saw the need itself).")
+    ]
+    outputTokens: int
 
 
 class AuditEntry(BaseModel):
@@ -14536,6 +14580,20 @@ class CompanyFacts(BaseModel):
             description="The lowest and highest fee of its terms, as percentages of a year's salary; null without terms."
         ),
     ]
+
+
+class CompanyTermsRow(BaseModel):
+    companyId: CompanyId
+    companyName: str
+    type: CompanyType
+    ownerId: Annotated[str | None, Field(description="The colleague who looks after the company.")]
+    tiers: Annotated[
+        list[CompanyTermsTier], Field(description="The rates, by annual salary; empty when none is saved.")
+    ]
+    salaryCurrency: Annotated[
+        str, Field(description="The currency of the tiers' salary limits.", pattern="^[A-Z]{3}$")
+    ]
+    signedOn: Annotated[date_aliased | None, Field(description="When the terms were signed.")]
 
 
 class CompanyTermsReading(BaseModel):
@@ -17706,8 +17764,8 @@ class AssistantAnswer(BaseModel):
     people: Annotated[
         list[AssistantPerson],
         Field(
-            description='Bola (1.215.0): who each "Candidate n" in a chat answer is. The AI only sees the labels; show the name in their place. Empty for other answers.',
-            max_length=400,
+            description='Bola (1.215.0): who each "Candidate n" (or "Contact n", 1.301.0) in a chat answer is. The AI only sees the labels; show the name in their place. Empty for other answers.',
+            max_length=700,
         ),
     ]
     actions: Annotated[
@@ -17816,6 +17874,10 @@ class CareersPage(BaseModel):
 
 class CompanyFactsList(BaseModel):
     items: list[CompanyFacts]
+
+
+class CompanyTermsList(BaseModel):
+    items: list[CompanyTermsRow]
 
 
 class CompanyBenefitsReading(BaseModel):

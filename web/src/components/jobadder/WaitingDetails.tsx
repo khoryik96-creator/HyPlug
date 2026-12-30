@@ -121,7 +121,7 @@ const companyFacts = (it: Item): [string, ReactNode][] => [
 
 type Goes = WaitingRecord["files"][number]["section"];
 const GOES_TO: Record<Exclude<Goes, "files">, string> = { terms: "Terms of business", benefits: "Benefits", other: "Other files" };
-/** Where the files of a contact, a job or a placement go (1.301.0). */
+/** Where the files of a contact, a job or a placement go (1.303.0). */
 const FILES_OF: Record<Item["entity"], string> = { companies: "Other files", contacts: "Files", jobs: "Job details, Other files", placements: "the placement’s Files" };
 const goesTo = (entity: Item["entity"], section: Goes) => (section === "files" ? FILES_OF[entity] : GOES_TO[section]);
 

@@ -346,8 +346,9 @@ def test_bola_says_whom_to_pitch_a_candidate_to_of_the_companies_listed() -> Non
     assert "<<< Companies hiring someone like Candidate 1 >>>" in user
 
 
-def test_bola_never_gives_a_clients_rate_but_says_where_it_is_shown() -> None:
-    # 1.299.0: HyPlug shows a client's terms and benefits under the answer; the AI is told no figure.
+def test_bola_goes_by_what_hyplug_shows_of_a_client_and_never_guesses_a_figure() -> None:
+    # 1.299.0: HyPlug shows a client's terms and benefits under the answer; 1.301.0: a figure is
+    # given only as something looked up says it.
     ai = FakeProvider(
         Completion(text="Yes: her children are covered too.", model="m", input_tokens=10, output_tokens=5)
     )
@@ -371,10 +372,10 @@ def test_bola_never_gives_a_clients_rate_but_says_where_it_is_shown() -> None:
     assert out.answer == "Yes: her children are covered too."
     [(system, user)] = ai.calls
     told = " ".join(system.split())
-    assert "A client's terms of business (the fee or rate agreed with them" in told
-    assert "are never given to you: HyPlug shows them to the recruiter itself" in told
-    assert f'When a "{title}" section comes with it, go by it' in told
-    assert "say to ask with the client's name, or with its page open, and never guess a figure" in told
+    assert "HyPlug often shows what is saved itself, right under your answer" in told
+    assert f'a "{title}" section says so. Go by it' in told
+    assert "Never guess a fee, a rate, a salary or any other figure" in told
+    assert "say to ask with the client's name, or with its page open" in told
     assert f"<<< {title} >>>" in user
 
 

@@ -86,7 +86,7 @@ describe("companies waiting", () => {
       "Already in HyPlug (same LinkedIn page). Make live uses the one in HyPlug: only its empty fields are filled in, and JobAdder’s files are added.");
   });
 
-  it("opens a contact, a job or a placement with its files and where they go (1.301.0)", async () => {
+  it("opens a contact, a job or a placement with its files and where they go (1.303.0)", async () => {
     const files: WaitingRecord["files"] = [{ name: "Signed terms.pdf", section: "files", sizeBytes: 245_000 }];
     const contact = await open(record({ item: { ...NO_PAGE, entity: "contacts", name: "Dana Lim", category: null, bucket: "keep" }, inHyplug: { id: "cont_01macb0000000000000000000m", by: "email" }, files }));
     const said = (d: typeof contact) => within(d.getByRole("list", { name: "Files that come with it" })).getByRole("listitem").textContent;

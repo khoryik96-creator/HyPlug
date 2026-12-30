@@ -76,7 +76,7 @@ var jobStatusWords = map[string]string{"open": "open", "on_hold": "on hold", "fi
 
 // jobsForSection is what the AI sees of the jobs to match the candidate
 // against (nil: none read).
-func jobsForSection(jf *JobsFor, labels Labels) []Section {
+func jobsForSection(jf *JobsFor, labels Labels, text catchUpText) []Section {
 	if jf == nil {
 		return nil
 	}
@@ -115,7 +115,7 @@ func jobsForSection(jf *JobsFor, labels Labels) []Section {
 		}
 		b.WriteString("\n")
 		if j.Description != nil && strings.TrimSpace(*j.Description) != "" {
-			b.WriteString("   Description: " + clip(jobWords(*j.Description), jobForDescription) + "\n")
+			b.WriteString("   Description: " + text.row(redact.WithoutSalary(*j.Description), jobForDescription) + "\n")
 		}
 	}
 	return []Section{{Title: title, Text: strings.TrimSpace(b.String())}}

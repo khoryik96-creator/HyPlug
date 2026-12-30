@@ -30,13 +30,13 @@ const BOLA: HelpTopic = {
       points: [
         "The small round Bola icon (a little orb) beside a candidate's, company's or contact's name, and beside each CV in a candidate's CV and files list, is a handle: drag it onto Bola's ball, or into the open chat, to ask about that record.",
         "A candidate or a CV is summarised and matched to your open jobs; a job finds candidates; a company or contact gets its own question (how we are doing with the client, what roles the contact is hiring for). A record's link, or one folder row, can be dropped too, one at a time.",
-        "It works on a computer only, not on a phone, and only for those who may use Bola. Bola reads only what you may see, never salaries, contact details or names.",
+        "It works on a computer only, not on a phone, and only for those who may use Bola. Bola reads only what you may see yourself.",
       ],
     },
     {
       heading: "What to ask",
       points: [
-        "Ask about your work (who needs a call today, where a job stands), about a candidate by name or the one you have open, or about the job, company or contact on your screen. Bola reads only the records you may see.",
+        "Ask about your work (who needs a call today, where a job stands), about a candidate by name or the one you have open, or about the job, company or contact on your screen. For everything else HyPlug holds, see Ask for anything in HyPlug. Bola reads only what you may see.",
         "Say open and a name to go to a candidate, job, company or contact. Type /find and a name, email or phone to search HyPlug without the AI.",
         "Ask how to do something in HyPlug (\"how do I blind a CV?\", \"where is the audit log?\") and Bola shows you: see Bola shows you how. Ask what something on the screen is (\"what is the badge beside the name?\") and Bola answers from this Help.",
         "The microphone (for those who may dictate) asks a question aloud. The speaker in the chat's header reads answers aloud.",
@@ -112,7 +112,7 @@ const BOLA: HelpTopic = {
       points: [
         "With a candidate's or a job's page open, Catch me up stands above Bola's box: where things stand, who we are waiting on, the risks and the next step, from the last 90 days. Typing \"catch me up on\" and a name does the same from any page.",
         "Gaps and red flags, beside it, says what to ask the candidate about; on a job it is Gaps to ask the client.",
-        "Bola reads only what you may see, never sensitive notes, salaries, names or contact details. With the AI off, Catch me up still works, from the record alone.",
+        "For this Bola reads only what you may see, never sensitive notes, salaries, names or contact details. With the AI off, Catch me up still works, from the record alone.",
         "There is no AI assistant tab on those pages any more: this is where it went.",
       ],
     },
@@ -147,9 +147,20 @@ const BOLA: HelpTopic = {
         "Ask from any page, typed or spoken: \"what is the rate we signed with Northwind?\", \"payment terms with Northwind\", \"what are the benefits at Bluewater?\", \"annual leave at Bluewater\". A part of the client's name is enough, and a small slip or a missing apostrophe (\"northwinds benefits\") does not matter. Malay works too.",
         "Bola answers at once, with what is saved for the client drawn under it: the fee, guarantee and payment terms, or the benefits you asked about, grade by grade. Ask for all the benefits and they come in short, a line for each, days and amounts first: press See the full list, or type \"show me the full list\", for every detail. What is not saved yet, it says so.",
         "Open Terms & benefits under it opens the client's page there, to change something or to see the documents.",
-        "On a client's page, or on one of their jobs, \"what is the rate?\" is enough. After an answer, \"and the benefits?\" or \"and Bluewater?\" goes on from it. Name up to three clients at a time to see them one under the other. You can ask for a client's jobs and benefits in one question.",
-        "The AI never sees a client's rate: HyPlug shows it to you itself, so these questions work with the AI off too. Ask for more than what is saved (\"email Northwind our terms\") and the AI answers that, with what is saved under its answer.",
+        "On a client's page, or on one of their jobs, \"what is the rate?\" is enough. After an answer, \"and the benefits?\" or \"and Bluewater?\" goes on from it. Name up to three clients at a time to see them one under the other. You can ask for a client's jobs and benefits in one question. To compare all your clients (\"what is the highest rate we signed?\"), see Ask for anything in HyPlug.",
+        "HyPlug shows these itself, so they work with the AI off too. Ask for more than what is saved (\"email Northwind our terms\", \"is that a usual fee?\") and the AI answers that, with the terms or benefits in front of it and what is saved under its answer.",
         "What you see is what is saved now, also when you open the chat again later. With the speaker on, Bola reads the figures aloud.",
+      ],
+    },
+    { // after the others, so they keep their numbers
+      heading: "Ask for anything in HyPlug",
+      points: [
+        "Bola looks up whatever you could open yourself: how many contacts a client has and who they are, a candidate's current and expected salary, a job's budget, notes and calls, emails sent, interviews and their feedback, offers, placements with their fees and what is paid, reports, the forecast, leads, claims, tasks and folders. Just ask: \"how many contacts do we have at Northwind?\", \"how many candidates in Penang know SAP?\", \"what salary does Arif Rahman expect?\", \"which placements are not paid yet?\"",
+        "It compares the signed terms of all your clients too: \"what is the highest rate we signed so far?\", \"which clients have no rate saved?\", \"who has the longest guarantee?\", \"what did we sign this year?\"",
+        "It follows your role. Whoever may not see salaries or fees gets none from Bola either, and is told their role does not show them; whoever manages roles can change that in Settings › Roles and access.",
+        "Ask for a phone number or an email (\"what is Mei Tan's number?\") and HyPlug puts it into the answer.",
+        "What goes to the AI: what your question needs is sent to your agency's AI provider, salaries, client fees and notes too when you ask for them. Phone numbers, emails and links never are. Candidates and contacts go as \"Candidate 1\" or \"Contact 2\", and HyPlug puts the names back; a first name inside a note may still stand there as it was written.",
+        "A long list gives its first 25 and says how many there are, and an answer names at most 10 records: open the list for the rest. If your role later loses the right to see something, answers made with it leave your chat.",
       ],
     },
   ],

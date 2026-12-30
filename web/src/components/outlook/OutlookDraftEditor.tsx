@@ -1,15 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../../api/client";
 import { uploadOutlookDraftFile } from "../../api/files";
 import { formatWhen } from "../../labels";
 import { unsigned } from "../clientEmail/useStartSigned";
-import { CloseIcon, DockRightIcon, IconButton, RefreshIcon, TrashIcon } from "../ActionIcons";
+import { CloseIcon, IconButton, RefreshIcon, TrashIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { Field } from "../Field";
-import { fieldErrors, FormInvalid } from "../forms";
-import { wallTime, zonedInput } from "../calendar/dates";
+import { fieldErrors } from "../forms";
+import { zonedInput } from "../calendar/dates";
 import { RichEditor } from "../clientEmail/RichEditor";
 import { editorText, fillTokens } from "../clientEmail/richText";
 import { mentionsField } from "../clientEmail/useFieldValues";
@@ -19,11 +19,11 @@ import { AddressInput } from "../AddressInput";
 import { AiEmailHelp } from "../aiEmail/AiEmailHelp";
 import { OutlookCandidateDetails } from "./OutlookCandidateDetails";
 import { type ComposeContext, OutlookComposeTools, useComposeData } from "./OutlookComposeTools";
-import { OutlookDialog, useOutlookDock } from "./OutlookDialog";
+import { OutlookDialog, useOutlookDock, useWhenGone } from "./OutlookDialog";
 import { maxDraftFileSize, OutlookDraftFiles, useCvViews, useDraftAttach } from "./OutlookDraftFiles";
 import { hasSignature, ownPart, withOwnPart, withSignature } from "./outlookSignature";
 import { useFileDrop } from "./useFileDrop";
-import { formOf, inputOf } from "./outlookDraftForm";
+import { formOf, inputOf, keepInDrafts, keptFirst, sendTime, whileKept } from "./outlookDraftForm";
 
 type Draft = Schemas["OutlookDraft"];
 
@@ -32,29 +32,30 @@ export const outlookScheduledKey = ["outlook", "scheduled"];
 export type DraftClose = (operation?: "send" | "schedule" | "discard", sendId?: string) => void;
 const draftKey = (id: string | null) => ["outlook", "draft", id];
 
-export function OutlookDraftEditor({ id, onClose, focusMessage = false, fresh = id === null, permissions = [], about = {} }: {
+export function OutlookDraftEditor({ id, onClose, focusMessage = false, fresh = id === null, permissions = [], about = {}, inDock = false }: {
   id: string | null; onClose: DraftClose; focusMessage?: boolean;
   /** Just created (a new message, reply or forward): the signature goes in. */
   fresh?: boolean;
   permissions?: Permission[];
   /** The candidate (or contact) whose details fill fields, from the page it was opened on. */
   about?: ComposeContext;
+  /** Opened from the docked mail: docked too, in its place (1.302.0). */
+  inDock?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const busy = useRef(false);
   const close = useRef<(() => void) | null>(null); // the message's own: kept in Drafts first (1.174.0)
   const query = useQuery({
     queryKey: draftKey(id),
-    queryFn: async () => unwrap(await api.GET("/v1/outlook/drafts/{messageId}", { params: { path: { messageId: id ?? "" } } })),
+    queryFn: async () => { await keptFirst(id ?? ""); return unwrap(await api.GET("/v1/outlook/drafts/{messageId}", { params: { path: { messageId: id ?? "" } } })); },
     enabled: id !== null,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
+    staleTime: "static", // nor when all mail is refreshed beside it: read again, it would replace what is being written
     gcTime: 0,
   });
-  const [docked, setDocked] = useOutlookDock();
-  const dock = <IconButton label="Dock right" tip={docked ? "Back to the middle" : "Dock on the right, to read mail beside it"}
-    icon={<DockRightIcon />} pressed={docked} onClick={() => { setDocked(!docked); }} />;
-  return <OutlookDialog className="outlook-draft-dialog" dialogRef={dialog} labelledBy="outlook-draft-heading" docked={docked}
+  const { docked, button: dock } = useOutlookDock(inDock);
+  return <OutlookDialog className="outlook-draft-dialog" dialogRef={dialog} labelledBy="outlook-draft-heading" docked={docked} inDock={inDock}
     onCancel={() => { if (!busy.current) (close.current ?? onClose)(); }}>
     {id && !query.data ? <>
       <div className="row spread outlook-draft-head">
@@ -64,16 +65,16 @@ export function OutlookDraftEditor({ id, onClose, focusMessage = false, fresh = 
       <ErrorMessage error={query.error}/>
       {query.isPending && <p className="muted">Opening draft…</p>}
     </> : <DraftFields key={query.dataUpdatedAt} opened={query.data} focusMessage={focusMessage} setBusy={(pending) => { busy.current = pending; }}
-      onClose={onClose} closeRef={close} fresh={fresh} permissions={permissions} about={about} dock={dock}/>}
+      onClose={onClose} closeRef={close} fresh={fresh} permissions={permissions} about={about} dock={dock} inDock={inDock}/>}
   </OutlookDialog>;
 }
 
-type Operation = "save" | "keep" | "send" | "schedule" | "discard"; // keep: saved in Drafts, then closed
+type Operation = "save" | "keep" | "send" | "schedule" | "discard" | "leave"; // keep: saved in Drafts, then closed; leave: gone with the dock
 type DraftAction = Operation | "reload" | { file: File | (() => Promise<File>); onAttached?: (name: string) => void } | { remove: string };
 
-function DraftFields({ opened, onClose, closeRef, setBusy, focusMessage, fresh, permissions, about, dock }: {
+function DraftFields({ opened, onClose: closed, closeRef, setBusy, focusMessage, fresh, permissions, about, dock, inDock }: {
   /** The button that docks the window on the right. */
-  dock?: ReactNode;
+  dock?: ReactNode; inDock: boolean;
   /** Set to what closing does: what was written is saved in Drafts first (1.174.0). */
   closeRef: { current: (() => void) | null };
   opened?: Draft; onClose: DraftClose; setBusy: (pending: boolean) => void;
@@ -85,6 +86,8 @@ function DraftFields({ opened, onClose, closeRef, setBusy, focusMessage, fresh, 
   // of several): each upload needs the version the one before it left.
   const latest = useRef(opened);
   const setDraft = (next: Schemas["OutlookDraft"] | undefined) => { latest.current = next; setDraftState(next); };
+  const over = useRef(false); // closed here (sent, kept, thrown away): nothing left to keep
+  const onClose: DraftClose = (...how) => { over.current = true; closed(...how); };
   const [form, setForm] = useState(() => formOf(opened));
   const [toFirst] = useState(() => fresh && !focusMessage && !!opened && opened.to.length === 0); // a forward just made: who it goes to first, as Outlook
   const [originalReplyText, setOriginalReplyText] = useState(() => focusMessage ? editorText(form.html).replace(/\s+/g, " ") : undefined);
@@ -124,6 +127,7 @@ function DraftFields({ opened, onClose, closeRef, setBusy, focusMessage, fresh, 
   const operationInFlight = useRef(false);
   const queued = useRef<string | undefined>(undefined); // the send just queued
   const action = useMutation({
+    scope: { id: useId() }, // one after another: what leaves with the dock is kept once a file still going up is there
     onSettled: () => { operationInFlight.current = false; setBusy(false); },
     mutationFn: async (operation: DraftAction) => {
       if (operation === "reload") {
@@ -158,20 +162,15 @@ function DraftFields({ opened, onClose, closeRef, setBusy, focusMessage, fresh, 
         }
         return "files";
       }
+      if (operation === "leave") {
+        if (!over.current) await keepInDrafts(filled, latest.current);
+        return "files";
+      }
       if (operation === "discard" && draft) {
         unwrap(await api.DELETE("/v1/outlook/drafts/{messageId}", { params: { path: { messageId: draft.messageId }, query: { version: draft.version } } }));
         return operation;
       }
-      let sendAt: string | undefined;
-      if (operation === "schedule") {
-        try {
-          const date = wallTime(at, zone);
-          if (date <= new Date()) throw new Error("Choose a future date and time.");
-          sendAt = date.toISOString();
-        } catch (error) {
-          throw new FormInvalid({ sendAt: error instanceof Error ? error.message : "Choose a valid send time." });
-        }
-      }
+      const sendAt = operation === "schedule" ? sendTime(at, zone) : undefined;
       const changes = inputOf(filled, draft);
       let saved = draft;
       if (!saved) {
@@ -245,6 +244,7 @@ function DraftFields({ opened, onClose, closeRef, setBusy, focusMessage, fresh, 
   const changed = draft ? Object.keys(inputOf(filled, draft)).length > 0 : written;
   const closeKeeping = () => { if (changed && !locked) run("keep"); else onClose(); };
   useEffect(() => { closeRef.current = closeKeeping; });
+  useWhenGone(() => { if (inDock && !over.current && changed && !locked) whileKept(latest.current?.messageId ?? "", action.mutateAsync("leave")); });
   // A salary field whose value is still to come (asked for once it is in): never sent as [Expected salary].
   const salaryToCome = tools.withheld.filter((t) => mentionsField(`${subject}\n${messageText}`, [t]));
   const readyToSend = !spoken.tidying && !!form.to.trim() && !!subject.trim() && !!messageText && messageText !== originalReplyText && salaryToCome.length === 0;

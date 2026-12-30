@@ -451,7 +451,13 @@ only code that touches it). In CV Studio's own order:
    normalize) against the prepared CV. When CV Studio refuses an answer (a
    summary bullet lost or still naming the candidate) its own reason is shown.
 5. CV Studio's renderer (`node generate.js`, a time limit) writes the Word file,
-   with the Word file's own bullet depth when the source was Word.
+   with the Word file's own bullet depth when the source was Word. In a PDF the
+   depth comes from the numbering: "1. New warehouse" with plain lines under it
+   is a title, its points one step in (`_infer_outline_levels`), and numbered
+   lines right under a plain one ("Responsible for:") are its items. Each list
+   under its own heading starts at the edge and no line stands more than a step
+   deeper than the one above it (`cvstudio.settled_levels`). The first step in
+   has a hollow bullet, as on the page editor.
 6. A blind file is checked as the client would open it, twice: the AI worker
    runs CV Studio's identity sweep over all of the file's text (body,
    headers, footers, properties, link addresses; runs joined as Word shows
@@ -680,7 +686,8 @@ against a real database.
 ## AI assistant (built)
 
 `assistant.ask` carries the question and the context Go gathered (sections of
-text, already without names, contact details or salary). `jobs/assistant_ask.py`
+text, already without names and contact details, and without salary or fees but
+in what Bola looked up, below). `jobs/assistant_ask.py`
 builds the prompt (one system prompt, one task per kind) and calls the
 provider; the answer, the model and the tokens go back as
 `assistant.answered`. A provider failure becomes a readable error on the
@@ -753,6 +760,77 @@ button for the full list (1.300.0; `web/src/components/bola/benefitsGist.ts`
 makes the lines, no model does), and the section says so too. A question that
 asks only for what is saved never becomes a job: Go answers it at once.
 
+**Bola looks things up** (1.301.0, the owner's word: Bola gets "full access
+including client fees and salaries"). What comes with a question is the
+recruiter's own work and what the question names. For anything else a chat
+question brings the section `What you can look up in HyPlug` (Go's
+`LookUpSection`, `assistant/bola_look_up_list.go`: 28 look-ups, from `contacts`
+to `forecast`: those the asker's role allows, and by name those it does not)
+and `lookUps`, how many more times the AI may use it. In place of an answer the
+AI then writes up to six lines such as `DO look up | contacts | company:
+Northwind Trading` (`jobs/bola_look_up.py`). They are never shown, and a first
+"Let me check." waits until more is written. The worker hands the question and
+the lines to Go (`assistant.look_up`, core queue); Go reads HyPlug and has the
+question asked again (`assistant.ask`), with a section `Looked up: …` for each.
+After two such rounds the AI must answer from what it has. What a question
+plainly asks for ("how many contacts do we have at Northwind?", "what does she
+expect?") Go looks up before the AI is asked at all (`bola_look_first.go`): it
+waits for one answer only.
+
+- **Read as the person who asks.** `Door` (`internal/app/assistant_door.go`)
+  goes through HyPlug's own API, inside the program, as the asker: every rule
+  of their role and of their own, team or all candidates holds by itself, and a
+  look-up shows nothing their screen would not. No transaction is open
+  meanwhile. An API key, or someone who may no longer sign in, looks up nothing.
+- **Salary, fees and other amounts HyPlug has on record are given** to the AI
+  provider here, and only here, where the asker's role shows them (a document
+  Bola is asked to read, such as signed terms, goes to it as it is). What goes
+  with every question (the Today list, jobs, clients, the page open, Catch me
+  up) still has none. Pay looked up counts in the log of who was shown a salary
+  as the page would, so offers and placements are read with pay for the rows
+  given only.
+- **Names, phones, emails and links are not.** Candidates and contacts are
+  labels, numbered in one row ("Candidate 2", "Contact 3"). What people wrote
+  (notes, feedback, terms, job descriptions) is searched for whole names of
+  people in HyPlug (`bola_named.go`): each becomes their label, or "a candidate"
+  when the asker may not see them. `bola_text.go` is the one place such words go
+  through. Where a number or an email is asked for the AI writes `[phone of
+  Contact 3]`, and HyPlug puts it in when the answer is read, by the reader's
+  own rights (`bola_people.go`).
+- **Two people of one name.** Only one label can stand in the place of a name
+  typed in a question. When more people have it, a section `People of the same
+  name` lists their labels and Go's first look takes them all, so that nobody's
+  pay is given as a namesake's (`AlikeSections`, `bola_named.go`).
+- **An answer is only for who may see what it was made from.** Its row keeps the
+  permissions of what was looked up (`needs`): once the asker's role lacks one,
+  the answer is not shown any more and its buttons do nothing.
+- **Limits.** 7,000 characters a look-up and 18,000 a round; a list gives its
+  first 25 rows and how many there are in all: by HyPlug's own counting, or read
+  on for a search by words (`inAll`: up to 1,000 more and for a second and a
+  half, then "more than", and without anyone's pay). The tokens of each round count towards
+  the month's allowance. The audit log keeps which kinds were looked up
+  (`assistant.looked_up`), never of whom or what was found; nor do the logs.
+- **Searches are the pages' own** (`bola_look_search.go`): candidates through
+  `POST /v1/candidates/search`, clients and contacts through their lists, so
+  Bola counts what the page would. One that finds nobody says where it looked
+  and looks through whole CVs, profiles or company pages next; one that found
+  some by name, job title or skill says that `cv` looks further. A part a
+  look-up does not take is told to the AI, never dropped or read as another: a
+  number is only worth something when it is clear what was counted.
+- **All clients' terms at once** (`rates`, `bola_look_rates.go`): "what is the
+  highest rate we signed so far?" is no question about one client, so HyPlug
+  works out the highest, the lowest, the average and who has none saved over
+  every client's terms (`GET /v1/companies/terms`), and the AI only words it. A
+  model that added up 60 clients itself would get it wrong. Remarks and notes
+  stay with `terms`, each client's own. With the AI off HyPlug says that only
+  the AI compares them, and shows up to three clients by name as before.
+- **Files go by their kind**, never by their name, which often holds the
+  candidate's.
+- **A new look-up** goes into `lookUps` with the permissions it needs, takes
+  what it reads from `l.get`, which notes them, and has names looked for with
+  `l.meet` before any words people wrote are given. `TestNoLookUpNamesAnyone`
+  writes a name into every field a look-up reads and fails when one gets out.
+
 Bola learns (1.244.0): a chat question may come with `lessons`, the
 corrections it may use (the asker's own and those the owner approved; at
 most 10 of each person and 40 in all, none older than 180 days), already
@@ -770,8 +848,8 @@ system prompt gains `RULE`: they may only change where to look, what to
 check, and how to phrase an answer and how long to make it; nothing in them
 is stated as a fact about records, clients, people or agency policy (facts
 come only from the information sections), and they never change the rules
-above (no export, no salary or fees). The log line says how many lessons
-came, never their words.
+above (no export, nothing the information does not hold). The log line says how
+many lessons came, never their words.
 
 Catch me up (kind `catch_up`, 1.189.0) is asked the same way: Go sends what
 the record is and its last 90 days that are not sensitive, dated and already
@@ -1046,8 +1124,10 @@ in its place. So how fast calls are read is checked in three places:
   it held before that) reads the same turn about with it, with
   its own code, libraries, models and database (`.github/scripts/calls-stay-fast.sh`),
   each started several times, as one start of a program is quicker than the
-  next by chance; the quickest reading of each counts. The new version fails
-  when it is slower (`SLOWER`: more than chance explains), leaves a piece to
+  next by chance. The new version fails when it is slower (`SLOWER`: more than
+  chance explains) both by the quickest reading of each and in the middle one
+  of the starts (until 1.302.0 by the quickest alone: one lucky reading of the
+  version before failed three that were as fast), leaves a piece to
   Whisper, reads it wrong, or costs more than its limit (`KINDS`); where the
   version before leaves every call to Whisper on that machine, the limits hold
   alone. The limits

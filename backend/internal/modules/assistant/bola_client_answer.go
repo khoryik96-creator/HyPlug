@@ -18,6 +18,7 @@ const (
 	// whichClient begins every answer that asks which client is meant: what
 	// is typed next is the client, for the same question.
 	whichClient     = "Which client do you mean"
+	onlyAICompares  = "Only the AI compares all your clients' terms" // begins one too: with the AI off, HyPlug shows a client's own
 	clientsToPick   = 5
 	clientRowMax    = 600  // letters of one benefit for the AI
 	clientSaidMax   = 6000 // of all of them
@@ -118,6 +119,15 @@ func (f *clientFacts) unknown() string {
 	return ""
 }
 
+// compares reports a question that sets all clients' terms side by side: the
+// AI answers it, told all of them (lookUpRates).
+func (f *clientFacts) compares() bool { return f.looksUp && f.ask.By != "" && f.unknown() == "" }
+
+// tells reports whether the AI is to be told of the clients asked about.
+func (f *clientFacts) tells() bool {
+	return f != nil && (len(f.of) > 0 || len(f.pick) > 0 || f.notRead || f.unknown() != "")
+}
+
 // settled reports a question HyPlug answers itself. With the AI off, also
 // one that asks more, as far as it goes.
 func (f *clientFacts) settled(aiOff bool) bool {
@@ -128,6 +138,8 @@ func (f *clientFacts) settled(aiOff bool) bool {
 		return aiOff || len(f.ask.Rest) == 0
 	case f.notRead:
 		return len(f.ask.Rest) == 0 && (f.ask.Fee || f.ask.Ours)
+	case f.compares() || f.several:
+		return aiOff
 	case len(f.ask.Rest) == 0: // "what is the rate?", never "what is the EPF percentage?"
 		return f.ask.Fee || f.ask.Ours || f.ask.Many || f.ask.Points || f.ask.Here
 	}
@@ -154,6 +166,8 @@ func (f *clientFacts) answer() string {
 		switch name := f.unknown(); {
 		case len(pick) > 0:
 			return whichClient + ": " + listOf(pick, "or") + "?"
+		case f.compares():
+			return onlyAICompares + ", and it is off, or its allowance is used up. Tell me whose you want to see, up to three clients at a time. The Companies page shows each client's fee."
 		case f.ask.Many:
 			return whichClient + "? I show up to three at a time: tell me their names."
 		case name != "":
@@ -287,7 +301,8 @@ func (f *clientFacts) offers() []api.AssistantAction {
 const maxClientItems = 12
 
 // section is what the AI is told, for a question that asks more: a client's
-// benefits in words, without any amount, and never a rate.
+// benefits in words, without any amount. A rate or an amount it gets only from
+// what is looked up (1.301.0).
 func (f *clientFacts) section() Section {
 	var b strings.Builder
 	line := func(s string) { b.WriteString(s + "\n") }
@@ -295,7 +310,7 @@ func (f *clientFacts) section() Section {
 	case f.notRead:
 		line("The recruiter's role does not let them see companies: a client's terms of business and benefits cannot be shown to them. Say so if they ask for one.")
 	case len(f.of) > 0:
-		line("HyPlug shows these to the recruiter itself, right under your answer, with every figure (the benefits in short, with a button for the full list): never say that they are not shown, and do not repeat them line by line. You are not told any fee, rate or amount: never give, guess or work out one; say it is shown below.")
+		line("HyPlug shows these to the recruiter itself, right under your answer, with every figure (the benefits in short, with a button for the full list): never say that they are not shown, and do not repeat them line by line. Give a fee, a rate or an amount only as something looked up for you says it: never guess one.")
 	case len(f.pick) == 0:
 		line(`No client in HyPlug is called "` + f.unknown() + `". If the question asks for the terms of business agreed with a client of that name or the benefits they give, say so, and that they can ask with the name as it is in HyPlug or with the client's page open: never guess a fee or a benefit. Any other question, answer as usual.`)
 	}

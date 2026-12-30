@@ -3,8 +3,9 @@
 .cvs.side .cvs-card.record.with-side { grid-template-columns: minmax(0, 1fr) clamp(300px, 46%, 520px); }
 .cvs.side .cvs-card.record.only-side { grid-template-columns: 0 minmax(0, 1fr); }
 .cvs-disc.square { border-radius: 14px; }
-.cvs-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cvs-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .cvs-chips a { color: inherit; }
+.cvs-chips select.category-chip { min-height: 30px; padding-right: 27px; border-width: 1px; background-color: #fff !important; font-size: 12.5px; } /* its ground is written on it: white on the band, as the chips beside it */
 .cvs-tiles { grid-area: bar; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; border-bottom: 1px solid var(--line); }
 .cvs-tiles > div { min-width: 0; padding: 13px 16px 12px; }
 .cvs-tiles > div + div { border-left: 1px solid #ece7f7; }

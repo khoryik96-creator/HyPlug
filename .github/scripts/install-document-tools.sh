@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# install-document-tools.sh [folder for the packages [package ...]]
+# Installs those packages, or the ones in document-tools.packages.
 # Run as root on an ephemeral Ubuntu CI runner. Download before invoking dpkg,
 # so a stalled mirror can be retried without interrupting package configuration.
 set -euo pipefail
@@ -7,7 +9,11 @@ options=(-o Acquire::Retries=1 -o Acquire::http::Timeout=20 -o Acquire::https::T
 archive_dir=${1:-/var/cache/apt/archives}
 mkdir -p "$archive_dir/partial"
 options+=(-o "Dir::Cache::archives=$archive_dir" -o APT::Keep-Downloaded-Packages=true)
-mapfile -t packages < "$(dirname -- "${BASH_SOURCE[0]}")/document-tools.packages"
+if (( $# > 1 )); then
+  packages=("${@:2}")
+else
+  mapfile -t packages < "$(dirname -- "${BASH_SOURCE[0]}")/document-tools.packages"
+fi
 
 download() {
   timeout --kill-after=5s 30s apt-get "${options[@]}" -o APT::Update::Error-Mode=any update -q &&
@@ -15,7 +21,7 @@ download() {
 }
 
 if ! download; then
-  echo '::warning::Document-tool download failed or exceeded its time limit; checking the Ubuntu mirror before retrying.'
+  echo '::warning::Package download failed or exceeded its time limit; checking the Ubuntu mirror before retrying.'
   switched=false
   for sources in /etc/apt/apt-mirrors.txt /etc/apt/sources.list \
     /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do

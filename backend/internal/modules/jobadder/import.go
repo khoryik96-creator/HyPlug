@@ -65,7 +65,7 @@ type ImportCounts struct {
 	Detailed struct{ Filled, Categories, Files, FilesNotPlaced int }
 	Objects  int // objects checked
 
-	RecordFiles FileCounts // contacts', jobs' and placements' (1.301.0)
+	RecordFiles FileCounts // contacts', jobs' and placements' (1.303.0)
 	// Given counts the files put with the contacts, jobs and placements in HyPlug they are of.
 	Given struct{ Contacts, Jobs, Placements, NotPlaced int }
 

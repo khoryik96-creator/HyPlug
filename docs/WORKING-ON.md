@@ -20,14 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Bola looks up anything in HyPlug, client fees and salaries included
+### The first CV of a profile is its main CV
 
 - Who: Claude (account A), session "HyPlug pipeline"
-- Branch: `claude/bola-reads-all`
-- Touches: Bola's chat (`backend/internal/modules/assistant`, `backend/internal/app/assistant_*`, `ai/src/hiringplug_ai/jobs/assistant_ask.py` and `bola_*`, `web/src/components/bola`), one migration for `assistant_answer`, rule 7 of AGENTS.md
+- Branch: `claude/first-cv-main`
+- Touches: the documents module (`service.go`, `merge.go`, `retention.go`, `backend/db/queries/documents.sql`, one migration), the words about the main CV in the contract, Help and docs.
 - Started: 2026-12-30. Last update: 2026-12-30.
-- State: in progress. Bola's look-ups go through HyPlug's own API as the person who asks, so each gets what their role allows.
-- Next: replies on notes (all records), then a WhatsApp button on a candidate's job.
+- State: in progress.
+- Next: the code and its tests; then replies on every note (notes module, its panel) and a WhatsApp button on a candidate's job row.
 
 ### JobAdder's files of contacts, jobs and placements come over
 
@@ -35,5 +35,5 @@ How to write an entry (newest at the top, one per task):
 - Branch: `claude/jobadder-record-files`
 - Touches: a new `attachments` module (files kept with a contact, job or placement: contract, one migration, `backend/internal/modules/attachments`), the JobAdder import (`backend/internal/modules/jobadder`), the Bin's purge and the contact merge (`backend/internal/app`), a Files panel on the contact, job and Placements pages.
 - Started: 2026-12-30. Last update: 2026-12-30.
-- State: in progress.
-- Next: build, checks, review; then the owner says when to merge.
+- State: ready to merge (1.301.0, migration 00383), reviewed, every check green.
+- Next: the owner says when to merge.

@@ -1,4 +1,4 @@
-// The files kept with a contact, a job or a placement (1.301.0): what was
+// The files kept with a contact, a job or a placement (1.303.0): what was
 // added here and what the JobAdder import brought (its type and date there
 // kept). View, download, drop more in, and delete them for those given
 // attachments:delete (Settings › Roles). A placement's show pay, so only

@@ -36,7 +36,8 @@ func TestOwlChatsAboutThePageAndKeepsItsOwnChat(t *testing.T) {
 	res.JSON(&first)
 	asked := aiAnswers(t, a, aiConn, first.Id, api.AssistantAnsweredJob{Answer: nullable.NewNullableWithValue("They head finance at Maju."), Model: nullable.NewNullableWithValue("m"), InputTokens: 10, OutputTokens: 5})
 	assert.Equal(t, api.AssistantSubjectTypeChat, *asked.SubjectType)
-	require.Len(t, asked.Sections, 1, "no earlier turns yet")
+	require.Len(t, withTheQuestion(asked), 1, "no earlier turns yet")
+	assert.Equal(t, "What you can look up in HyPlug", asked.Sections[1].Title, "beside a page too")
 	seen := asked.Sections[0].Text
 	assert.Contains(t, seen, "Head of Finance at Maju Bhd")
 	assert.Contains(t, seen, "Address: www.linkedin.com/in/…", "the site, never the profile's address")
@@ -51,7 +52,7 @@ func TestOwlChatsAboutThePageAndKeepsItsOwnChat(t *testing.T) {
 	var second api.AssistantAnswer
 	res.JSON(&second)
 	asked = aiAnswers(t, a, aiConn, second.Id, api.AssistantAnsweredJob{Answer: nullable.NewNullableWithValue("Yes."), Model: nullable.NewNullableWithValue("m"), InputTokens: 10, OutputTokens: 5})
-	require.Len(t, asked.Sections, 2)
+	require.Len(t, withTheQuestion(asked), 2)
 	assert.Equal(t, "Earlier in this chat", asked.Sections[0].Title)
 	assert.Contains(t, asked.Sections[0].Text, "You: They head finance at Maju.")
 	assert.Contains(t, asked.Sections[0].Text, "Recruiter: What does the person do?")

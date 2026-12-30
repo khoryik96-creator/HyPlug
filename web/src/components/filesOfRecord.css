@@ -1,4 +1,4 @@
-/* The files of a contact, a job or a placement (1.301.0): RecordFiles. */
+/* The files of a contact, a job or a placement (1.303.0): RecordFiles. */
 .record-files { display: grid; gap: 0.6rem; }
 .record-files h4 { margin: 0; }
 .record-files .drop-zone { margin: 0; }

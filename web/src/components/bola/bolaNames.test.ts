@@ -34,6 +34,19 @@ describe("withNames", () => {
     expect(withNames("Candidates 1 and 3 applied.", people)).toBe("Candidates 1 and 3 applied."); // one it does not know: as written
   });
 
+  it("names clients' contacts too, each by their own label", () => {
+    const both = [...people, { label: "Contact 4", candidateId: "n4", name: "Mei Tan" }, { label: "Contact 5", candidateId: "n5", name: null }];
+    expect(withNames("Contact 4 is the HR Manager; candidate 1 met the contact 4.", both)).toBe("Mei Tan is the HR Manager; Dana Lim met Mei Tan.");
+    expect(withNames("Contacts 4 and 5, or a contact 5.", both)).toBe("Mei Tan and a contact, or a contact.");
+    expect(withNames("Candidate 4 and Contact 1 are nobody.", both)).toBe("Candidate 4 and Contact 1 are nobody.");
+  });
+
+  it("leaves whom to contact as written", () => {
+    const both = [{ label: "Contact 1", candidateId: "n1", name: "Mei Tan" }, { label: "Contact 2", candidateId: "n2", name: "Arif Rahman" }];
+    expect(withNames("Contact 2 people today, then contact 1 more. Contact 2 first.", both)).toBe("Contact 2 people today, then contact 1 more. Arif Rahman first.");
+    expect(withNames("Contacts 1 and 2 new leads", both)).toBe("Contacts 1 and 2 new leads");
+  });
+
   it("leaves labels it does not know, and text with no people, as written", () => {
     expect(withNames("Candidate 3 is new.", people)).toBe("Candidate 3 is new.");
     expect(withNames("Candidate 1", [])).toBe("Candidate 1");

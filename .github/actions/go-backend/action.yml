@@ -34,4 +34,7 @@ runs:
     - name: rclone (backups are also copied off the server)
       if: inputs.backup-tools == 'true'
       shell: bash
-      run: sudo apt-get update -qq && sudo apt-get install -y -qq rclone && rclone version
+      # With a time limit and a second try elsewhere: a stalled mirror once took 11 of the job's 20 minutes.
+      run: |
+        sudo bash "$GITHUB_WORKSPACE/.github/scripts/install-document-tools.sh" "$RUNNER_TEMP/backup-tools" rclone
+        rclone version

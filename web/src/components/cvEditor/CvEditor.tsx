@@ -13,6 +13,7 @@ import { ErrorMessage } from "../ErrorMessage";
 import { CvName } from "./CvName";
 import { CvPage } from "./CvPage";
 import { type Cv, flatGroups, type Level, levelsByKey, readPage } from "./pageText";
+import { uprightLevels } from "./upright";
 import "./editor.css";
 import { CallNotesAside, CallNotesToggle, useCallNotesShown } from "./CallNotesAside";
 
@@ -65,7 +66,8 @@ export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string;
   const data: Content | undefined = content.data;
   // Typed on only once read afresh (never what was kept from an earlier visit).
   if (data && !base && content.isFetchedAfterMount) {
-    setBase({ cv: flatGroups(data.cv), levels: data.bulletLevels, version: data.version }); // projects under a label shown, and kept
+    const cv = flatGroups(data.cv); // projects under a label shown, and kept
+    setBase({ cv, levels: uprightLevels(cv, data.bulletLevels), version: data.version });
     if (data.saving) setSent(data.version); // a save made earlier is being laid out: wait for it here too
   }
 

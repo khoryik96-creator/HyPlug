@@ -19,9 +19,25 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
-## 1.301.0
+## 1.303.0
+
 - A contact, a job and a placement can keep files now: a contact's Files tab, a job's Job details (Other files), and the paperclip on the Placements page. Drop a file in, view it or download it. A placement's files are shown only to those who see its salary and fee.
 - The files JobAdder had on them come along with the JobAdder import. If you imported before, open Settings › JobAdder import and press Import again once: they are in the export HyPlug has already.
+
+## 1.302.0
+
+- CV editor: a double-click in the About Him / Her box no longer locks you out of it, also in CVs you made before. The box keeps its size while you type: for more room, pull the handle in the middle of its lower edge down.
+- Emails you start from the docked Outlook open docked too. The table of candidates you put in an email remembers the column widths you drag, for the next one. In the Companies list, click a client's category to change it.
+
+## 1.301.1
+
+- Formatted CVs: numbered achievements and projects ("1. New warehouse") now stand at the normal bullet, with their points one step in under them and a hollow bullet. Before, the titles were the ones moved to the right.
+- A CV you formatted before this version keeps its old bullets: format it again to get the new ones.
+
+## 1.301.0
+
+- Bola can look up anything in HyPlug you could open yourself: a client's contacts, a phone number, a candidate's expected salary, notes, offers, placements, fees, reports. Try "what is the highest rate we signed so far?" or "how many contacts do we have at" and a client.
+- It follows your role: whoever may not see salaries or fees gets none. When you may and you ask for one, the figures now go to your agency's AI provider; phone numbers and emails never do, and people go as "Candidate 1".
 
 ## 1.300.0
 - Ask Bola for a client's benefits and you get a short summary: a line for each, days and amounts first. Press "See the full list" under it, or type "show me the full list", for every detail.

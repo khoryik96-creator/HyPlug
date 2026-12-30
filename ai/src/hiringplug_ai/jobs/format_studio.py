@@ -125,6 +125,7 @@ def _format(
     levels = checked.get("bullet_levels") or []
     if payload.contentType.endswith("wordprocessingml.document"):  # the Word file's own list depth first
         levels = cvstudio.merge_levels(cvstudio.docx_bullet_levels(data), levels)
+    levels = cvstudio.settled_levels(cv, levels)
 
     identity: dict[str, object] | None = None
     if payload.blind:

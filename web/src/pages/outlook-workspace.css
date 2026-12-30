@@ -295,6 +295,14 @@ summary.icon-action.disabled { opacity: .45; cursor: default; }
 }
 .outlook-dialog.docked .outlook-dialog-body { height: 100%; max-height: none; }
 .outlook-dialog.docked .outlook-dialog-edge.start { left: -5px; top: 0; bottom: 0; }
+/* As narrow as the mail dock: each row of buttons stays one row, and the message gets the height. */
+.outlook-dialog.snug .outlook-dialog-body { padding: 1rem; }
+.outlook-dialog.snug .outlook-draft-head { margin-bottom: .6rem; }
+.outlook-dialog.snug .email-template-row { flex-wrap: nowrap; }
+.outlook-dialog.snug .email-template-row .field { flex: 1 1 0; min-width: 0; }
+.outlook-dialog.snug .email-template-row .field select { min-width: 0; max-width: none; }
+.outlook-dialog.snug .outlook-send-bar { gap: .35rem; bottom: -1rem; margin: 0 -1rem -1rem; padding: .6rem 1rem; }
+.outlook-dialog.snug .outlook-send-bar > button:not(.icon-action) { font-size: .875rem; padding-inline: .6rem; }
 /* The page leaves room for the docked editor. */
 main.outlook-page { padding-right: calc(1.25rem + var(--outlook-docked, 0px)); }
 

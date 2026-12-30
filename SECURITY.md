@@ -98,5 +98,6 @@ server) is unchanged: it installs only a `main` whose CI passed.
 The development rules in [AGENTS.md](AGENTS.md) and
 [docs/guardrails.md](docs/guardrails.md) apply to every change: contract-first
 APIs, permissions on every operation, row-level security on every tenant
-table, no secrets in code or logs, and no salary values in logs, audit entries
-or AI prompts.
+table, no secrets in code or logs, and no salary or fee values in logs, audit
+entries or AI prompts. The one exception is the owner's: what Bola looks up for
+someone whose role shows it ([docs/ai-worker.md](docs/ai-worker.md)).

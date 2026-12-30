@@ -129,6 +129,27 @@ func TestBolaOffersActionsForItsOwnCandidatesAndDoesNothingItself(t *testing.T) 
 		`SELECT string_agg(changes::text, ' ') FROM audit_log WHERE tenant_id = $1 AND action = 'assistant.offer_done'`, tenant.ID).Scan(&entries))
 	assert.Contains(t, entries, "onCalendar")
 	assert.NotContains(t, entries, "documents", "never the words")
+
+	// Made from what the role no longer shows (1.301.0), it is not given back
+	// by its buttons either.
+	needs := func(permission string) {
+		t.Helper()
+		_, err := testutil.Current.Admin.Exec(ctx, `UPDATE assistant_answer SET needs = $2 WHERE id = $1`, asked.Id, []string{"candidates:read", permission})
+		require.NoError(t, err)
+	}
+	press := func() []int {
+		return []int{
+			mark("3", map[string]any{"said": "Reminder set"}),
+			a.request(http.MethodPost, "/v1/assistant/answers/"+asked.Id+"/actions/3/calendar", token, map[string]any{"event": placeholderOf("Talk to the team")}).Status,
+			a.request(http.MethodPut, "/v1/assistant/answers/"+asked.Id+"/feedback", token, map[string]any{"rating": "up"}).Status,
+		}
+	}
+	needs("reports.forecast:read")
+	assert.Empty(t, a.answers(token, "chat", "me"))
+	assert.Equal(t, []int{http.StatusNotFound, http.StatusNotFound, http.StatusNotFound}, press())
+	needs("candidates.compensation:read")
+	require.Len(t, a.answers(token, "chat", "me"), 1)
+	assert.Equal(t, []int{http.StatusOK, http.StatusOK, http.StatusOK}, press())
 }
 
 // Bola's Remind me (1.234.0) adds a task of the recruiter's own, on no

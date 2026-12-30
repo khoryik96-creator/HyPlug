@@ -217,12 +217,12 @@ func TestTheAIIsToldWhatIsSavedWithoutAnyAmount(t *testing.T) {
 	s := f.section()
 	for _, want := range []string{
 		"Northwind Trading Sdn Bhd, terms of business: saved, shown below your answer.", "- Annual leave: 18 days up to 22 after 5 years", "14 days of sick leave", "Season parking", "- Reference check: Applies Two past managers",
-		"Bluewater Logistics, terms of business: none saved yet.", "Bluewater Logistics, benefits: none saved yet.", "never give, guess or work out one",
+		"Bluewater Logistics, terms of business: none saved yet.", "Bluewater Logistics, benefits: none saved yet.", "only as something looked up for you says it",
 	} {
 		assert.Contains(t, s.Text, want)
 	}
 	for _, never := range []string{"1,200", "150", "RM"} {
-		assert.NotContains(t, s.Text, never, "no amount goes to the AI")
+		assert.NotContains(t, s.Text, never, "no amount goes with the question: it is looked up")
 	}
 	f = factsOf("is the annual leave at northwind better than most", c)
 	f.saved[c.ID] = northwindSaved
@@ -242,7 +242,7 @@ func TestTheAIIsToldWhatIsSavedWithoutAnyAmount(t *testing.T) {
 	assert.NotContains(t, f.section().Text, "No client in HyPlug is called")
 	f.of = []NamedClient{withSaved(someClients[1], true, false)} // the other client named is known
 	assert.Contains(t, f.section().Text, "Northwind Air or Northwind Oslo. Ask which one.")
-	assert.Contains(t, f.section().Text, "never give, guess or work out one", "its fee is not told either")
+	assert.Contains(t, f.section().Text, "never guess one", "nor its fee")
 	f.notRead = true
 	assert.Contains(t, f.section().Text, "role does not let them see companies")
 	assert.NotContains(t, f.section().Text, "Northwind")

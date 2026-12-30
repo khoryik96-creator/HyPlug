@@ -32,6 +32,7 @@ type ClientAsk struct {
 	Ours            bool     // "we", "our", "client": about a client, though none is named
 	Many            bool     // "all our clients": not one of them
 	Full            bool     // "the full list of benefits": every detail, not in short
+	By              string   // all clients' terms side by side, and by what: "highest fee"; "" for some client's own
 	Rest            []string // the words that are more than such a question: HyPlug alone does not answer it
 	restAt          []int    // where each of Rest stands in the question
 }
@@ -147,7 +148,7 @@ func AskOfClient(said []string, taken []bool) ClientAsk {
 			a.Rest, a.restAt = append(a.Rest, w), append(a.restAt, i)
 		}
 	}
-	if weak && !a.Any() && len(a.Rest) == 0 && !has("offer", "offers") && (a.Ours || a.Points || slices.Contains(taken, true)) {
+	if weak && !a.Any() && !slices.ContainsFunc(a.Rest, func(w string) bool { return !compared(w) && !signedFirst[w] }) && !has("offer", "offers") && (a.Ours || a.Points || slices.Contains(taken, true)) {
 		a.Terms, a.Outright, a.Fee = true, true, true
 	}
 	if !a.Any() && has("cover", "covers", "covered") && has(slices.Collect(maps.Keys(familyWords))...) { // "do they cover the family?"
@@ -166,6 +167,15 @@ func AskOfClient(said []string, taken []bool) ClientAsk {
 	}
 	if slices.ContainsFunc(a.Rest, func(w string) bool { return isOneOf(w, "remind", "reminder", "ingatkan", "note") }) { // "remind me to send them our terms": something to do, for the AI
 		a.Terms, a.Benefits, a.Fee, a.Outright = false, false, false, false
+	}
+	if a.Terms && (a.Ours || a.Fee || has("who")) {
+		var free []string
+		for i, w := range said {
+			if !taken[i] {
+				free = append(free, w)
+			}
+		}
+		a.By = sideBySide(free, a.Many)
 	}
 	a.leaveOutBeside()
 	return a
@@ -272,7 +282,11 @@ func meansOther(p clientPhrase, at func(int) string, i int) bool {
 		if otherRates[before] || p.words[0] == "rate" && isOneOf(before, "you", "to", "please", "would", "should", "could", "can", "i", "they", "clients", "did", "u") {
 			return true
 		}
-		return isOneOf(after, "this", "that", "these", "him", "her", "them", "my", "the", "candidate", "candidates", "cv", "of")
+		if after == "the" && compared(at(i+2)) && isOneOf(before, "s", "our", "their", nameWord) { // "is Northwind's rate the highest?"
+			return false
+		}
+		return isOneOf(after, "this", "that", "these", "him", "her", "them", "my", "the", "candidate", "candidates", "cv") ||
+			after == "of" && !isOneOf(at(i+2), "all", "our", "every", "each", "clients", nameWord) // "the rates of all our clients", never "the rate of pay"
 	case "fee", "fees":
 		return otherFees[before]
 	case "terms":

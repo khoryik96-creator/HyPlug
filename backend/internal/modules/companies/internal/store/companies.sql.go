@@ -863,6 +863,54 @@ func (q *Queries) EveryCompanyName(ctx context.Context) ([]EveryCompanyNameRow, 
 	return items, nil
 }
 
+const everyCompanyTerms = `-- name: EveryCompanyTerms :many
+SELECT c.id, c.name, c.type, c.owner_id, coalesce(t.tiers, '[]')::jsonb AS tiers,
+       coalesce(t.salary_currency, 'MYR')::text AS salary_currency, t.signed_on
+FROM company c
+LEFT JOIN company_terms t ON t.tenant_id = c.tenant_id AND t.company_id = c.id
+WHERE c.type = 'client' OR jsonb_array_length(t.tiers) > 0
+ORDER BY lower(c.name), c.id
+`
+
+type EveryCompanyTermsRow struct {
+	ID             string
+	Name           string
+	Type           string
+	OwnerID        *string
+	Tiers          []byte
+	SalaryCurrency string
+	SignedOn       pgtype.Date
+}
+
+// Every company with rates saved, and every client without any, by name (1.301.0).
+func (q *Queries) EveryCompanyTerms(ctx context.Context) ([]EveryCompanyTermsRow, error) {
+	rows, err := q.db.Query(ctx, everyCompanyTerms)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EveryCompanyTermsRow
+	for rows.Next() {
+		var i EveryCompanyTermsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Type,
+			&i.OwnerID,
+			&i.Tiers,
+			&i.SalaryCurrency,
+			&i.SignedOn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const fillCompanyOwner = `-- name: FillCompanyOwner :exec
 UPDATE company SET owner_id = $1 WHERE id = $2 AND owner_id IS NULL
 `

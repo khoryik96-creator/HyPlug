@@ -34,6 +34,9 @@ type chat struct {
 	records    []RecordName          // the jobs and companies its sections name (Bola never exports, 1.241.0)
 	lessons    []Lesson              // the agency's newest lessons, for the AI worker to rank by meaning (Bola learns, 1.244.0)
 	offers     []api.AssistantAction // what HyPlug itself offers under the answer: whom to pitch the candidate to (1.283.0)
+	about      []string              // the candidates it asks about: the one meant alone, when one is (1.301.0)
+	contacts   []string              // the clients' contacts it names (1.301.0)
+	alike      [][]string            // those of one name that it calls by it (1.301.0)
 }
 
 // chatSections gathers a chat question's sections: the earlier turns, then
@@ -66,11 +69,16 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 		on   = q.Screen
 	)
 	out.labels = known
+	named, err := s.clientsIn(ctx, tx, p, append(askedLately(rows), question)...)
+	if err != nil {
+		return chat{}, err
+	}
 	if s.deps.Desk != nil {
 		if q.Page == nil { // in HyPlug (a page sent is the companion's question about that page)
 			if desk, err = s.deps.Desk.Desk(ctx, tx, p); err != nil {
 				return chat{}, err
 			}
+			desk.Clients = named
 			if ref, err = s.readFor(ctx, tx, p, q, known, prev, fresh, false, &desk, &out); err != nil {
 				return chat{}, err
 			}
@@ -113,6 +121,9 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 					}
 				}
 			}
+			if err := s.meetIn(ctx, tx, p, &desk, desk.written()...); err != nil {
+				return chat{}, err
+			}
 			out.sections, out.labels = DeskSections(desk, known, time.Now(), s.deps.Zone)
 			out.offers = pitchOffers(desk.PitchTo, out.labels)
 			var clients ClientHistory
@@ -138,11 +149,18 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			}
 			out.records = DeskRecords(desk, clients, facts.withNames(question), ScreenClient(desk.Screen))
 		} else if s.deps.Reader != nil { // Owl with a page: a label typed, or "the one I dropped"
+			desk.Clients = named
 			if ref, err = s.readFor(ctx, tx, p, q, known, prev, fresh, true, &desk, &out); err != nil {
 				return chat{}, err
 			}
-			out.labels = labelsFor(known, readIDs(desk.Read))
-			out.sections = append(out.sections, readSections(desk.Read, out.labels)...)
+			if err := s.meetIn(ctx, tx, p, &desk, desk.written()...); err != nil {
+				return chat{}, err
+			}
+			out.labels = labelsFor(known, append(readIDs(desk.Read), desk.Named...))
+			out.sections = append(out.sections, readSections(desk.Read, out.labels, deskText(desk, out.labels))...)
+		}
+		if err := s.calledIn(ctx, tx, p, question, &desk, &out); err != nil {
+			return chat{}, err
 		}
 		// The names of the chat's earlier candidates too, to take them out of what was typed.
 		var missing []string
@@ -164,7 +182,8 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 			}
 		}
 	}
-	if name := facts.unknown(); facts != nil && LabelNames(name, desk, out.labels) == name { // more than HyPlug answers itself: the AI does, with the client's terms or benefits under its answer (a candidate's name is no unknown client's, and never told)
+	text := deskText(desk, out.labels)
+	if name := facts.unknown(); facts.tells() && text.names(name) == name { // more than HyPlug answers itself: the AI does, with the client's terms or benefits under its answer (a candidate's name is no unknown client's, and never told)
 		out.sections = append(out.sections, facts.section())
 		out.offers = append(out.offers, facts.offers()...) // every one: the AI is told they are shown
 	}
@@ -176,15 +195,18 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 	}
 	out.sections = append(out.sections, HowToSections(q.HowTo, roleOf(p))...) // Bola and Owl, beside a page too (1.242.0)
 	out.names = desk.Names
-	// The earlier turns as the AI may see them now: renumbered when the labels started again, no money, not the page's person.
+	// The earlier turns as the AI may see them now: renumbered when the labels started again, not the page's person.
 	person := PageIdentity(q.Page)
-	out.sections = append(ChatSections(q.Page, RecentTurns(earlierTurns(rows, desk, out.labels, person))), out.sections...)
+	out.sections = append(ChatSections(q.Page, RecentTurns(earlierTurns(rows, text, out.labels, person))), out.sections...)
 	if clean := CleanChat(q.Question, person); clean != nil {
-		labelled := LabelNames(*clean, desk, out.labels)
+		labelled := text.names(*clean)
 		out.question = &labelled
+		out.contacts = withAlike(contactsIn(labelled, out.labels), out.alike)
+		out.sections = append(out.sections, AlikeSections(out.alike, out.labels)...)
 		out.questionAI = clipPtr(labelled, 1200) // kept as the AI saw it: candidates as labels, never their names
 	}
 	out.focus = NextFocus(prev, fresh, q, desk.Read, on, desk.Screen, ref, q.Page != nil)
+	out.about = desk.Read.about()
 	out.dropped = droppedID(q)
 	if out.lessons, err = lessonsFor(ctx, tx); err != nil { // this agency's only (tenant_isolation)
 		return chat{}, err
@@ -192,31 +214,11 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 	return out, nil
 }
 
-// chatNames are the names behind the labels of the given answers, as the
-// user may see them now (a candidate they may not see, or one removed, is
-// left out: shown as "a candidate").
-func (s *Service) chatNames(ctx context.Context, tx pgx.Tx, rows []store.AssistantAnswer) (map[string]string, error) {
-	var ids []string
-	seen := map[string]bool{}
-	for _, r := range rows {
-		for _, id := range r.People {
-			if !seen[id] {
-				seen[id] = true
-				ids = append(ids, id)
-			}
-		}
-	}
-	if len(ids) == 0 || s.deps.Desk == nil {
-		return map[string]string{}, nil
-	}
-	return s.deps.Desk.Names(ctx, tx, ids)
-}
-
 // peopleToAPI is who each label of an answer is.
 func peopleToAPI(ids []string, names map[string]string) []api.AssistantPerson {
 	out := make([]api.AssistantPerson, len(ids))
 	for i, id := range ids {
-		out[i] = api.AssistantPerson{Label: labelAt(i), CandidateId: id, Name: nullable.NewNullNullable[string]()}
+		out[i] = api.AssistantPerson{Label: Labels(ids).at(i), CandidateId: id, Name: nullable.NewNullNullable[string]()}
 		if n := names[id]; n != "" {
 			out[i].Name = nullable.NewNullableWithValue(n)
 		}

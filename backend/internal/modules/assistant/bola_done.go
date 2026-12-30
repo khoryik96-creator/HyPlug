@@ -54,7 +54,7 @@ func (s *Service) MarkDone(ctx context.Context, p authz.Principal, id string, in
 		if err != nil {
 			return err
 		}
-		names, err = s.offerDone(ctx, tx, p, out, index)
+		names, err = s.offerDone(ctx, tx, p, &out, index)
 		return err
 	})
 	return out, names, err
@@ -63,7 +63,7 @@ func (s *Service) MarkDone(ctx context.Context, p authz.Principal, id string, in
 // offerDone records what an offer's mark says, and names the people of its
 // answer. Which offer, its kind and whether it is on the calendar only: never
 // the note's words.
-func (s *Service) offerDone(ctx context.Context, tx pgx.Tx, p authz.Principal, a store.AssistantAnswer, index int) (names map[string]string, err error) {
+func (s *Service) offerDone(ctx context.Context, tx pgx.Tx, p authz.Principal, a *store.AssistantAnswer, index int) (names map[string]string, err error) {
 	changes := map[string]any{"offer": index, "kind": ""}
 	if acts := actionsToAPI(a.Actions); index < len(acts) {
 		changes["kind"] = string(acts[index].Kind)
@@ -77,14 +77,6 @@ func (s *Service) offerDone(ctx context.Context, tx pgx.Tx, p authz.Principal, a
 		return nil, err
 	}
 	return s.peopleNamed(ctx, tx, p, a)
-}
-
-// peopleNamed are the names of a chat answer's people, for a role that sees candidates.
-func (s *Service) peopleNamed(ctx context.Context, tx pgx.Tx, p authz.Principal, a store.AssistantAnswer) (map[string]string, error) {
-	if !p.Can(api.PermissionCandidatesRead) {
-		return map[string]string{}, nil
-	}
-	return s.chatNames(ctx, tx, []store.AssistantAnswer{a})
 }
 
 // whyNotDone tells an offer done already from an answer or offer that is not there.

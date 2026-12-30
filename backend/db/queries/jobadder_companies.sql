@@ -1,5 +1,5 @@
 -- The jobadder module's records beyond themselves: the files the archive has
--- of companies (1.271.0), contacts, jobs and placements (1.301.0), and what
+-- of companies (1.271.0), contacts, jobs and placements (1.303.0), and what
 -- one made live is still to be given.
 -- Run inside a tenant-scoped transaction.
 

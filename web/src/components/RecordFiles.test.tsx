@@ -22,7 +22,7 @@ const listed = [
 const CONTACT: Permission[] = ["contacts:read", "attachments:read"];
 const PAY: Permission[] = ["attachments:read", "placements:read", "placements.fees:read", "candidates.compensation:read"];
 
-describe("the files kept with a contact, a job or a placement (1.301.0)", () => {
+describe("the files kept with a contact, a job or a placement (1.303.0)", () => {
   it("lists what was added here and what came from JobAdder, and keeps more dropped in", async () => {
     const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ items: listed }));
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 201 }));

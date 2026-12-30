@@ -45,6 +45,7 @@ def test_results_go_to_the_queue_the_contract_names() -> None:
     assert x_jobs()["document.text_extracted"]["queue"] == extract_text.RESULT_QUEUE
     assert x_jobs()["document.cv_parsed"]["queue"] == parse_cv.RESULT_QUEUE
     assert x_jobs()["assistant.answered"]["queue"] == assistant_ask.RESULT_QUEUE
+    assert x_jobs()["assistant.look_up"]["queue"] == assistant_ask.RESULT_QUEUE
     assert x_jobs()["match.scored"]["queue"] == match_score.RESULT_QUEUE
     assert x_jobs()["job.jd_read"]["queue"] == read_jd.RESULT_QUEUE
     assert x_jobs()["jd.blinded"]["queue"] == blind_jd.RESULT_QUEUE

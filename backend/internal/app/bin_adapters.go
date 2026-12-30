@@ -124,7 +124,7 @@ func (a binFiles) DeleteNotes(ctx context.Context, tx pgx.Tx, subjectType string
 	return a.modules.Calendars.NotesDeleted(ctx, tx, deleted...) // the placeholders of Bola's reminders on them (1.253.13)
 }
 
-// DeleteAttachments deletes the files kept with contacts or jobs (1.301.0),
+// DeleteAttachments deletes the files kept with contacts or jobs (1.303.0),
 // and first those the JobAdder archive has of them, or of companies: an
 // import giving them theirs just then is waited for.
 func (a binFiles) DeleteAttachments(ctx context.Context, tx pgx.Tx, subjectType string, ids []string) ([]string, error) {

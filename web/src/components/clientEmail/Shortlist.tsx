@@ -14,6 +14,7 @@ import { ErrorMessage } from "../ErrorMessage";
 import { stageLabel, useJobColumns } from "../stages/columns";
 import type { AttachedProfile } from "./AttachedProfiles";
 import { blocksHtml, choiceKey, type CvChoice, DEFAULT_DETAILS, DETAILS, type Layout, missingDetails, type Person, type Profile, profilesOf, tableHtml } from "./shortlistHtml";
+import { keptWidths } from "./tableWidths";
 
 /** A candidate on the email; profile undefined: their newest profile (none if they have none). */
 export type Shortlisted = {
@@ -159,7 +160,7 @@ export function ShortlistPanel({ jobId, people, onPeople, list, canSeeCvs, canSe
     try {
       const salary = chosen.some((d) => d.salary) ? await list.withSalary() : null;
       const who = salary?.people ?? shown;
-      onInsert(layout === "blocks" ? blocksHtml(who, chosen) : tableHtml(who, chosen), list.snapshot(salary?.reads));
+      onInsert(layout === "blocks" ? blocksHtml(who, chosen) : tableHtml(who, chosen, keptWidths()), list.snapshot(salary?.reads));
     } catch (e) {
       setPutError(e);
     } finally {

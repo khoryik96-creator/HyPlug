@@ -18,7 +18,10 @@ const said = (el: Sized | undefined): Width | null => (el ? read(el.style.width)
 /** Changes el's width where it says one, in the style and in the attribute Outlook on Windows goes by. */
 function resize(el: Sized, change: (size: number, unit: string) => number) {
   const style = read(el.style.width), attribute = read(el.getAttribute("width"));
-  if (style) el.style.width = `${String(Math.max(0, Math.round(change(style.size, style.unit) * 100) / 100))}${style.unit}`;
+  if (style) {
+    el.style.width = `${String(Math.max(0, Math.round(change(style.size, style.unit) * 100) / 100))}${style.unit}`;
+    if (el.style.minWidth) el.style.minWidth = el.style.width; // a column that holds its width (tableResize.ts) holds the new one
+  }
   if (attribute) el.setAttribute("width", `${String(Math.max(1, Math.round(change(attribute.size, attribute.unit))))}${attribute.unit === "%" ? "%" : ""}`);
 }
 
@@ -58,7 +61,7 @@ function columnCell(like: HTMLTableCellElement | undefined, heading: boolean, wi
     for (const attr of KEPT) { const value = like?.getAttribute(attr); if (value) cell.setAttribute(attr, value); }
     cell.append(document.createElement("br"));
   } else cell = emptyCell(like, 1);
-  if (wide) { cell.style.removeProperty("width"); cell.removeAttribute("width"); } // a cell across columns says all of theirs
+  if (wide) { cell.style.removeProperty("width"); cell.style.removeProperty("min-width"); cell.removeAttribute("width"); } // a cell across columns says all of theirs
   return cell;
 }
 

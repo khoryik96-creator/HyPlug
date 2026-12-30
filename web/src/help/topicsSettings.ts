@@ -146,7 +146,7 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
         needs: ["jobadder.transfer:manage"],
         points: [
           "The files JobAdder has on a contact, a job or a placement come in with them: under Files on the contact's page, under Job details, Other files on the job's, and behind the paperclip on the Placements page. Each says From JobAdder, with its type and date there. The Waiting list says how many come with each.",
-          "If you imported before this came (1.301.0), press Import again once: the files are in the export HyPlug has already, and those in HyPlug already get theirs.",
+          "If you imported before this came (1.303.0), press Import again once: the files are in the export HyPlug has already, and those in HyPlug already get theirs.",
           "Each file comes once: one you delete in HyPlug is not brought back by a later import. A placement's files are seen only by those who see its salary and fee.",
         ],
       },

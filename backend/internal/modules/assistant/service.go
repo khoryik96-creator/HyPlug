@@ -64,9 +64,11 @@ func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subj
 			if feedback, err = ownFeedback(ctx, tx, out); err != nil {
 				return err
 			}
-			if p.Can(api.PermissionCandidatesRead) { // else every label shows as "a candidate"
-				names, err = s.chatNames(ctx, tx, out)
+			answers := make([]*store.AssistantAnswer, len(out))
+			for i := range out {
+				answers[i] = &out[i]
 			}
+			names, err = s.peopleNamed(ctx, tx, p, answers...)
 		case "candidate":
 			_, err = s.deps.Candidates.ForAssistant(ctx, tx, p, subjectID)
 		case "application":
@@ -123,9 +125,7 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (out s
 		case q.SubjectType == SubjectChat:
 			c, err = s.chatSections(ctx, tx, p, q, facts)
 			sections = c.sections
-			if p.Can(api.PermissionCandidatesRead) { // the names go back only to who may read candidates
-				names = c.names
-			}
+			names = namesFor(p, c.names) // they go back only to who may read them
 		case q.Kind == KindCatchUp:
 			var words string
 			sections, person, words, err = s.catchUpSections(ctx, tx, p, q)
@@ -142,7 +142,7 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (out s
 		}
 		out, err = qs.InsertAnswer(ctx, store.InsertAnswerParams{
 			SubjectType: q.SubjectType, SubjectID: q.SubjectID, Kind: q.Kind, Question: q.Question, UsedCv: c.usedCV || slices.ContainsFunc(sections, func(s Section) bool { return s.Title == cvSectionTitle }),
-			Read: read, People: orEmpty(c.labels), Focus: marshalFocus(c.focus), Dropped: c.dropped, QuestionAi: c.questionAI, Actions: offers,
+			Read: read, People: orEmpty(c.labels), Focus: marshalFocus(c.focus), Dropped: c.dropped, QuestionAi: c.questionAI, Actions: offers, Needs: []string{},
 		})
 		if err != nil {
 			return err
@@ -155,7 +155,7 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (out s
 			AnswerId: out.ID, Kind: api.AssistantKind(q.Kind), SubjectType: ptr(api.AssistantSubjectType(q.SubjectType)), Question: apiconv.OrNull(question), Sections: toAPISections(sections), Ai: ai,
 			Records: recordsToAPI(c.records), Lessons: lessonsToAPI(c.lessons),
 		}
-		if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindAssistantAsk, job); err != nil {
+		if err := s.enqueue(ctx, tx, p, q, c, facts, job); err != nil {
 			return err
 		}
 		if q.SubjectType == SubjectChat {

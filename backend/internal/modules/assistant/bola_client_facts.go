@@ -69,6 +69,8 @@ type clientFacts struct {
 	called   string                 // the name as typed, when it was taken for one spelt otherwise
 	notRead  bool                   // the user may not see companies
 	again    bool                   // of the clients just answered: "show me the full list"
+	looksUp  bool                   // the AI can look things up: it compares all clients' terms (1.301.0)
+	several  bool                   // the AI's last answer named several clients: it knows whose are meant
 }
 
 // clientFactsOf reads what a chat question asks of what is saved of a client
@@ -133,7 +135,7 @@ func (s *Service) clientFactsOf(ctx context.Context, tx pgx.Tx, p authz.Principa
 		asks.Rest, asks.restAt, asks.Points, asks.Here, asks.Ours, asks.Many, asks.Outright = ask.Rest, ask.restAt, ask.Points, ask.Here, ask.Ours, ask.Many, true
 		ask = asks
 	}
-	f := &clientFacts{question: question, said: said, ask: ask, again: again}
+	f := &clientFacts{question: question, said: said, ask: ask, again: again, looksUp: s.deps.Door != nil}
 	switch {
 	case len(named) > 0:
 		if !ask.Clear() {
@@ -143,13 +145,13 @@ func (s *Service) clientFactsOf(ctx context.Context, tx pgx.Tx, p authz.Principa
 	case q.OnPage != "" && len(before.clients) == 0 && !before.which && !ask.Here && !ask.Ours && !ask.Fee: // "what benefits do they get now?" on a candidate's page
 		return nil, nil //nolint:nilnil // about the candidate
 	default:
-		if !ask.Outright && !ask.Points && !ask.Here { // "hybrid", "insurance": of no client, but right after an answer about one
+		if !ask.Outright && !ask.Points && !ask.Here && ask.By == "" { // "hybrid", "insurance": of no client, but right after an answer about one
 			if len(before.clients) == 0 || len(ask.Rest) > 0 || slices.Contains(said, "my") || q.OnPage != "" && !follows(said) {
 				return nil, nil //nolint:nilnil // about a job or a person
 			}
 			f.ask.Points = true // "and the medical?"
 		}
-		if err = f.find(ctx, tx, p, book, q, before, rows); err == nil && len(f.of) == 0 && len(f.pick) == 0 && !f.settled(false) && f.unknown() == "" {
+		if err = f.find(ctx, tx, p, book, q, before, rows); err == nil && !f.settled(true) {
 			return nil, nil //nolint:nilnil // about no client: "is 18% a normal fee?", "what is the EPF percentage?"
 		}
 	}
@@ -264,7 +266,7 @@ func (f *clientFacts) find(ctx context.Context, tx pgx.Tx, p authz.Principal, bo
 	if f.ask.Many { // "the rates of all our clients"
 		return nil
 	}
-	if f.ask.Points || f.ask.Here || len(f.ask.Rest) == 0 {
+	if f.ask.Points || f.ask.Here || len(f.ask.Rest) == 0 && f.ask.By == "" {
 		return f.meant(ctx, tx, p, book, q, before, rows)
 	}
 	run, ok := f.nameLeft()
@@ -298,8 +300,8 @@ func (f *clientFacts) meant(ctx context.Context, tx pgx.Tx, p authz.Principal, b
 		}
 	}
 	open, clients := screenRecord(q.Screen), before.clients
-	for _, r := range rows[:min(len(rows), clientTurnsBack)] { // else the one that the last questions named
-		if len(clients) > 0 {
+	for i, r := range rows[:min(len(rows), clientTurnsBack)] { // else the one that the last questions named
+		if len(clients) > 0 || f.several {
 			break
 		}
 		question, found, err := begunIn(ctx, tx, book, *r.Question)
@@ -308,6 +310,13 @@ func (f *clientFacts) meant(ctx context.Context, tx pgx.Tx, p authz.Principal, b
 		}
 		if named, _ := ClientsNamed(askWords(question), found); len(named) == 1 && len(named[0].of) == 1 {
 			clients = []*FocusRecord{{Kind: ScreenCompany, ID: named[0].of[0].ID}}
+		} else if len(named) == 0 && i == 0 && r.Model != nil && f.looksUp { // "and their guarantee?", after "the highest is 25%, with Northwind"
+			if clients, err = saidIn(ctx, tx, book, deref(r.Answer)); err != nil {
+				return err
+			}
+			if f.several = len(clients) > 1; f.several {
+				clients, read = nil, nil
+			}
 		}
 	}
 	about := [][]*FocusRecord{{open}, clients, {read}}
@@ -334,6 +343,23 @@ func (f *clientFacts) meant(ctx context.Context, tx pgx.Tx, p authz.Principal, b
 		}
 	}
 	return nil
+}
+
+// saidIn are the clients that an answer of the AI's names, each once.
+func saidIn(ctx context.Context, tx pgx.Tx, book Clientele, answer string) (out []*FocusRecord, err error) {
+	found, err := book.BegunIn(ctx, tx, answer)
+	if err != nil {
+		return nil, err
+	}
+	spans, _ := ClientsNamed(askWords(answer), found)
+	for _, span := range spans {
+		for _, c := range span.of {
+			if !slices.ContainsFunc(out, func(r *FocusRecord) bool { return r.ID == c.ID }) {
+				out = append(out, &FocusRecord{Kind: ScreenCompany, ID: c.ID})
+			}
+		}
+	}
+	return out, nil
 }
 
 // askedOfClient is what the chat's last answer showed of a client.
@@ -378,7 +404,7 @@ func askedBefore(rows []store.AssistantAnswer) askedOfClient {
 
 // asksWhich reports an answer of HyPlug's own that asks which client is meant.
 func asksWhich(r store.AssistantAnswer) bool {
-	return r.Model == nil && r.Status == "done" && strings.HasPrefix(deref(r.Answer), whichClient)
+	return r.Model == nil && r.Status == "done" && (strings.HasPrefix(deref(r.Answer), whichClient) || strings.HasPrefix(deref(r.Answer), onlyAICompares))
 }
 
 // askedAgain is what a message that only says whose asks for once more ("and
@@ -416,8 +442,8 @@ func askedAgain(ctx context.Context, tx pgx.Tx, book Clientele, rows []store.Ass
 // picks reports a question that only picked from the clients the answer
 // before it asked to: "transport", after "Suria Foods or Suria Transport?".
 func picks(r, before store.AssistantAnswer) bool {
-	offered := strings.TrimPrefix(deref(before.Answer), whichClient)
-	return asksWhich(before) && len(pickedFrom(askWords(*r.Question), []NamedClient{{Name: offered}})) > 0
+	offered, any := strings.CutPrefix(deref(before.Answer), whichClient+": ")
+	return any && asksWhich(before) && len(pickedFrom(askWords(*r.Question), []NamedClient{{Name: offered}})) > 0
 }
 
 // answerOwn saves the answer HyPlug gives itself, done at once: no AI is

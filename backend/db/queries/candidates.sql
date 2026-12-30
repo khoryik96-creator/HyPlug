@@ -263,6 +263,10 @@ RETURNING *;
 -- name: CandidateBriefs :many
 SELECT id, first_name, last_name, current_title, email, source, availability, updated_at FROM candidate WHERE id = ANY(@ids::text[]);
 
+-- How to reach candidates, as saved (Bola's [phone of Candidate 2], 1.301.0).
+-- name: CandidateWays :many
+SELECT id, email, alt_email, phone, alt_phone FROM candidate WHERE id = ANY(@ids::text[]);
+
 -- Possible duplicates: a phone in common (@phones: the candidate's phone and
 -- alternate phone, against either of theirs), or a name at least 60% alike
 -- (trigram similarity, ignoring case and accents). Best matches first.
