@@ -59,6 +59,7 @@ describe("the figures of a text", () => {
     expect(figures("RM 1,500.50 a year, up to US$2,000 or 80% for 12 months")).toEqual(["RM 1,500.50", "US$2,000", "80%", "12 months"]);
     expect(figures("14 to 22 days, 98 consecutive days, 3-5 working days, a 2-year bond")).toEqual(["14 to 22 days", "98 consecutive days", "3-5 working days", "2-year"]);
     expect(figures("16 hari cuti, 1.5 bulan bonus")).toEqual(["16 hari", "1.5 bulan"]);
+    expect(figures("RM 300–800 a year, SGD 1,000-2,500k, RM 500 - 2 visits"), "from one amount to another").toEqual(["RM 300–800", "SGD 1,000-2,500k", "RM 500"]);
     expect(figures("Before 1 March 2005, grade E12, 2 referees")).toEqual([]);
   });
 

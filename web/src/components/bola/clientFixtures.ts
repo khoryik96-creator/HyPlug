@@ -11,8 +11,8 @@ type Terms = Schemas["CompanyTerms"];
 type Benefits = Schemas["CompanyBenefits"];
 
 /** What HyPlug puts under an answer: whose terms or benefits to show, and which. */
-export const shows = (kind: "client_terms" | "client_benefits", companyId: string, company: string, items?: string[]): Action =>
-  ({ kind, label: "", candidateId: "", text: "", companyId, company, ...(items ? { items } : {}) });
+export const shows = (kind: "client_terms" | "client_benefits", companyId: string, company: string, items?: string[], full?: boolean): Action =>
+  ({ kind, label: "", candidateId: "", text: "", companyId, company, ...(items ? { items } : {}), ...(full ? { full } : {}) });
 
 export const terms = (over: Partial<Terms> = {}): Terms => ({
   tiers: [{ salaryFrom: null, salaryBelow: null, feePercent: "20", guaranteeDays: 90, paymentTermsDays: 30, remarks: null }],
@@ -37,6 +37,15 @@ export const benefits = (over: Partial<Benefits> = {}): Benefits => ({
   ],
   preOffer: [{ key: "reference_check", label: "Reference check", applies: true, remarks: "Two, one a superior" }, { key: "health_screening", label: "Health screening", applies: null, remarks: null }],
   version: 2, updatedAt: "2026-03-02T03:00:00Z", ...over,
+});
+/** So much that a line each does not hold it: in short, with a button for the rest. */
+export const LONG_BENEFITS = benefits({
+  benefits: [
+    benefit("annual_leave", "Annual leave", null, "Up to 5 days carried forward, to be used by March of the next year", [{ grade: "Executive", value: "16 days, +1 day every 2 years" }, { grade: "Manager", value: "20 days, +1 day every 2 years" }]),
+    benefit("medical", "Medical", "Outpatient: RM 150 a visit at the panel clinics\nHospital: RM 90,000 a year, room RM 300\nMaternity: RM 6,000, after confirmation\nLife cover: 24 months of basic salary"),
+    benefit("work_mode", "Work mode", "Hybrid", "3 days in the office"),
+  ],
+  preOffer: [{ key: "reference_check", label: "Reference check", applies: true, remarks: "Two, one a superior" }, { key: "background_check", label: "Background check", applies: true, remarks: null }],
 });
 export const NO_TERMS = terms({ tiers: [], signedOn: null, version: 0, updatedAt: null });
 export const NO_BENEFITS = benefits({ grades: [], benefits: [], preOffer: [], version: 0, updatedAt: null });

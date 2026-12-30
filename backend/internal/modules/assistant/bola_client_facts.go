@@ -68,6 +68,7 @@ type clientFacts struct {
 	pick     []NamedClient          // more than one client of that name: which one is meant
 	called   string                 // the name as typed, when it was taken for one spelt otherwise
 	notRead  bool                   // the user may not see companies
+	again    bool                   // of the clients just answered: "show me the full list"
 }
 
 // clientFactsOf reads what a chat question asks of what is saved of a client
@@ -79,7 +80,7 @@ func (s *Service) clientFactsOf(ctx context.Context, tx pgx.Tx, p authz.Principa
 		return nil, nil //nolint:nilnil // no such question
 	}
 	ask := AskOfClient(said, nil)
-	if !ask.Any() && len(said) > clientFollowWords {
+	if !ask.Any() && len(said) > clientFollowWords && !asksForMore(said) {
 		return nil, nil //nolint:nilnil // no such question
 	}
 	if !book.MayRead(p) {
@@ -97,10 +98,11 @@ func (s *Service) clientFactsOf(ctx context.Context, tx pgx.Tx, p authz.Principa
 	if !ask.Any() && !before.which && len(before.clients) == 0 {
 		return nil, nil //nolint:nilnil // no such question, nor an answer to one of Bola's
 	}
-	found, err := book.BegunIn(ctx, tx, question)
+	question, found, err := begunIn(ctx, tx, book, question)
 	if err != nil {
 		return nil, err
 	}
+	said = askWords(question)
 	named, taken := ClientsNamed(said, found)
 	if before.which {
 		if found, err = book.BegunIn(ctx, tx, deref(rows[0].Answer)); err != nil {
@@ -115,6 +117,10 @@ func (s *Service) clientFactsOf(ctx context.Context, tx pgx.Tx, p authz.Principa
 		return nil, nil //nolint:nilnil // no client is named
 	}
 	ask = AskOfClient(said, taken)
+	again := !ask.Any() && before.benefits && len(named) == 0 && asksForMore(said)
+	if again { // "show me the full list", of the benefits just shown in short
+		ask = ClientAsk{Benefits: true, Outright: true, Points: true, Full: true}
+	}
 	if !ask.Any() { // "and Bluewater?", or only the name after "Which client?"
 		goesOn := len(named) > 0 && len(ask.Rest) == 0 && (before.which || onlyNames(said, taken)) || len(named) == 0 && before.which && (len(ask.Rest) > 0 || ask.Points || ask.Here)
 		if !goesOn { // "how many placements at Northwind?"
@@ -127,7 +133,7 @@ func (s *Service) clientFactsOf(ctx context.Context, tx pgx.Tx, p authz.Principa
 		asks.Rest, asks.restAt, asks.Points, asks.Here, asks.Ours, asks.Many, asks.Outright = ask.Rest, ask.restAt, ask.Points, ask.Here, ask.Ours, ask.Many, true
 		ask = asks
 	}
-	f := &clientFacts{question: question, said: said, ask: ask}
+	f := &clientFacts{question: question, said: said, ask: ask, again: again}
 	switch {
 	case len(named) > 0:
 		if !ask.Clear() {
@@ -159,6 +165,33 @@ func (s *Service) clientFactsOf(ctx context.Context, tx pgx.Tx, p authz.Principa
 		}
 	}
 	return f.sure(), nil
+}
+
+// begunIn are the clients a text may name, those typed with an "s" and no
+// apostrophe too ("northwinds benefits"), and the text with it put there.
+func begunIn(ctx context.Context, tx pgx.Tx, book Clientele, text string) (string, []NamedClient, error) {
+	found, err := book.BegunIn(ctx, tx, text+" "+lessTheirS(text))
+	if err != nil {
+		return "", nil, err
+	}
+	names := make([]string, len(found))
+	for i, c := range found {
+		names[i] = c.Core
+	}
+	return withTheirS(text, names), found, nil
+}
+
+// withNames is a question with the names of the clients it was found to mean,
+// for the rest that it asks of them: "nothwinds jobs and benefits", "their
+// benefits and their open jobs".
+func (f *clientFacts) withNames(question string) string {
+	if f == nil {
+		return question
+	}
+	for _, c := range f.of {
+		question += "\n" + c.Name
+	}
+	return question
 }
 
 // sure leaves out what the question may not have meant, now that the clients
@@ -244,7 +277,8 @@ func (f *clientFacts) find(ctx context.Context, tx pgx.Tx, p authz.Principal, bo
 		return err
 	}
 	if near = spelt(called, near); len(near) > 0 {
-		f.called, f.ask.Rest, f.ask.restAt = f.typed(run), nil, nil
+		f.called = f.typed(run)
+		f.ask.leaveOutRun(run)
 	}
 	return f.take(ctx, tx, book, clientSpan{of: near})
 }
@@ -268,16 +302,16 @@ func (f *clientFacts) meant(ctx context.Context, tx pgx.Tx, p authz.Principal, b
 		if len(clients) > 0 {
 			break
 		}
-		found, err := book.BegunIn(ctx, tx, *r.Question)
+		question, found, err := begunIn(ctx, tx, book, *r.Question)
 		if err != nil {
 			return err
 		}
-		if named, _ := ClientsNamed(askWords(*r.Question), found); len(named) == 1 && len(named[0].of) == 1 {
+		if named, _ := ClientsNamed(askWords(question), found); len(named) == 1 && len(named[0].of) == 1 {
 			clients = []*FocusRecord{{Kind: ScreenCompany, ID: named[0].of[0].ID}}
 		}
 	}
 	about := [][]*FocusRecord{{open}, clients, {read}}
-	if !f.ask.Here && (follows(f.said) || f.ask.Points && (open == nil || then != nil && *open == *then)) { // another page opened since: "their" is that one's
+	if f.again || !f.ask.Here && (follows(f.said) || f.ask.Points && (open == nil || then != nil && *open == *then)) { // another page opened since: "their" is that one's
 		about = [][]*FocusRecord{clients, {open}, {read}}
 	}
 	for _, records := range about {
@@ -360,11 +394,11 @@ func askedAgain(ctx context.Context, tx pgx.Tx, book Clientele, rows []store.Ass
 		if i+1 < len(rows) && picks(rows[i], rows[i+1]) {
 			continue
 		}
-		found, err := book.BegunIn(ctx, tx, *rows[i].Question)
+		question, found, err := begunIn(ctx, tx, book, *rows[i].Question)
 		if err != nil {
 			return ClientAsk{}, err
 		}
-		said := askWords(*rows[i].Question)
+		said := askWords(question)
 		_, taken := ClientsNamed(said, found)
 		ask := AskOfClient(said, taken)
 		switch {
@@ -372,7 +406,7 @@ func askedAgain(ctx context.Context, tx pgx.Tx, book Clientele, rows []store.Ass
 		case before.which:
 			return ask, nil
 		default:
-			shown.Items, shown.Things = ask.Items, ask.Things
+			shown.Items, shown.Things, shown.Full = ask.Items, ask.Things, ask.Full
 			return shown, nil
 		}
 	}

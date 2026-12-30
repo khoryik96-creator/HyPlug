@@ -13628,6 +13628,12 @@ class AssistantAction(BaseModel):
             max_length=12,
         ),
     ] = None
+    full: Annotated[
+        bool | None,
+        Field(
+            description='client_benefits, all of them: every detail was asked for ("the full list"). Left out: the app shows them in short, with a button for the full list (1.300.0).'
+        ),
+    ] = None
     leadId: Annotated[
         JobLeadId | None, Field(description="pitch: the lead that holds the company's ad (1.283.0).")
     ] = None

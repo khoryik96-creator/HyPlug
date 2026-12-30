@@ -7,8 +7,8 @@ import { type Benefit, filled, type Step } from "../benefitRows";
 
 type Action = Schemas["AssistantAction"];
 
-/** What to show of one client; items: the benefits and steps asked for, by their keys (left out: all of them). */
-export type ClientCard = { id: string; name: string; terms: boolean; benefits: boolean; items?: string[] };
+/** What to show of one client; items: the benefits and steps asked for, by their keys (left out: all of them, in short unless asked for in full). */
+export type ClientCard = { id: string; name: string; terms: boolean; benefits: boolean; items?: string[]; full?: boolean };
 
 export const showsClient = (a: Pick<Action, "kind">) => a.kind === "client_terms" || a.kind === "client_benefits";
 
@@ -26,6 +26,7 @@ export function clientCards(actions: readonly Action[]): ClientCard[] {
     else {
       card.benefits = true;
       if (a.items?.length) card.items = a.items;
+      if (a.full) card.full = true;
     }
   }
   return out;

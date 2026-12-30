@@ -224,7 +224,7 @@ export function BolaChat({ side, permissions, minimised = false, onMinimise, onS
       add(q, { said: q, shown: show });
       onShow(show);
     } else if (!enabled && catchUp(q)) { /* said from the record, without the AI */
-    } else if (!enabled && canRead && askedWithoutAi(q, chat.data?.[0], !o && !plain)) { // what is saved of a client: HyPlug answers that itself (1.299.0)
+    } else if (!enabled && canRead && askedWithoutAi(q, chat.data?.[0], (!o || o.soft) && !plain)) { // what is saved of a client: HyPlug answers that itself (1.299.0), "show me the full list" too
       ask.mutate({ question: q, ...(o || plain ? { instead: without } : {}) });
     } else if (o) without();
     else if (waiting && benefits.reply(waiting, q)) { /* yes, no or a company's name: Bola's card has it */ }

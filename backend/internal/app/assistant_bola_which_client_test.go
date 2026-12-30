@@ -78,7 +78,7 @@ func TestBolaKeepsWhatWasAskedWhileItAsksWhichClient(t *testing.T) {
 	c.add(t, "Rimbun Transport", "")
 	c.answered(t, c.ask(t, "benefits at rimbnu"), "Which client do you mean: Rimbun Digital or Rimbun Transport?", "")
 	c.answered(t, c.ask(t, "transport"), "No benefits are saved for Rimbun Transport yet.", "benefits Rimbun Transport")
-	c.answered(t, c.ask(t, "and Harmoni?"), "Here is all that is saved of the benefits at Harmoni Health:", "benefits Harmoni Health")
+	c.answered(t, c.ask(t, "and Harmoni?"), "The benefits at Harmoni Health, in short:", "benefits Harmoni Health")
 }
 
 // The next client is asked the same thing in the words it was asked with: the
@@ -93,7 +93,7 @@ func TestBolaAsksTheNextClientTheSameThing(t *testing.T) {
 
 	c.answered(t, c.ask(t, "does Bluewater give parking?"), "Parking at Bluewater Logistics:", "benefits Bluewater Logistics (parking_spot)")
 	c.answered(t, c.ask(t, "and Northwind?"), "Parking at "+nw+":", "benefits "+nw+" (special)")
-	c.answered(t, c.ask(t, "and Harmoni?"), "Nothing saved for Harmoni Health says anything about parking. Here is all that is saved of the benefits at Harmoni Health:", "benefits Harmoni Health")
+	c.answered(t, c.ask(t, "and Harmoni?"), "Nothing saved for Harmoni Health says anything about parking. The benefits at Harmoni Health, in short:", "benefits Harmoni Health")
 	c.answered(t, c.ask(t, "what about Bluewater?"), "Parking at Bluewater Logistics:", "benefits Bluewater Logistics (parking_spot)")
 }
 

@@ -95,6 +95,9 @@ func shows(a api.AssistantAnswer) string {
 		if x.Items != nil {
 			s += " (" + strings.Join(*x.Items, ", ") + ")"
 		}
+		if x.Full != nil && *x.Full {
+			s += " in full"
+		}
 		out = append(out, s)
 	}
 	return strings.Join(out, ", ")
@@ -119,12 +122,12 @@ func TestBolaAnswersAClientsRateAndBenefitsAtOnce(t *testing.T) {
 	a := c.ask(t, "What is the rate we signed with Northwind?")
 	c.answered(t, a, "Here are the terms of business saved for "+nw+":", "terms "+nw)
 	assert.Equal(t, c.northwind.Id, *a.Actions[0].CompanyId)
-	c.answered(t, c.ask(t, "and what are their benefits?"), "Here is all that is saved of the benefits at "+nw+":", "benefits "+nw)
-	c.answered(t, c.ask(t, "what about Harmoni?"), "Here is all that is saved of the benefits at Harmoni Health:", "benefits Harmoni Health")
+	c.answered(t, c.ask(t, "and what are their benefits?"), "The benefits at "+nw+", in short:", "benefits "+nw)
+	c.answered(t, c.ask(t, "what about Harmoni?"), "The benefits at Harmoni Health, in short:", "benefits Harmoni Health")
 	c.answered(t, c.ask(t, "how many days of annual leave do they give"), "Annual leave at Harmoni Health:", "benefits Harmoni Health (annual_leave)")
 	c.answered(t, c.ask(t, "does northwind give parking?"), "Parking at "+nw+":", "benefits "+nw+" (special)")
 	c.answered(t, c.ask(t, "do they cover dental"),
-		"Nothing saved for "+nw+" says anything about dental & optical. Here is all that is saved of the benefits at "+nw+":", "benefits "+nw)
+		"Nothing saved for "+nw+" says anything about dental & optical. The benefits at "+nw+", in short:", "benefits "+nw)
 	c.answered(t, c.ask(t, "terms with harmoni health"), "No terms of business are saved for Harmoni Health yet.", "terms Harmoni Health")
 	c.answered(t, c.ask(t, "rate with Nothwind"), `No client is called "Nothwind". The closest name is `+nw+". Here are the terms of business saved for "+nw+":", "terms "+nw)
 	c.answered(t, c.ask(t, "rates for Northwind and Bluewater?"),
@@ -170,12 +173,12 @@ func TestBolaKnowsWhichClientIsMeant(t *testing.T) {
 	c.answered(t, c.ask(t, "Northwind"), "Here are the terms of business saved for "+nw+":", "terms "+nw)
 
 	c.answered(t, c.ask(t, "what's the fee for this job?", "job", job.Id), "Here are the terms of business saved for "+nw+":", "terms "+nw)
-	c.answered(t, c.ask(t, "what are their benefits?", "contact", contact.Id), "Here is all that is saved of the benefits at Harmoni Health:", "benefits Harmoni Health")
+	c.answered(t, c.ask(t, "what are their benefits?", "contact", contact.Id), "The benefits at Harmoni Health, in short:", "benefits Harmoni Health")
 	c.answered(t, c.ask(t, "and what rate did we agree with northwind?", "contact", contact.Id), "Here are the terms of business saved for "+nw+":", "terms "+nw)
 	c.answered(t, c.ask(t, "their annual leave?", "contact", contact.Id), "Annual leave at "+nw+":", "benefits "+nw+" (annual_leave)")
-	c.answered(t, c.ask(t, "and what are the benefits of this client?", "contact", contact.Id), "Here is all that is saved of the benefits at Harmoni Health:", "benefits Harmoni Health")
+	c.answered(t, c.ask(t, "and what are the benefits of this client?", "contact", contact.Id), "The benefits at Harmoni Health, in short:", "benefits Harmoni Health")
 	c.answered(t, c.ask(t, "northwind's rate", "contact", contact.Id), "Here are the terms of business saved for "+nw+":", "terms "+nw)
-	c.answered(t, c.ask(t, "their benefits?", "company", c.harmoni.Id), "Here is all that is saved of the benefits at Harmoni Health:", "benefits Harmoni Health")
+	c.answered(t, c.ask(t, "their benefits?", "company", c.harmoni.Id), "The benefits at Harmoni Health, in short:", "benefits Harmoni Health")
 
 	// Two of a name: the one with terms saved is meant; else Bola asks, and
 	// the next message picks one.
@@ -214,7 +217,7 @@ func TestBolaGoesOnWithTheClientsJustAnswered(t *testing.T) {
 	}
 
 	more("and the medical?")
-	c.answered(t, c.ask(t, "what are the benefits with Northwind?"), "Here is all that is saved of the benefits at "+nw+":", "benefits "+nw)
+	c.answered(t, c.ask(t, "what are the benefits with Northwind?"), "The benefits at "+nw+", in short:", "benefits "+nw)
 	c.answered(t, c.ask(t, "and the medical?"), "Medical cover at "+nw+":", "benefits "+nw+" (medical)")
 	c.answered(t, c.ask(t, "medical?"), "Medical cover at "+nw+":", "benefits "+nw+" (medical)")
 	c.answered(t, c.ask(t, "medical?", "company", c.harmoni.Id), "Medical cover at Harmoni Health:", "benefits Harmoni Health (medical)")
@@ -223,7 +226,7 @@ func TestBolaGoesOnWithTheClientsJustAnswered(t *testing.T) {
 	more("notice period?", candidate.Id) // on a candidate's page: theirs
 	more("what does the job market look like?")
 
-	c.answered(t, c.ask(t, "benefits of Northwind and Harmoni"), "Here is all that is saved of the benefits at "+nw+" and Harmoni Health:", "benefits "+nw+", benefits Harmoni Health")
+	c.answered(t, c.ask(t, "benefits of Northwind and Harmoni"), "The benefits at "+nw+" and Harmoni Health, in short:", "benefits "+nw+", benefits Harmoni Health")
 	c.answered(t, c.ask(t, "and the medical?"), "Medical cover at "+nw+" and Harmoni Health:", "benefits "+nw+" (medical), benefits Harmoni Health (medical)")
 	c.answered(t, c.ask(t, "what are their terms?"), "No terms of business are saved for Harmoni Health yet. Here are the terms of business saved for "+nw+":", "terms "+nw+", terms Harmoni Health")
 	c.answered(t, c.ask(t, "and Bluewater?"), "No terms of business are saved for Bluewater Logistics yet.", "terms Bluewater Logistics")

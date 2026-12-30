@@ -15594,6 +15594,7 @@ components:
           maxItems: 12
           description: "client_benefits: the benefits or steps asked for, each by its key (\"annual_leave\"); left out: all of them."
           items: {type: string, maxLength: 60}
+        full: {type: boolean, description: "client_benefits, all of them: every detail was asked for (\"the full list\"). Left out: the app shows them in short, with a button for the full list (1.300.0)."}
         leadId:
           description: "pitch: the lead that holds the company's ad (1.283.0)."
           allOf: [{$ref: '#/components/schemas/JobLeadId'}]

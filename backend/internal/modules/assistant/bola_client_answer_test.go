@@ -48,15 +48,17 @@ func TestBolaSaysWhatIsSavedOfAClient(t *testing.T) {
 	}
 	for q, want := range map[string]string{
 		"what rate did we sign with northwind":       "Here are the terms of business saved for Northwind Trading Sdn Bhd:",
-		"northwind's benefits?":                      "Here is all that is saved of the benefits at Northwind Trading Sdn Bhd:",
-		"the rate and the benefits with northwind":   "Here are the terms of business and the benefits saved for Northwind Trading Sdn Bhd:",
+		"northwind's benefits?":                      "The benefits at Northwind Trading Sdn Bhd, in short:",
+		"the full list of benefits at northwind":     "Here is all that is saved of the benefits at Northwind Trading Sdn Bhd:",
+		"the rate and the benefits with northwind":   "Here are the terms of business saved for Northwind Trading Sdn Bhd, and the benefits in short:",
+		"full terms and benefits of northwind":       "Here are the terms of business and all the benefits saved for Northwind Trading Sdn Bhd:",
 		"annual leave at northwind":                  "Annual leave at Northwind Trading Sdn Bhd:",
 		"annual leave and medical at northwind":      "Annual leave and medical cover at Northwind Trading Sdn Bhd:",
 		"does northwind give parking":                "Parking at Northwind Trading Sdn Bhd:",
 		"sick leave at northwind":                    "Sick leave at Northwind Trading Sdn Bhd:",
 		"what is the pre-offer process at northwind": "The steps before an offer at Northwind Trading Sdn Bhd:",
-		"dental at northwind":                        "Nothing saved for Northwind Trading Sdn Bhd says anything about dental & optical. Here is all that is saved of the benefits at Northwind Trading Sdn Bhd:",
-		"does northwind give a bonus or gym":         "Nothing saved for Northwind Trading Sdn Bhd says anything about bonus and gym. Here is all that is saved of the benefits at Northwind Trading Sdn Bhd:",
+		"dental at northwind":                        "Nothing saved for Northwind Trading Sdn Bhd says anything about dental & optical. The benefits at Northwind Trading Sdn Bhd, in short:",
+		"does northwind give a bonus or gym":         "Nothing saved for Northwind Trading Sdn Bhd says anything about bonus and gym. The benefits at Northwind Trading Sdn Bhd, in short:",
 		"the rate and annual leave with northwind":   "Here are the terms of business saved for Northwind Trading Sdn Bhd: Annual leave at Northwind Trading Sdn Bhd:",
 	} {
 		assert.Equal(t, want, say(q, both), q)

@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { benefits, clientele, NO_BENEFITS, NO_TERMS, shows, terms, TWO_RATES } from "./clientFixtures";
+import { benefits, clientele, LONG_BENEFITS, NO_BENEFITS, NO_TERMS, shows, terms, TWO_RATES } from "./clientFixtures";
 import { benefitsLines, clientAloud, clientPoints, conditionLines, rateLines } from "./clientSaid";
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -52,6 +52,18 @@ describe("in the companion's chat, which draws no cards", () => {
       "\n\n**Northwind**\n- Dental & optical: RM 600 a year\n\n**Bluewater**\n- Below RM 120,000: fee 18%, guarantee 2 months, payment terms 14 days\n- RM 120,000 and above: fee 25%, guarantee 3 months, payment terms 30 days (Half on signing)");
   });
 
+  it("are all the benefits in short, with how to get the rest; in full when every detail was asked for (1.300.0)", async () => {
+    clientele({ comp_1: { terms: terms(), benefits: LONG_BENEFITS }, comp_2: { benefits: benefits({ preOffer: [] }) } });
+    expect(await clientPoints(client(), [shows("client_benefits", "comp_1", "Northwind")])).toBe([
+      "\n\n- Annual leave: Executive 16 days · Manager 20 days · Up to 5 days carried forward…", "- Medical: Outpatient RM 150 a visit at the panel clinics · Hospital RM 90,000 a year · +2 more",
+      "- Work mode: Hybrid · 3 days in the office", "- Before an offer: Reference check · Background check…", "\nAsk \"show me the full list\" for everything that is saved.",
+    ].join("\n"));
+    const all = await clientPoints(client(), [shows("client_benefits", "comp_1", "Northwind", undefined, true)]);
+    for (const said of ["Maternity: RM 6,000, after confirmation", "Life cover: 24 months of basic salary", "Reference check: yes (Two, one a superior)"]) expect(all).toContain(said);
+    expect(all).not.toContain("full list");
+    expect(await clientPoints(client(), [shows("client_benefits", "comp_2", "Bluewater")]), "nothing more is saved").toBe("\n\n- Annual leave: Executive 16 days · Manager 20 days · Carried forward: up to 5 days\n- Dental & optical: RM 600 a year");
+  });
+
   it("say nothing where nothing is saved (the answer says so), and say so when they cannot be read now", async () => {
     clientele({ comp_1: { terms: NO_TERMS, benefits: NO_BENEFITS } });
     expect(await clientPoints(client(), [shows("client_terms", "comp_1", "Northwind"), shows("client_benefits", "comp_1", "Northwind")])).toBe("");
@@ -75,12 +87,20 @@ describe("read aloud", () => {
       .toBe("Northwind.\nFee: 20%\nGuarantee: 3 months\nPayment terms: 30 days\nBluewater.\nBelow RM 120,000: fee 18%, guarantee 2 months, payment terms 14 days\nRM 120,000 and above: fee 25%, guarantee 3 months, payment terms 30 days (Half on signing)");
   });
 
+  it("are all the benefits in short, with a pause where the card has a dot (1.300.0)", async () => {
+    clientele({ comp_1: { benefits: LONG_BENEFITS } });
+    expect(await clientAloud(client(), [shows("client_benefits", "comp_1", "Northwind")])).toBe([
+      "Annual leave: Executive 16 days; Manager 20 days; Up to 5 days carried forward", "Medical: Outpatient RM 150 a visit at the panel clinics; Hospital RM 90,000 a year; and 2 more",
+      "Work mode: Hybrid; 3 days in the office", "Before an offer: Reference check; Background check",
+    ].join("\n"));
+  });
+
   it("leave a long list to the screen, and say nothing where nothing is saved or nothing could be read", async () => {
     const row = (i: number) => ({ key: `b${String(i)}`, label: `Benefit ${String(i)}`, value: "x ".repeat(90).trim(), remarks: null });
     clientele({ comp_1: { benefits: benefits({ benefits: [row(1), row(2), row(3)], preOffer: [] }) }, comp_2: { benefits: benefits({ benefits: [{ ...row(1), value: "y ".repeat(250).trim() }], preOffer: [] }) }, comp_3: { terms: NO_TERMS } });
-    const said = await clientAloud(client(), [shows("client_benefits", "comp_1", "Northwind")]);
+    const said = await clientAloud(client(), [shows("client_benefits", "comp_1", "Northwind", undefined, true)]);
     expect(said.split("\n").map((l) => l.slice(0, 27))).toEqual(["Benefit 1: x x x x x x x x ", "Benefit 2: x x x x x x x x ", "The rest is on the screen."]);
-    expect(await clientAloud(client(), [shows("client_benefits", "comp_2", "Bluewater")])).toBe("It is on the screen.");
+    expect(await clientAloud(client(), [shows("client_benefits", "comp_2", "Bluewater", undefined, true)])).toBe("It is on the screen.");
     expect(await clientAloud(client(), [shows("client_terms", "comp_3", "Contoh")])).toBe("");
     expect(await clientAloud(client(), [shows("client_terms", "comp_9", "Gone")])).toBe("");
     expect(await clientAloud(client(), [])).toBe("");

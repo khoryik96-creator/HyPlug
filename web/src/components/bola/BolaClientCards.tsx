@@ -9,16 +9,15 @@ import { formatDay } from "../../labels";
 import type { Benefit, Row, Step } from "../benefitRows";
 import { BenefitsView } from "../BenefitsView";
 import { ErrorMessage } from "../ErrorMessage";
+import { Words } from "../FactLines";
 import { benefitsQuery, termsQuery } from "../ofCompany";
 import { TermsView } from "../TermsView";
 import { useBenefitRows } from "../useBenefitRows";
+import { type Gist, gistEnd, gistsOf } from "./benefitsGist";
 import { giveAgain } from "./bolaFound";
 import { benefitAsked, type ClientCard, clientCards, stepAsked } from "./clientCards";
+import { useReadFromStart } from "./keptInView";
 import "./bola-client-cards.css";
-
-/** Asked for all of them, more rows than this show folded: Bola's chat is a small panel. */
-const LONG = 7;
-const SHOWN = 5;
 
 /** What the chat does with a card: onRead, it has its data and with it its full height; onOpen, the client's page is opened from it. */
 export type CardTold = { onRead?: () => void; onOpen?: () => void };
@@ -66,7 +65,7 @@ function Client({ card: c, mayChange, onRead, onOpen }: { card: ClientCard; mayC
         </section>
       )}
       {c.benefits && benefits.data && rows && !reading && (
-        <Benefits key={String(benefits.data.version)} grades={benefits.data.grades} rows={rows} items={c.items} saved={benefits.data.version > 0} />
+        <Benefits key={String(benefits.data.version)} grades={benefits.data.grades} rows={rows} items={c.items} full={c.full ?? false} saved={benefits.data.version > 0} />
       )}
       {!reading && !error && <a className="small" href={panel} onClick={() => { giveAgain(panel); onOpen?.(); }}>{none && mayChange ? "Add them on the client's page" : "Open Terms & benefits"}</a>}
     </div>
@@ -75,21 +74,31 @@ function Client({ card: c, mayChange, onRead, onOpen }: { card: ClientCard; mayC
 
 const gone = (e: unknown) => e instanceof ApiError && e.code === "NOT_FOUND";
 
-/** The benefits asked for, or all that is saved of them, with the steps before an offer. */
-function Benefits({ grades, rows, items, saved }: { grades: string[]; rows: { benefits: Row<Benefit>[]; steps: Row<Step>[] }; items?: string[]; saved: boolean }) {
-  const [all, setAll] = useState(false);
+/** The benefits asked for by name as they are saved; all of them in short, a line each, with the full list on a press (1.300.0). */
+function Benefits({ grades, rows, items, full, saved }: { grades: string[]; rows: { benefits: Row<Benefit>[]; steps: Row<Step>[] }; items?: string[]; full: boolean; saved: boolean }) {
+  const [whole, setWhole] = useState(full);
+  const section = useRef<HTMLElement>(null);
+  // Read from the client's name, or from its own heading where the terms stand between them.
+  const fromStart = useReadFromStart(() => (section.current?.previousElementSibling?.matches("section") ? section.current : section.current?.closest(".bola-client")));
   const benefits = rows.benefits.filter((r) => benefitAsked(r.item, items)).map((r) => ({ ...r, retired: false }));
   const steps = rows.steps.filter((r) => stepAsked(r.item, items));
-  const count = benefits.length + steps.length;
-  const folds = !items && count > LONG && benefits.length > SHOWN;
-  const shown = folds && !all ? benefits.slice(0, SHOWN) : benefits;
+  if (benefits.length + steps.length === 0) return <section><h4>Benefits</h4><p className="muted">{saved ? "Nothing is saved about this." : "None saved yet."}</p></section>;
+  const gists = items ? [] : gistsOf(benefits.map((r) => r.item), steps.map((r) => r.item), grades);
+  const more = gists.some((g) => g.more);
+  const short = gists.length > 0 && !(whole && more);
   return (
-    <section>
-      <h4>Benefits</h4>
-      {count === 0 ? <p className="muted">{saved ? "Nothing is saved about this." : "None saved yet."}</p> : <>
-        <BenefitsView grades={shown.some((r) => r.item.byGrade?.length) ? grades : []} benefits={shown} steps={folds && !all ? [] : steps} empty={false} />
-        {folds && <button type="button" className="bola-more" aria-expanded={all} onClick={() => { setAll(!all); }}>{all ? "Show fewer" : `Show all ${String(count)}`}</button>}
-      </>}
+    <section ref={section}>
+      <h4>Benefits{short && more && <small> · in short</small>}</h4>
+      {short ? <InShort gists={gists} /> : <BenefitsView grades={benefits.some((r) => r.item.byGrade?.length) ? grades : []} benefits={benefits} steps={steps} empty={false} />}
+      {more && <button type="button" className="bola-more" aria-expanded={!short} onClick={() => { fromStart(); setWhole(!whole); }}>{short ? "See the full list" : "Show the summary"}</button>}
     </section>
+  );
+}
+
+function InShort({ gists }: { gists: Gist[] }) {
+  return (
+    <ul className="bola-gist">
+      {gists.map((g) => <li key={g.key}><strong>{g.label}<span className="visually-hidden">:</span></strong> <Words text={g.text} />{g.left > 0 ? <> · <span className="muted">+{String(g.left)} more</span></> : <span className="muted">{gistEnd(g)}</span>}</li>)}
+    </ul>
   );
 }

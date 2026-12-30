@@ -129,14 +129,14 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 				}
 			}
 			if s.deps.Clients != nil && !beside {
-				h, err := s.deps.Clients.Clients(ctx, tx, p, question)
+				h, err := s.deps.Clients.Clients(ctx, tx, p, facts.withNames(question))
 				if err != nil {
 					return chat{}, err
 				}
 				clients = h
-				out.sections = append(out.sections, ClientSections(h, question, ScreenClient(desk.Screen), s.deps.Zone)...)
+				out.sections = append(out.sections, ClientSections(h, facts.withNames(question), ScreenClient(desk.Screen), s.deps.Zone)...)
 			}
-			out.records = DeskRecords(desk, clients, question, ScreenClient(desk.Screen))
+			out.records = DeskRecords(desk, clients, facts.withNames(question), ScreenClient(desk.Screen))
 		} else if s.deps.Reader != nil { // Owl with a page: a label typed, or "the one I dropped"
 			if ref, err = s.readFor(ctx, tx, p, q, known, prev, fresh, true, &desk, &out); err != nil {
 				return chat{}, err

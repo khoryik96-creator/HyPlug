@@ -120,6 +120,21 @@ describe("with the AI off", () => {
     expect(post).toHaveBeenCalledTimes(2);
   });
 
+  it("“show me the full list” is asked of HyPlug after an answer of its own; “show me Dana” still looks for Dana (1.300.0)", async () => {
+    const all = answered("show me the full list", `Here is all that is saved of the benefits at ${NORTHWIND}:`, [shows("client_benefits", "comp_1", NORTHWIND, undefined, true)]);
+    const post = serve(false, { [RATE.question ?? ""]: RATE, "show me the full list": all });
+    finds(hit("Dana Lim", "can_1"));
+    const chat = await openChat();
+    type(chat, RATE.question ?? "");
+    await within(chat).findByText("20%");
+    type(chat, "show me the full list");
+    await within(chat).findByText(/^Here is all that is saved/);
+    type(chat, "show me Dana");
+    await within(chat).findByRole("link", { name: /Dana Lim/ });
+    expect([0, 1, 2].map((i) => sentBody(post, i))).toEqual([RATE.question, "show me the full list", "show me Dana"].map((question): unknown => expect.objectContaining({ question })));
+    expect(within(chat).queryByText("The AI is off.")).toBeNull();
+  });
+
   it("words that only sound like it still open a record or search the candidates, and no word of the AI being off stays", async () => {
     serve(false);
     finds(hit("Rate Consulting", "comp_7"));

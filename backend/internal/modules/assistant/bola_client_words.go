@@ -113,6 +113,13 @@ var clientFiller = wordSet(`a about actual actually again agree agreed all allow
 	example instance pls plz abt btw bro cud da eh gimme hmm hows hw la lah lemme m shud teh thx tis tq ty u wanna wat wht wif wit wud d r
 	ada adakah apa apakah bagi berapa berapakah bisa boleh bulan dan dapat dari dengan di hari ini itu kami kasi kat ke kita klien mereka nak ni pekerja pelanggan punya saya sini staf syarikat tahu tahun tolong tu untuk yang`)
 
+// everyDetail are words that ask for all that is saved of the benefits, not
+// for it in short: "show me the full list".
+var everyDetail = wordSet(`full complete detailed everything extensive extended entire whole lengkap penuh terperinci`)
+
+// besideDetail go with them alone: "the longer version please".
+var besideDetail = wordSet(`version listing breakdown button`)
+
 // goesOn are the words that beside a client's name ask the same again: "and
 // Bluewater?", "what about Northwind", "for Northwind please".
 var goesOn = wordSet(`and also plus then dan what about how for with at the same too as well ok okay please pls plz ah lah one client company now untuk bagi dengan pula hey bola`)
@@ -172,6 +179,7 @@ var knownWords = func() map[string]bool {
 	out := map[string]bool{}
 	for _, set := range []map[string]bool{
 		clientFiller, goesOn, besideTerms, besideBenefits, besideMedical, besideHours, besideSteps, besideCompared, weakTerms, otherRates, otherFees, moneyEarned, aboutAJob, pointing,
+		everyDetail, besideDetail, askedBeside,
 	} {
 		for w := range set {
 			out[w] = true

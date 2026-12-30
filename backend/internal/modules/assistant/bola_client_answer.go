@@ -213,8 +213,10 @@ func (f *clientFacts) answer() string {
 		says = append(says, "Nothing saved for "+who(l.of)+" says anything about "+l.what+".")
 	}
 	switch {
+	case len(terms) > 0 && slices.Equal(terms, all) && !f.ask.Full:
+		says = append(says, "Here are the terms of business saved for "+who(terms)+", and the benefits in short:")
 	case len(terms) > 0 && slices.Equal(terms, all):
-		says = append(says, "Here are the terms of business and the benefits saved for "+who(terms)+":")
+		says = append(says, "Here are the terms of business and all the benefits saved for "+who(terms)+":")
 	case len(terms) > 0:
 		says = append(says, "Here are the terms of business saved for "+who(terms)+":")
 	}
@@ -222,8 +224,12 @@ func (f *clientFacts) answer() string {
 		what := []rune(s.what)
 		says = append(says, strings.ToUpper(string(what[:1]))+string(what[1:])+" at "+who(s.of)+":")
 	}
-	if len(all) > 0 && !slices.Equal(terms, all) {
+	switch {
+	case len(all) == 0 || slices.Equal(terms, all):
+	case f.ask.Full:
 		says = append(says, "Here is all that is saved of the benefits at "+who(all)+":")
+	default: // the web app draws a line for each, and a button for all of it (1.300.0)
+		says = append(says, "The benefits at "+who(all)+", in short:")
 	}
 	if len(f.more) > 0 {
 		says = append(says, "I show three clients at a time: ask me again for "+who(f.more)+".")
@@ -268,6 +274,8 @@ func (f *clientFacts) offers() []api.AssistantAction {
 			card.Kind = api.AssistantActionKindClientBenefits
 			if rows := f.rowsAsked(c); len(rows) > 0 && len(rows) <= maxClientItems {
 				card.Items = &rows
+			} else if f.ask.Full {
+				card.Full = ptr(true)
 			}
 			out = append(out, card)
 		}
@@ -287,7 +295,7 @@ func (f *clientFacts) section() Section {
 	case f.notRead:
 		line("The recruiter's role does not let them see companies: a client's terms of business and benefits cannot be shown to them. Say so if they ask for one.")
 	case len(f.of) > 0:
-		line("HyPlug shows these to the recruiter itself, right under your answer, with every figure: do not repeat them line by line. You are not told any fee, rate or amount: never give, guess or work out one; say it is shown below.")
+		line("HyPlug shows these to the recruiter itself, right under your answer, with every figure (the benefits in short, with a button for the full list): never say that they are not shown, and do not repeat them line by line. You are not told any fee, rate or amount: never give, guess or work out one; say it is shown below.")
 	case len(f.pick) == 0:
 		line(`No client in HyPlug is called "` + f.unknown() + `". If the question asks for the terms of business agreed with a client of that name or the benefits they give, say so, and that they can ask with the name as it is in HyPlug or with the client's page open: never guess a fee or a benefit. Any other question, answer as usual.`)
 	}
@@ -297,6 +305,9 @@ func (f *clientFacts) section() Section {
 			names = append(names, c.Name)
 		}
 		line("The question may mean more than one client: " + listOf(names, "or") + ". Ask which one.")
+	}
+	if f.called != "" && len(f.of) > 0 {
+		line("The client's name was typed a little differently in the question: " + f.of[0].Name + " is the closest name in HyPlug, and the one meant here.")
 	}
 	left := clientSaidMax
 	for _, c := range f.of {

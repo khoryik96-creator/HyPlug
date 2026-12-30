@@ -36,7 +36,10 @@ func TestBolaKnowsWhichClientsAQuestionNames(t *testing.T) {
 		{"How about Global Steel?", []string{"co_g2"}}, // the whole name
 		{"Which client fills fastest?", nil},           // none named: the overview answers it
 		{"Is abc hiring?", []string{"co_ab"}},          // a whole name of 3 letters
-		{"Northwinds are strong today", nil},           // whole words only
+		{"Northwinds are strong today", nil},           // more than one of something
+		{"tell me about northwinds jobs", []string{"co_nw"}},
+		{"bluewaters fill rate", []string{"co_bw"}},
+		{"what of the globals", nil}, // a common word
 		{"Ask Dana about the Bluewater role", []string{"co_bw"}},
 	}
 	for _, c := range cases {

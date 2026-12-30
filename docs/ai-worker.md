@@ -748,8 +748,10 @@ with the section `Clients: terms and benefits asked about` (Go's
 its benefits are saved, and the words of the benefits asked about, without
 amounts of money. No rate, guarantee or payment term is in it: HyPlug shows
 those itself, as cards under the answer, and `DESK` in `jobs/assistant_ask.py`
-tells the model so. A question that asks only for what is saved never becomes a
-job: Go answers it at once.
+tells the model so. All of a client's benefits are drawn in short there, with a
+button for the full list (1.300.0; `web/src/components/bola/benefitsGist.ts`
+makes the lines, no model does), and the section says so too. A question that
+asks only for what is saved never becomes a job: Go answers it at once.
 
 Bola learns (1.244.0): a chat question may come with `lessons`, the
 corrections it may use (the asker's own and those the owner approved; at

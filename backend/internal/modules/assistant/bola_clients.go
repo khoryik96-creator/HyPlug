@@ -97,13 +97,15 @@ func containsWords(have, want []string) bool {
 // ("Northwind Trading"), or by its first word when no other client starts
 // with it and it is not a common one ("Northwind").
 func NamedClients(question string, clients []ClientRecord) []string {
-	q := words(question)
 	first := map[string]int{}
+	names := make([]string, 0, len(clients))
 	for _, c := range clients {
 		if core := coreName(c.Name); len(core) > 0 {
 			first[core[0]]++
+			names = append(names, strings.Join(core, " "))
 		}
 	}
+	q := words(withTheirS(question, names)) // "northwinds jobs" too (1.300.0)
 	var out []string
 	for _, c := range byJobs(clients) {
 		core := coreName(c.Name)

@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.300.0
+- Ask Bola for a client's benefits and you get a short summary: a line for each, days and amounts first. Press "See the full list" under it, or type "show me the full list", for every detail.
+- A client's name typed with an s ("northwinds benefits") is understood now, and one question can ask for a client's jobs and benefits together.
+
 ## 1.299.2
 
 - HyPlug comes back by itself after its server restarts. Before, its pages could open while every sign-in answered "Unexpected response 502", until somebody restarted it.

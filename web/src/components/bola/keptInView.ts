@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 // What Bola's chat scrolls to. "Needs you now" stands last in it, after the
 // conversation, so the end of the chat is not what was asked last: with a few
@@ -78,4 +78,25 @@ export function useKeptInView(keep: boolean) {
     return () => { seen.disconnect(); };
   }, [keep]);
   return message;
+}
+
+/**
+ * What a press opens or folds in a card (all of a client's benefits, 1.300.0)
+ * is read from its start: that stays where it is seen, or comes to the top of
+ * the chat when it was above it. Left alone, Chrome keeps the button where it
+ * was pressed, and it is the end of a long list that is seen. `start` finds
+ * where it starts; what comes back is called before the change.
+ */
+export function useReadFromStart(start: () => Element | null | undefined) {
+  const was = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (was.current === null) return;
+    const el = start(), chat = el?.closest(".bola-chat-body");
+    if (el && chat) {
+      const off = el.getBoundingClientRect().top - Math.max(was.current, chat.getBoundingClientRect().top + GAP);
+      chat.scrollTop += off;
+    }
+    was.current = null;
+  });
+  return () => { was.current = start()?.getBoundingClientRect().top ?? null; };
 }

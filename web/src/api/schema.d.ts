@@ -9877,6 +9877,8 @@ export interface components {
             companyId?: components["schemas"]["CompanyId"];
             /** @description client_benefits: the benefits or steps asked for, each by its key ("annual_leave"); left out: all of them. */
             items?: string[];
+            /** @description client_benefits, all of them: every detail was asked for ("the full list"). Left out: the app shows them in short, with a button for the full list (1.300.0). */
+            full?: boolean;
             /** @description pitch: the lead that holds the company's ad (1.283.0). */
             leadId?: components["schemas"]["JobLeadId"];
             search?: components["schemas"]["AssistantSearch"];
