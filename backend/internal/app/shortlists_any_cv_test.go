@@ -273,10 +273,7 @@ func TestACVWithTheSalaryGoesOnlyFromThoseWhoMaySeeIt(t *testing.T) {
 	assert.Equal(t, 1, shown(), "the salary left for the client")
 	a.makeShortlist(admin.Token, sj.job.Id, map[string]any{"candidates": []any{chosen}}, http.StatusCreated)
 	assert.Equal(t, 2, shown(), "in the CV and in the note: shown once")
-	var said int
-	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
-		`SELECT count(*) FROM audit_log WHERE tenant_id = $1 AND action LIKE 'client_shortlist%' AND (changes::text LIKE '%8000%' OR changes::text LIKE '%9,000%')`, tenant.ID).Scan(&said))
-	assert.Zero(t, said, "no salary in the audit log")
+	assert.Zero(t, auditSaying(t, tenant.ID, "8000", "9,000"), "no salary in the audit log")
 
 	noSalary := without(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionCandidatesCompensationRead, api.PermissionCandidatesCompensationUpdate, api.PermissionPlacementsFeesRead)
 	a.setRole(owner, "recruiter", map[string]any{"version": 0, "permissions": noSalary, "candidateScope": "all", "jobCandidates": true}, http.StatusOK)

@@ -142,5 +142,6 @@ func lookUpContact(ctx context.Context, l *looker, ask lookUpAsk) (string, error
 	if n := given(c.Notes); n != "" {
 		out += "\nWritten on their page: " + l.said(n, aboutText)
 	}
-	return out, nil
+	files, err := l.contactFiles(ctx, id)
+	return out + files, err
 }

@@ -5,8 +5,10 @@ package app
 // requests), in plain words, as the exporting user may see it.
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -58,12 +60,13 @@ func (a privacyData) About(ctx context.Context, tx pgx.Tx, p authz.Principal, id
 		}
 	}
 	type part struct {
-		perm   api.Permission
+		needs  []api.Permission
 		what   string
 		gather func() (privacy.Section, error)
 	}
+	one := func(p api.Permission) []api.Permission { return []api.Permission{p} }
 	for _, x := range []part{
-		{api.PermissionDocumentsRead, "CVs and documents", func() (privacy.Section, error) {
+		{one(api.PermissionDocumentsRead), "CVs and documents", func() (privacy.Section, error) {
 			s, withheld, err := a.documents(ctx, tx, id)
 			if withheld > 0 {
 				held.NotIncluded = append(held.NotIncluded, fmt.Sprintf("The text of %d formatted CV(s) made with the salary: you may not see it.", withheld))
@@ -77,18 +80,20 @@ func (a privacyData) About(ctx context.Context, tx pgx.Tx, p authz.Principal, id
 			}
 			return s, err
 		}},
-		{api.PermissionPipelineRead, "Jobs they were put forward for", func() (privacy.Section, error) { return a.applications(ctx, tx, id) }},
-		{api.PermissionNotesRead, "Notes", func() (privacy.Section, error) {
+		{one(api.PermissionPipelineRead), "Jobs they were put forward for", func() (privacy.Section, error) { return a.applications(ctx, tx, id) }},
+		{append(one(api.PermissionAttachmentsRead), attachmentSubjects(a.m)["placement"].See...), "Files kept with their placements",
+			func() (privacy.Section, error) { return a.placementFiles(ctx, tx, id) }},
+		{one(api.PermissionNotesRead), "Notes", func() (privacy.Section, error) {
 			s, hidden, err := a.notes(ctx, tx, id)
 			if hidden > 0 {
 				held.NotIncluded = append(held.NotIncluded, fmt.Sprintf("%d sensitive note(s): you may not see them.", hidden))
 			}
 			return s, err
 		}},
-		{api.PermissionEmailsRead, "Emails", func() (privacy.Section, error) { return a.emails(ctx, tx, id) }},
-		{api.PermissionSchedulingUse, "Booking links", func() (privacy.Section, error) { return a.bookings(ctx, tx, id) }},
+		{one(api.PermissionEmailsRead), "Emails", func() (privacy.Section, error) { return a.emails(ctx, tx, id) }},
+		{one(api.PermissionSchedulingUse), "Booking links", func() (privacy.Section, error) { return a.bookings(ctx, tx, id) }},
 	} {
-		if !p.Can(x.perm) {
+		if slices.ContainsFunc(x.needs, func(need api.Permission) bool { return !p.Can(need) }) {
 			held.NotIncluded = append(held.NotIncluded, x.what+": you may not see them.")
 			continue
 		}
@@ -237,6 +242,47 @@ func (a privacyData) applications(ctx context.Context, tx pgx.Tx, id string) (pr
 		}
 		if x.Reason != nil {
 			item = append(item, privacy.Field{Label: "Reason", Value: *x.Reason})
+		}
+		s.Items = append(s.Items, item)
+	}
+	return s, err
+}
+
+// placementFiles lists the files kept with the candidate's placements (an
+// offer letter, a contract), also with those JobAdder had of them.
+func (a privacyData) placementFiles(ctx context.Context, tx pgx.Tx, id string) (privacy.Section, error) {
+	s := privacy.Section{Title: "Files kept with their placements", Items: []privacy.Item{}}
+	apps, err := a.m.Pipeline.ForExport(ctx, tx, id)
+	if err != nil {
+		return s, err
+	}
+	archive, err := a.m.Jobadder.InArchive(ctx, tx, []string{id})
+	if err != nil {
+		return s, err
+	}
+	appIDs, people, at := make([]string, len(apps)), []string{}, map[string]string{}
+	for i, x := range apps {
+		appIDs[i], at[x.ID] = x.ID, x.JobTitle+" at "+x.CompanyName
+	}
+	for _, b := range archive[id] {
+		people = append(people, b.PersonID)
+	}
+	placed, err := a.m.Placements.OfPerson(ctx, tx, appIDs, people)
+	if err != nil {
+		return s, err
+	}
+	ids, with := make([]string, len(placed)), map[string]string{}
+	for i, x := range placed {
+		ids[i] = x.ID
+		if with[x.ID] = at[deref(x.ApplicationID)]; x.ApplicationID == nil {
+			with[x.ID] = cmp.Or(deref(x.JobTitle), "a job") + " at " + cmp.Or(deref(x.CompanyName), "a client")
+		}
+	}
+	files, err := a.m.Attachments.ForExport(ctx, tx, "placement", ids)
+	for _, f := range files {
+		item := privacy.Item{{Label: "File", Value: f.FileName}, {Label: "Placement", Value: with[f.SubjectID]}, {Label: "Added", Value: f.AddedAt.Format(time.DateOnly)}}
+		if f.SourceType != nil {
+			item = append(item, privacy.Field{Label: "Kind", Value: *f.SourceType})
 		}
 		s.Items = append(s.Items, item)
 	}

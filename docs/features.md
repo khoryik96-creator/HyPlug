@@ -1690,7 +1690,8 @@ needs more than what comes with it has HyPlug read the rest first, as the
 recruiter who asks: how many contacts a client has and who they are, a phone
 number or an email, a candidate's current and expected salary, a job's budget,
 notes and calls, emails sent, interviews with their feedback, offers,
-placements with their fees and invoices, reports and the forecast, leads,
+placements with their fees and invoices, which files are kept with a contact, a
+job or a placement (their kind and day, 1.306.1), reports and the forecast, leads,
 claims, tasks, folders, colleagues, who changed what. "How many contacts do we
 have at Northwind?" is looked up before the AI is asked, so its answer comes as
 fast as any other; for the rest the AI says what it needs, at most twice for a
@@ -6104,9 +6105,10 @@ decide otherwise**: it shows you what needs deciding and records what you did.
 - **A copy of their data** (for access requests): **Download a copy of their
   data** on the candidate's page gives a plain text file (or JSON): profile,
   work history, education, salary, CVs with their text, the jobs they were put
-  forward for, notes, emails sent, consent and requests. It holds only what
-  the person downloading may see, and says what was left out (e.g. salary,
-  sensitive notes). Each download is in the audit log.
+  forward for, the names of the files kept with their placements (1.306.1), notes,
+  emails sent, consent and requests. It holds only what the person downloading may
+  see, and says what was left out (e.g. salary, sensitive notes). Each download is
+  in the audit log.
 - Merging duplicates keeps both candidates' requests, and withdrawn consent
   wins.
 

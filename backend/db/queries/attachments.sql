@@ -4,6 +4,11 @@
 -- name: ListAttachments :many
 SELECT * FROM attachment WHERE subject_type = @subject_type AND subject_id = @subject_id ORDER BY created_at DESC, id DESC;
 
+-- The files kept with several records of a kind (a copy of a candidate's data
+-- names those of their placements, 1.306.1).
+-- name: ListAttachmentsOf :many
+SELECT * FROM attachment WHERE subject_type = @subject_type AND subject_id = ANY(@subject_ids::text[]) ORDER BY created_at DESC, id DESC;
+
 -- Until the transaction ends, no record is merged or deleted for good with its
 -- files: one adding a file sees first whether the record is still there.
 -- Shared: two add files at once.

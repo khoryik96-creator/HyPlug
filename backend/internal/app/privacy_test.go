@@ -203,7 +203,12 @@ func TestACopyOfACandidatesDataHasEverythingHeld(t *testing.T) {
 		"subjectType": "candidate", "subjectId": c.Id, "kind": "screening", "body": "Strong IFRS.",
 	}).Status)
 	company := a.createCompany(recruiter, map[string]any{"name": "Maju Bhd"})
-	a.addToJob(recruiter, a.createJob(recruiter, map[string]any{"companyId": company.Id, "title": "Finance Manager"}).Id, c.Id)
+	app := a.addToJob(recruiter, a.createJob(recruiter, map[string]any{"companyId": company.Id, "title": "Finance Manager"}).Id, c.Id)
+	placed := a.placement(http.MethodPost, "/v1/applications/"+app.Id+"/placement", recruiter, map[string]any{"startDate": klDay(t, 1)}, http.StatusCreated)
+	a.attached(recruiter, "placement", placed.Id, "Offer Siti.pdf", minimalPDF)
+	other := a.addToJob(recruiter, app.JobId, a.createCandidate(recruiter, map[string]any{"firstName": "Mei"}).Id)
+	theirs := a.placement(http.MethodPost, "/v1/applications/"+other.Id+"/placement", recruiter, map[string]any{"startDate": klDay(t, 1)}, http.StatusCreated)
+	a.attached(recruiter, "placement", theirs.Id, "Offer Mei.pdf", minimalPDF)
 	require.Equal(t, http.StatusAccepted, a.request(http.MethodPost, "/v1/emails", recruiter,
 		map[string]any{"to": []string{"siti@example.com"}, "subject": "Your interview", "body": "See you.", "candidateId": c.Id}).Status)
 	a.setConsent(recruiter, c.Id, map[string]any{"expectedVersion": 0, "status": "given", "method": "email", "day": klDay(t, 1)}, http.StatusOK)
@@ -240,6 +245,8 @@ func TestACopyOfACandidatesDataHasEverythingHeld(t *testing.T) {
 	assert.Contains(t, values["Salary"], "Current salary: MYR 8500.00 a month")
 	assert.Contains(t, values["CVs and documents"], "Text read from it: Accountant at Contoh Sdn Bhd, 2019-2023")
 	assert.Contains(t, values["Jobs they were put forward for"], "Job: Finance Manager")
+	require.Len(t, values["Files kept with their placements"], 3, "one file, and no one else's")
+	assert.Equal(t, []string{"File: Offer Siti.pdf", "Placement: Finance Manager at Maju Bhd"}, values["Files kept with their placements"][:2])
 	assert.Contains(t, values["Notes"], "Note: Strong IFRS.")
 	assert.Contains(t, values["Emails"], "Subject: Your interview")
 	assert.Contains(t, values["Consent"], "How: Email")

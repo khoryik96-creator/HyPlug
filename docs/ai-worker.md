@@ -789,8 +789,9 @@ waits for one answer only.
   up) still has none. Pay looked up counts in the log of who was shown a salary
   as the page would, so offers and placements are read with pay for the rows
   given only.
-- **Names, phones, emails and links are not.** Candidates and contacts are
-  labels, numbered in one row ("Candidate 2", "Contact 3"). What people wrote
+- **People's names, phones and emails are not, nor are links.** (A company's
+  own number and website, which anyone can look up, go as they are.) Candidates
+  and contacts are labels, numbered in one row ("Candidate 2", "Contact 3"). What people wrote
   (notes, feedback, terms, job descriptions) is searched for whole names of
   people in HyPlug (`bola_named.go`), however many it holds, also surname first
   or without their accents: each becomes their label, or "a candidate" when the
@@ -826,7 +827,9 @@ waits for one answer only.
   stay with `terms`, each client's own. With the AI off HyPlug says that only
   the AI compares them, and shows up to three clients by name as before.
 - **Files go by their kind**, never by their name, which often holds the
-  candidate's.
+  candidate's: a candidate's, and those kept with a contact, a job or a
+  placement (1.306.1, `bola_look_files.go`). A placement's files show its pay, so
+  they are told of only to those who may see that.
 - **A new look-up** goes into `lookUps` with the permissions it needs, takes
   what it reads from `l.get`, which notes them, and has names looked for with
   `l.meet` before any words people wrote are given. `TestNoLookUpNamesAnyone`

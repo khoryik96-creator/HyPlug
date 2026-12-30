@@ -13,6 +13,13 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
+// nextMonth is the first day of the next month where the agency is. Today a
+// month on may be the month after: of 30 January it is 2 March.
+func (a *testApp) nextMonth() string {
+	now := time.Now().In(a.deps.Config.TimeZone)
+	return time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
+}
+
 func (a *testApp) forecast(token string) api.Forecast {
 	a.t.Helper()
 	res := a.request(http.MethodGet, "/v1/reports/forecast", token, nil)
@@ -55,10 +62,9 @@ func TestRevenueForecast(t *testing.T) {
 	at(job.Id, "Aina", "offer")           // 70%: 10,080 this month
 	at(job.Id, "Ali", "applied")          // not counted yet
 	at(noBudget.Id, "Kumar", "submitted") // no budget: listed as a gap
-	start := time.Now().In(a.deps.Config.TimeZone).AddDate(0, 1, 0)
 	placed := at(job.Id, "Mei", "offer")
 	a.placement(http.MethodPost, "/v1/applications/"+placed.Id+"/placement", token, map[string]any{
-		"startDate": start.Format(time.DateOnly), "recruiterId": recruiter.ID, "money": map[string]any{"feeAmount": "15000", "feeCurrency": "MYR"},
+		"startDate": a.nextMonth(), "recruiterId": recruiter.ID, "money": map[string]any{"feeAmount": "15000", "feeCurrency": "MYR"},
 	}, http.StatusCreated) // 100% of its recorded fee, in its start month
 	invoiced := at(job.Id, "Raj", "offer")
 	p := a.placement(http.MethodPost, "/v1/applications/"+invoiced.Id+"/placement", token, map[string]any{

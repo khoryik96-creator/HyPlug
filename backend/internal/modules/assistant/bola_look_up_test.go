@@ -117,7 +117,7 @@ func TestAListAsLongAsOneRequestGivesMayGoOn(t *testing.T) {
 	}
 	door := someDoor{
 		api.OfferList{Items: make([]api.Offer, 500)}, api.NoteList{Items: make([]api.Note, 500)}, api.EmailList{Items: make([]api.Email, 200)},
-		api.PlacementList{Items: placed, Total: 640}, api.Candidate{Id: siti, FullName: "Siti Aisyah"},
+		api.PlacementList{Items: placed, Total: 640}, api.AttachmentCounts{}, api.Candidate{Id: siti, FullName: "Siti Aisyah"},
 	}
 	for line, want := range map[string]string{
 		"offers":                   "Offers: 500 among the newest 500 made.",

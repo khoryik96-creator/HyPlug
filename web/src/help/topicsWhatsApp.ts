@@ -33,7 +33,7 @@ export const WHATSAPP_TOPIC: HelpTopic = {
       heading: "Your own WhatsApp templates",
       needs: ["emails.templates:create"],
       points: ["Add, change and delete them in Settings › WhatsApp templates, or under Templates in the message window. Save as template there keeps what you wrote for any candidate or contact: this person's name and job become fields.",
-        "The field \"Client, not named\" says what the job's ad says instead of the client's name, such as \"a leading Malaysian bank\", or \"our client\". A template you save from a message about a job has it in place of the name, so it never names the client, wherever you use it."],
+        "The field \"Client, not named\" says what the job's ad says instead of the client's name, such as \"a leading Malaysian bank\", or \"our client\". A template saved from a job's message has it in place of the name, so it never names the client anywhere."],
     },
   ],
 };

@@ -11,9 +11,9 @@ import (
 
 // Exported is an application as it goes into a copy of a candidate's data.
 type Exported struct {
-	JobTitle, CompanyName, Stage string
-	Reason                       *string
-	AddedAt, StageChangedAt      time.Time
+	ID, JobTitle, CompanyName, Stage string
+	Reason                           *string
+	AddedAt, StageChangedAt          time.Time
 }
 
 // ForExport returns a candidate's applications with their jobs, newest
@@ -29,7 +29,7 @@ func (m *Module) ForExport(ctx context.Context, tx pgx.Tx, candidateID string) (
 	}
 	out := make([]Exported, len(views))
 	for i, v := range views {
-		out[i] = Exported{JobTitle: v.JobTitle, CompanyName: v.CompanyName, Stage: v.Stage, Reason: v.Reason, AddedAt: v.CreatedAt, StageChangedAt: v.StageChangedAt}
+		out[i] = Exported{ID: v.ID, JobTitle: v.JobTitle, CompanyName: v.CompanyName, Stage: v.Stage, Reason: v.Reason, AddedAt: v.CreatedAt, StageChangedAt: v.StageChangedAt}
 	}
 	return out, nil
 }

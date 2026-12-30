@@ -69,8 +69,11 @@ func newLookUpDesk(t *testing.T) lookUpDesk {
 	start := d.today.UTC().Add(24 * time.Hour).Truncate(time.Hour)
 	a.interview(http.MethodPost, "/v1/applications/"+siti.Id+"/interviews", rec, map[string]any{"title": "First interview", "startsAt": start, "durationMinutes": 45, "mode": "video", "interviewerIds": []string{d.owner.ID}}, http.StatusCreated)
 	a.offer(http.MethodPost, "/v1/applications/"+siti.Id+"/offers", rec, map[string]any{"salary": month("8250.00"), "startDate": d.day(40)}, http.StatusCreated)
-	a.placement(http.MethodPost, "/v1/applications/"+dana.Id+"/placement", rec, map[string]any{"startDate": d.nextMonth(),
+	placed := a.placement(http.MethodPost, "/v1/applications/"+dana.Id+"/placement", rec, map[string]any{"startDate": d.nextMonth(),
 		"money": map[string]any{"salary": month("12500.00"), "feePercent": "20"}}, http.StatusCreated) // RM 30,000
+	a.attached(rec, "placement", placed.Id, "Offer Dana Lim 12500.pdf", minimalPDF)
+	a.attached(rec, "contact", d.mei.Id, "Mei Tan card.pdf", minimalPDF)
+	a.attached(rec, "job", d.job.Id, "Panel.txt", []byte("Two rounds."))
 	post("/v1/tasks", map[string]any{"title": "Send the invoice", "dueOn": d.day(3)})
 	post("/v1/folders", map[string]any{"kind": "candidate", "name": "Finance leads"})
 	return d
@@ -124,9 +127,9 @@ func TestBolaLooksUpEverythingInHyPlug(t *testing.T) {
 		"terms | " + nw:                {"Fee: 23.5%; Guarantee: 77 days; Payment: 41 days after the invoice", "Placement fees with them in all: MYR 30,000 (MYR 0 paid, MYR 0 invoiced and not paid, MYR 30,000 not invoiced)"},
 		"benefits | " + nw:             {"- Medical and insurance: RM 1,234 a year at panel clinics", "- Reference check: applies; Remarks: Two past managers"},
 		"contacts | " + nw:             {"in HyPlug: 1 (1 active).", "HR Manager; active; email and phone saved; Owner: Test recruiter"},
-		"contact | who: Mei Tan":       {"HR Manager; At: Northwind Trading Sdn Bhd"},
+		"contact | who: Mei Tan":       {"HR Manager; At: Northwind Trading Sdn Bhd", "Files on their page: 1: PDF added "},
 		"jobs | status: open":          {"Jobs in HyPlug: 1 (1 open).", "- Finance Manager: At: Northwind Trading Sdn Bhd; open; Openings: 2; Where: Shah Alam"},
-		"job | job: Finance Manager":   {"Salary budget: MYR 11,000 to 14,000 a month", "Candidates on it: 2 (Placed 1, Offer 1)", "Description: Lead the month-end close."},
+		"job | job: Finance Manager":   {"Salary budget: MYR 11,000 to 14,000 a month", "Candidates on it: 2 (Placed 1, Offer 1)", "Other files on its page: 1: Text added ", "Description: Lead the month-end close."},
 		"candidates | search: finance": {"Candidates that match: 1", "Finance Lead at Contoh Berhad", "Notice: 2 months"},
 		"candidate | who: Dana Lim":    {"Their pay: Now: MYR 12,500 a month", "- On the job: Finance Manager; At: Northwind Trading Sdn Bhd; Stage: Placed"},
 		"notes | who: Dana Lim":        {"Call (interested); By: Test recruiter", "is keen. Reach her on [phone removed] or [email removed]; Contact "},
@@ -136,7 +139,7 @@ func TestBolaLooksUpEverythingInHyPlug(t *testing.T) {
 		"interviews | " + days:         {": 1.", "For: Finance Manager; First interview; video; scheduled; Minutes: 45; Interviewers: Test owner"},
 		"calendar | " + days:           {"(a month at a time): 1.", "First interview"},
 		"offers":                       {"Offers: 1.", "draft; Pay: MYR 8,250 a month"},
-		"placements | " + nw:           {"Placements: 1.", "Fee: MYR 30,000 (20%); Pay: MYR 12,500 a month; Invoice: not invoiced"},
+		"placements | " + nw:           {"Placements: 1.", "Fee: MYR 30,000 (20%); Pay: MYR 12,500 a month; Invoice: not invoiced", "Files kept with it: 1: PDF added "},
 		"performance | " + days:        {"- Test recruiter: 1 calls with candidates, 1 interviews arranged, 1 placements; Fees: MYR 30,000", "- Test owner: nothing recorded"},
 		"report | " + days:             {"- Placed: 1 (50% of the stage before)", "- Test recruiter: 1; Fees: MYR 30,000"},
 		"forecast":                     {"MYR 30,000 expected", "At: Northwind Trading Sdn Bhd; placed"},
@@ -161,7 +164,7 @@ func TestBolaLooksUpEverythingInHyPlug(t *testing.T) {
 			assert.Contains(t, text, s, asked)
 		}
 	}
-	for _, private := range []string{"Dana", "Siti", "Aisyah", "Mei", "345 6789", "222 1111", "dana.lim", "mei.tan"} {
+	for _, private := range []string{"Dana", "Siti", "Aisyah", "Mei", "345 6789", "222 1111", "dana.lim", "mei.tan", "Panel"} {
 		assert.NotContains(t, all, private)
 	}
 
@@ -199,6 +202,7 @@ func TestBolaLooksUpNothingTheRoleDoesNotShow(t *testing.T) {
 	}
 	assert.NotContains(t, all, "HR Manager")
 	assert.NotContains(t, all, "is keen")
+	assert.NotContains(t, all, "Files kept with it")
 	assert.Contains(t, found["contacts | "+nw], "role in HyPlug does not show this")
 	assert.Contains(t, found["terms | "+nw], "Fee: 23.5%", "a client's terms are for everyone who sees the client")
 	assert.Len(t, d.a.answers(d.token, "chat", "me"), 2)

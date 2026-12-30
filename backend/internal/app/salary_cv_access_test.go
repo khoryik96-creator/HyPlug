@@ -109,6 +109,8 @@ func TestACopyOfTheirDataHoldsASalaryCVsTextOnlyForThoseWhoMaySeeSalaries(t *tes
 	assert.NotContains(t, body, "10,913", "no salary in the CV's text")
 	assert.Contains(t, body, `"formatted"`, "the CV is still listed")
 	assert.Contains(t, left, "The text of 1 formatted CV(s) made with the salary: you may not see it.")
+	assert.Contains(t, left, "Files kept with their placements: you may not see them.", "they show pay")
+	assert.NotContains(t, body, `"title":"Files kept with their placements"`, "no empty part that says there are none")
 	assert.Empty(t, a.seen(owner.Token, sourcer.ID), "no salary in the copy: nothing counted")
 
 	body, left = export(owner.Token)

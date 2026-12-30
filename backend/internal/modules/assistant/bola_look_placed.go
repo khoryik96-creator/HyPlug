@@ -167,16 +167,23 @@ func lookUpPlacements(ctx context.Context, l *looker, ask lookUpAsk) (string, er
 	if err != nil {
 		return "", err
 	}
+	files, err := l.placementFiles(ctx, shown)
+	if err != nil {
+		return "", err
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Placements: %d%s.", total, among)
 	if fees && !narrowed && found.FeeTotals != nil {
 		b.WriteString(" Fees: " + feeTotals(*found.FeeTotals) + ".")
 	}
-	if !fees {
-		b.WriteString(" Their fees and pay are not shown to the recruiter's role.")
+	switch {
+	case !fees:
+		b.WriteString(" Their fees, pay and files are not shown to the recruiter's role.")
+	case !l.seesPlacementFiles():
+		b.WriteString(" Their files are not shown to the recruiter's role.")
 	}
 	for _, p := range shown {
-		b.WriteString("\n- " + l.placement(p, pays[p.Id]))
+		b.WriteString("\n- " + l.placement(p, pays[p.Id], files[p.Id]))
 	}
 	return b.String() + moreWords(rowsShown, total), nil
 }
@@ -239,7 +246,7 @@ func (l *looker) placedAt(ctx context.Context, shown []api.Placement) (map[strin
 	return out, nil
 }
 
-func (l *looker) placement(p api.Placement, paid string) string {
+func (l *looker) placement(p api.Placement, paid, files string) string {
 	fee, invoiced := "", ""
 	if m, err := p.Money.Get(); err == nil {
 		if v := given(m.FeeAmount); v != "" {
@@ -259,5 +266,6 @@ func (l *looker) placement(p api.Placement, paid string) string {
 		who = "a candidate of the JobAdder archive"
 	}
 	return facts("", who, "As", l.job(p.JobTitle), "At", l.company(p.CompanyName), "", plain(p.JobType), "", plain(p.Status), "Starts", p.StartDate.Format("2 Jan 2006"), "Fee", fee, "Pay", paid,
-		"Invoice", plain(p.InvoiceStatus), "Invoiced on", invoiced, "Guarantee ends", p.GuaranteeEndsOn.Format("2 Jan 2006"), "Replacement", strings.TrimPrefix(plain(p.Replacement), "none"), "Recruiter", given(p.RecruiterName))
+		"Invoice", plain(p.InvoiceStatus), "Invoiced on", invoiced, "Guarantee ends", p.GuaranteeEndsOn.Format("2 Jan 2006"), "Replacement", strings.TrimPrefix(plain(p.Replacement), "none"), "Recruiter", given(p.RecruiterName),
+		"Files kept with it", files)
 }

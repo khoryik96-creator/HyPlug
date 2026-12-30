@@ -61,6 +61,8 @@ func known(of, field string) (string, bool) {
 		return "Grace Goh said no", true
 	case field == "Location" && of == "CalendarEvent", field == "Label" && of != "FunnelStage":
 		return "", false
+	case of == "AttachmentCount": // of the placement read, which has no id here either
+		return "", true
 	case strings.HasSuffix(field, "Id"):
 		return map[string]string{"CandidateId": siti, "ContactId": meiTan, "CompanyId": contoh, "JobId": manager, "SubjectId": contoh}[field], true
 	}
