@@ -106,7 +106,16 @@ func (s *Service) firstLook(ctx context.Context, tx pgx.Tx, p authz.Principal, q
 			add("client", of)
 		}
 	}
-	if len(clients) == 0 {
+	if len(c.contacts) <= firstPeople { // "what is Mei Tan's number?", "what did we discuss with Mei Tan?"
+		for _, id := range c.contacts {
+			kind := "contact"
+			if hasWord(said, noteAsk) {
+				kind = "notes"
+			}
+			add(kind, "who: "+id)
+		}
+	}
+	if len(lines) == 0 {
 		switch {
 		case len(c.about) > 0 && len(c.about) <= firstPeople && hasWord(said, payAsk):
 			for _, id := range c.about {

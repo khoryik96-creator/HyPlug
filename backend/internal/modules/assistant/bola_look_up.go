@@ -69,7 +69,7 @@ func (s *Service) lookUp(ctx context.Context, job jobqueue.Job) error {
 		left = min(max(*in.Ask.LookUps, 1), lookUpsForAI+1)
 	}
 	round := lookUpsForAI + 2 - left // 1 is HyPlug's own, before the AI is asked
-	l, err := s.looker(ctx, job.TenantID, in.Ask.AnswerId, round)
+	l, err := s.looker(ctx, job.TenantID, in.Ask, round)
 	if err != nil {
 		return err
 	}
@@ -97,10 +97,10 @@ func (s *Service) lookUp(ctx context.Context, job jobqueue.Job) error {
 
 // looker is who asked the question, ready to read for it; nil when there is
 // nothing to look up for: it was answered, removed, or looked up already.
-func (s *Service) looker(ctx context.Context, tenantID, answerID string, round int) (*looker, error) {
+func (s *Service) looker(ctx context.Context, tenantID string, ask api.AssistantAskJob, round int) (*looker, error) {
 	var l *looker
 	err := database.InTx(ctx, s.pool, authz.System(tenantID), func(tx pgx.Tx) error {
-		row, err := store.New(tx).AskedToLookUp(ctx, answerID)
+		row, err := store.New(tx).AskedToLookUp(ctx, ask.AnswerId)
 		if database.IsNoRows(err) || err == nil && int(row.Looked) >= round {
 			return nil
 		}
@@ -115,12 +115,17 @@ func (s *Service) looker(ctx context.Context, tenantID, answerID string, round i
 			p = authz.Principal{TenantID: tenantID, UserID: row.UserID}
 		}
 		l = &looker{door: s.deps.Door, p: p, now: time.Now(), zone: zoneOr(s.deps.Zone), labels: row.People, names: map[string]string{}, called: map[string]string{}, needs: map[api.Permission]bool{}}
-		if !ok || s.deps.Desk == nil || len(row.People) == 0 {
+		if !ok || s.deps.Desk == nil {
 			return nil
 		}
 		return database.AsPrincipal(ctx, tx, p, func() error {
 			names, err := s.deps.Desk.Names(ctx, tx, row.People)
+			if err != nil {
+				return err
+			}
 			maps.Copy(l.names, names)
+			l.find = s.finderFor(p)
+			l.clients, err = s.clientsIn(ctx, tx, p, deref(apiconv.ValueOrNil(ask.Question)))
 			return err
 		})
 	})
@@ -218,7 +223,7 @@ func (l *looker) asked(line string) string {
 	for _, id := range l.labels {
 		line = strings.ReplaceAll(line, id, l.labels.of(id))
 	}
-	return keepDays(line, l.text().names)
+	return l.text().names(line)
 }
 
 // read is what one look-up gives, in words, also when it gives nothing.

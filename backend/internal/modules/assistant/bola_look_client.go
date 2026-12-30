@@ -85,6 +85,9 @@ func lookUpClient(ctx context.Context, l *looker, ask lookUpAsk) (string, error)
 		"Where", strings.Trim(l.line(given(c.City), 80)+", "+given(c.Country), ", "), "Address", l.line(given(c.Address), 300), "Company phone", given(c.Phone),
 		"Website", given(c.Website), "Registration number", given(c.RegistrationNumber), "Owner", orWords(given(c.OwnerName), "nobody"),
 		"In HyPlug since", l.day(c.CreatedAt), "Last changed", l.day(c.UpdatedAt)))
+	if err := l.meet(ctx, given(c.About)); err != nil {
+		return "", err
+	}
 	if about := given(c.About); about != "" {
 		b.WriteString("\nAbout them: " + l.said(about, aboutText))
 	}
@@ -161,6 +164,13 @@ func lookUpTerms(ctx context.Context, l *looker, ask lookUpAsk) (string, error) 
 	}
 	var t api.CompanyTerms
 	if err := l.get(ctx, api.PermissionCompaniesRead, "/v1/companies/"+id+"/terms", nil, &t); err != nil {
+		return "", err
+	}
+	texts := []string{given(t.Notes)}
+	for _, r := range t.Tiers {
+		texts = append(texts, given(r.Remarks))
+	}
+	if err := l.meet(ctx, texts...); err != nil {
 		return "", err
 	}
 	var b strings.Builder

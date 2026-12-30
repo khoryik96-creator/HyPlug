@@ -10,12 +10,9 @@ package assistant
 import (
 	"cmp"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
 
 // Desk is the recruiter's work that Bola reads, as they may see it.
@@ -24,6 +21,7 @@ type Desk struct {
 	Jobs    []DeskJob
 	Apps    []DeskApp         // candidates on those jobs, still in the running
 	Names   map[string]string // candidate id → name: only to take the names out
+	Clients []string          // the clients this and the chat's earlier questions may name: their names stay whole (1.301.0)
 	NotRead []string          // what they may not see ("the Today list"), so nothing is known of it
 	Found   *Found            // the candidates found for a job the question asks about (1.217.0); nil: none asked
 	Read    *Read             // the candidates the question is about, read in full (1.220.0); nil: none
@@ -248,77 +246,6 @@ func DeskSections(d Desk, known Labels, now time.Time, zone *time.Location) ([]S
 		out = append(out, Section{Title: "The clients of those jobs", Text: strings.TrimSpace(b.String())})
 	}
 	return out, labels
-}
-
-// LabelNames takes the desk's candidates out of what the recruiter typed: each
-// name as its label ("Draft a WhatsApp to Dana" → "… to Candidate 2").
-func LabelNames(s string, d Desk, labels Labels) string {
-	return deskText(d, labels).names(s)
-}
-
-// deskText cleans the desk's words as Catch me up does: names as labels, no
-// contact details, amounts or numbers. A candidate read but not written out
-// (past a job's first few, or past the labels' limit) has no label: still
-// never named, as "a candidate".
-func deskText(d Desk, labels Labels) catchUpText {
-	var t catchUpText
-	for i, id := range labels {
-		if name := strings.TrimSpace(d.Names[id]); name != "" {
-			t.people = append(t.people, labelled{id: redact.IdentityOf(name, "", ""), label: labels.at(i)})
-		}
-	}
-	for _, id := range slices.Sorted(maps.Keys(d.Names)) {
-		if name := strings.TrimSpace(d.Names[id]); name != "" && !slices.Contains(labels, id) {
-			t.people = append(t.people, labelled{id: redact.IdentityOf(name, "", ""), label: unlabelled(id)})
-		}
-	}
-	return t.withShared()
-}
-
-// names takes only the names out of what the recruiter typed (a question
-// keeps its numbers: "the top 3"), as clean does: whole names, then the words
-// only one of them has, then the words two share ("Tan") as "a candidate";
-// typed in small letters too ("where is dana at?").
-func (c catchUpText) names(text string) string {
-	for _, p := range c.people {
-		text = redact.ScrubTyped(text, redact.Identity{Full: p.id.Full}, p.label)
-	}
-	for _, p := range c.people {
-		own := slices.DeleteFunc(slices.Clone(p.id.Names), func(w string) bool { return slices.Contains(c.shared, strings.ToLower(w)) })
-		text = redact.ScrubTyped(text, redact.Identity{Full: p.id.Full, Names: own}, p.label)
-	}
-	if len(c.shared) > 0 {
-		text = redact.ScrubTyped(text, redact.Identity{Names: c.sharedNames()}, "a candidate")
-	}
-	return text
-}
-
-// row is a Today row as the AI reads it: no contact details or amounts and
-// the candidates as their labels, but its counts, days and times kept ("at
-// Submitted for 9 days", "Today, 3:00 PM"): HyPlug wrote them, not a person.
-func (c catchUpText) row(text string, n int) string {
-	return clip(c.labelled(redact.WithoutAmounts(redact.WithoutMoney(redact.Scrub(strings.TrimSpace(text), redact.Identity{})))), n)
-}
-
-// withAmounts is row with its amounts kept: what Bola looks up may hold a
-// salary or a fee, for someone whose role shows it (1.301.0).
-func (c catchUpText) withAmounts(text string, n int) string {
-	return clip(keepDays(strings.TrimSpace(text), func(s string) string { return c.labelled(redact.Scrub(s, redact.Identity{})) }), n)
-}
-
-// labelled puts the labels in place of the names.
-func (c catchUpText) labelled(text string) string {
-	for _, p := range c.people {
-		text = redact.ScrubWith(text, redact.Identity{Full: p.id.Full}, p.label)
-	}
-	for _, p := range c.people {
-		own := slices.DeleteFunc(slices.Clone(p.id.Names), func(w string) bool { return slices.Contains(c.shared, strings.ToLower(w)) })
-		text = redact.ScrubWith(text, redact.Identity{Full: p.id.Full, Names: own}, p.label)
-	}
-	if len(c.shared) > 0 {
-		text = redact.ScrubWith(text, redact.Identity{Names: c.sharedNames()}, "a candidate")
-	}
-	return text
 }
 
 // stageCounts is "Applied 3, Interview 1" in the stages' order.

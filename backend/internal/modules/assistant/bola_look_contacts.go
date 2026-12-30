@@ -132,6 +132,9 @@ func lookUpContact(ctx context.Context, l *looker, ask lookUpAsk) (string, error
 		return "", err
 	}
 	label := l.person(c.Id, c.FullName)
+	if err := l.meet(ctx, given(c.Notes)); err != nil {
+		return "", err
+	}
 	out := label + ": " + facts("", orWords(l.line(given(c.Title), 120), "no job title"), "At", l.company(c.CompanyName), "Role", plain(given(c.Role)), "", plain(c.Status),
 		"", savedWays(given(c.Email), given(c.Phone), given(c.Mobile)), "Owner", orWords(given(c.OwnerName), "nobody"), "In HyPlug since", l.day(c.CreatedAt), "Last changed", l.day(c.UpdatedAt))
 	if n := given(c.Notes); n != "" {

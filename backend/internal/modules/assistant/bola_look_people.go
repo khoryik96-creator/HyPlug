@@ -39,8 +39,9 @@ func noticeWords(n api.NoticePeriod) string {
 }
 
 func (l *looker) candidateRow(c api.CandidateSummary) string {
+	who := l.person(c.Id, c.FullName) // first: their name is taken out of the rest
 	at := orWords(l.line(given(c.CurrentTitle), 120), "no job title")
-	if co := l.line(given(c.CurrentCompany), 120); co != "" {
+	if co := l.firm(given(c.CurrentCompany)); co != "" {
 		at += " at " + co
 	}
 	var notice, now, wants string
@@ -53,7 +54,7 @@ func (l *looker) candidateRow(c api.CandidateSummary) string {
 	if s, err := c.ExpectedSalary.Get(); err == nil {
 		wants = rangeWords(s)
 	}
-	return "- " + l.person(c.Id, c.FullName) + ": " + facts("", at, "Lives in", l.line(given(c.Location), 120), "Availability", plain(given(c.Availability)), "Notice", notice,
+	return "- " + who + ": " + facts("", at, "Lives in", l.line(given(c.Location), 120), "Availability", plain(given(c.Availability)), "Notice", notice,
 		"Current pay", now, "Expects", wants, "Tags", l.line(strings.Join(c.Tags, ", "), 200), "Last changed", l.day(c.UpdatedAt))
 }
 
@@ -113,8 +114,11 @@ func lookUpCandidate(ctx context.Context, l *looker, ask lookUpAsk) (string, err
 		return "", err
 	}
 	label := l.person(c.Id, c.FullName)
+	if err := l.meet(ctx, writtenOn(c)...); err != nil {
+		return "", err
+	}
 	at := orWords(l.line(given(c.CurrentTitle), 120), "no job title")
-	if co := l.line(given(c.CurrentCompany), 120); co != "" {
+	if co := l.firm(given(c.CurrentCompany)); co != "" {
 		at += " at " + co
 	}
 	var notice, work string
@@ -135,7 +139,7 @@ func lookUpCandidate(ctx context.Context, l *looker, ask lookUpAsk) (string, err
 		if w.Current {
 			to = "now"
 		}
-		b.WriteString("\n- Worked: " + facts("", l.line(given(w.Title), 120), "At", l.line(given(w.Company), 120), "", strings.Trim(given(w.StartDate)+" to "+to, " "), "", l.line(given(w.Description), profileText)))
+		b.WriteString("\n- Worked: " + facts("", l.line(given(w.Title), 120), "At", l.firm(given(w.Company)), "", strings.Trim(given(w.StartDate)+" to "+to, " "), "", l.line(given(w.Description), profileText)))
 	}
 	for _, e := range c.Education[:min(len(c.Education), 6)] {
 		year := ""
@@ -149,6 +153,18 @@ func lookUpCandidate(ctx context.Context, l *looker, ask lookUpAsk) (string, err
 		return "", err
 	}
 	return b.String() + jobs, nil
+}
+
+// writtenOn are the texts on a candidate's profile that may name others.
+func writtenOn(c api.Candidate) []string {
+	var out []string
+	for _, w := range c.Experience[:min(len(c.Experience), 12)] {
+		out = append(out, clipRunes(given(w.Description), profileText))
+	}
+	if pays, err := c.Compensation.Get(); err == nil {
+		out = append(out, given(pays.SalaryNotes))
+	}
+	return out
 }
 
 // compensation is a candidate's pay, or that the recruiter may not see it.
@@ -229,14 +245,18 @@ func (l *looker) about(ctx context.Context, ask lookUpAsk) (lookedAt, error) {
 func (l *looker) nameOf(ctx context.Context, kind, id string) error {
 	if kind == ScreenContact {
 		var c api.Contact
-		err := l.get(ctx, api.PermissionContactsRead, "/v1/contacts/"+id, nil, &c)
+		if err := l.get(ctx, api.PermissionContactsRead, "/v1/contacts/"+id, nil, &c); err != nil {
+			return err
+		}
 		l.person(id, c.FullName)
-		return err
+		return nil
 	}
 	var c api.Candidate
-	err := l.get(ctx, api.PermissionCandidatesRead, "/v1/candidates/"+id, nil, &c)
+	if err := l.get(ctx, api.PermissionCandidatesRead, "/v1/candidates/"+id, nil, &c); err != nil {
+		return err
+	}
 	l.person(id, c.FullName)
-	return err
+	return nil
 }
 
 // lookUpNotes are the notes and calls written on a record's page, newest
@@ -250,13 +270,21 @@ func lookUpNotes(ctx context.Context, l *looker, ask lookUpAsk) (string, error) 
 	if err := l.get(ctx, api.PermissionNotesRead, "/v1/notes", url.Values{"subjectType": {of.kind}, "subjectId": {of.id}}, &notes); err != nil {
 		return "", err
 	}
+	shown := notes.Items[:min(len(notes.Items), notesRead)]
+	texts := make([]string, len(shown))
+	for i, n := range shown {
+		texts[i] = clipRunes(n.Body, noteText)
+	}
+	if err := l.meet(ctx, texts...); err != nil {
+		return "", err
+	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Notes and calls on %s: %d", of.called, len(notes.Items))
+	fmt.Fprintf(&b, "Notes and calls on %s: %s", of.called, howMany(len(notes.Items), len(notes.Items) >= notesAtOnce))
 	if notes.HiddenSensitive > 0 {
 		fmt.Fprintf(&b, ", and %d marked sensitive that the recruiter may not read", notes.HiddenSensitive)
 	}
 	b.WriteString(".")
-	for _, n := range notes.Items[:min(len(notes.Items), notesRead)] {
+	for _, n := range shown {
 		if n.Sensitive {
 			l.needs[api.PermissionNotesSensitiveRead] = true
 		}
@@ -289,9 +317,20 @@ func lookUpEmails(ctx context.Context, l *looker, ask lookUpAsk) (string, error)
 	if err := l.get(ctx, api.PermissionEmailsRead, "/v1/emails", q, &sent); err != nil {
 		return "", err
 	}
+	shown := sent.Items[:min(len(sent.Items), notesRead)]
+	var texts []string
+	for _, e := range shown {
+		texts = append(texts, e.Subject, clipRunes(e.Body, noteText))
+	}
+	if err := l.meet(ctx, texts...); err != nil {
+		return "", err
+	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Emails to %s from HyPlug: %d.", l.labels.of(id), len(sent.Items))
-	for _, e := range sent.Items[:min(len(sent.Items), notesRead)] {
+	fmt.Fprintf(&b, "Emails to %s from HyPlug: %s.", l.labels.of(id), howMany(len(sent.Items), len(sent.Items) >= emailsAtOnce))
+	for _, e := range shown {
+		if e.Salary { // shown to them: the page hides it from a role that may not see pay
+			l.needs[api.PermissionCandidatesCompensationRead] = true
+		}
 		b.WriteString("\n- " + facts("", l.moment(e.CreatedAt), "", plain(e.Status), "By", e.SentByName, "Subject", l.line(e.Subject, 200)) + ": " + l.line(e.Body, noteText))
 	}
 	return b.String() + moreWords(notesRead, len(sent.Items)), nil

@@ -95,17 +95,28 @@ const (
 // ReadTitle heads what the AI sees of the candidates read.
 const ReadTitle = "Candidates the recruiter asks about, from HyPlug"
 
-var labelRe = regexp.MustCompile(`(?i)\bcandidate\s+(\d{1,3})\b`)
+var labelRe = regexp.MustCompile(`(?i)\b(candidate|contact)\s+(\d{1,3})\b`)
 
 // LabelledIn are the candidates the question names by the chat's labels, in order.
 func LabelledIn(question string, labels Labels) []string {
+	return labelledIn(question, labels, "candidate")
+}
+
+// contactsIn are the clients' contacts it names by them.
+func contactsIn(question string, labels Labels) []string {
+	return labelledIn(question, labels, ScreenContact)
+}
+
+func labelledIn(question string, labels Labels, kind string) []string {
 	var out []string
 	for _, m := range labelRe.FindAllStringSubmatch(question, -1) {
-		n, err := strconv.Atoi(m[1])
-		if err != nil || n < 1 || n > len(labels) || slices.Contains(out, labels[n-1]) || isKind(labels[n-1], ScreenContact) {
+		n, err := strconv.Atoi(m[2])
+		if err != nil || !strings.EqualFold(m[1], kind) || n < 1 || n > len(labels) {
 			continue
 		}
-		out = append(out, labels[n-1])
+		if id := labels[n-1]; !slices.Contains(out, id) && isKind(id, ScreenContact) == (kind == ScreenContact) {
+			out = append(out, id)
+		}
 	}
 	return out
 }

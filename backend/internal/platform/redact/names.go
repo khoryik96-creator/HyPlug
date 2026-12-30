@@ -221,8 +221,14 @@ func (id Identity) nameSpans(text string, typed bool) [][2]int {
 	return out
 }
 
-// replaceNames puts label wherever text names the person.
-func (id Identity) replaceNames(text, label string, typed bool) string {
+// WholeName is where text has the person's whole name, of two words or more.
+func (id Identity) WholeName(text string, typed bool) [][2]int {
+	return Identity{Full: id.Full}.nameSpans(text, typed)
+}
+
+// ReplaceNames puts label wherever text names the person, and changes nothing
+// else; typed as with ScrubTyped.
+func (id Identity) ReplaceNames(text, label string, typed bool) string {
 	spans := id.nameSpans(text, typed)
 	for i := len(spans) - 1; i >= 0; i-- {
 		put := label

@@ -8,7 +8,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
 
 // looker reads for one question as the person who asked it.
@@ -28,11 +28,13 @@ type looker struct {
 	zone    *time.Location
 	labels  Labels
 	names   map[string]string // whom it met, by id: taken out of what people wrote
-	called  map[string]string // the companies met, by id: what the AI reads in place of one
+	clients []string          // the companies met, and those the question names: left whole in it
+	called  map[string]string // the companies looked up by id: what the AI reads in place of one
 	needs   map[api.Permission]bool
 	records []RecordName // the jobs and companies it named (Bola never exports)
 	kinds   []string     // the look-ups made, for the audit log
-	cleaner *catchUpText // made of labels and names; nil after someone new
+	find    finder       // nil: a text's names are not looked for
+	cleaner *catchUpText // made of labels, names and clients; nil when it must be made anew
 }
 
 // rowsShown is how many of a list a look-up writes out.
@@ -60,33 +62,10 @@ func (l *looker) needed() []string {
 // text puts labels in place of the names of everyone met so far.
 func (l *looker) text() catchUpText {
 	if l.cleaner == nil {
-		t := deskText(Desk{Names: l.names}, l.labels)
+		t := deskText(Desk{Names: l.names, Clients: l.clients}, l.labels)
 		l.cleaner = &t
 	}
 	return *l.cleaner
-}
-
-// writtenDate is a day as people write it with dashes or dots: 2026-12-31,
-// 31.12.2026.
-var writtenDate = regexp.MustCompile(`(?:19|20)\d{2}[-.](?:0?[1-9]|1[0-2])[-.](?:[12]\d|3[01]|0?[1-9])|(?:[12]\d|3[01]|0?[1-9])[-.](?:0?[1-9]|1[0-2])[-.](?:19|20)\d{2}`)
-
-// keepDays cleans the text between the days written in it, which are left as
-// they are: "2026-12-31" would be taken out as a phone number. One that is
-// part of a longer number is no day.
-func keepDays(text string, clean func(string) string) string {
-	var b strings.Builder
-	part := func(at int) bool {
-		return at >= 0 && at < len(text) && strings.ContainsRune("0123456789+-", rune(text[at]))
-	}
-	from := 0
-	for _, m := range writtenDate.FindAllStringIndex(text, -1) {
-		if part(m[0]-1) || part(m[1]) {
-			continue
-		}
-		b.WriteString(clean(text[from:m[0]]) + text[m[0]:m[1]])
-		from = m[1]
-	}
-	return b.String() + clean(text[from:])
 }
 
 // said is what people wrote, as the AI may read it: names as labels, no
@@ -104,22 +83,55 @@ func (l *looker) person(id, name string) string {
 	if id == "" {
 		return "someone no longer in HyPlug"
 	}
-	if name = strings.TrimSpace(name); name != "" && l.names[id] != name {
-		l.names[id], l.cleaner = name, nil
+	name = strings.TrimSpace(name)
+	called, has := l.names[id], slices.Contains(l.labels, id)
+	if name != "" {
+		l.names[id] = name
 	}
-	if !slices.Contains(l.labels, id) && len(l.labels) < labelsMax {
-		l.labels, l.cleaner = append(slices.Clone(l.labels), id), nil
+	if !has && len(l.labels) < labelsMax {
+		l.labels = append(slices.Clone(l.labels), id)
+	}
+	switch {
+	case l.cleaner == nil || name == "" || called == name && has:
+	case called == "" && !has: // someone new
+		l.cleaner.add(redact.IdentityOf(name, "", ""), l.labels.of(id))
+	default:
+		l.cleaner = nil
 	}
 	return l.labels.of(id)
 }
 
 // company and job are a record's name as the AI sees it, noted for the
-// guard that keeps an answer from listing more than a few.
-func (l *looker) company(name string) string { return l.record("company", name) }
-func (l *looker) job(title string) string    { return l.record("job", title) }
+// guard that keeps an answer from listing more than a few. A company's is as
+// HyPlug has it, from now on in what people wrote too.
+func (l *looker) company(name string) string {
+	name = clip(strings.Join(strings.Fields(name), " "), 120)
+	l.keep(name)
+	return l.record("company", name)
+}
+func (l *looker) job(title string) string { return l.record("job", l.line(title, 120)) }
 
-func (l *looker) record(kind, name string) string {
-	shown := l.line(name, 120)
+// firm is where a candidate works or worked: no client of the recruiter's,
+// so without the whole name of someone in it ("Dana Lim Consulting").
+func (l *looker) firm(name string) string {
+	shown, whole := l.text().firm(name)
+	if whole {
+		l.keep(shown)
+	}
+	return clip(shown, 120)
+}
+
+func (l *looker) keep(company string) {
+	if company == "" || slices.Contains(l.clients, company) {
+		return
+	}
+	l.clients = append(l.clients, company)
+	if l.cleaner != nil {
+		l.cleaner.keep(company)
+	}
+}
+
+func (l *looker) record(kind, shown string) string {
 	if r := (RecordName{Kind: kind, Name: shown}); len([]rune(shown)) >= minName && !slices.Contains(l.records, r) {
 		l.records = append(l.records, r)
 	}
@@ -159,9 +171,12 @@ func given[T ~string](n nullable.Nullable[T]) string {
 	return strings.TrimSpace(string(n.GetOrEmpty()))
 }
 
-// money is "MYR 8,000" ("MYR 8,000.50" with its cents).
+// money is "MYR 8,000" ("MYR 8,000.50" with its cents), "" when none is saved.
 func money[C ~string](currency C, amount string) string {
-	whole, cents, _ := strings.Cut(strings.TrimSpace(amount), ".")
+	if amount = strings.TrimSpace(amount); amount == "" {
+		return ""
+	}
+	whole, cents, _ := strings.Cut(amount, ".")
 	minus := strings.HasPrefix(whole, "-")
 	whole = strings.TrimPrefix(whole, "-")
 	var b strings.Builder
@@ -207,9 +222,11 @@ func (l *looker) companyNamed(ctx context.Context, name string) (id, called stri
 	}
 	if isKind(name, ScreenCompany) {
 		var c api.Company
-		err := l.get(ctx, api.PermissionCompaniesRead, "/v1/companies/"+url.PathEscape(name), nil, &c)
+		if err := l.get(ctx, api.PermissionCompaniesRead, "/v1/companies/"+url.PathEscape(name), nil, &c); err != nil {
+			return "", "", err
+		}
 		l.called[name] = l.company(c.Name)
-		return c.Id, l.called[name], err
+		return c.Id, l.called[name], nil
 	}
 	var found api.CompanyPage
 	if err := l.get(ctx, api.PermissionCompaniesRead, "/v1/companies", url.Values{"q": {name}, "limit": {"50"}}, &found); err != nil {

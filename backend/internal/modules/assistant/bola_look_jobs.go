@@ -139,6 +139,9 @@ func lookUpJob(ctx context.Context, l *looker, ask lookUpAsk) (string, error) {
 			}
 		}
 	}
+	if err := l.meet(ctx, j.Title, clipRunes(given(j.Description), jobText)); err != nil {
+		return "", err
+	}
 	contact := ""
 	if id := given(j.ContactId); id != "" && l.p.Can(api.PermissionContactsRead) {
 		contact = l.person(id, given(j.ContactName))

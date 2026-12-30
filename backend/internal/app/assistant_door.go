@@ -109,7 +109,10 @@ func (a assistantDoor) call(ctx context.Context, p authz.Principal, method, targ
 		}
 		return refused
 	}
-	return json.Unmarshal(answer.body.Bytes(), into)
+	if err := json.Unmarshal(answer.body.Bytes(), into); err != nil { // its own words may quote a figure, and are logged
+		return fmt.Errorf("assistant: a look-up's answer is not what %T holds", into)
+	}
+	return nil
 }
 
 // heldAnswer is an answer kept in memory.

@@ -234,6 +234,39 @@ func (q *Queries) ContactIDsByEmails(ctx context.Context, emails []string) ([]st
 	return items, nil
 }
 
+const contactIDsByNames = `-- name: ContactIDsByNames :many
+SELECT id FROM contact
+WHERE binned_at IS NULL AND name_text = ANY(SELECT app_normalize_text(n) FROM unnest($1::text[]) AS n)
+ORDER BY created_at DESC, id LIMIT $2
+`
+
+type ContactIDsByNamesParams struct {
+	Names   []string
+	MaxRows int32
+}
+
+// Contacts whose whole name is one of these, ignoring case, accents and
+// spaces (Bola, 1.301.0); newest first.
+func (q *Queries) ContactIDsByNames(ctx context.Context, arg ContactIDsByNamesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, contactIDsByNames, arg.Names, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const contactIDsOfCompanies = `-- name: ContactIDsOfCompanies :many
 SELECT id, company_id::text AS company_id FROM contact WHERE company_id = ANY($1::text[]) AND binned_at IS NULL
 `

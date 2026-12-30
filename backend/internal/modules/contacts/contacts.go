@@ -97,7 +97,6 @@ type Brief struct {
 	Phone, Mobile *string
 }
 
-// Briefs returns name and company of the given contacts (missing ones are
 // NamesWithWords returns the whole names of contacts the caller may see with
 // a name word among words (lowercase, at least 3 letters), newest first, at
 // most max, in the caller's transaction (Bola learns, 1.244.0).
@@ -116,6 +115,17 @@ func (m *Module) NamesWithWords(ctx context.Context, tx pgx.Tx, words []string, 
 	return out, nil
 }
 
+// IDsByNames returns contacts whose whole name is one of names (case, accents
+// and spaces aside), newest first, at most max, in the caller's transaction
+// (Bola, 1.301.0).
+func (m *Module) IDsByNames(ctx context.Context, tx pgx.Tx, names []string, max int) ([]string, error) {
+	if len(names) == 0 {
+		return nil, nil
+	}
+	return store.New(tx).ContactIDsByNames(ctx, store.ContactIDsByNamesParams{Names: names, MaxRows: int32(max)}) //nolint:gosec // a small limit
+}
+
+// Briefs returns name and company of the given contacts (missing ones are
 // left out), for other modules (e.g. a job's hiring contact).
 func (m *Module) Briefs(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Brief, error) {
 	return m.service.Briefs(ctx, tx, ids)

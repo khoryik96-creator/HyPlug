@@ -21,8 +21,8 @@ import (
 const stillAnswering = "(still being answered separately: do not answer it here)"
 
 // earlierTurns are the chat's earlier turns (rows newest first, as listed),
-// as the AI may see them with the labels now.
-func earlierTurns(rows []store.AssistantAnswer, d Desk, labels Labels, person redact.Identity) []Turn {
+// as the AI may see them with the labels now; text takes the names out.
+func earlierTurns(rows []store.AssistantAnswer, text catchUpText, labels Labels, person redact.Identity) []Turn {
 	out := make([]Turn, 0, len(rows))
 	for _, r := range rows {
 		q := r.Question
@@ -32,7 +32,7 @@ func earlierTurns(rows []store.AssistantAnswer, d Desk, labels Labels, person re
 		var t Turn
 		if q != nil {
 			re := relabel(*q, r.People, labels) // before the names: the labels it puts in are never mapped again
-			t.Question = LabelNames(deref(CleanChat(&re, person)), d, labels)
+			t.Question = text.names(withoutPerson(re, person))
 		}
 		switch {
 		case r.Status == "queued":
@@ -42,9 +42,9 @@ func earlierTurns(rows []store.AssistantAnswer, d Desk, labels Labels, person re
 		default:
 			answer := *r.Answer
 			if notes := doneNotes(r.Actions); notes != "" { // "Saved 10 to …": that folder (1.250.0), names as labels
-				answer += "\n" + LabelNames(notes, d, labels)
+				answer += "\n" + text.names(notes)
 			}
-			t.Answer = redact.ScrubWith(relabel(answer, r.People, labels), person, "the person") // its amounts are the recruiter's to see: else it is not listed (needs)
+			t.Answer = withoutPerson(relabel(answer, r.People, labels), person) // its amounts are the recruiter's to see: else it is not listed (needs)
 		}
 		out = append(out, t)
 	}

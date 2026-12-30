@@ -193,14 +193,18 @@ func lookUpForecast(ctx context.Context, l *looker, _ lookUpAsk) (string, error)
 }
 
 // applicant is a candidate a page names without saying which record: their
-// label when they have one, else no name at all.
+// label when just one of that name has one, else no name at all.
 func (l *looker) applicant(name string) string {
-	for id, n := range l.names {
-		if n == strings.TrimSpace(name) && slices.Contains(l.labels, id) {
-			return l.labels.of(id)
+	label := ""
+	for _, id := range l.labels {
+		if !isKind(id, ScreenContact) && l.names[id] == strings.TrimSpace(name) {
+			if label != "" {
+				return "a candidate"
+			}
+			label = l.labels.of(id)
 		}
 	}
-	return "a candidate"
+	return orWords(label, "a candidate")
 }
 
 // lookUpPipeline is the pipeline as the dashboard shows it: how many are at

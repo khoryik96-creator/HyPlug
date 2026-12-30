@@ -22,6 +22,10 @@ import (
 // deskJobs is how many open jobs Bola reads (one more, to know there are more).
 const deskJobs = 31
 
+// calledByName is how many candidates, and how many contacts, are found by
+// the names in one text.
+const calledByName = 40
+
 type assistantDesk struct{ m *Modules }
 
 func (a assistantDesk) Desk(ctx context.Context, tx pgx.Tx, p authz.Principal) (assistant.Desk, error) {
@@ -162,6 +166,20 @@ func (a assistantDesk) Ways(ctx context.Context, tx pgx.Tx, ids []string) (map[s
 		}
 	}
 	return out, nil
+}
+
+// Called are the candidates and contacts whose whole name is one of names
+// (1.301.0): their names are taken out of what the AI reads.
+func (a assistantDesk) Called(ctx context.Context, tx pgx.Tx, names []string) (map[string]string, error) {
+	ids, err := a.m.Candidates.IDsByNames(ctx, tx, names, calledByName)
+	if err != nil {
+		return nil, err
+	}
+	contactIDs, err := a.m.Contacts.IDsByNames(ctx, tx, names, calledByName)
+	if err != nil {
+		return nil, err
+	}
+	return a.Names(ctx, tx, append(ids, contactIDs...))
 }
 
 // Names are candidates' names, and those of clients' contacts (1.301.0).

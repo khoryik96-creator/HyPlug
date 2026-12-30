@@ -7,7 +7,6 @@ package assistant
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -48,73 +47,6 @@ var interviewWords = map[string]string{"scheduled": "scheduled", "completed": "c
 
 // catchUpNotRead stands for a kind of history the recruiter may not see.
 const catchUpNotRead = "(not read: the recruiter may not see these, so nothing is known of them)"
-
-// catchUpText cleans what people wrote for the AI: no contact details, no
-// names of the candidates it is about (each as its label), no salary or
-// other amounts, and every number hidden.
-type catchUpText struct {
-	people []labelled
-	shared []string // name words two of them have ("Tan"): no one in particular
-}
-
-type labelled struct {
-	id    redact.Identity
-	label string
-}
-
-func (c catchUpText) clean(text string, n int) string {
-	// Contact details and links, salary and amounts, every number left; then
-	// the names (a label may hold a number: "Candidate 2"): each whole name
-	// first, then the words of a name only one of them has, then the words
-	// two share, so "Siti Tan and Wei Tan" is never "Candidate 1 Candidate 2".
-	text = redact.WithoutNumbers(redact.WithoutMoney(redact.Scrub(strings.TrimSpace(text), redact.Identity{})))
-	for _, p := range c.people {
-		text = redact.ScrubWith(text, redact.Identity{Full: p.id.Full}, p.label)
-	}
-	for _, p := range c.people {
-		own := slices.DeleteFunc(slices.Clone(p.id.Names), func(w string) bool { return slices.Contains(c.shared, strings.ToLower(w)) })
-		text = redact.ScrubWith(text, redact.Identity{Full: p.id.Full, Names: own}, p.label)
-	}
-	if len(c.shared) > 0 {
-		text = redact.ScrubWith(text, redact.Identity{Names: c.sharedNames()}, "a candidate")
-	}
-	return clip(text, n)
-}
-
-// sharedNames are the name words two of them share, as their names write
-// them.
-func (c catchUpText) sharedNames() []string {
-	var out []string
-	for _, p := range c.people {
-		for _, w := range p.id.Names {
-			if slices.Contains(c.shared, strings.ToLower(w)) && !slices.Contains(out, w) {
-				out = append(out, w)
-			}
-		}
-	}
-	return out
-}
-
-// withShared finds the name words more than one of them has.
-func (c catchUpText) withShared() catchUpText {
-	seen := map[string]int{}
-	for _, p := range c.people {
-		words := map[string]bool{}
-		for _, w := range p.id.Names {
-			words[strings.ToLower(w)] = true
-		}
-		for w := range words {
-			seen[w]++
-		}
-	}
-	for w, n := range seen {
-		if n > 1 {
-			c.shared = append(c.shared, w)
-		}
-	}
-	slices.Sort(c.shared)
-	return c
-}
 
 // CatchUpSections is what the AI sees for Catch me up: about the record (a
 // candidate's profile or the job, never its description), today's date, and
@@ -213,19 +145,29 @@ func historySections(h History, who func(OnJob) string, text catchUpText, now ti
 // as "Candidate n" (the same number throughout), their names taken out of
 // what people wrote.
 func catchUpPeople(h History, person redact.Identity) (func(o OnJob) string, catchUpText) {
+	var text catchUpText
+	on := func(o OnJob) { text.keep(o.CompanyName) } // the client's name stays whole, also one with a name in it
+	for _, m := range h.Moves {
+		on(m.OnJob)
+	}
+	for _, iv := range h.Interviews {
+		on(iv.OnJob)
+	}
+	for _, a := range h.ClientAnswers {
+		on(a.OnJob)
+	}
 	if len(person.Full) > 0 || len(person.Emails) > 0 || len(person.Phones) > 0 {
-		text := catchUpText{people: []labelled{{id: person, label: "the candidate"}}}
+		text.add(person, "the candidate")
 		return func(o OnJob) string { return fmt.Sprintf("the candidate for %s at %s", o.JobTitle, o.CompanyName) }, text
 	}
 	labels := map[string]string{}
-	var text catchUpText
 	add := func(id, name string) {
 		if _, ok := labels[id]; ok || id == "" {
 			return
 		}
 		labels[id] = fmt.Sprintf("Candidate %d", len(labels)+1)
 		if strings.TrimSpace(name) != "" {
-			text.people = append(text.people, labelled{id: redact.IdentityOf(name, "", ""), label: labels[id]})
+			text.add(redact.IdentityOf(name, "", ""), labels[id])
 		}
 	}
 	for _, m := range h.Moves {
@@ -245,5 +187,5 @@ func catchUpPeople(h History, person redact.Identity) (func(o OnJob) string, cat
 			return l
 		}
 		return "a candidate"
-	}, text.withShared()
+	}, text
 }

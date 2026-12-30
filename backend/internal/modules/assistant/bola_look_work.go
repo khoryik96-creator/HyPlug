@@ -1,18 +1,28 @@
 package assistant
 
 // Looking up the work around candidates and clients (1.301.0): interviews,
-// the calendar, offers, placements with their fees, leads, claims, tasks and
-// folders, each as its own page shows it to the recruiter.
+// the calendar, leads, claims, tasks and folders, each as its own page shows
+// it to the recruiter. Offers and placements: bola_look_placed.go.
 
 import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+)
+
+// What the API's lists end at: one that long may not be all there is.
+const (
+	interviewsAtOnce = 200
+	offersAtOnce     = 500
+	tasksAtOnce      = 200
+	notesAtOnce      = 500
+	emailsAtOnce     = 200
 )
 
 // days are the from and to of a look-up, as given or as usual for it. The
@@ -46,9 +56,20 @@ func lookUpInterviews(ctx context.Context, l *looker, ask lookUpAsk) (string, er
 	if err := l.get(ctx, api.PermissionInterviewsRead, "/v1/interviews", q, &found); err != nil {
 		return "", err
 	}
+	shown := found.Items[:min(len(found.Items), rowsShown)]
+	var texts []string
+	for _, i := range shown {
+		texts = append(texts, i.Title)
+		for _, f := range i.Feedback {
+			texts = append(texts, given(f.Comments))
+		}
+	}
+	if err := l.meet(ctx, texts...); err != nil {
+		return "", err
+	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Interviews from %s: %d.", l.between(from, to), len(found.Items))
-	for _, i := range found.Items[:min(len(found.Items), rowsShown)] {
+	fmt.Fprintf(&b, "Interviews from %s: %s.", l.between(from, to), howMany(len(found.Items), len(found.Items) >= interviewsAtOnce))
+	for _, i := range shown {
 		who := make([]string, len(i.Interviewers))
 		for n, w := range i.Interviewers {
 			who[n] = w.Name
@@ -77,9 +98,21 @@ func lookUpCalendar(ctx context.Context, l *looker, ask lookUpAsk) (string, erro
 	if err := l.get(ctx, api.PermissionCalendarsUse, "/v1/calendar/events", url.Values{"from": {from.Format(time.RFC3339)}, "to": {to.AddDate(0, 0, 1).Format(time.RFC3339)}}, &found); err != nil {
 		return "", err
 	}
+	shown := found.Items[:min(len(found.Items), 2*rowsShown)]
+	with, err := l.interviewees(ctx, from, to, shown)
+	if err != nil {
+		return "", err
+	}
+	var texts []string
+	for _, e := range shown {
+		texts = append(texts, e.Title, e.Notes)
+	}
+	if err := l.meet(ctx, texts...); err != nil {
+		return "", err
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "On the recruiter's calendar from %s%s: %d.", l.between(from, to), cut, len(found.Items))
-	for _, e := range found.Items[:min(len(found.Items), 2*rowsShown)] {
+	for _, e := range shown {
 		when := l.moment(e.StartsAt) + " to " + e.EndsAt.In(l.zone).Format("3:04 PM")
 		if e.AllDay {
 			when = e.StartsAt.In(l.zone).Format("Mon 2 Jan 2006") + ", all day"
@@ -88,161 +121,30 @@ func lookUpCalendar(ctx context.Context, l *looker, ask lookUpAsk) (string, erro
 		if n := len(e.Attendees); n > 0 {
 			invited = strconv.Itoa(n) + " invited"
 		}
-		b.WriteString("\n- " + facts("", when, "", l.line(e.Title, 160), "Where", l.line(e.Location, 120), "", invited, "Notes", l.line(e.Notes, 300)))
+		b.WriteString("\n- " + facts("", when, "", l.line(e.Title, 160), "", with[given(e.SourceId)], "Where", l.line(e.Location, 120), "", invited, "Notes", l.line(e.Notes, 300)))
 	}
 	return b.String() + moreWords(2*rowsShown, len(found.Items)), nil
 }
 
-// lookUpOffers are the offers made, by status.
-func lookUpOffers(ctx context.Context, l *looker, ask lookUpAsk) (string, error) {
-	status, err := ask.oneOf("status", "draft", "pending_approval", "approved", "sent", "accepted", "declined", "withdrawn")
-	if err != nil {
-		return "", err
+// interviewees says of whom and for which job the interviews on a calendar
+// are, by their id: an event has only the interview's own title.
+func (l *looker) interviewees(ctx context.Context, from, to time.Time, events []api.CalendarEvent) (map[string]string, error) {
+	if !l.p.Can(api.PermissionInterviewsRead) || !slices.ContainsFunc(events, func(e api.CalendarEvent) bool {
+		return e.Source == api.CalendarEventSourceInterview || e.Source == api.CalendarEventSourceInterviewInvitation
+	}) {
+		return nil, nil
 	}
-	q := url.Values{}
-	if status != "" {
-		q.Set("status", status)
+	var found api.InterviewList
+	if err := l.get(ctx, api.PermissionInterviewsRead, "/v1/interviews", url.Values{"from": {from.Format(time.RFC3339)}, "to": {to.AddDate(0, 0, 1).Format(time.RFC3339)}}, &found); err != nil {
+		return nil, err
 	}
-	if l.p.Can(api.PermissionOffersSalaryRead) {
-		q.Set("includeSalary", "true")
-		l.needs[api.PermissionOffersSalaryRead] = true
-	}
-	var found api.OfferList
-	if err := l.get(ctx, api.PermissionOffersRead, "/v1/offers", q, &found); err != nil {
-		return "", err
-	}
-	if id, name, err := l.onlyCompany(ctx, ask); err != nil {
-		return "", err
-	} else if id != "" {
-		found.Items = keepIf(found.Items, func(o api.Offer) bool { return strings.EqualFold(l.line(o.CompanyName, 120), name) })
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "Offers: %d.", len(found.Items))
-	for _, o := range found.Items[:min(len(found.Items), rowsShown)] {
-		amount, starts, ends := "", "", ""
-		if s, err := o.Salary.Get(); err == nil {
-			amount = salaryWords(s)
-		}
-		if d, err := o.StartDate.Get(); err == nil {
-			starts = d.Format("2 Jan 2006")
-		}
-		if d, err := o.ExpiresOn.Get(); err == nil {
-			ends = d.Format("2 Jan 2006")
-		}
-		b.WriteString("\n- " + facts("", l.person(o.CandidateId, o.CandidateName), "For", l.job(o.JobTitle), "At", l.company(o.CompanyName), "", plain(o.Status), "Pay", amount, "Starts", starts, "Open until", ends,
-			"Made", l.day(o.CreatedAt), "Terms", l.line(given(o.Terms), 300)))
-	}
-	return b.String() + moreWords(rowsShown, len(found.Items)), nil
-}
-
-// onlyCompany is the company a list is narrowed to, "" when none is named.
-func (l *looker) onlyCompany(ctx context.Context, ask lookUpAsk) (string, string, error) {
-	if ask.args["company"] == "" {
-		return "", "", nil
-	}
-	return l.companyNamed(ctx, ask.args["company"])
-}
-
-func keepIf[T any](in []T, keep func(T) bool) []T {
-	out := in[:0]
-	for _, v := range in {
-		if keep(v) {
-			out = append(out, v)
+	out := make(map[string]string, len(found.Items))
+	for _, i := range found.Items {
+		if slices.ContainsFunc(events, func(e api.CalendarEvent) bool { return given(e.SourceId) == i.Id }) {
+			out[i.Id] = "interview of " + l.person(i.CandidateId, i.CandidateName) + " for " + l.job(i.JobTitle)
 		}
 	}
-	return out
-}
-
-// lookUpPlacements are placements by the day they start, with their fees and
-// pay for someone who may see them.
-func lookUpPlacements(ctx context.Context, l *looker, ask lookUpAsk) (string, error) {
-	q := url.Values{}
-	for key, words := range map[string][]string{"status": {"active", "fell_through", "cancelled", "backed_out"}, "invoice": {"not_invoiced", "invoiced", "paid"}} {
-		v, err := ask.oneOf(key, words...)
-		if err != nil {
-			return "", err
-		}
-		if v != "" {
-			q.Set(map[string]string{"status": "status", "invoice": "invoiceStatus"}[key], v)
-		}
-	}
-	for key, as := range map[string]string{"from": "startFrom", "to": "startTo"} {
-		d, err := ask.day(key, time.Time{}, l.zone)
-		if err != nil {
-			return "", err
-		}
-		if !d.IsZero() {
-			q.Set(as, d.Format("2006-01-02"))
-		}
-	}
-	fees := l.p.Can(api.PermissionPlacementsFeesRead)
-	if fees {
-		q.Set("includeSalary", "true")
-		l.needs[api.PermissionPlacementsFeesRead] = true
-	}
-	var found api.PlacementList
-	if err := l.get(ctx, api.PermissionPlacementsRead, "/v1/placements", q, &found); err != nil {
-		return "", err
-	}
-	narrowed := false
-	company, _, err := l.onlyCompany(ctx, ask)
-	if err != nil {
-		return "", err
-	}
-	if company != "" {
-		narrowed = true
-		found.Items = keepIf(found.Items, func(p api.Placement) bool { return p.CompanyId == company })
-	}
-	if who := ask.args["owner"]; who != "" || ask.is("mine") {
-		id, _, err := l.colleague(ctx, orWords(who, "me"))
-		if err != nil {
-			return "", err
-		}
-		narrowed = true
-		found.Items = keepIf(found.Items, func(p api.Placement) bool { return given(p.RecruiterId) == id })
-	}
-	total := found.Total
-	if narrowed {
-		total = len(found.Items)
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "Placements: %d.", total)
-	if fees && !narrowed && found.FeeTotals != nil {
-		b.WriteString(" Fees: " + feeTotals(*found.FeeTotals) + ".")
-	}
-	if !fees {
-		b.WriteString(" Their fees and pay are not shown to the recruiter's role.")
-	}
-	for _, p := range found.Items[:min(len(found.Items), rowsShown)] {
-		b.WriteString("\n- " + l.placement(p))
-	}
-	return b.String() + moreWords(rowsShown, total), nil
-}
-
-func (l *looker) placement(p api.Placement) string {
-	fee, paid, invoiced := "", "", ""
-	if m, err := p.Money.Get(); err == nil {
-		if v := given(m.FeeAmount); v != "" {
-			fee = money(m.FeeCurrency.GetOrEmpty(), v)
-			if share := given(m.FeePercent); share != "" {
-				fee += " (" + money("", share) + "%)"
-			}
-		}
-		if s, err := m.Salary.Get(); err == nil {
-			paid = salaryWords(s)
-		}
-	}
-	if d, err := p.InvoicedOn.Get(); err == nil {
-		invoiced = d.Format("2 Jan 2006")
-	}
-	who := l.line(p.CandidateName, 120)
-	if id := given(p.CandidateId); id != "" {
-		who = l.person(id, p.CandidateName)
-	} else if p.CandidateName != "" {
-		who = "a candidate no longer in HyPlug"
-	}
-	return facts("", who, "As", l.job(p.JobTitle), "At", l.company(p.CompanyName), "", plain(p.JobType), "", plain(p.Status), "Starts", p.StartDate.Format("2 Jan 2006"), "Fee", fee, "Pay", paid,
-		"Invoice", plain(p.InvoiceStatus), "Invoiced on", invoiced, "Guarantee ends", p.GuaranteeEndsOn.Format("2 Jan 2006"), "Replacement", strings.TrimPrefix(plain(p.Replacement), "none"), "Recruiter", given(p.RecruiterName))
+	return out, nil
 }
 
 // lookUpLeads are job leads: companies hiring elsewhere, by a search or status.
@@ -262,9 +164,17 @@ func lookUpLeads(ctx context.Context, l *looker, ask lookUpAsk) (string, error) 
 	if err := l.get(ctx, api.PermissionLeadsRead, "/v1/job-leads", q, &found); err != nil {
 		return "", err
 	}
+	shown := found.Items[:min(len(found.Items), rowsShown)]
+	var texts []string
+	for _, d := range shown {
+		texts = append(texts, given(d.Notes))
+	}
+	if err := l.meet(ctx, texts...); err != nil {
+		return "", err
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Leads: %s.", howMany(len(found.Items), found.NextCursor.GetOrEmpty() != ""))
-	for _, d := range found.Items[:min(len(found.Items), rowsShown)] {
+	for _, d := range shown {
 		b.WriteString("\n- " + facts("", l.job(d.Title), "At", l.company(d.CompanyName), "", plain(d.Status), "Where", l.line(given(d.Location), 120), "First seen", l.day(d.FirstSeenAt), "Notes", l.line(given(d.Notes), 300)))
 	}
 	return b.String() + moreWords(rowsShown, len(found.Items)), nil
@@ -323,10 +233,18 @@ func lookUpTasks(ctx context.Context, l *looker, _ lookUpAsk) (string, error) {
 	if err := l.get(ctx, api.PermissionAutomationsTasksRead, "/v1/tasks", nil, &found); err != nil {
 		return "", err
 	}
+	shown := found.Items[:min(len(found.Items), 2*rowsShown)]
+	titles := make([]string, len(shown))
+	for i, t := range shown {
+		titles[i] = t.Title
+	}
+	if err := l.meet(ctx, titles...); err != nil {
+		return "", err
+	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "The recruiter's tasks: %d.", len(found.Items))
-	for _, t := range found.Items[:min(len(found.Items), 2*rowsShown)] {
-		who, done := "", ""
+	fmt.Fprintf(&b, "The recruiter's tasks: %s.", howMany(len(found.Items), len(found.Items) >= tasksAtOnce))
+	for _, t := range shown {
+		who, done := l.subject(t), ""
 		if id := given(t.CandidateId); id != "" {
 			who = l.person(id, given(t.CandidateName))
 		}
@@ -336,6 +254,22 @@ func lookUpTasks(ctx context.Context, l *looker, _ lookUpAsk) (string, error) {
 		b.WriteString("\n- " + facts("Due", t.DueOn.Format("2 Jan 2006"), "", l.line(t.Title, 200), "About", who, "Job", l.job(given(t.JobTitle)), "", done))
 	}
 	return b.String() + moreWords(2*rowsShown, len(found.Items)), nil
+}
+
+// subject is what a task made on a record's page is about.
+func (l *looker) subject(t api.Task) string {
+	id, name := given(t.SubjectId), given(t.SubjectName)
+	switch {
+	case id == "" || name == "":
+		return ""
+	case isKind(id, ScreenCompany):
+		return l.company(name)
+	case isKind(id, ScreenJob):
+		return "the job " + l.job(name)
+	case isKind(id, ScreenContact), isKind(id, "candidate"):
+		return l.person(id, name)
+	}
+	return ""
 }
 
 // lookUpFolders are the folders the recruiter has or was given.
