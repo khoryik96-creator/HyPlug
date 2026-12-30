@@ -212,7 +212,7 @@ export function WhatsAppDialog({ subject, start, applicationId: forApplication, 
         )}
         {numbers.length === 1 && chosen && <p className="field muted small">To {chosen.label.toLowerCase()} {chosen.number}</p>}
         <label className="field full">Message
-          <textarea ref={box} rows={7} value={text} disabled={draft.isPending} onChange={(e) => { setEdited(e.target.value); }} />
+          <textarea ref={box} className="whatsapp-text" rows={7} value={text} disabled={draft.isPending} onChange={(e) => { setEdited(e.target.value); }} />
         </label>
         <div className="row full whatsapp-tools">
           <WhatsAppInsertField fields={fields} disabled={draft.isPending} onInsert={insert} />

@@ -127,3 +127,24 @@ func TestAPlaceWithoutTheClientOrItsAddress(t *testing.T) {
 	assert.Equal(t, "the United Kingdom", placeWithoutClient("", "GB", maju))
 	assert.Equal(t, "Singapore", placeWithoutClient("", "SG", maju))
 }
+
+func TestAClientsDescriptionReadsOnAfterWith(t *testing.T) {
+	for description, want := range map[string]string{
+		"A leading Malaysian bank":                     "a leading Malaysian bank",
+		"An F&B group. It runs 40 cafes. Halal only.":  "an F&B group",
+		"A growing fintech! Join us":                   "a growing fintech",
+		"a retailer (KL). we are hiring":               "a retailer (KL)",
+		"A leading U.S. bank. It is old.":              "a leading U.S. bank",
+		"A bank from the U.S.":                         "a bank from the U.S.",
+		"A maker of approx. 500 parts, no. 1 in Asia.": "a maker of approx. 500 parts, no. 1 in Asia",
+		"Leading bank in Malaysia":                     "a leading bank in Malaysia",
+		"established retailer":                         "an established retailer",
+		"Fast-growing\n  fintech.":                     "a fast-growing fintech",
+		"Malaysian bank":                               "Malaysian bank", // as typed: "a" is not always right
+		"our client in banking":                        "our client in banking",
+		"The region's largest port":                    "the region's largest port",
+		"Leading":                                      "Leading",
+	} {
+		assert.Equal(t, want, midSentence(description), "%q", description)
+	}
+}

@@ -1760,6 +1760,7 @@ dialog.tell-dialog { width: min(52rem, calc(100% - 2rem)); max-height: calc(100%
 .bell-tell { display: flex; gap: .5rem; align-items: baseline; padding: .15rem .6rem .35rem 1rem; }
 .whatsapp-dialog h3 { margin: 0; }
 .whatsapp-dialog textarea { width: 100%; font: inherit; }
+.whatsapp-dialog .whatsapp-text { field-sizing: content; min-height: 12rem; max-height: 55vh; } /* all of it in sight, a long one scrolls (1.306.0) */
 button.whatsapp-send { background: #128c4b; border-color: #128c4b; color: #fff; }
 button.whatsapp-send:hover:not(:disabled) { background: #0e7a40; }
 .whatsapp-fields { display: flex; flex-wrap: wrap; gap: 0.3rem; }

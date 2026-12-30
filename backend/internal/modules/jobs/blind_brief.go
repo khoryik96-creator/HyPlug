@@ -49,12 +49,33 @@ func (m *Module) BlindBrief(ctx context.Context, tx pgx.Tx, jobID string) (Blind
 	for _, ad := range ads { // newest first
 		// The client may have got another name since it was described.
 		if d := said(ad.ClientDescription); d != "" && !givesAway(d, c) {
-			first, _, _ := strings.Cut(d, ". ")
-			out.Client = lowerArticle(strings.TrimRight(first, " ."))
+			out.Client = midSentence(d)
 			break
 		}
 	}
 	return out, nil
+}
+
+// midSentence is a client's description for its place after "with": its first
+// sentence, without the full stop, and "a leading bank" for "Leading bank".
+func midSentence(description string) string {
+	words := strings.Fields(description)
+	for i, w := range words {
+		bare := strings.TrimRight(w, ".!?")
+		if bare != w && !strings.Contains(bare, ".") && !shortened[strings.ToLower(bare)] { // not "U.S." or "approx."
+			words = append(words[:i:i], bare)
+			break
+		}
+	}
+	d := lowerArticle(strings.Join(words, " "))
+	if first, _, more := strings.Cut(strings.ToLower(d), " "); more && describing[first] {
+		article := "a "
+		if strings.ContainsRune("aeiou", rune(first[0])) {
+			article = "an "
+		}
+		return article + first + d[len(first):]
+	}
+	return d
 }
 
 func said(s *string) string {

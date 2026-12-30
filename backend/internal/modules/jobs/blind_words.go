@@ -48,6 +48,12 @@ var (
 		COO CPA CRM CRO CS CSM CSO CSR CTO CX DBA EA EHS EPC ER ERP ESG EVP FMCG FX GIS GL GM GRC GST GTM HR HRBP HSE IC ICT IE IFRS
 		IOS IOT IP ISO IT KAM KPI KYC MBA MD MEP MIS ML MNC NGO NSM ODM OEM OT PA PD PHP PIC PLC PM PMO PO PR PWM QA QC QS RF RM RPA
 		RSM SA SAP SCM SDR SE SEM SEO SME SOC SOP SQL SRE SVP TA TL TPM UI UX VAT VIP VM VP`)
+	// describing are words a client's description starts with when its "a" was left out.
+	describing = wordSet(`leading established major large top global regional local international multinational listed public-listed
+		private privately-held family-owned government-linked well-known well-established renowned reputable reputed prominent
+		growing fast-growing fast-paced high-growth innovative award-winning world-class`)
+	// shortened are words whose full stop ends no sentence.
+	shortened = wordSet(`approx est no co inc ltd pte corp sdn bhd st dr incl`)
 	// placeLetters are towns, states, regions and countries as people write them.
 	placeLetters = wordSet(`KL PJ JB KK KB KT BP SP SJ USJ TTDI KLCC KLIA MY SG ID TH VN PH HK CN TW JP KR IN LK BD PK AU NZ UK US USA UAE
 		EU KSA NS NY LA SF HCM HCMC BKK SEA APAC ASEAN EMEA GCC ANZ CBD`)
