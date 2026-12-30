@@ -17,7 +17,7 @@ from hiringplug_ai.contracts import (
     JobKind,
 )
 from hiringplug_ai.extraction import DEFAULT_LIMITS
-from hiringplug_ai.jobs import Deps, assistant_ask, bola_look_up
+from hiringplug_ai.jobs import Deps, assistant_ask, assistant_catch_up, bola_look_up
 from hiringplug_ai.providers import Completion
 from hiringplug_ai.providers.stream import OnText
 from hiringplug_ai.queue import FollowUp
@@ -138,6 +138,15 @@ def test_a_question_that_came_without_the_list_is_told_nothing_of_look_ups() -> 
     assert "look up" not in ai.user
     assert bola_look_up.TITLE not in ai.system
     assert shown[0] == "They are hiring now."
+
+
+def test_what_did_not_come_with_the_question_is_looked_up_before_it_is_given_up() -> None:
+    """The rules for the recruiter's desk, for figures and for a catch-up each say what to do when
+    something is not there: none sends the recruiter away while HyPlug can still be asked."""
+    desk, caught_up = (" ".join(rule.split()) for rule in (assistant_ask.DESK, assistant_catch_up.CHAT_RULE))
+    assert "when something is not in it, look it up if you are told how, else say so" in desk
+    assert "When it is not there, look it up if you are told how, else say to ask" in desk
+    assert "when they ask for one, look up the notes if you are told how" in caught_up
 
 
 def test_a_sentence_that_only_says_it_will_look_is_not_shown() -> None:

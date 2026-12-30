@@ -245,7 +245,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "Answers never say which AI wrote them: the provider is named only in Settings › AI provider.",
           "Each candidate on a job gets a fit score with reasons quoting the job and the CV.",
           "AI search ranks candidates against a JD, and \"Make formatted CV\" lays a CV out in your template.",
-          "Names, contact details and salaries are never sent to the AI.",
+          "Names, contact details and salaries are never sent to the AI, but for one thing: ask Bola for a salary, a client's fee or a note, and what your role may see of it goes to the AI to answer you (see Ask Bola).",
         ],
       },
       {

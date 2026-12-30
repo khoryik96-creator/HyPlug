@@ -70,7 +70,10 @@ web/src/                     the React app
    does not start.
 7. **Use the service's transaction.** All database work goes through
    `database.InTx`, which scopes it to one tenant. Write an audit entry for
-   every change. Never put salary values in audit entries, logs or AI prompts.
+   every change. Never put salary or fee values in audit entries, logs or AI
+   prompts. One exception, the owner's word: what Bola looks up for someone
+   whose role shows it ([docs/ai-worker.md](docs/ai-worker.md), "Bola looks
+   things up").
 8. **Go and Python talk only through the job queue.** Declare the job in the
    module contract (`x-jobs`); queue it inside the same transaction as the data
    change (`jobqueue.Enqueue`).

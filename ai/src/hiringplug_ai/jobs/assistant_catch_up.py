@@ -64,8 +64,9 @@ task, a rejection); "None seen" when there are none. Next step: the one thing th
 next.
 When they ask for one thing in it (what a note says, the client's feedback, the next step), answer only
 that, short.
-Every number in what people wrote was taken out ([number]): do not guess it. A kind marked as not read
-is not "none": say the recruiter's role may not see it."""
+Every number in what people wrote was taken out ([number]): do not guess it; when they ask for one, look
+up the notes if you are told how. A kind marked as not read is not "none": say the recruiter's role may
+not see it."""
 
 
 def catching_up(sections: Sequence[AssistantSection]) -> bool:

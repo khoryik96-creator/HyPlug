@@ -130,6 +130,29 @@ func TestAnEmailThatSaysPayNeedsTheRightToSeeIt(t *testing.T) {
 	}
 }
 
+// A whole call as recorded is long: its summary comes first. It says pay, so
+// an answer made from it is only for who may read both.
+func TestARecordedCallIsReadByItsSummaryFirst(t *testing.T) {
+	call := api.Note{Kind: api.NoteKindTranscript, Sensitive: true, AuthorName: "Farah Aziz", Body: "Hello Siti Aisyah, how are you?", Summary: &api.CallSummary{Status: api.CallSummaryStatusDone, Sections: []api.CallSummarySection{
+		{Heading: api.CallSummaryHeadingWants, Points: []string{"MYR 9,000 a month", "a team to lead"}}, {Heading: api.CallSummaryHeadingNextSteps, Points: []string{"Mei Tan calls on Friday"}},
+	}}}
+	read := func(notes ...api.Note) (string, []string) {
+		l := lookerFor(api.RoleOwner, someDoor{api.NoteList{Items: notes}, api.Candidate{Id: siti, FullName: "Siti Aisyah"}})
+		return l.read(t.Context(), "notes | who: Candidate 1"), l.needed()
+	}
+	said, needs := read(call)
+	assert.Contains(t, said, "What was said on a call; By: Farah Aziz: In short: What they want: MYR 9,000 a month; a team to lead. Next steps: Contact 2 calls on Friday. The call began: Hello Candidate 1, how are you?")
+	assert.Equal(t, []string{"candidates.compensation:read", "candidates:read", "notes.sensitive:read", "notes:read"}, slices.Sorted(slices.Values(needs)))
+
+	call.Summary = nil // the AI was off
+	said, _ = read(call)
+	assert.Contains(t, said, "By: Farah Aziz: Hello Candidate 1, how are you?")
+	said, needs = read(api.Note{Kind: api.NoteKindGeneral, Body: "Likes tea", AuthorName: "Farah Aziz"})
+	assert.Contains(t, said, "Likes tea")
+	assert.NotContains(t, needs, "candidates.compensation:read")
+	assert.NotContains(t, needs, "notes.sensitive:read")
+}
+
 // A look-up that gives nothing says why in words the AI can pass on, and
 // never what went wrong inside HyPlug.
 func TestALookUpThatGivesNothingSaysWhy(t *testing.T) {

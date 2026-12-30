@@ -297,7 +297,7 @@ func lookUpNotes(ctx context.Context, l *looker, ask lookUpAsk) (string, error) 
 	shown := notes.Items[:min(len(notes.Items), notesRead)]
 	texts := make([]string, len(shown))
 	for i, n := range shown {
-		texts[i] = clipRunes(n.Body, noteText)
+		texts[i] = clipRunes(whatItSays(n), noteText)
 	}
 	if err := l.meet(ctx, texts...); err != nil {
 		return "", err
@@ -308,20 +308,43 @@ func lookUpNotes(ctx context.Context, l *looker, ask lookUpAsk) (string, error) 
 		fmt.Fprintf(&b, ", and %d marked sensitive that the recruiter may not read", notes.HiddenSensitive)
 	}
 	b.WriteString(".")
-	for _, n := range shown {
+	for i, n := range shown {
 		if n.Sensitive {
 			l.needs[api.PermissionNotesSensitiveRead] = true
 		}
 		kind := noteWords[string(n.Kind)]
-		if n.Kind == api.NoteKindTranscript {
+		if n.Kind == api.NoteKindTranscript { // it says someone's pay: read only by who may see it
+			l.needs[api.PermissionCandidatesCompensationRead] = true
 			kind = "What was said on a call"
 		}
 		if n.Outcome != nil {
 			kind += " (" + outcomeWords[string(*n.Outcome)] + ")"
 		}
-		b.WriteString("\n- " + facts("", l.day(n.CreatedAt), "", orWords(kind, "Note"), "By", n.AuthorName) + ": " + l.line(n.Body, noteText))
+		b.WriteString("\n- " + facts("", l.day(n.CreatedAt), "", orWords(kind, "Note"), "By", n.AuthorName) + ": " + l.line(texts[i], noteText))
 	}
 	return b.String() + moreWords(notesRead, len(notes.Items)), nil
+}
+
+// callHeadings are the parts of a call's summary, in words.
+var callHeadings = map[api.CallSummaryHeading]string{
+	api.CallSummaryHeadingSituation: "Situation", api.CallSummaryHeadingWants: "What they want", api.CallSummaryHeadingAvailability: "Notice",
+	api.CallSummaryHeadingConcerns: "Concerns", api.CallSummaryHeadingNextSteps: "Next steps",
+}
+
+// whatItSays is a note's text; a whole call as recorded has its summary first,
+// since it is longer than what is given of a note.
+func whatItSays(n api.Note) string {
+	if n.Kind != api.NoteKindTranscript || n.Summary == nil {
+		return n.Body
+	}
+	said := ""
+	for _, s := range n.Summary.Sections {
+		said += orWords(callHeadings[s.Heading], plain(s.Heading)) + ": " + strings.Join(s.Points, "; ") + ". "
+	}
+	if said != "" {
+		said = "In short: " + said + "The call began: "
+	}
+	return said + n.Body
 }
 
 // lookUpEmails are the emails HyPlug sent to a candidate or contact.

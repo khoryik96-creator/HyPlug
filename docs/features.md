@@ -1315,14 +1315,15 @@ API (`/v1/assistant/answers` with a candidate or a job) is as it was.
   user's permissions: the profile, work history, education and the newest
   CV's text (with `documents:read`), the job and its description. A record you
   cannot see is "not found" to the assistant too.
-- **Never names, contact details or salary.** The candidate's name, emails,
-  phone numbers and profile links are taken out of every text
-  (`platform/redact`, shared with blind CVs); recorded salaries are never
-  read; salary figures written in a CV or job description ("Expected salary:
-  RM 5,000") are cut out (`redact.WithoutSalary`). The question you type is
-  cleaned the same way, and every amount of money in it taken out
-  (`redact.WithoutMoney`); you still see it as you wrote it. Nationality is
-  left out as well: the right to work says what matters for a job.
+- **Never names or contact details; salary only when it is asked for.** The
+  candidate's name, emails, phone numbers and profile links are taken out of
+  every text (`platform/redact`, shared with blind CVs); salary figures written
+  in a CV or job description ("Expected salary: RM 5,000") are cut out
+  (`redact.WithoutSalary`). A salary or fee on record goes to the AI only in
+  what Bola looks up for a question, for someone whose role shows it (1.301.0,
+  below). The question you type is cleaned the same way, but for its amounts;
+  you still see it as you wrote it. Nationality is left out as well: the right
+  to work says what matters for a job.
 - **The prompts** (in `ai/src/hiringplug_ai/jobs/assistant_ask.py`) tell the
   model to answer only from the data, say when something is missing, never
   judge or guess race, religion, age, gender, marital status, health or
@@ -1637,15 +1638,43 @@ about ("and the benefits?", "and Bluewater?"). Two that could be meant are asked
 about, a name no client has says so with the closest one, and what is not saved
 is said for each. English and Malay ("berapa kadar yuran dengan Northwind?",
 "cuti tahunan di Bluewater").
-**No fee reaches the AI, the chat's stored text, the audit or the logs**: an
-answer keeps only which client and which rows it shows (`client_terms` and
-`client_benefits` actions), and the web app reads them as they are saved now,
-as the person looking (`companies:read`). A question that asks for more ("email
-Northwind our terms") goes to the AI with the same cards under its answer; the
-AI is given the words of the benefits asked about, without amounts of money, and
-is told that HyPlug shows the rate itself. The companion's chat, which draws text only, gets the
+**HyPlug's own answers hold no figure**, in the chat's stored text, the audit or
+the logs: an answer keeps only which client and which rows it shows
+(`client_terms` and `client_benefits` actions), and the web app reads them as
+they are saved now, as the person looking (`companies:read`). A question that
+asks for more ("email Northwind our terms") goes to the AI with the same cards
+under its answer, and since 1.301.0 with the terms or benefits as they are saved
+(below). The companion's chat, which draws text only, gets the
 figures as points from the HyPlug page that answers for it (`owl/owlAsks.ts`),
 and the voice reads them out (`bola/clientSaid.ts`).
+Bola **looks up anything in HyPlug** (1.301.0, asked by the owner, who was told
+"HyPlug doesn't show how many contacts" a client has: "is there a way to make
+bola have access to all information on ats?", "let them have full access
+including client fees and salaries"). A question in its chat, or in Owl's, that
+needs more than what comes with it has HyPlug read the rest first, as the
+recruiter who asks: how many contacts a client has and who they are, a phone
+number or an email, a candidate's current and expected salary, a job's budget,
+notes and calls, emails sent, interviews with their feedback, offers,
+placements with their fees and invoices, reports and the forecast, leads,
+claims, tasks, folders, colleagues, who changed what. "How many contacts do we
+have at Northwind?" is looked up before the AI is asked, so its answer comes as
+fast as any other; for the rest the AI says what it needs, at most twice for a
+question, and the recruiter sees one answer. A list gives its first 25 and says
+how many there are, two of the same name are asked about, and what is not saved
+is said so.
+**Each person gets what their own role shows**: everything is read through
+HyPlug's own API as them, so someone who may not see salaries is told that their
+role does not show them, and one who sees only their own candidates hears of no
+other. Notes marked sensitive are read for those who may read them. An answer
+made with something a role no longer shows goes from the chat too.
+**What goes to the AI provider**: what the question needs, salaries, fees and
+notes among it (figures the recruiter types stay in the question too). Candidates
+and contacts are "Candidate 1" and "Contact 2" there, and phone numbers, emails
+and links are never sent: HyPlug puts the names back, and the number asked for in
+its place. Until then whole names in the Today list's reminders, in the notes
+**Catch me up** reads and in job descriptions went as written when the chat did
+not know the person; they are labels now. How it works, and its limits:
+[ai-worker.md](ai-worker.md) ("Bola looks things up").
 Bola **finds candidates for a job** (1.217.0), its first skill: a chat question
 that asks to find, source or shortlist ("candidates for", "cari" too), or to
 match, suggest or recommend someone or who fits, and names one of the open jobs
@@ -5438,8 +5467,11 @@ scrolled sideways.
   candidates they see, and is left out when they see none of them. Merging
   a duplicate candidate moves its lines to the kept candidate (a line for
   the same person, kind and day is added to theirs). Nothing in either log is deleted automatically.
-- **Not counted**: what the app reads for its own work (the AI never gets a
-  salary; automatic emails and invoices; the system), what a person just
+- **Counted too**: a salary Bola looked up for someone (1.301.0): as if they had
+  opened the page it stands on (`candidate`, `candidate_list`, `offer`,
+  `placement`, `email_read`).
+- **Not counted**: what the app reads for its own work (automatic emails and
+  invoices; the system), what a person just
   typed in (saving a salary, creating an offer or a placement, or a change
   that set its salary), what never carries the salary: lists that do not ask
   for it (offers to be answered soon, on the dashboard and pipeline, checking

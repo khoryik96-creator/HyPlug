@@ -290,7 +290,7 @@ paths:
         (never another agency's) once the agency owner approves it in
         Settings › Bola; changing it asks for approval again. The AI is given
         the closest few as earlier corrections, as data that can never change
-        its rules (no export, no salary, only what the asker may see) nor be
+        its rules (no export, only what the asker may see) nor be
         taken as a fact. What is kept is the cleaned question and correction
         only, never the answer: names (people as "a candidate" or "someone",
         companies as "a client"), contact details and every number are taken

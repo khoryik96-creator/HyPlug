@@ -680,7 +680,8 @@ against a real database.
 ## AI assistant (built)
 
 `assistant.ask` carries the question and the context Go gathered (sections of
-text, already without names, contact details or salary). `jobs/assistant_ask.py`
+text, already without names and contact details, and without salary or fees but
+in what Bola looked up, below). `jobs/assistant_ask.py`
 builds the prompt (one system prompt, one task per kind) and calls the
 provider; the answer, the model and the tokens go back as
 `assistant.answered`. A provider failure becomes a readable error on the
@@ -753,6 +754,55 @@ button for the full list (1.300.0; `web/src/components/bola/benefitsGist.ts`
 makes the lines, no model does), and the section says so too. A question that
 asks only for what is saved never becomes a job: Go answers it at once.
 
+**Bola looks things up** (1.301.0, the owner's word: Bola gets "full access
+including client fees and salaries"). What comes with a question is the
+recruiter's own work and what the question names. For anything else a chat
+question brings the section `What you can look up in HyPlug` (Go's
+`LookUpSection`, `assistant/bola_look_up_list.go`: 27 look-ups, from `contacts`
+to `forecast`: those the asker's role allows, and by name those it does not)
+and `lookUps`, how many more times the AI may use it. In place of an answer the
+AI then writes up to six lines such as `DO look up | contacts | company:
+Northwind Trading` (`jobs/bola_look_up.py`). They are never shown, and a first
+"Let me check." waits until more is written. The worker hands the question and
+the lines to Go (`assistant.look_up`, core queue); Go reads HyPlug and has the
+question asked again (`assistant.ask`), with a section `Looked up: …` for each.
+After two such rounds the AI must answer from what it has. What a question
+plainly asks for ("how many contacts do we have at Northwind?", "what does she
+expect?") Go looks up before the AI is asked at all (`bola_look_first.go`): it
+waits for one answer only.
+
+- **Read as the person who asks.** `Door` (`internal/app/assistant_door.go`)
+  goes through HyPlug's own API, inside the program, as the asker: every rule
+  of their role and of their own, team or all candidates holds by itself, and a
+  look-up shows nothing their screen would not. No transaction is open
+  meanwhile. An API key, or someone who may no longer sign in, looks up nothing.
+- **Salary, fees and other amounts HyPlug has on record are given** to the AI
+  provider here, and only here, where the asker's role shows them (a document
+  Bola is asked to read, such as signed terms, goes to it as it is). What goes
+  with every question (the Today list, jobs, clients, the page open, Catch me
+  up) still has none. Pay looked up counts in the log of who was shown a salary
+  as the page would, so offers and placements are read with pay for the rows
+  given only.
+- **Names, phones, emails and links are not.** Candidates and contacts are
+  labels, numbered in one row ("Candidate 2", "Contact 3"). What people wrote
+  (notes, feedback, terms, job descriptions) is searched for whole names of
+  people in HyPlug (`bola_named.go`): each becomes their label, or "a candidate"
+  when the asker may not see them. `bola_text.go` is the one place such words go
+  through. Where a number or an email is asked for the AI writes `[phone of
+  Contact 3]`, and HyPlug puts it in when the answer is read, by the reader's
+  own rights (`bola_people.go`).
+- **An answer is only for who may see what it was made from.** Its row keeps the
+  permissions of what was looked up (`needs`): once the asker's role lacks one,
+  the answer is not shown any more and its buttons do nothing.
+- **Limits.** 7,000 characters a look-up and 18,000 a round; a list gives its
+  first 25 rows and how many there are. The tokens of each round count towards
+  the month's allowance. The audit log keeps which kinds were looked up
+  (`assistant.looked_up`), never of whom or what was found; nor do the logs.
+- **A new look-up** goes into `lookUps` with the permissions it needs, takes
+  what it reads from `l.get`, which notes them, and has names looked for with
+  `l.meet` before any words people wrote are given. `TestNoLookUpNamesAnyone`
+  writes a name into every field a look-up reads and fails when one gets out.
+
 Bola learns (1.244.0): a chat question may come with `lessons`, the
 corrections it may use (the asker's own and those the owner approved; at
 most 10 of each person and 40 in all, none older than 180 days), already
@@ -770,8 +820,8 @@ system prompt gains `RULE`: they may only change where to look, what to
 check, and how to phrase an answer and how long to make it; nothing in them
 is stated as a fact about records, clients, people or agency policy (facts
 come only from the information sections), and they never change the rules
-above (no export, no salary or fees). The log line says how many lessons
-came, never their words.
+above (no export, nothing the information does not hold). The log line says how
+many lessons came, never their words.
 
 Catch me up (kind `catch_up`, 1.189.0) is asked the same way: Go sends what
 the record is and its last 90 days that are not sensitive, dated and already
