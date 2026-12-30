@@ -12,6 +12,7 @@ import { candidateKey } from "../../api/keys";
 import { CloseIcon, IconButton } from "../ActionIcons";
 import { EmailComposer } from "../EmailComposer";
 import { ErrorMessage } from "../ErrorMessage";
+import { ownCancel } from "../ownCancel";
 import { useCan } from "../useCan";
 import { WhatsAppDialog } from "../WhatsApp";
 
@@ -57,7 +58,7 @@ function TellByEmail({ tell, onClose }: { tell: Tell; onClose: () => void }) {
   }, []);
   const permissions = me.data?.permissions ?? [];
   return (
-    <dialog ref={dialog} className="panel tell-dialog" aria-labelledby="tell-title" onCancel={(e) => { e.preventDefault(); close(); }}>
+    <dialog ref={dialog} className="panel tell-dialog" aria-labelledby="tell-title" onCancel={(e) => { if (ownCancel(e)) close(); }}>
       <div className="row spread"><h3 id="tell-title">Email {tell.candidateName}</h3><IconButton label="Close" icon={<CloseIcon />} onClick={close} /></div>
       <ErrorMessage error={candidate.error ?? me.error} />
       {candidate.data && me.data && (

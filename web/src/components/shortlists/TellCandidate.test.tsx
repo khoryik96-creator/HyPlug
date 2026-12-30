@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 
 import { api, type Permission, type Schemas } from "../../api/client";
-import { ok, RECRUITER, renderWithClient, sentBody, testMe } from "../../test-utils";
+import { leaveFilePicker, ok, pressEscape, RECRUITER, renderWithClient, sentBody, testMe } from "../../test-utils";
 import { NotificationBell } from "../Notifications";
 
 beforeAll(() => {
@@ -60,6 +60,12 @@ it("offers to tell the candidate of a client's answer, in their email composer w
   expect(within(form).getByRole<HTMLInputElement>("textbox", { name: "Subject" }).value).toBe("Good news about the Finance Manager role");
   expect(within(form).getByText(/Good news: Maju Foods Bhd would like to meet you\./)).toBeTruthy();
   expect(menu.closest("details")?.open, "the bell closed").toBe(false);
+
+  leaveFilePicker(dialog);
+  await new Promise((resolve) => { setTimeout(resolve, 30); });
+  expect(dialog.isConnected, "Cancel in the file picker leaves it open").toBe(true);
+  pressEscape(dialog);
+  await waitFor(() => { expect(dialog.isConnected, "Escape closes it").toBe(false); });
 });
 
 it("opens WhatsApp with the same message, for the job the client answered about", async () => {

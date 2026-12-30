@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.304.1
+
+- Pressing Cancel while choosing a file to attach no longer closes the email you are writing: in the Outlook windows, the emails you open from Today or the bell, and a pitch to a lead's company.
+
 ## 1.304.0
 
 - A contact, a job and a placement can keep files now: a contact's Files tab, a job's Job details (Other files), and the paperclip on the Placements page. Drop a file in, view it or download it. A placement's files are shown only to those who see its salary and fee.

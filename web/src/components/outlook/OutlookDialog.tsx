@@ -7,6 +7,7 @@
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { DockRightIcon, IconButton } from "../ActionIcons";
+import { ownCancel } from "../ownCancel";
 import { Splitter, useStoredWidth } from "../Splitter";
 import { WithPreviewBeside } from "./AttachmentPreview";
 
@@ -97,7 +98,7 @@ export function OutlookDialog({ className, labelledBy, onCancel, dialogRef, dock
   return (
     <dialog ref={dialog} className={`panel outlook-dialog ${className}${docked ? " docked" : ""}${docked && width < 540 ? " snug" : ""}`} aria-labelledby={labelledBy}
       style={docked ? { width: `${String(width)}px`, top: `${String(top)}px`, height: `calc(100dvh - ${String(top)}px)` } : { width: `${String(width)}px` }}
-      onCancel={(event) => { event.preventDefault(); onCancel(); }}>
+      onCancel={(event) => { if (ownCancel(event)) onCancel(); }}>
       <div className="outlook-dialog-body"><WithPreviewBeside enabled={!docked} onShowing={setPreviewing}>{children}</WithPreviewBeside></div>
       {/* After the content: never the control that opening the window focuses. */}
       {docked
