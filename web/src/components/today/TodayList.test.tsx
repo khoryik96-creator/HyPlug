@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Permission } from "../../api/client";
-import { failure, RECRUITER, renderWithClient, sentBody } from "../../test-utils";
+import { failure, leaveFilePicker, RECRUITER, renderWithClient, sentBody } from "../../test-utils";
 import { localDay } from "../noteDates";
 import { FACT, ROWS, serveToday } from "./todayFixtures";
 import { TodayList } from "./TodayList";
@@ -258,6 +258,9 @@ describe("the Today list", () => {
     expect(within(form).getByRole<HTMLInputElement>("textbox", { name: "Subject" }).value).toBe("Finance Manager: the shortlist I sent");
     expect(within(form).getByText(/Any thoughts on the 3 profiles/)).toBeTruthy();
     expect(marks(post), "nothing sent or marked by opening it").toEqual([]);
+    leaveFilePicker(dialog);
+    await new Promise((resolve) => { setTimeout(resolve, 30); });
+    expect(dialog.isConnected, "Cancel in the file picker leaves it open").toBe(true);
     fireEvent.click(within(form).getByRole("button", { name: "Send" }));
     await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/emails", expect.anything()); });
     expect(sentBody(post, (post.mock.calls as unknown[][]).findIndex((c) => c[0] === "/v1/emails"))).toMatchObject({ contactId: "cont_mei", to: ["mei.tan@maju.example"] });
