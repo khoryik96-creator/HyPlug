@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 
 import type { Company } from "../api/client";
 import { CompanyForm } from "./CompanyForm";
+import { ownCancel } from "./ownCancel";
 
 /** A dialog above the page; Escape or the form's Cancel closes it, and focus goes back where it was. */
 export function QuickAddDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -24,12 +25,10 @@ export function QuickAddDialog({ title, onClose, children }: { title: string; on
   // Shown outside the form behind it, but React passes events up to that
   // form all the same: this form's submit stops here, so it never saves the
   // form behind, and a file dropped here is marked taken, so the page behind
-  // does not read it (as a job's JD, say). The other way round, a cancel from
-  // within (the file picker's Cancel, Escape in a viewer above) is not this
-  // dialog's.
+  // does not read it (as a job's JD, say).
   return createPortal(
     <dialog ref={dialog} className="panel quick-add-dialog" aria-labelledby={titleId}
-      onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); onClose(); }} onSubmit={(e) => { e.stopPropagation(); }}
+      onCancel={(e) => { if (ownCancel(e)) onClose(); }} onSubmit={(e) => { e.stopPropagation(); }}
       onDrop={(e) => { e.preventDefault(); }}>
       <h3 id={titleId}>{title}</h3>
       {children}
