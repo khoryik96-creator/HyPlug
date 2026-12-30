@@ -19,7 +19,7 @@ import { fileBadge, fileSize } from "./fileKind";
 import { QuickAddDialog } from "./QuickAddDialog";
 import { type RecordKind, seesFilesOf, useRecordFiles } from "./recordFilesRead";
 import { browserShows } from "../fileShown";
-import "./recordFiles.css";
+import "./filesOfRecord.css";
 
 type RecordFile = Schemas["Attachment"];
 
