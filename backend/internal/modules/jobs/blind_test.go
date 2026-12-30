@@ -93,6 +93,19 @@ func TestTheClientsShortNameAndPluralPossessiveAreBlinded(t *testing.T) {
 		assert.Equal(t, "Our client hires a Global Head of HR.", *b.Description)
 		assert.Empty(t, ShortName(Client{Name: "Maju"}), "a one-word name is already matched whole")
 		assert.Empty(t, ShortName(Client{Name: "ABC Sdn Bhd"}), "too short to stand alone")
+		assert.Empty(t, ShortName(Client{Name: "contoh foods"}), "not written with a capital")
+	})
+
+	t.Run("the letters it is called by are the company (1.306.0)", func(t *testing.T) {
+		ad := func(client, text string) string {
+			return *Blind(AdDetails{Title: "HR Manager", Description: &text}, Client{Name: client}).Description
+		}
+		assert.Equal(t, "Our client is a courier. Join our client's hub in KL.", ad("XLO Express (M) Sdn Bhd", "XLO is a courier. Join XLO's hub in KL."))
+		assert.Equal(t, "Our client makes tape.", ad("3K Contoh Sdn Bhd", "3K makes tape."))
+		assert.Equal(t, "Our client is hiring.", ad("EQ Berhad", "EQ is hiring."), "too short to be looked for as a name")
+		assert.Equal(t, "Our client works Mon - Sun.", ad("SUN CONTOH SDN BHD", "SUN works Mon - Sun."), "as letters only")
+		assert.Equal(t, "An HR team in KL.", ad("HR Contoh Sdn Bhd", "An HR team in KL."), "any ad may have these")
+		assert.Equal(t, "An HR team in KL.", ad("KL Contoh Sdn Bhd", "An HR team in KL."))
 	})
 
 	t.Run("a closing quote is not a possessive", func(t *testing.T) {

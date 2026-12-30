@@ -51,8 +51,10 @@ describe("WhatsApp", () => {
     const onClose = vi.fn();
     renderWithClient(<WhatsAppDialog subject={{ kind: "candidate", id: "cand_1", name: "Siti Aminah" }} onClose={onClose} />);
     expect(await screen.findByText("To phone +60123456789")).toBeTruthy();
-    fireEvent.change(await screen.findByLabelText("Job"), { target: { value: "appl_1" } });
-    fireEvent.change(screen.getByLabelText("Template"), { target: { value: "wtpl_1" } });
+    const [job, template] = [await screen.findByLabelText<HTMLSelectElement>("Job"), screen.getByLabelText<HTMLSelectElement>("Template")];
+    expect([job.options[0]?.text, template.options[0]?.text]).toEqual(["No job", "Blank message"]);
+    fireEvent.change(job, { target: { value: "appl_1" } });
+    fireEvent.change(template, { target: { value: "wtpl_1" } });
     await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Message").value).toBe("Hi Siti, Finance Manager?"); });
     const drafted = post.mock.calls.map((c) => (c[1] as { body: Record<string, unknown> }).body).at(-1);
     expect(drafted).toMatchObject({ candidateId: "cand_1", templateId: "wtpl_1", applicationId: "appl_1" });

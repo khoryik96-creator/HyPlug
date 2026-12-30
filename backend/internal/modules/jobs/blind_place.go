@@ -40,9 +40,6 @@ func placeWithoutClient(location, code string, c Client) string {
 	if place := strings.Join(kept, ", "); place != "" && utf8.RuneCountInString(place) <= placeAtMost {
 		return place
 	}
-	if code == "" {
-		return ""
-	}
 	name := country.Name(code)
 	if theCountry.MatchString(name) {
 		return "the " + name

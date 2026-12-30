@@ -66,7 +66,7 @@ func TestAFirstMessageAboutAJobNamesNoClient(t *testing.T) {
 		res := a.request(http.MethodPost, "/v1/jobs/"+job.Id+"/ads", token, body)
 		require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 	}
-	ad(map[string]any{"title": "Finance Manager", "clientDescription": "A growing company"})
+	ad(map[string]any{"title": "Finance Manager", "clientDescription": "A growing company."})
 	ad(map[string]any{"title": "Finance Manager", "clientDescription": "A leading Malaysian food maker. It is hiring."})
 	ad(map[string]any{"title": "Finance Manager"})
 	assert.Contains(t, draft(map[string]any{}).Text, "suit you: Finance Manager with a leading Malaysian food maker in Kuala Lumpur (hybrid, full-time).")

@@ -40,11 +40,15 @@ func WorkMode(d AdDetails) string {
 }
 
 // RemoveAlso is what the AI is told to take out besides the client's name:
-// the person's own list, the client's website and its hiring contact.
+// the person's own list, the name it goes by for short, its website and its
+// hiring contact.
 func RemoveAlso(own *string, c Client) string {
 	var parts []string
 	if own != nil && strings.TrimSpace(*own) != "" {
 		parts = append(parts, strings.TrimSpace(*own))
+	}
+	if short := ShortName(c); short != "" { // an answer that still has it is not used
+		parts = append(parts, short)
 	}
 	if c.Website != "" {
 		parts = append(parts, c.Website)

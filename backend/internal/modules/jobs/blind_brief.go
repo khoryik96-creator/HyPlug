@@ -147,58 +147,38 @@ func lettersPattern(c Client) *regexp.Regexp {
 	return regexp.MustCompile(`(^|[^\p{L}\p{N}])(` + strings.Join(letters, "|") + `)('s|’s)?($|[^\p{L}\p{N}])`)
 }
 
-// knownBy are the letters a client may be called by, in capitals: "CDB" and
-// "CD" for Contoh Digital Berhad, or its name when it is two letters (too
-// short to look for in a whole ad). Letters many titles have (HR, CFO) and
-// those of towns and countries (KL, UK) are left out. Longest first.
+// knownBy are the letters a client may be called by, as they are written:
+// the first letters of its name's words, with and without its legal ending
+// and its small words ("HOC" and "HC" for House of Contoh), and letters that
+// stand in its name ("XLO" in Kumpulan XLO Berhad).
 func knownBy(name string) []string {
-	core := strings.Trim(coreName(name), " ,")
-	letters := func(s string) string {
-		var out []rune
-		for _, w := range strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '\'' && r != '’' }) {
-			if r, _ := utf8.DecodeRuneInString(w); unicode.IsUpper(r) {
-				out = append(out, r)
+	core := coreName(name)
+	var out []string
+	add := func(l string) {
+		if isLetters(l) {
+			out = append(out, regexp.QuoteMeta(l))
+		}
+	}
+	for _, s := range []string{name, core} {
+		every, capitals := "", ""
+		for _, w := range nameWords(s) {
+			r, _ := utf8.DecodeRuneInString(w)
+			every += string(unicode.ToUpper(r))
+			if unicode.IsUpper(r) {
+				capitals += string(r)
 			}
 		}
-		return string(out)
+		add(every)
+		add(capitals)
 	}
-	var out []string
-	for _, l := range []string{letters(name), letters(core), core} {
-		n := utf8.RuneCountInString(l)
-		if n < 2 || n > 6 || l != strings.ToUpper(l) || strings.ContainsAny(l, " ") || jobLetters[l] || placeLetters[l] || slices.Contains(out, l) {
-			continue
+	if core != strings.ToUpper(core) { // else every word of it looks like letters
+		for _, w := range nameWords(core) {
+			add(w)
 		}
-		out = append(out, regexp.QuoteMeta(l))
 	}
 	return out
 }
 
-func wordSet(s string) map[string]bool {
-	out := map[string]bool{}
-	for _, w := range strings.Fields(s) {
-		out[w] = true
-	}
-	return out
+func nameWords(s string) []string {
+	return strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 }
-
-var (
-	// jobWords are words of job titles that a company may be named after too.
-	jobWords = wordSet(`account accounts accounting admin advisory analytics architect asset assurance audit automation automotive
-		aviation beauty brand branding business care chemical civil claims clinical cloud commerce commercial compliance
-		construction consumer content contract corporate creative credit customer cyber data design development electrical
-		electronics engineering enterprise estate events facilities fashion finance financial fintech fleet food foods fund game
-		gaming health healthcare home hospitality hotel human industrial information infrastructure innovation insurance
-		investment knowledge lead learning legal life logistics maintenance manufacturing marine market marketing mechanical
-		media medical merchandising mobile motor network nursing office operations payment payments payroll people pharma
-		pharmacy planning platform plant portfolio private process procurement product production professional program project
-		property public quality recruitment regional research resource resources retail risk safety sales science security senior
-		service shipping social software sourcing store strategic strategy supply support sustainability system talent tax
-		technical telecom test testing trade trading training transport travel treasury venture warehouse wealth web workplace`)
-	// jobLetters are letters of job titles that a company's initials may be too.
-	jobLetters = wordSet(`AI AML AP API AR AVP AWS BA BD BI BIM CAD CEO CFO CHRO CIO CISO CMO COO CPA CRM CRO CS CSR CTO CX DBA EA EHS
-		ER ERP ESG EVP FX GIS GL GM GRC GST HR HRBP HSE IFRS IOS IOT IP IT KYC MD ML OT PA PHP PLC PM PMO PR PWM QA QC QS RF RM RPA
-		SA SAP SCM SE SEM SEO SQL SRE SVP TA UI UX VAT VP`)
-	// placeLetters are towns, states, regions and countries as people write them.
-	placeLetters = wordSet(`KL PJ JB KK KB KT BP SP SJ USJ TTDI KLCC KLIA MY SG ID TH VN PH HK CN TW JP KR IN LK BD PK AU NZ UK US USA UAE
-		EU KSA NS NY LA SF HCM HCMC BKK SEA APAC ASEAN EMEA GCC ANZ CBD`)
-)

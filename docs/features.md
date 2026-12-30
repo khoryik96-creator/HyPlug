@@ -3526,7 +3526,8 @@ the ad you are viewing, and AI-suggested titles.
   its ending: "MAJU FOODS BHD", "Maju Foods (M) Sdn. Bhd." for Maju Foods
   Berhad on record), its first word alone when the JD shortens it ("Maju's HR
   Director"; only with a capital, and not common words such as Global or
-  Asia), its website and the name
+  Asia) or as letters ("XLO" for XLO Express, 1.306.0; not letters any ad may
+  have, such as HR or KL), its website and the name
   part of its address (acme from careers.acme.com.my), and the hiring contact
   are replaced in the title, text, location and salary line, and every email,
   phone number and link removed. The client description itself may not name

@@ -78,7 +78,7 @@ func TestABlindAdIsRewrittenByTheAICVStudiosWay(t *testing.T) {
 	assert.Equal(t, "Maju Logistik Sdn Bhd", asked.CompanyName)
 	assert.Equal(t, "Hybrid", asked.WorkMode.MustGet())
 	assert.Equal(t, "a regional logistics company", asked.ClientDescription.MustGet())
-	assert.Equal(t, "Project Falcon, https://majulogistik.my, Aisyah Rahman", asked.RemoveAlso.MustGet(), "and the client's website and contact")
+	assert.Equal(t, "Project Falcon, Maju, https://majulogistik.my, Aisyah Rahman", asked.RemoveAlso.MustGet(), "and the client's short name, website and contact")
 	assert.Equal(t, api.BlindRewriteStrengthHigh, asked.Strength)
 
 	jd := api.BlindJd{

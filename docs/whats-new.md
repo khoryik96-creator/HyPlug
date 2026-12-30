@@ -22,7 +22,7 @@ number is not the top one here.
 ## 1.306.0
 
 - WhatsApp about a job: on a candidate's Jobs tab, the green WhatsApp icon beside Email client types a first message about that job for you, without naming the client. Your own templates work there too. Read it, change what you like, then open it in WhatsApp.
-- Bola's ball starts slightly smaller. If you picked a size yourself in Settings › Bola, yours stays.
+- Blind job ads also hide the letters a client goes by, such as "XLO" for XLO Express. And Bola's ball starts slightly smaller; if you picked a size yourself in Settings › Bola, yours stays.
 
 ## 1.305.0
 
