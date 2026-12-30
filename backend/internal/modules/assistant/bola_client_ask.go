@@ -31,6 +31,7 @@ type ClientAsk struct {
 	Here            bool     // "this client", "this job": the one open
 	Ours            bool     // "we", "our", "client": about a client, though none is named
 	Many            bool     // "all our clients": not one of them
+	Full            bool     // "the full list of benefits": every detail, not in short
 	Rest            []string // the words that are more than such a question: HyPlug alone does not answer it
 	restAt          []int    // where each of Rest stands in the question
 }
@@ -42,6 +43,32 @@ func (a ClientAsk) Any() bool { return a.Terms || a.Benefits }
 // words that ask for nothing else, or with nothing about a job or a person.
 func (a ClientAsk) Clear() bool {
 	return a.Any() && (a.Outright || !slices.ContainsFunc(a.Rest, func(w string) bool { return aboutAJob[w] }))
+}
+
+// asksForMore reports a message that only asks for the rest of what was just
+// shown in short: "show me the full list", "more details please", "show all".
+// Not "no more", "too much detail" or "that is all".
+func asksForMore(said []string) bool {
+	more, shows := false, false
+	for i, w := range said {
+		before := ""
+		if i > 0 {
+			before = said[i-1]
+		}
+		switch {
+		case before == "too" && isOneOf(w, "much", "many", "long", "detailed"):
+			return false
+		case everyDetail[w] || isOneOf(w, "detail", "details", "more", "longer", "rest") || w == "all" && (i == 0 || shows):
+			if isOneOf(before, "no", "not", "without", "any") {
+				return false
+			}
+			more = true
+		case !clientFiller[w] && !goesOn[w] && !pointing[w] && !besideDetail[w]:
+			return false
+		}
+		shows = shows || isOneOf(w, "show", "list", "see", "give", "tell", "get", "want", "need")
+	}
+	return more
 }
 
 // phraseAt is the longest phrase that begins at i, none of its words taken.
@@ -80,6 +107,10 @@ func AskOfClient(said []string, taken []bool) ClientAsk {
 	weak, soon := false, has("when") || slices.Equal(followedBy(said, "how"), []string{"long"}) || slices.Equal(followedBy(said, "how"), []string{"soon"})
 	for i := 0; i < len(said); i++ {
 		if taken[i] || legalForms[said[i]] {
+			continue
+		}
+		if everyDetail[said[i]] || isOneOf(said[i], "detail", "details") && (isOneOf(at(i-1), "in", "all", "every", "more") || at(i-1) == "the" && at(i-2) == "all") {
+			a.Full = true
 			continue
 		}
 		p, ok := phraseAt(said, taken, i)
@@ -195,6 +226,18 @@ func (a *ClientAsk) leaveOutBeside() {
 				besideSteps[w] && has(preOfferSteps, "reference_check", "background_check", "health_screening", "payslips", "identity", "education")
 		})
 	}
+}
+
+// leaveOutRun takes the words that stand together at r from those left over.
+func (a *ClientAsk) leaveOutRun(r wordRun) {
+	var rest []string
+	var at []int
+	for i, w := range a.Rest {
+		if a.restAt[i] < r.from || a.restAt[i] >= r.to {
+			rest, at = append(rest, w), append(at, a.restAt[i])
+		}
+	}
+	a.Rest, a.restAt = rest, at
 }
 
 // leaveOut takes words from those left over.

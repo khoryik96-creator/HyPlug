@@ -6,6 +6,7 @@ package assistant
 // it is compared by ("Contoh Sdn Bhd" is not "Contoh Pte Ltd"). Pure.
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -19,10 +20,19 @@ type wordRun struct{ from, to int }
 
 const clientNameWords = 5 // words of a name looked up
 
-// runs are the left-over words that stand together, as a name would.
-func (a ClientAsk) runs() []wordRun {
+// askedBeside are other things of a client asked for in the same breath:
+// "nothwind jobs and benefits" is about "nothwind".
+var askedBeside = wordSet(`job jobs role roles position positions vacancy vacancies opening openings contact contacts people note notes activity activities history
+	address website meeting meetings candidate candidates submission submissions interviews invoices`)
+
+// runs are the left-over words of a question that stand together, as a name
+// would, without those that ask for something else beside it ("jobs and").
+func (a ClientAsk) runs(said []string) []wordRun {
 	var out []wordRun
 	for _, at := range a.restAt {
+		if askedBeside[said[at]] && (at > 0 && isOneOf(said[at-1], "and", "or", "plus", "dan") || at+1 < len(said) && (isOneOf(said[at+1], "and", "or", "plus", "dan") || len(clientPhrases[said[at+1]]) > 0)) {
+			continue
+		}
 		if n := len(out); n > 0 && out[n-1].to == at {
 			out[n-1].to++
 			continue
@@ -36,12 +46,12 @@ func (a ClientAsk) runs() []wordRun {
 // name does ("the rate we signed with Nothwind", "nothwind rate"); false when
 // more is left over, or it stands elsewhere ("is our fee normal?").
 func (f *clientFacts) nameLeft() (wordRun, bool) {
-	runs := f.ask.runs()
-	if len(runs) != 1 || runs[0].to-runs[0].from != len(f.ask.Rest) {
+	runs := f.ask.runs(f.said)
+	if len(runs) != 1 {
 		return wordRun{}, false
 	}
-	at := runs[0].from
-	if short := len(f.ask.Rest) == 1 && utf8.RuneCountInString(f.said[at]) < 3; short && !shortClient(f.said, at) || !short && !slices.ContainsFunc(f.ask.Rest, func(w string) bool { return !isAmount(w) }) {
+	at, name := runs[0].from, f.said[runs[0].from:runs[0].to]
+	if short := len(name) == 1 && utf8.RuneCountInString(name[0]) < 3; short && !shortClient(f.said, at) || !short && !slices.ContainsFunc(name, func(w string) bool { return !isAmount(w) }) {
 		return wordRun{}, false
 	}
 	before := at - 1
@@ -60,6 +70,71 @@ func shortClient(said []string, at int) bool {
 		return false
 	}
 	return !isAmount(w) || at > 0 && isOneOf(said[at-1], "with", "dengan") || at+1 < len(said) && said[at+1] == "s"
+}
+
+// typedWord is a word of a question as it was typed.
+var typedWord = regexp.MustCompile(`[\p{L}\p{M}\p{N}]+`)
+
+// lessTheirS is a question without the "s" at the end of its words, to look
+// up the clients typed with one and no apostrophe: "northwinds benefits".
+func lessTheirS(question string) string {
+	return typedWord.ReplaceAllStringFunc(question, func(w string) string {
+		if len(w) > 3 && (w[len(w)-1] == 's' || w[len(w)-1] == 'S') {
+			return w[:len(w)-1]
+		}
+		return w
+	})
+}
+
+// manyOfThem are words that show the word before to be more than one of
+// something, no client's name with an "s": "northwinds are strong today".
+var manyOfThem = wordSet(`are were is was have has had do does did will would can could should may might that which who of`)
+
+// withTheirS puts the apostrophe where a client's name was typed with an "s"
+// but without one ("northwinds jobs and benefits"), for the question to be
+// read as with it. names are the clients', without their legal form. Never
+// where a client is called so as typed ("Suria Foods"); and beside a client
+// named otherwise, only before what is asked for ("Bluewater and northwinds rate").
+func withTheirS(question string, names []string) string {
+	at := typedWord.FindAllStringIndex(question, -1)
+	said := make([]string, len(at))
+	for i, w := range at {
+		said[i] = strings.Join(findquery.Words(question[w[0]:w[1]]), "")
+	}
+	cores := make([][]string, len(names))
+	for i, n := range names {
+		cores[i] = findquery.Words(n)
+	}
+	named := func(i int, last string) bool { // a name, or its beginning, ends with last at i
+		return slices.ContainsFunc(cores, func(core []string) bool {
+			for k := 0; k < len(core) && k <= i; k++ {
+				if core[k] == last && slices.Equal(core[:k], said[i-k:i]) && tellsAClient(core[:k+1], k+1 == len(core)) {
+					return true
+				}
+			}
+			return false
+		})
+	}
+	known := false // a client is named as typed
+	for i, w := range said {
+		known = known || named(i, w)
+	}
+	for i := len(said) - 1; i >= 0; i-- { // the last first: the places before it stay as they are
+		name, ok := strings.CutSuffix(said[i], "s")
+		if !ok || utf8.RuneCountInString(name) < 3 || knownWords[said[i]] || named(i, said[i]) || !named(i, name) {
+			continue
+		}
+		next := ""
+		if i+1 < len(said) {
+			next = said[i+1]
+		}
+		if manyOfThem[next] || known && len(clientPhrases[next]) == 0 && !askedBeside[next] {
+			continue
+		}
+		end := at[i][1] - 1 // its "s"
+		question = question[:end] + "'" + question[end:]
+	}
+	return question
 }
 
 // asTyped are words of the question as they were typed: "Nothwind".
@@ -199,10 +274,11 @@ func pickedFrom(said []string, choice []NamedClient) []NamedClient {
 	return out
 }
 
-// onlyNames reports a message that says no more than whose: "and Bluewater?".
+// onlyNames reports a message that says no more than whose: "and Bluewater?",
+// "and Bluewater's?".
 func onlyNames(said []string, taken []bool) bool {
 	for i, w := range said {
-		if !taken[i] && !goesOn[w] && !legalForms[w] {
+		if !taken[i] && !goesOn[w] && !legalForms[w] && (w != "s" || i == 0 || !taken[i-1]) {
 			return false
 		}
 	}

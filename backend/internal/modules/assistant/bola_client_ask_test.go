@@ -39,6 +39,9 @@ func clientAskIn(q string, of ...NamedClient) string {
 	if asks := append(a.Items, a.Things...); len(asks) > 0 {
 		out = append(out, "("+strings.Join(asks, ", ")+")")
 	}
+	if a.Full {
+		out = append(out, "in full")
+	}
 	if a.Points {
 		out = append(out, "points")
 	}
