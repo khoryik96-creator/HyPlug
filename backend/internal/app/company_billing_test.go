@@ -31,7 +31,7 @@ func TestCompanyBilling(t *testing.T) {
 			"startDate": start, "money": map[string]any{"feeAmount": fee, "feeCurrency": "MYR"},
 		}, http.StatusCreated)
 	}
-	year := time.Now().Year()
+	year := time.Now().In(a.deps.Config.TimeZone).Year()
 	day := func(y int, md string) string { return fmt.Sprintf("%d-%s", y, md) }
 	place(maju.Id, "Accountant", day(year-1, "06-01"), "10000")
 	place(maju.Id, "Buyer", day(year, "02-01"), "12000")

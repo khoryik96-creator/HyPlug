@@ -80,8 +80,9 @@ func TestPlacementInvoicing(t *testing.T) {
 		assert.Equal(t, http.StatusForbidden, a.request(http.MethodPut, invoicing, viewer, map[string]any{"contactId": finance.Id,
 			"paymentTermsDays": 45, "dueOn": nil, "autoSend": true}).Status)
 
-		p = a.placement(http.MethodPut, invoicing, recruiter, map[string]any{"contactId": finance.Id, "paymentTermsDays": 45, "dueOn": "2027-02-01", "autoSend": false}, http.StatusOK)
-		assert.Equal(t, "2027-02-01", p.Invoicing.DueOn.String())
+		chosen := start.AddDate(0, 0, 52).Format(time.DateOnly)
+		p = a.placement(http.MethodPut, invoicing, recruiter, map[string]any{"contactId": finance.Id, "paymentTermsDays": 45, "dueOn": chosen, "autoSend": false}, http.StatusOK)
+		assert.Equal(t, chosen, p.Invoicing.DueOn.String())
 		assert.True(t, p.Invoicing.DueOnSet)
 		p = a.placement(http.MethodPut, invoicing, recruiter, map[string]any{"contactId": finance.Id, "paymentTermsDays": 45, "dueOn": nil, "autoSend": true}, http.StatusOK)
 		assert.Equal(t, start.AddDate(0, 0, 45).Format(time.DateOnly), p.Invoicing.DueOn.String(), "back to the start date plus the terms")

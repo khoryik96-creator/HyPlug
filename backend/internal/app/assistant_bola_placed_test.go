@@ -22,11 +22,12 @@ func TestBolaIsShownThePayOfTheRowsItIsGivenOnly(t *testing.T) {
 	crew := a.createJob(d.token, map[string]any{"companyId": d.northwind.Id, "title": "Depot Crew", "openings": 40})
 	pay := map[string]any{"amount": "3100.00", "currency": "MYR", "period": "month"}
 	const made = 27
+	later := d.day(40) // after the desk's own one, which starts on the first of next month: the list has the latest start first
 	for i := range made {
 		c := a.createCandidate(d.token, map[string]any{"firstName": "Crew" + string(rune('A'+i)), "lastName": "Contoh"})
 		on := a.addToJob(d.token, crew.Id, c.Id)
-		a.offer(http.MethodPost, "/v1/applications/"+on.Id+"/offers", d.token, map[string]any{"salary": pay, "startDate": d.day(30)}, http.StatusCreated)
-		a.placement(http.MethodPost, "/v1/applications/"+on.Id+"/placement", d.token, map[string]any{"startDate": d.day(30),
+		a.offer(http.MethodPost, "/v1/applications/"+on.Id+"/offers", d.token, map[string]any{"salary": pay, "startDate": later}, http.StatusCreated)
+		a.placement(http.MethodPost, "/v1/applications/"+on.Id+"/placement", d.token, map[string]any{"startDate": later,
 			"money": map[string]any{"salary": pay, "feePercent": "20"}}, http.StatusCreated)
 	}
 
