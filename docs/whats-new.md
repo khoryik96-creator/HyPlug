@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.305.0
+
+- Reply to a note: every note, call or meeting on a candidate, contact, company or job has a Reply line under it, and you can tag a colleague in it with @. Replies stay under the note they answer, and never count as a call or a contact.
+- The bell tells whoever wrote the note, is tagged in it or replied before, once per note, and opens it at that reply. The switch for it is in Settings › Your account › Notifications.
+
 ## 1.303.0
 
 - The first CV of a new profile is now its main CV by itself: marked, first in the list and opened by default. Profiles with just one CV got theirs marked too. A newer CV does not take over: in its ⋯ menu, choose Make this the main CV.
