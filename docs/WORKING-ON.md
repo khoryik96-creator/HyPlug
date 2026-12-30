@@ -20,11 +20,3 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Reply to a note, on every record
-
-- Who: Claude (account A), session "HyPlug pipeline"
-- Branch: `claude/note-replies`
-- Touches: the notes module and its contract (`contracts/modules/notes.yaml`, `backend/internal/modules/notes`), one migration (00386), a new kind of notification (`notifications` module, `web/src/components/Notifications.tsx`), the notes' panels (`web/src/components/Timeline*.tsx`, `list/beside/SideNotes.tsx`, `DeleteNote.tsx`), Bola's reading of notes, Help and docs.
-- Started: 2026-12-30. Last update: 2026-12-30.
-- State: built as 1.305.0; last checks and the review of the branch are running.
-- Next: open the pull request and merge once green; then a WhatsApp button on a candidate's job row (never naming the client), then a code review of everything merged since 1.299.1.
