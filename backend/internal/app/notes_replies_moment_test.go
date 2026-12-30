@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -87,4 +88,34 @@ func TestTwoRepliesAtTheSameMoment(t *testing.T) {
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 	assert.Equal(t, []string{"Test admin replied to a note on Dana Lim"}, toldOf(a, sourcer.Token))
 	assert.Equal(t, []string{"Test admin replied to your note on Dana Lim"}, toldOf(a, recruiter.Token))
+}
+
+// A colleague's reply is saved first, though another's request began before
+// it: it stands first, and they are still told of the other's and of its tag.
+func TestAReplyThatWaitedForAnotherComesAfterIt(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleSourcer, api.RoleAdmin)
+	recruiter, sourcer, admin := tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleSourcer], tenant.Users[api.RoleAdmin]
+	dana := a.createCandidate(recruiter.Token, map[string]any{"firstName": "Dana", "lastName": "Lim"})
+	n := a.mustNote(recruiter.Token, map[string]any{"subjectType": "candidate", "subjectId": dana.Id, "body": "Keen."})
+
+	run := func(sql string, args ...any) func(tx pgx.Tx) {
+		return func(tx pgx.Tx) {
+			_, err := tx.Exec(context.Background(), sql, args...)
+			require.NoError(t, err)
+		}
+	}
+	// says has the admin reply while the sourcer is saving theirs.
+	says := func(theirs, admins string, tagged ...string) {
+		whileWaiting(t, run(`SELECT pg_advisory_xact_lock(hashtextextended('note replies ' || $1::text || ' ' || $2::text, 0))`, tenant.ID, n.Id),
+			func() { a.mustReply(admin.Token, n.Id, admins, tagged...) },
+			run(`INSERT INTO note_reply (tenant_id, note_id, body, author_id, author_name, created_at) VALUES ($1, $2, $3, $4, 'Test sourcer', clock_timestamp())`, tenant.ID, n.Id, theirs, sourcer.ID))
+	}
+	says("I can ring her.", "So can I.")
+	assert.Equal(t, []string{"Test admin replied to a note on Dana Lim"}, toldOf(a, sourcer.Token))
+	says("I will, then.", "@Test sourcer today please.", sourcer.ID)
+	assert.Equal(t, "Test admin tagged you in a reply on Dana Lim", words(todayItem(t, a.today(sourcer.Token, ""), api.TodayKindMention).Title))
+	assert.Equal(t, []string{"Test sourcer: I can ring her.", "Test admin: So can I.", "Test sourcer: I will, then.", "Test admin: @Test sourcer today please."},
+		saidIn(a.repliesOn(recruiter.Token, "candidate", dana.Id, n.Id)))
 }

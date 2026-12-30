@@ -69,7 +69,7 @@ func newLookUpDesk(t *testing.T) lookUpDesk {
 	start := d.today.UTC().Add(24 * time.Hour).Truncate(time.Hour)
 	a.interview(http.MethodPost, "/v1/applications/"+siti.Id+"/interviews", rec, map[string]any{"title": "First interview", "startsAt": start, "durationMinutes": 45, "mode": "video", "interviewerIds": []string{d.owner.ID}}, http.StatusCreated)
 	a.offer(http.MethodPost, "/v1/applications/"+siti.Id+"/offers", rec, map[string]any{"salary": month("8250.00"), "startDate": d.day(40)}, http.StatusCreated)
-	a.placement(http.MethodPost, "/v1/applications/"+dana.Id+"/placement", rec, map[string]any{"startDate": d.day(20),
+	a.placement(http.MethodPost, "/v1/applications/"+dana.Id+"/placement", rec, map[string]any{"startDate": d.nextMonth(),
 		"money": map[string]any{"salary": month("12500.00"), "feePercent": "20"}}, http.StatusCreated) // RM 30,000
 	post("/v1/tasks", map[string]any{"title": "Send the invoice", "dueOn": d.day(3)})
 	post("/v1/folders", map[string]any{"kind": "candidate", "name": "Finance leads"})
@@ -78,6 +78,12 @@ func newLookUpDesk(t *testing.T) lookUpDesk {
 
 // day is the day n days from today, as the API writes days.
 func (d lookUpDesk) day(n int) string { return d.today.AddDate(0, 0, n).Format("2006-01-02") }
+
+// nextMonth is the first day of the next month: whoever starts then is never
+// in the forecast's month of an offer made today, whatever day it is.
+func (d lookUpDesk) nextMonth() string {
+	return time.Date(d.today.Year(), d.today.Month()+1, 1, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
+}
 
 // lookUp has the AI ask for these look-ups, six at a time, and returns what
 // each gave, with everything the AI was told.

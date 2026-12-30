@@ -33,7 +33,8 @@ export function forgetEmail(key: string) {
   try { window.localStorage.removeItem(PREFIX + key); } catch { /* only a convenience */ }
 }
 
-function keepHere(key: string, u: Unsent) {
+/** Keeps an email on this computer for this record: it comes back the next time they write from it. */
+export function keepHere(key: string, u: Unsent) {
   try { window.localStorage.setItem(PREFIX + key, JSON.stringify(u)); } catch { /* only a convenience */ }
 }
 

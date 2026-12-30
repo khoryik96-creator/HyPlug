@@ -87,6 +87,80 @@ describe("what is written when the dock goes", () => {
     expect(drafts.made, "cut short here").toEqual([]);
   });
 
+  it("comes back in the next new message when HyPlug or Outlook could not be reached", async () => {
+    const { drafts, answer } = outlook();
+    const made = answer.make;
+    const lost = () => Promise.reject(new TypeError("Failed to fetch"));
+    const before = () => screen.queryByText(/Your email from before, not sent yet/);
+    answer.make = lost;
+    renderWithClient(editor(null));
+    write("To", "mei.tan@northwind.test, dana@");
+    write("Subject", "Two profiles");
+    cleanup();
+    await settled();
+
+    renderWithClient(editor(null));
+    expect(before()).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>("Subject").value).toBe("Two profiles");
+    expect(screen.getByLabelText<HTMLInputElement>("To").value, "as it was typed").toBe("mei.tan@northwind.test, dana@");
+    answer.make = made;
+    drafts.made.length = 0;
+    cleanup(); // the dock goes once more, and now it can be saved
+    await waitFor(() => { expect(drafts.made).toMatchObject([{ to: ["mei.tan@northwind.test"], subject: "Two profiles" }]); });
+    await settled();
+    renderWithClient(editor(null));
+    expect(before(), "in Drafts now").toBeNull();
+    cleanup();
+
+    // A reply's changes too, as a new message; and one thrown away is gone.
+    answer.change = lost;
+    answer.make = lost;
+    renderWithClient(editor("omg_re"));
+    await screen.findByRole("textbox", { name: "Message" });
+    write("Subject", "Re: Interview on Tuesday");
+    cleanup();
+    await settled();
+    renderWithClient(editor(null));
+    expect(screen.getByLabelText<HTMLInputElement>("Subject").value).toBe("Re: Interview on Tuesday");
+    fireEvent.click(screen.getByRole("button", { name: "Discard it" }));
+    expect(before()).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>("Subject").value).toBe("");
+    cleanup();
+    renderWithClient(editor(null));
+    expect(before()).toBeNull();
+  });
+
+  it("is forgotten once emptied by hand, and never by another message", async () => {
+    const { answer } = outlook();
+    const made = answer.make;
+    const before = () => screen.queryByText(/Your email from before, not sent yet/);
+    let fail: (why: Error) => void = () => undefined;
+    answer.make = () => new Promise((_, no) => { fail = no; });
+    renderWithClient(editor(null));
+    write("To", "mei.tan@northwind.test");
+    write("Subject", "Two profiles");
+    cleanup();
+    await settled();
+    // Another one is begun while the first is still on its way, and saved once that has failed.
+    renderWithClient(editor(null));
+    expect(before()).toBeNull();
+    fail(new TypeError("Failed to fetch"));
+    await settled();
+    answer.make = made;
+    write("Subject", "Another");
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await screen.findByText("Saved in Outlook Drafts.");
+    cleanup();
+    renderWithClient(editor(null));
+    expect(screen.getByLabelText<HTMLInputElement>("Subject").value).toBe("Two profiles");
+    write("To", "");
+    write("Subject", "");
+    cleanup();
+    await settled();
+    renderWithClient(editor(null));
+    expect(before()).toBeNull();
+  });
+
   it("is nothing when nothing was written, nor once it was closed, sent or thrown away", async () => {
     const { drafts } = outlook();
     renderWithClient(editor(null));

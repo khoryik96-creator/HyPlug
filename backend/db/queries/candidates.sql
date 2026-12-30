@@ -47,6 +47,14 @@ SELECT id FROM candidate
 WHERE binned_at IS NULL AND name_text = ANY(SELECT app_normalize_text(n) FROM unnest(@names::text[]) AS n)
 ORDER BY created_at DESC, id LIMIT @max_rows;
 
+-- One candidate for each of these whole names that someone has, the newest,
+-- ignoring case, accents and spaces: whom a text names (Bola, 1.306.1), so
+-- no limit: one left out would be named to the AI.
+-- name: CandidateIDsOfNames :many
+SELECT DISTINCT ON (name_text) id FROM candidate
+WHERE binned_at IS NULL AND name_text = ANY(SELECT app_normalize_text(n) FROM unnest(@names::text[]) AS n)
+ORDER BY name_text, created_at DESC, id;
+
 -- Candidates whose name holds these words as they stand, whole ones ("Dana",
 -- as a question to Bola calls them, 1.283.0), ignoring case and accents:
 -- those near the question (on screen, in the chat) first, then the newest.

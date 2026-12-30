@@ -34,7 +34,7 @@ func lookUpOffers(ctx context.Context, l *looker, ask lookUpAsk) (string, error)
 	if id, name, err := l.onlyCompany(ctx, ask); err != nil {
 		return "", err
 	} else if id != "" {
-		found.Items = keepIf(found.Items, func(o api.Offer) bool { return strings.EqualFold(l.company(o.CompanyName), name) })
+		found.Items = keepIf(found.Items, func(o api.Offer) bool { return strings.EqualFold(companyName(o.CompanyName), name) }) // not noted: the others are not told of
 	}
 	shown := found.Items[:min(len(found.Items), rowsShown)]
 	pays, err := l.offered(ctx, shown)

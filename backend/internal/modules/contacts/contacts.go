@@ -125,6 +125,16 @@ func (m *Module) IDsByNames(ctx context.Context, tx pgx.Tx, names []string, max 
 	return store.New(tx).ContactIDsByNames(ctx, store.ContactIDsByNamesParams{Names: names, MaxRows: int32(max)}) //nolint:gosec // a small limit
 }
 
+// IDsOfNames returns one contact for each of names that is someone's whole
+// name (case, accents and spaces aside), the newest, in the caller's
+// transaction: whom a text names, however many (Bola, 1.306.1).
+func (m *Module) IDsOfNames(ctx context.Context, tx pgx.Tx, names []string) ([]string, error) {
+	if len(names) == 0 {
+		return nil, nil
+	}
+	return store.New(tx).ContactIDsOfNames(ctx, names)
+}
+
 // Briefs returns name and company of the given contacts (missing ones are
 // left out), for other modules (e.g. a job's hiring contact).
 func (m *Module) Briefs(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Brief, error) {

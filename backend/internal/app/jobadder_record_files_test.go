@@ -241,8 +241,8 @@ func TestARecordDeletedForGoodTakesTheArchivesFilesAlong(t *testing.T) {
 }
 
 // whileWaiting runs what while another transaction has done first, uncommitted,
-// and commits that one once what waits for it.
-func whileWaiting(t *testing.T, first func(tx pgx.Tx), what func()) {
+// and commits that one once what waits for it (and it has done then).
+func whileWaiting(t *testing.T, first func(tx pgx.Tx), what func(), then ...func(tx pgx.Tx)) {
 	t.Helper()
 	ctx := context.Background()
 	tx, err := testutil.Current.Admin.Begin(ctx)
@@ -258,6 +258,9 @@ func whileWaiting(t *testing.T, first func(tx pgx.Tx), what func()) {
 		err := testutil.Current.Admin.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))`, pid).Scan(&waits)
 		return err == nil && waits
 	}, 30*time.Second, 20*time.Millisecond, "it waits for the other")
+	for _, do := range then {
+		do(tx)
+	}
 	require.NoError(t, tx.Commit(ctx))
 	<-done
 }

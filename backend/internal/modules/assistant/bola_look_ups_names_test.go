@@ -18,9 +18,9 @@ import (
 )
 
 // fullDoor answers whatever is read with something in every field: whom a
-// record is about as Siti Aisyah, and in all that people write freely, Arif
-// Rahman and how to reach him.
-type fullDoor struct{}
+// record is about as Siti Aisyah, and in all that people write freely, what
+// says is, such as Arif Rahman and how to reach him.
+type fullDoor struct{ says string }
 
 const (
 	arifR   = "cand_01jbz6w0m0k8q9x2r3s4t5v6w7"
@@ -30,8 +30,8 @@ const (
 	manager = "jo_01jbz6w0m0k8q9x2r3s4t5v6w9"
 )
 
-func (fullDoor) Get(_ context.Context, _ authz.Principal, _ string, _ url.Values, into any) error {
-	fill(reflect.ValueOf(into).Elem(), "", "")
+func (d fullDoor) Get(_ context.Context, _ authz.Principal, _ string, _ url.Values, into any) error {
+	d.fill(reflect.ValueOf(into).Elem(), "", "")
 	return nil
 }
 
@@ -44,8 +44,8 @@ func (fullDoor) Counts(context.Context, authz.Principal, string, any) ([]int, er
 }
 
 // known is what stands in a field that nobody writes freely; every other
-// text holds freely, so a new one that a look-up writes out without
-// looking for names in it (looker.meet) makes this test fail.
+// text holds what the door says, so a new one that a look-up writes out
+// without looking for names in it (looker.meet) makes this test fail.
 func known(of, field string) (string, bool) {
 	kind := map[string]string{"Candidate": siti, "Contact": meiTan, "Company": contoh, "JobOrder": manager}
 	named := map[string]string{"Candidate": "Siti Aisyah", "Contact": "Mei Tan", "Company": "Contoh Berhad", "CompanyNamedLike": "Contoh Berhad", "User": "Farah Aziz", "Interviewer": "Farah Aziz", "Feedback": "Farah Aziz", "TeamGroup": "North"}
@@ -77,7 +77,7 @@ func known(of, field string) (string, bool) {
 	return v, ok
 }
 
-func fill(v reflect.Value, of, field string) {
+func (d fullDoor) fill(v reflect.Value, of, field string) {
 	switch t := v.Type(); {
 	case t == reflect.TypeFor[time.Time]():
 		v.Set(reflect.ValueOf(time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC)))
@@ -94,7 +94,7 @@ func fill(v reflect.Value, of, field string) {
 	case t.Kind() == reflect.String:
 		s, ok := known(of, field)
 		if !ok {
-			s = freely
+			s = d.says
 		}
 		if of == "Company" && field == "Phone" {
 			s = "03-1234 5678" // a company's own is no one's
@@ -108,18 +108,18 @@ func fill(v reflect.Value, of, field string) {
 		v.SetFloat(3)
 	case t.Kind() == reflect.Pointer:
 		v.Set(reflect.New(t.Elem()))
-		fill(v.Elem(), of, field)
+		d.fill(v.Elem(), of, field)
 	case t.Kind() == reflect.Slice:
 		v.Set(reflect.MakeSlice(t, 1, 1))
-		fill(v.Index(0), of, field)
+		d.fill(v.Index(0), of, field)
 	case t.Kind() == reflect.Map && t.Key().Kind() == reflect.Bool: // nullable
 		of1 := reflect.New(t.Elem()).Elem()
-		fill(of1, of, field)
+		d.fill(of1, of, field)
 		v.Set(reflect.MakeMap(t))
 		v.SetMapIndex(reflect.ValueOf(true), of1)
 	case t.Kind() == reflect.Struct:
 		for i := range t.NumField() {
-			fill(v.Field(i), t.Name(), t.Field(i).Name)
+			d.fill(v.Field(i), t.Name(), t.Field(i).Name)
 		}
 	}
 }
@@ -139,7 +139,7 @@ func TestNoLookUpNamesAnyone(t *testing.T) {
 		for _, with := range append(slices.Clone(asks[lookUps[i].name]), "")[:max(1, len(asks[lookUps[i].name]))] {
 			line := strings.TrimSuffix(lookUps[i].name+" | "+with, " | ")
 			t.Run(line, func(t *testing.T) {
-				l := &looker{door: fullDoor{}, p: authz.NewPrincipal("t", "user_1", "", "Farah Aziz", api.RoleOwner), now: time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC), zone: time.UTC,
+				l := &looker{door: fullDoor{freely}, p: authz.NewPrincipal("t", "user_1", "", "Farah Aziz", api.RoleOwner), now: time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC), zone: time.UTC,
 					labels: Labels{siti, meiTan}, names: map[string]string{siti: "Siti Aisyah", meiTan: "Mei Tan"}, called: map[string]string{}, needs: map[api.Permission]bool{},
 					find: func(_ context.Context, text string) (inText, error) {
 						found := inText{people: map[string]string{}}
@@ -164,4 +164,20 @@ func TestNoLookUpNamesAnyone(t *testing.T) {
 		}
 	}
 	assert.GreaterOrEqual(t, met, 16, "what people wrote is there, with their labels in it")
+}
+
+// Whom a row is about is known before what was written of them there goes to
+// the AI: an interviewer's feedback calls them by their first name alone,
+// which is looked for of nobody else.
+func TestWhomALookUpIsAboutIsNeverCalledByTheirFirstName(t *testing.T) {
+	for _, line := range []string{"interviews", "offers", "tasks", "candidates | search: finance", "candidate | who: Siti Aisyah", "contact | who: Siti Aisyah", "job | job: Finance Manager"} {
+		t.Run(line, func(t *testing.T) {
+			l := lookerFor(api.RoleOwner, fullDoor{"Siti answered well"})
+			l.labels, l.names = nil, map[string]string{} // a new chat: nobody has a label yet
+			got := l.readAll(t.Context(), []string{line})
+			require.Len(t, got, 1)
+			assert.Regexp(t, `(Candidate|Contact) \d answered well`, got[0].Text)
+			assert.NotContains(t, got[0].Text, "Siti")
+		})
+	}
 }

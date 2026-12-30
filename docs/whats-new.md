@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.306.1
+
+- WhatsApp templates have a new field, "Client, not named": it says what the job's ad says, such as "a leading Malaysian bank". A template you save from a message about a job uses it, so it never names the client. Job titles in WhatsApp messages leave the client's name out too.
+- Ask Bola which files are kept with a contact, a job or a placement. And an email you write in the docked Outlook is not lost when the dock closes while Outlook cannot be reached: your next new message starts with it.
+
 ## 1.306.0
 
 - WhatsApp about a job: on a candidate's Jobs tab, the green WhatsApp icon beside Email client types a first message about that job for you, without naming the client. Your own templates work there too. Read it, change what you like, then open it in WhatsApp.

@@ -80,6 +80,26 @@ def test_bullets_nest_by_how_deep_they_sit_not_by_their_list_level() -> None:
         (["Responsible for:", "1. Stock", "2. Safety", "3. Shifts", "Led the team"], [0, 1, 1, 1, 0]),
         (["Phase 1:", "1. Plan", "2. Build", "Phase 2:", "3. Move", "4. Run"], [0, 1, 1, 0, 1, 1]),
         (["In charge of:", "1. Stock", "Led the team"], [0, 1, 0]),
+        # A point of a title may have items of its own.
+        (
+            ["1. Sites", "In charge of:", "a) North", "b) South", "2. Carriers", "In charge of:", "a) Road"],
+            [0, 1, 2, 2, 0, 1, 2],
+        ),
+        (
+            [
+                "Projects:",
+                "1. Sites",
+                "Ran two",
+                "They were:",
+                "a) North",
+                "Opened it",
+                "b) South",
+                "2. Carriers",
+            ],
+            [0, 0, 1, 1, 2, 3, 2, 0],
+        ),
+        (["1. Sites", "In charge of:", "2. Carriers"], [0, 1, 0]),
+        (["1. Sites", "a) North", "Then:", "b) South", "c) East", "2. Carriers"], [0, 1, 2, 1, 1, 0]),
         # Titles, then a line with items of its own.
         (
             ["1. Sites", "Opened one", "2. Carriers", "Signed two", "Also:", "1. Stock", "2. Safety"],

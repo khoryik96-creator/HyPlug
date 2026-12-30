@@ -155,8 +155,9 @@ func (m *Module) MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID 
 }
 
 // MoveCVs moves some of candidate fromID's CVs (those in the Bin too) to
-// toID, in the caller's transaction. One deleted since is passed over. When
-// the main CV is among them, each of the two has theirs settled.
+// toID, in the caller's transaction. One deleted since is passed over. Each
+// of the two has their main CV settled: the main one may be among them, or
+// toID had none.
 func (m *Module) MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, ids []string) error {
 	main, _, err := mainOf(ctx, tx, fromID)
 	if err != nil {
@@ -174,5 +175,8 @@ func (m *Module) MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, id
 	}); err != nil {
 		return err
 	}
-	return settleMain(ctx, tx, fromID)
+	if err := settleMain(ctx, tx, fromID); err != nil {
+		return err
+	}
+	return settleMain(ctx, tx, toID)
 }

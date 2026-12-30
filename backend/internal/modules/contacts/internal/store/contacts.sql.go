@@ -320,6 +320,34 @@ func (q *Queries) ContactIDsOfCompany(ctx context.Context, companyID string) ([]
 	return items, nil
 }
 
+const contactIDsOfNames = `-- name: ContactIDsOfNames :many
+SELECT DISTINCT ON (name_text) id FROM contact
+WHERE binned_at IS NULL AND name_text = ANY(SELECT app_normalize_text(n) FROM unnest($1::text[]) AS n)
+ORDER BY name_text, created_at DESC, id
+`
+
+// One contact for each of these whole names that someone has, the newest, as
+// CandidateIDsOfNames (Bola, 1.306.1).
+func (q *Queries) ContactIDsOfNames(ctx context.Context, names []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, contactIDsOfNames, names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const contactLabel = `-- name: ContactLabel :one
 SELECT btrim(first_name || ' ' || last_name)::text AS label FROM contact WHERE id = $1
 `

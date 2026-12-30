@@ -792,8 +792,9 @@ waits for one answer only.
 - **Names, phones, emails and links are not.** Candidates and contacts are
   labels, numbered in one row ("Candidate 2", "Contact 3"). What people wrote
   (notes, feedback, terms, job descriptions) is searched for whole names of
-  people in HyPlug (`bola_named.go`): each becomes their label, or "a candidate"
-  when the asker may not see them. `bola_text.go` is the one place such words go
+  people in HyPlug (`bola_named.go`), however many it holds, also surname first
+  or without their accents: each becomes their label, or "a candidate" when the
+  asker may not see them. `bola_text.go` is the one place such words go
   through. Where a number or an email is asked for the AI writes `[phone of
   Contact 3]`, and HyPlug puts it in when the answer is read, by the reader's
   own rights (`bola_people.go`).

@@ -257,6 +257,7 @@ func TestALookUpThatGivesNothingSaysWhy(t *testing.T) {
 		{errors.New("db down: 8250"), "contacts | company: Northwind", "This could not be read just now: say so, and that asking again may help."},
 		{nil, "weather", `There is no such look-up. Those there are stand under "What you can look up in HyPlug".`},
 		{nil, "placements | from: last week", `Write days as YYYY-MM-DD (from was "last week").`},
+		{nil, "interviews | from: 2026-12-02 | to: 2026-12-01", `The day after "to" is before the one after "from".`},
 		{nil, "offers | status: lost", `"lost" is no status HyPlug knows. Those there are: draft, pending_approval, approved, sent, accepted, declined, withdrawn.`},
 		{nil, "contact | who: Candidate 1", "That person is a candidate: use the look-up for one."},
 		{nil, "candidate | who: Contact 2", "That person is a client's contact: use the look-up for one."},
@@ -269,6 +270,27 @@ func TestALookUpThatGivesNothingSaysWhy(t *testing.T) {
 		assert.Equal(t, c.want, lookerFor(api.RoleOwner, door).read(t.Context(), c.line), c.line)
 	}
 	assert.Equal(t, lookUpNoRights, lookerFor(api.RoleSourcer, someDoor{}).read(t.Context(), "forecast"), "not even asked of HyPlug")
+}
+
+// Asked for the interviews from March on, or up to last month, with no other
+// day said, Bola was told that its days were the wrong way round: the usual
+// days, which are about today, were on the other side.
+func TestALookUpWithOneDayGoesOnFromItOrUpToIt(t *testing.T) {
+	door := someDoor{api.InterviewList{}, api.CalendarEventList{}, api.ActivityReport{}, api.Report{}}
+	for line, want := range map[string]string{
+		"interviews":                            "Interviews from 30 Dec 2026 to 13 Jan 2027: 0.",
+		"interviews | from: 2027-03-01":         "Interviews from 1 Mar 2027 to 15 Mar 2027: 0.",
+		"interviews | to: 2026-12-11":           "Interviews from 27 Nov 2026 to 11 Dec 2026: 0.",
+		"interviews | from: 2027-01-04":         "Interviews from 4 Jan 2027 to 13 Jan 2027: 0.",
+		"calendar | from: 2027-02-01":           "On the recruiter's calendar from 1 Feb 2027 to 7 Feb 2027: 0.",
+		"performance | to: 2026-11-30":          "What each did, 1 Nov 2026 to 30 Nov 2026 (",
+		"performance | from: 2026-11-16":        "What each did, 16 Nov 2026 to 30 Dec 2026 (",
+		"report | to: 2026-06-30":               "The agency's report, 1 Apr 2026 to 30 Jun 2026.\n",
+		"calendar | from:2027-02-01 | to: \"\"": "On the recruiter's calendar from 1 Feb 2027 to 7 Feb 2027: 0.",
+	} {
+		got := lookerFor(api.RoleOwner, door).read(t.Context(), line)
+		assert.True(t, strings.HasPrefix(got, want), "%s: %s", line, got)
+	}
 }
 
 // noCompanies answers all but what is asked of the companies.
@@ -289,6 +311,16 @@ func TestALookUpForOneClientNeverGivesAllClients(t *testing.T) {
 		assert.Equal(t, "This could not be read just now: say so, and that asking again may help.", lookerFor(api.RoleOwner, door).read(t.Context(), name+" | company: Northwind"), name)
 	}
 	assert.Contains(t, lookerFor(api.RoleOwner, door).read(t.Context(), "placements"), "Placements: 3.")
+}
+
+// Of all the offers read, those of other clients are not told of: nor are
+// they noted for the guard against exports, which has room for some hundreds.
+func TestOnlyTheClientAskedAboutIsNotedAmongTheOffers(t *testing.T) {
+	door := someDoor{api.Company{Id: contoh, Name: "Contoh Berhad"}, api.OfferList{Items: []api.Offer{
+		{CompanyName: "Harmoni Foods", JobTitle: "Chef"}, {CompanyName: "Contoh  Berhad", JobTitle: "Accountant"}}}}
+	l := lookerFor(api.RoleOwner, door)
+	assert.Contains(t, l.read(t.Context(), "offers | company: "+contoh), "Offers: 1.")
+	assert.Equal(t, []RecordName{{Kind: "company", Name: "Contoh Berhad"}, {Kind: "job", Name: "Accountant"}}, l.records)
 }
 
 // All that is looked up at once stays within bounds, each thing once.

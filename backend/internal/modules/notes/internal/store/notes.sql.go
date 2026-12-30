@@ -660,8 +660,8 @@ func (q *Queries) InsertOutcomeSuggestion(ctx context.Context) (string, error) {
 }
 
 const insertReply = `-- name: InsertReply :one
-INSERT INTO note_reply (tenant_id, note_id, body, author_id, author_name)
-VALUES (app_current_tenant(), $1, $2, app_current_user(), $3) RETURNING id, tenant_id, note_id, body, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name
+INSERT INTO note_reply (tenant_id, note_id, body, author_id, author_name, created_at)
+VALUES (app_current_tenant(), $1, $2, app_current_user(), $3, clock_timestamp()) RETURNING id, tenant_id, note_id, body, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name
 `
 
 type InsertReplyParams struct {
@@ -671,7 +671,9 @@ type InsertReplyParams struct {
 }
 
 // Replies under a note (note_reply, 00386, 1.305.0): each is seen, changed and
-// told of only by those who may see its note (row-level security).
+// told of only by those who may see its note (row-level security). Its time is
+// when it is written, not when its transaction began: one that waited for a
+// colleague's (LockReplies) comes after it.
 func (q *Queries) InsertReply(ctx context.Context, arg InsertReplyParams) (NoteReply, error) {
 	row := q.db.QueryRow(ctx, insertReply, arg.NoteID, arg.Body, arg.AuthorName)
 	var i NoteReply
@@ -692,8 +694,8 @@ func (q *Queries) InsertReply(ctx context.Context, arg InsertReplyParams) (NoteR
 }
 
 const insertReplyMentions = `-- name: InsertReplyMentions :exec
-INSERT INTO note_reply_mention (tenant_id, reply_id, user_id, tagged_by, tagged_by_name)
-SELECT app_current_tenant(), $1::text, unnest($2::text[]), app_current_user(), $3::text
+INSERT INTO note_reply_mention (tenant_id, reply_id, user_id, tagged_by, tagged_by_name, created_at)
+SELECT app_current_tenant(), $1::text, unnest($2::text[]), app_current_user(), $3::text, (SELECT clock_timestamp())
 `
 
 type InsertReplyMentionsParams struct {
@@ -702,7 +704,8 @@ type InsertReplyMentionsParams struct {
 	TaggedByName string
 }
 
-// Teammates tagged with @ in a reply (note_reply_mention, 00386).
+// Teammates tagged with @ in a reply (note_reply_mention, 00386), all at the
+// moment it is written, as InsertReply.
 func (q *Queries) InsertReplyMentions(ctx context.Context, arg InsertReplyMentionsParams) error {
 	_, err := q.db.Exec(ctx, insertReplyMentions, arg.ReplyID, arg.UserIds, arg.TaggedByName)
 	return err

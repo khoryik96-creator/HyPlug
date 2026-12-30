@@ -26,7 +26,7 @@ LONGEST = 300  # characters of one (the contract's)
 
 # A look-up as the AI writes it: in a list, as code or in bold too.
 LINE = re.compile(
-    r"^[\s>*`-]*(?:\d+[.)]\s*)?[*`]*DO\s+look[\s_-]*up\b[*`]*\s*[|:]\s*(.*?)[\s*`]*$", re.IGNORECASE
+    r"^[\s>*•`-]*(?:\d+[.)]\s*)?[*`]*DO\s+look[\s_-]*up\b[*`]*\s*[|:]\s*(.*?)[\s*`]*$", re.IGNORECASE
 )
 FENCE = re.compile(r"^\s*(?:```|~~~)")
 # A first sentence that only says it will look ("Let me check."): it says

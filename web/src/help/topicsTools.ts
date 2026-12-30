@@ -92,7 +92,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
         points: [
           "Settings › Email templates holds the company's templates, which everyone sees, and your own, which only you see. Both are ready in every email window, with fields filled in for the person you write to.",
           "Writing an email? The + beside Template keeps it as your own template. Admins add company templates in Settings, and choose Everyone in the company or Only me.",
-          "Outlook Mail (the envelope icon) shows your mailbox inside HyPlug. Docked on the right, an email you start from it opens in the same place; drag its left edge for more room. Close the dock while writing and the email is kept in Drafts.",
+          "Outlook Mail (the envelope icon) shows your mailbox inside HyPlug. Docked on the right, an email you start from it opens in the same place; drag its left edge for more room. Close the dock while writing and the email is kept in Drafts; if Outlook cannot be reached just then, your next new message starts with it.",
           "In Outlook Mail, Forward opens the draft at once, as in Outlook: choose who it goes to, and cut or change any part of the forwarded email below.",
           "A meeting invitation in Outlook Mail shows the meeting's time, place and organiser above the email, with Accept, Tentative and Decline (Add a note sends the organiser a few words). Change response answers again. Answering uses your Outlook calendar: connect it in Calendar with the same Microsoft account.",
         ],

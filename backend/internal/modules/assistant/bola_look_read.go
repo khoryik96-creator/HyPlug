@@ -28,6 +28,7 @@ type looker struct {
 	zone    *time.Location
 	labels  Labels
 	names   map[string]string // whom it met, by id, also without a label: taken out of what people wrote
+	as      asWritten         // how what people wrote has their names, where it is not so
 	clients []string          // the companies met, and those the question names: left whole in it
 	called  map[string]string // the companies looked up by id: what the AI reads in place of one
 	needs   map[api.Permission]bool
@@ -62,7 +63,7 @@ func (l *looker) needed() []string {
 // text puts labels in place of the names of everyone met so far.
 func (l *looker) text() catchUpText {
 	if l.cleaner == nil {
-		t := deskText(Desk{Names: l.names, Clients: l.clients}, l.labels)
+		t := deskText(Desk{Names: l.names, As: l.as, Clients: l.clients}, l.labels)
 		l.cleaner = &t
 	}
 	return *l.cleaner
@@ -105,11 +106,13 @@ func (l *looker) person(id, name string) string {
 // guard that keeps an answer from listing more than a few. A company's is as
 // HyPlug has it, from now on in what people wrote too.
 func (l *looker) company(name string) string {
-	name = clip(strings.Join(strings.Fields(name), " "), 120)
+	name = companyName(name)
 	l.keep(name)
 	return l.record("company", name)
 }
 func (l *looker) job(title string) string { return l.record("job", l.line(title, 120)) }
+
+func companyName(name string) string { return clip(strings.Join(strings.Fields(name), " "), 120) }
 
 // firm is where a candidate works or worked: no client of the recruiter's,
 // so without the whole name of someone in it ("Dana Lim Consulting").

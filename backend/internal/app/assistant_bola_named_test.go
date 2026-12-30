@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -75,6 +76,55 @@ func TestPeopleNamedInWhatIsLookedUpAreLabels(t *testing.T) {
 	require.NotEmpty(t, siti)
 	assert.Contains(t, found["calendar | "+days], "interview of "+siti+" for Finance Manager")
 	assert.NotContains(t, all, "Siti")
+}
+
+// However many people a client's notes name (a list of the CVs sent), after
+// however many other words in capitals, not one of them is told to the AI.
+func TestEveryoneTheNotesNameIsALabel(t *testing.T) {
+	t.Parallel()
+	d := newLookUpDesk(t)
+	var sent, capitals []string
+	for i := range 45 { // more than are found for a question
+		first, last := fmt.Sprintf("Arif%c%c", 'a'+i%26, 'a'+i/26), fmt.Sprintf("Rahman%c%c", 'a'+i%26, 'a'+i/26)
+		d.a.createCandidate(d.token, map[string]any{"firstName": first, "lastName": last})
+		sent = append(sent, first+" "+last)
+	}
+	for i := range 120 { // hundreds of runs of words that may be a name
+		capitals = append(capitals, fmt.Sprintf("WORD%c%c", 'A'+i%26, 'A'+i/26))
+	}
+	d.write(t, "company", d.northwind.Id, "CVs sent: "+strings.Join(sent, ", ")+".")
+	d.write(t, "company", d.northwind.Id, strings.Join(capitals, " "))
+
+	const onNorthwind = "notes | company: Northwind Trading Sdn Bhd"
+	found, all := d.lookUp(t, d.owner.Token, onNorthwind) // not on their Today list, which cuts a reminder short
+	assert.Regexp(t, `CVs sent: (Candidate \d+, ){44}Candidate \d+\.`, found[onNorthwind])
+	assert.NotContains(t, all, "Arif")
+	assert.NotContains(t, all, "Rahman")
+}
+
+// People are found by their name surname first and without its accents too:
+// it goes out the way the note and the question have it.
+func TestANameWrittenAnotherWayIsALabelToo(t *testing.T) {
+	t.Parallel()
+	d := newLookUpDesk(t)
+	conn := aiConnFor(t)
+	d.a.createCandidate(d.token, map[string]any{"firstName": "Angel", "lastName": "Ho"})
+	d.a.createCandidate(d.token, map[string]any{"firstName": "Nguyễn", "lastName": "Văn An"})
+	d.write(t, "company", d.northwind.Id, "Ho Angel said no; Nguyen Van An may do.")
+
+	const onNorthwind = "notes | company: Northwind Trading Sdn Bhd"
+	found, all := d.lookUp(t, d.token, onNorthwind)
+	is := d.labelled(t, d.token)
+	angel, an := is["Angel Ho"], is["Nguyễn Văn An"]
+	require.NotEmpty(t, angel, "%v", is)
+	require.NotEmpty(t, an, "%v", is)
+	assert.Contains(t, found[onNorthwind], angel+" said no; "+an+" may do.")
+
+	asked := aiAnswers(t, d.a, conn, d.ask(t, "what did ho angel and nguyen van an say?").Id, done("No."))
+	assert.Equal(t, "what did "+angel+" and "+an+" say?", asked.Question.MustGet())
+	for _, name := range []string{"angel", "nguyen", "nguyễn"} {
+		assert.NotContains(t, strings.ToLower(all+told(t, asked)), name)
+	}
 }
 
 // "What did we discuss with mei tan?": she is found by her name, typed in

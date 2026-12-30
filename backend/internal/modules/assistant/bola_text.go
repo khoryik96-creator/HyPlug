@@ -9,6 +9,7 @@ package assistant
 // "2026-12-01", which looks like a phone number. Pure functions.
 
 import (
+	"cmp"
 	"maps"
 	"regexp"
 	"slices"
@@ -73,6 +74,21 @@ func (c *catchUpText) add(id redact.Identity, label string) {
 		c.has[w] = u
 	}
 	c.people = append(c.people, p)
+}
+
+// addAs has a person's name written as label where a text has it in one of
+// these other ways: the whole of it, and those of its words that the name
+// saved has not ("Nguyen" for Nguyễn).
+func (c *catchUpText) addAs(names []string, saved, label string) {
+	known := redact.IdentityOf(saved, "", "").Names
+	for _, name := range names {
+		id := redact.IdentityOf(name, "", "")
+		id.Names = slices.DeleteFunc(id.Names, func(w string) bool {
+			return slices.ContainsFunc(known, func(k string) bool { return strings.EqualFold(k, w) })
+		})
+		known = append(known, id.Names...)
+		c.add(id, label)
+	}
 }
 
 // joins are words that may stand for the "&" of a name, or be left out.
@@ -353,6 +369,9 @@ func deskText(d Desk, labels Labels) catchUpText {
 	}
 	for _, id := range slices.Sorted(maps.Keys(d.Hidden)) {
 		t.add(redact.IdentityOf(d.Hidden[id], "", ""), labels.of(id))
+	}
+	for _, id := range slices.Sorted(maps.Keys(d.As)) { // last: whoever has the name just so is meant by it
+		t.addAs(d.As[id], cmp.Or(d.Names[id], d.Hidden[id]), labels.of(id))
 	}
 	for _, name := range d.companies() {
 		t.keep(name)

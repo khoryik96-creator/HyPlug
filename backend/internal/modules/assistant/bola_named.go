@@ -19,10 +19,8 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/assistant/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/findquery"
 )
-
-// writtenRuns is how many possible names of a text are looked for.
-const writtenRuns = 500
 
 // lineage are words inside a name that are written small.
 var lineage = wordSet(`bin binti binte bte bt al ap a/l a/p s/o d/o de da van der von`)
@@ -30,12 +28,13 @@ var lineage = wordSet(`bin binti binte bte bt al ap a/l a/p s/o d/o de da van de
 // WrittenNames are the runs of two to six words of a text that may be a whole
 // name, as NameRuns are a question's: here each begins with a capital
 // ("spoke to Dana Lim about it"), or is of lineage ("Nurul binti Hassan").
+// All of them, however long the text: one left out would go to the AI.
 func WrittenNames(text string) []string {
 	var out []string
 	seen := map[string]bool{}
 	add := func(names ...string) {
 		for _, n := range names {
-			if !seen[n] && len(out) < writtenRuns {
+			if !seen[n] {
 				seen[n] = true
 				out = append(out, n)
 			}
@@ -86,14 +85,17 @@ var postWords = wordSet(`hr human resource resources department dept manager man
 	finance sales marketing general line enquiry enquiries reception receptionist team recruiter recruitment talent acquisition head people operations
 	account accounts accounting procurement purchasing engineering the of and test candidate contact contacts company client unknown name no na tbc tba first last new`)
 
-// named are the candidates and contacts called by one of these names, that
-// tx may read.
-func (s *Service) named(ctx context.Context, tx pgx.Tx, names []string) (map[string]string, error) {
-	names = slices.DeleteFunc(names, func(n string) bool {
+// named are the candidates and contacts called by one of these names that tx
+// may read; one of each name is enough for a text (written).
+func (s *Service) named(ctx context.Context, tx pgx.Tx, names []string, written bool) (map[string]string, error) {
+	names = slices.DeleteFunc(slices.Clone(names), func(n string) bool {
 		return !slices.ContainsFunc(words(n), func(w string) bool { return !postWords[w] })
 	})
-	if s.deps.Desk == nil || len(names) == 0 {
+	switch {
+	case s.deps.Desk == nil || len(names) == 0:
 		return map[string]string{}, nil
+	case written:
+		return s.deps.Desk.Written(ctx, tx, names)
 	}
 	return s.deps.Desk.Called(ctx, tx, names)
 }
@@ -101,12 +103,14 @@ func (s *Service) named(ctx context.Context, tx pgx.Tx, names []string) (map[str
 // calledIn labels whom a question calls by their whole name: a client's
 // contact, and a candidate past the few that were read for it.
 func (s *Service) calledIn(ctx context.Context, tx pgx.Tx, p authz.Principal, question string, desk *Desk, out *chat) error {
-	called, err := s.named(ctx, tx, NameRuns(question))
+	names := NameRuns(question)
+	called, err := s.named(ctx, tx, names, false)
 	if err != nil {
 		return err
 	}
 	called = namesFor(p, called)
 	out.alike = alikeIn(called)
+	desk.As = desk.As.with(writtenAs(names, called))
 	for _, id := range slices.Sorted(maps.Keys(called)) {
 		if desk.Names == nil {
 			desk.Names = map[string]string{}
@@ -119,15 +123,63 @@ func (s *Service) calledIn(ctx context.Context, tx pgx.Tx, p authz.Principal, qu
 	return nil
 }
 
-// alikeIn are the ids of those who share their whole name, in whichever
-// order it is written, for each name that more than one has.
+// plainLetters are letters that are no letter with an accent, but that the
+// database compares names without all the same (its unaccent).
+var plainLetters = strings.NewReplacer("đ", "d", "Đ", "D", "ð", "d", "Ð", "D", "ø", "o", "Ø", "O", "ł", "l", "Ł", "L", "ı", "i", "ħ", "h", "Ħ", "H",
+	"ŧ", "t", "Ŧ", "T", "ŋ", "n", "Ŋ", "N", "ß", "ss", "ẞ", "SS", "æ", "ae", "Æ", "AE", "œ", "oe", "Œ", "OE", "þ", "th", "Þ", "TH")
+
+// nameKey is one for a name however it is written: in capitals, without its
+// accents, surname first or last.
+func nameKey(name string) string {
+	ws := findquery.Words(plainLetters.Replace(name))
+	slices.Sort(ws)
+	return strings.Join(ws, " ")
+}
+
+// asWritten is how texts write someone's name, by id, where it is not as
+// HyPlug has it: "Tan May" for May Tan, "Nguyen Van An" for Nguyễn Văn An.
+// They are found by these too, so these are taken out as well.
+type asWritten map[string][]string
+
+// writtenAs are the names looked for that are those of the people found.
+func writtenAs(names []string, found ...map[string]string) asWritten {
+	by := map[string][]string{}
+	for _, n := range names {
+		by[nameKey(n)] = append(by[nameKey(n)], n)
+	}
+	out := asWritten{}
+	for _, people := range found {
+		for id, name := range people {
+			for _, n := range by[nameKey(name)] {
+				if !strings.EqualFold(n, name) {
+					out[id] = append(out[id], n)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// with are these and those of another text.
+func (a asWritten) with(more asWritten) asWritten {
+	out := make(asWritten, len(a)+len(more))
+	maps.Copy(out, a)
+	for id, names := range more {
+		for _, n := range names {
+			if !slices.Contains(out[id], n) {
+				out[id] = append(slices.Clone(out[id]), n)
+			}
+		}
+	}
+	return out
+}
+
+// alikeIn are the ids of those who share their whole name, however it is
+// written, for each name that more than one has.
 func alikeIn(called map[string]string) [][]string {
 	of := map[string][]string{}
 	for _, id := range slices.Sorted(maps.Keys(called)) {
-		name := words(called[id])
-		slices.Sort(name)
-		key := strings.Join(name, " ")
-		of[key] = append(of[key], id)
+		of[nameKey(called[id])] = append(of[nameKey(called[id])], id)
 	}
 	var out [][]string
 	for _, key := range slices.Sorted(maps.Keys(of)) {
@@ -211,27 +263,33 @@ func askedLately(rows []store.AssistantAnswer) []string {
 type inText struct {
 	people  map[string]string
 	hidden  map[string]string // those the recruiter may not see: a colleague's candidate, in a note on a client
+	as      asWritten
 	clients []string
 }
 
-// whoIsIn finds who and what a text names, in p's transaction.
+// whoIsIn finds who and what a text names, in p's transaction. Someone p may
+// see is meant by a name before another who has it too.
 func (s *Service) whoIsIn(ctx context.Context, tx pgx.Tx, p authz.Principal, text string) (inText, error) {
 	var found inText
-	err := database.AsSystem(ctx, tx, p.TenantID, func() (err error) {
-		found.hidden, err = s.named(ctx, tx, WrittenNames(text))
+	names := WrittenNames(text)
+	theirs, err := s.named(ctx, tx, names, true)
+	if err != nil {
+		return found, err
+	}
+	found.people = namesFor(p, theirs)
+	err = database.AsSystem(ctx, tx, p.TenantID, func() (err error) {
+		found.hidden, err = s.named(ctx, tx, names, true)
 		return err
 	})
 	if err != nil {
 		return found, err
 	}
-	if len(found.hidden) > 0 {
-		theirs, err := s.deps.Desk.Names(ctx, tx, slices.Collect(maps.Keys(found.hidden)))
-		if err != nil {
-			return found, err
-		}
-		found.people = namesFor(p, theirs)
-		maps.DeleteFunc(found.hidden, func(id, _ string) bool { return found.people[id] != "" })
+	seen := map[string]bool{}
+	for _, name := range found.people {
+		seen[nameKey(name)] = true
 	}
+	maps.DeleteFunc(found.hidden, func(_, name string) bool { return seen[nameKey(name)] })
+	found.as = writtenAs(names, found.people, found.hidden)
 	found.clients, err = s.clientsIn(ctx, tx, p, text)
 	return found, err
 }
@@ -256,6 +314,7 @@ func (s *Service) meetIn(ctx context.Context, tx pgx.Tx, p authz.Principal, desk
 	maps.Copy(desk.Names, found.people)
 	maps.Copy(desk.Hidden, found.hidden)
 	desk.Named = append(desk.Named, slices.Sorted(maps.Keys(found.people))...)
+	desk.As = desk.As.with(found.as)
 	desk.Clients = append(slices.Clone(desk.Clients), found.clients...)
 	return nil
 }
@@ -293,6 +352,9 @@ func (l *looker) meet(ctx context.Context, texts ...string) error {
 		if l.names[id] == "" {
 			l.names[id], l.cleaner = name, nil
 		}
+	}
+	if len(found.as) > 0 {
+		l.as, l.cleaner = l.as.with(found.as), nil
 	}
 	for _, c := range found.clients {
 		l.keep(c)

@@ -160,6 +160,29 @@ func TestAnUndoneMergeSettlesTheMainCVOfBoth(t *testing.T) {
 	}
 }
 
+// One merged with no CV has the one that came for them since as their main CV
+// once the merge is undone, though it was never the kept one's.
+func TestAnUndoneMergeSettlesTheMainCVOfOneWhoHadNone(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	e := people(dana, arif)
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	kept := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+	dup := a.bringIn(owner, archivePerson(t, tenant.ID, "2")).CandidateId
+	a.adds(owner, kept, "original", "Dana.docx")
+	id := a.mergeAway(owner, kept, dup)
+	resume(e, "2", "20", "Arif 2025.pdf", "Resume", "2025-05-01")
+	require.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
+	require.Equal(t, "Dana.docx", mainCVOf(t, kept))
+
+	a.undone(owner, id)
+	assert.Equal(t, "Dana.docx", mainCVOf(t, kept))
+	assert.Equal(t, "Arif 2025.pdf", mainCVOf(t, dup))
+}
+
 // A CV that came for a merged duplicate counts for the profile once the merge
 // can no longer be undone.
 func TestACVForAMergedDuplicateCountsOnceTheMergeIsSettled(t *testing.T) {

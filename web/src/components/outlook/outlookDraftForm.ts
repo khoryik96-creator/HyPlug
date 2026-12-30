@@ -3,7 +3,7 @@ import { api, type Schemas, unwrap } from "../../api/client";
 import { wallTime } from "../calendar/dates";
 import { plainToHtml, withoutCaretMarks } from "../clientEmail/richText";
 import { FormInvalid } from "../forms";
-import { wholeAddresses } from "../keepOnClose";
+import { keepHere, wholeAddresses } from "../keepOnClose";
 import { outlookAddresses } from "./outlookAddresses";
 
 type Draft = Schemas["OutlookDraft"];
@@ -43,17 +43,25 @@ const whole = (value: string) => wholeAddresses(value).join(", ");
 /**
  * Keeps what was written in Outlook's Drafts when its window is gone and nobody
  * is there to mend it: an address half typed stays out, and a draft Outlook does
- * not let change any more (changed there meanwhile) is kept as a new one.
+ * not let change any more (changed there meanwhile) is kept as a new one. When
+ * HyPlug or Outlook cannot be reached it is kept on this computer as it was
+ * typed, under key: the next new message brings it back. Says if Outlook has it.
  */
-export async function keepInDrafts(value: typeof emptyDraft, before?: Draft) {
+export async function keepInDrafts(value: typeof emptyDraft, key: string, before?: Draft): Promise<boolean> {
   const kept = { ...value, to: whole(value.to), cc: whole(value.cc), bcc: whole(value.bcc) };
-  if (before) {
-    const changes = inputOf(kept, before);
-    if (Object.keys(changes).length === 0) return;
-    const { data } = await api.PATCH("/v1/outlook/drafts/{messageId}", { params: { path: { messageId: before.messageId } }, body: { ...changes, version: before.version } });
-    if (data || before.bodyTruncated) return; // cut short here: Outlook alone has the whole message
+  try {
+    if (before) {
+      const changes = inputOf(kept, before);
+      if (Object.keys(changes).length === 0) return true;
+      const { data } = await api.PATCH("/v1/outlook/drafts/{messageId}", { params: { path: { messageId: before.messageId } }, body: { ...changes, version: before.version } });
+      if (data || before.bodyTruncated) return true; // cut short here: Outlook alone has the whole message
+    }
+    unwrap(await api.POST("/v1/outlook/drafts", { body: inputOf(kept) }));
+    return true;
+  } catch {
+    if (!before?.bodyTruncated) keepHere(key, value);
+    return false;
   }
-  unwrap(await api.POST("/v1/outlook/drafts", { body: inputOf(kept) }));
 }
 
 const beingKept = new Map<string, Promise<unknown>>();

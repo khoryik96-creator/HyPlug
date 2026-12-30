@@ -26,6 +26,7 @@ import { ErrorMessage } from "./ErrorMessage";
 import { emailFieldErrors } from "./clientEmail/emailFieldErrors";
 import { SaveError } from "./SaveError";
 import { forgetEmail, keptEmail, useKeepOnClose } from "./keepOnClose";
+import { KeptEmailNotice } from "./KeptEmailNotice";
 
 import { addresses } from "./emailAddresses";
 
@@ -221,17 +222,12 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   return (
     <form className="panel form-grid" aria-label="Write email" onSubmit={(e) => { e.preventDefault(); setTried(true); if (unfilled.length === 0 && written && !spoken.tidying) send.mutate(); }}>
       <MailDeliveryNotice/>
-      {keptShown && (
-        <p className="full email-kept small" role="status">
-          Your email from before, not sent yet.{" "}
-          <button type="button" className="link" onClick={() => {
-            forgetEmail(keptKey);
-            setKeptShown(false);
-            setForm((f) => ({ ...f, to: defaultTo, cc: "", bcc: "", subject: "" }));
-            setHtml(""); setReset((n) => n + 1);
-          }}>Discard it</button>
-        </p>
-      )}
+      {keptShown && <KeptEmailNotice onDiscard={() => {
+        forgetEmail(keptKey);
+        setKeptShown(false);
+        setForm((f) => ({ ...f, to: defaultTo, cc: "", bcc: "", subject: "" }));
+        setHtml(""); setReset((n) => n + 1);
+      }} />}
       <ErrorMessage error={templates.error ?? draft.error ?? uploadBanner.error} />
       {/* The template, and making or changing templates, together (1.133.0). */}
       <div className="full email-template-row">

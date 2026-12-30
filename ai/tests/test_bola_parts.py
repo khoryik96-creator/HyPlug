@@ -73,6 +73,7 @@ def test_whole_lines_show_up_to_an_offer_a_fence_or_a_table() -> None:
     [
         "DO look up | contacts | company: J. Walter Sdn. Bhd.",
         "- DO look up | contacts | company: J. Walter Sdn. Bhd.",
+        "• DO look up | contacts | company: J. Walter Sdn. Bhd.",
         "1. DO look up | contacts | company: J. Walter Sdn. Bhd.",
         "**DO look up | contacts | company: J. Walter Sdn. Bhd.**",
         "`DO look up | contacts | company: J. Walter Sdn. Bhd.`",
