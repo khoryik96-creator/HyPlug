@@ -58,7 +58,7 @@ describe("resizing a table's column in the message", () => {
     fireEvent.pointerUp(remark, { pointerId: 1 });
     expect(screen.getByText("Immediate").getAttribute("width")).toBe("40");
     expect(remark.getAttribute("width"), "Remark at the width it is shown at").toBe("90");
-    expect(remark.getAttribute("style"), "its least width gives way to it").not.toContain("min-width");
+    expect(remark.style.minWidth, "its least width gives way to it").toBe("90px");
   });
 
   it("takes over the widths a quoted table from Excel or Google Sheets says beside its rows, which outweigh a cell's (1.253.17)", () => {

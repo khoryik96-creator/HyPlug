@@ -287,9 +287,10 @@ foot, with *Select all*. It ends with its actions:
 - **Contacts**: job title and "Has left" under the name; their company with
   its open jobs; role; email with the phone under it; last contact; call,
   WhatsApp, email.
-- **Companies**: industry and city under the name; category; open jobs with
-  their titles, else the job ads they have out; people placed; the fee from
-  the terms; last contact; its contacts, a new job.
+- **Companies**: industry and city under the name; category, picked from a
+  dropdown on the row (1.302.0); open jobs with their titles, else the job ads
+  they have out; people placed; the fee from the terms; last contact; its
+  contacts, a new job.
 
 *Last contact* (`POST /v1/notes/last-contacts`, `notes:read`) is the newest
 note, call, meeting, WhatsApp or sent email about the record that the person
@@ -2702,7 +2703,11 @@ for each of their jobs, with **Score fit** / **Score again**.
   Activity; each fact is shown once. While the edit form is open the card is
   read-only, so a click there never makes the form's save stale.
   The company list shows each one's category as a coloured chip and can be
-  filtered by it.
+  filtered by it. For those who may change it (`companies:update` and
+  `companies.category:update`) the chip is a dropdown, on the row and on the
+  details beside the list (1.302.0): what is picked is saved at once, over the
+  company as it is at that moment, and the list, its views' numbers and what
+  happened lately are read again.
 - **Adding a company from its addresses** ✅: on "Add company", typing its
   LinkedIn page or website fills in a name guessed from the address (e.g.
   "linkedin.com/company/maju-foods" → "Maju Foods"; typing a name takes
@@ -3754,7 +3759,11 @@ the ad you are viewing, and AI-suggested titles.
   never counted as not on record. A table's column is made wider or
   narrower by dragging its right edge, as in Outlook (1.141.0); letting go
   keeps every column at the width shown, and the email keeps the widths
-  (1.142.0). A table's lines drawn one side at a time (as Outlook keeps a
+  (1.142.0). The widths dragged in a table of candidates are remembered in
+  this browser, each by what its column shows: the next one inserted has them
+  (1.302.0). A table wider than the message (in a docked editor) keeps its
+  columns and the message scrolls sideways, instead of every column being
+  squeezed. A table's lines drawn one side at a time (as Outlook keeps a
   sent table, in a reply or forward) are kept too (1.228.1). Inserting the
   candidates again puts a new table (or blocks) below the last one, never
   in its place; choosing fewer or reordering them changes every one
@@ -6430,7 +6439,13 @@ and go back to the page you were on before (the dashboard when the full page
 was the first one opened). The mail dock's header has **Open full mail** and
 the calendar dock's **Open full calendar**; opening the full page closes the
 dock for good, so it does not come back on the next page, and closing a dock
-puts the keyboard back on its top-bar icon. The top bar's icons (Outlook,
+puts the keyboard back on its top-bar icon. An email started from the docked
+mail (New mail, a reply, a forward, a draft opened from the list, one written
+with HyPlug) opens docked too, in the dock's place and at least as wide
+(1.302.0); its left edge is dragged for more room, and the button in its top
+row makes that one email large. Closing the dock, docking the calendar or
+opening the full mail while it is being written keeps it in Outlook's Drafts.
+The top bar's icons (Outlook,
 Calendar, the bell, the menu), and the buttons above the full Outlook mail
 (1.111.0), light up with a ring for a
 few seconds when clicked, so the eye finds what was just pressed (a steady

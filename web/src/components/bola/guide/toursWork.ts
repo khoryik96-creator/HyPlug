@@ -126,7 +126,7 @@ export const WORK_TOURS: readonly WrittenTour[] = [
   {
     id: "company-category", title: "Mark a company as a signed client", on: "company", needs: ["companies.category:update"],
     words: [["signed", "prospect", "prospective", "vip", "category", "status"], ["company", "companies", "client", "clients"]], not: ["candidate", "contact", "job", "template", "categories", "add a category", "new category", "column", "columns", "sort"],
-    steps: [{ at: { role: "button", name: "Signed client" }, say: "Press what they are to you: Signed client, Prospective client and so on. The circle around its initials takes that colour." }],
+    steps: [{ at: { role: "button", name: "Signed client" }, say: "Press what they are to you: Signed client, Prospective client and so on. In the Companies list you can pick it on their row, too." }],
   },
   {
     id: "benefits", title: "Fill in a client's benefits", on: "company", needs: ["companies:update"],

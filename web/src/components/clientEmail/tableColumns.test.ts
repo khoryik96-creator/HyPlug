@@ -72,6 +72,15 @@ describe("adding and deleting columns (1.260.0)", () => {
     expect(widths(), "narrower without one, as in Word").toEqual(["171.43px 171", "171.43px 171"]);
   });
 
+  it("lets a column that holds its width hold the new one, so the table is no wider for a column added (1.302.0)", () => {
+    const held = (px: number) => `style="width:${String(px)}px;min-width:${String(px)}px" width="${String(px)}"`;
+    box.innerHTML = `<table><tbody><tr><td ${held(100)}>A</td><td ${held(300)}>B</td></tr><tr><td colspan="2" ${held(400)}>All</td></tr></tbody></table>`;
+    addColumn(cell("B"), "right");
+    const least = (row: number) => [...box.querySelectorAll("tr")[row]?.cells ?? []].map((c) => c.style.minWidth);
+    expect(least(0)).toEqual(["57.14px", "171.43px", "171.43px"]);
+    expect(least(1), "beside one across columns: not as wide as all of them").toEqual(["228.57px", ""]);
+  });
+
   it("keeps a quoted table's own column list in step", () => {
     box.innerHTML = '<table><colgroup><col width="100"><col span="2" width="50"></colgroup><tbody><tr><td>A</td><td>B</td><td>C</td></tr></tbody></table>';
     addColumn(cell("A"), "right");

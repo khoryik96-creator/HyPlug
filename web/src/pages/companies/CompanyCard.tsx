@@ -2,6 +2,7 @@
 // row, and its open jobs with how far each is.
 import type { Permission, Schemas } from "../../api/client";
 import { BriefcaseIcon, MeetingIcon } from "../../components/ActionIcons";
+import { CategoryPick } from "../../components/CategoryPick";
 import { companyInitials } from "../../components/ColourDisc";
 import { darken, tint, UNKNOWN_CATEGORY } from "../../components/companyCategory";
 import { Band, BandChip } from "../../components/list/beside/Band";
@@ -29,7 +30,7 @@ export function CompanyCard({ company: c, facts, last, permissions }: {
       <Band square fill={tint(color, 0.84)} edge="transparent" letters={companyInitials(c.name)} name={c.name}
         under={[c.industry, c.city].filter(Boolean).join(", ") || "No industry or city yet"}
         chips={<>
-          <BandChip color={darken(color)} dot={color}>{fs.label("company_category", category)}</BandChip>
+          <CategoryPick company={c}><BandChip color={darken(color)} dot={color}>{fs.label("company_category", category)}</BandChip></CategoryPick>
           {c.website && <BandChip><a href={c.website} target="_blank" rel="noreferrer">{c.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a></BandChip>}
         </>}
         acts={<>

@@ -8,14 +8,34 @@ import { ShortlistPanel, type useShortlist } from "./Shortlist";
 import { DETAILS, type Person, tableHtml } from "./shortlistHtml";
 import { keptWidths } from "./tableWidths";
 
-const SHOWN = 120; // jsdom draws nothing: every cell this wide, or as wide as is set on it (no padding, no lines)
+// jsdom draws nothing, so a table is laid out here as a browser does it: a column is as wide as is set on it, else SHOWN; where
+// the message has no room for them all they are narrowed, none below its longest word nor the least width set on it.
+const SHOWN = 140, WORD = 50;
+let room: number; // inside the message box
+const px = (value: string | undefined) => parseFloat(value ?? "") || 0;
+function laidOut(table: HTMLTableElement): number[] {
+  const cells = [...table.rows[0]?.cells ?? []], sum = (all: number[]) => all.reduce((a, b) => a + b, 0);
+  const least = cells.map((c) => Math.max(WORD, ...[...table.rows].map((r) => px(r.cells[c.cellIndex]?.style.minWidth))));
+  const most = cells.map((c, at) => Math.max(least[at] ?? 0, px(c.style.width) || SHOWN));
+  const left = room - sum(cells.map(around)), share = Math.max(0, Math.min(1, (left - sum(least)) / Math.max(1, sum(most) - sum(least))));
+  return least.map((l, at) => l + ((most[at] ?? l) - l) * share);
+}
+/** What a cell has around its words: its padding, and its lines. */
+function around(cell: HTMLTableCellElement): number {
+  const s = getComputedStyle(cell);
+  return px(s.paddingLeft) + px(s.paddingRight) + (px(s.borderLeftWidth) + px(s.borderRightWidth)) / (s.borderCollapse === "collapse" ? 2 : 1);
+}
 beforeEach(() => {
   window.localStorage.clear();
+  room = 10_000;
   Object.assign(HTMLElement.prototype, { setPointerCapture: vi.fn(), releasePointerCapture: vi.fn(), hasPointerCapture: () => true });
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-    const width = parseFloat(this.style.width) || SHOWN, left = this instanceof HTMLTableCellElement ? this.cellIndex * 1000 : 0;
-    const right = left + width + (parseFloat(this.style.paddingLeft) || 0) * 2;
-    return { left, right, width: right - left, top: 0, bottom: 20, height: 20, x: left, y: 0, toJSON: () => ({}) };
+    const table = this.closest("table"), cells = [...table?.rows[0]?.cells ?? []];
+    const widths = table ? laidOut(table).map((w, at) => w + around(cells[at] as HTMLTableCellElement)) : [];
+    const one = this instanceof HTMLTableCellElement;
+    const left = one ? widths.slice(0, this.cellIndex).reduce((a, b) => a + b, 0) : 0;
+    const width = one ? widths[this.cellIndex] ?? 0 : table ? widths.reduce((a, b) => a + b, 0) : room;
+    return { left, right: left + width, width, top: 0, bottom: 20, height: 20, x: left, y: 0, toJSON: () => ({}) };
   });
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); window.localStorage.clear(); });
@@ -59,7 +79,49 @@ it("keeps them by what each column shows, so a table with other details has thos
   drag(section(tableHtml(people, other, keptWidths())), "Notice period", -50);
   expect(columns(tableHtml(people, first, keptWidths()))).toEqual({
     Candidate: width(SHOWN), "Expected salary notes": width(SHOWN), "Notice period": width(SHOWN - 50), Remark: width(SHOWN + 260) });
-  expect(tableHtml(people, first, keptWidths()), "Remark's least width gives way to the one it was given").not.toContain("min-width");
+  expect(tableHtml(people, first, { remark: 90 }), "Remark's least width gives way to the one it was given").not.toContain("140px");
+});
+
+const shown = (box: HTMLElement) => laidOut(box.querySelector("table") as HTMLTableElement).map(Math.round);
+
+it("widens a column in a window too narrow for the table, the others as they were, and the next table is as wide", () => {
+  room = 200; // four columns: each at its longest word, Remark at its least width, and still wider than the message
+  const all = details("expectedNotes", "noticePeriod", "remark");
+  const box = drag(section(tableHtml(people, all)), "Candidate", 40);
+  expect(shown(box)).toEqual([WORD + 40, WORD, WORD, 140]);
+  expect(keptWidths(), "not as narrow as a window made them").toEqual({ candidate: WORD + 40, expectedNotes: WORD, noticePeriod: WORD, remark: 140 });
+  const next = () => section(tableHtml(people, all, keptWidths()));
+  const put = () => {
+    cleanup();
+    const message = render(<RichEditor compact html="<p>Hi Mei,</p>" resetKey={0} inserting={{ id: 1, html: next(), managed: true }} onChange={vi.fn()} />);
+    return shown(message.getByRole("textbox", { name: "Message" }));
+  };
+  expect(put()).toEqual([WORD + 40, WORD, WORD, 140]);
+  expect(shown(drag(next(), "Notice period", 25)), "a second drag, in the next table").toEqual([WORD + 40, WORD, WORD + 25, 140]);
+  room = 10_000;
+  expect(put(), "and in the large window").toEqual([WORD + 40, WORD, WORD + 25, 140]);
+});
+
+it("lets the others give room while the table fits the message, down to their longest word", () => {
+  const all = details("noticePeriod", "nationality");
+  const cells = [...drag(section(tableHtml(people, all)), "Candidate", 0).querySelectorAll("th")];
+  room = 3 * SHOWN + cells.map(around).reduce((a, b) => a + b, 0);
+  const box = drag(section(tableHtml(people, all)), "Candidate", 60);
+  expect(shown(box), "as wide as the message, as before").toEqual([SHOWN + 60, SHOWN - 30, SHOWN - 30]);
+  expect(shown(drag(box.innerHTML, "Candidate", 60)), "also once their widths are set").toEqual([SHOWN + 120, SHOWN - 60, SHOWN - 60]);
+  expect(shown(drag(box.innerHTML, "Candidate", 200)), "then the table gets wider").toEqual([SHOWN + 260, WORD, WORD]);
+});
+
+it("shows a draft opened again as wide as it was set, which the server took the least widths out of, but not a quoted table", () => {
+  room = 200;
+  const set = tableHtml(people, details("noticePeriod"), { candidate: 180, noticePeriod: 90 }).replace(/;min-width:\d+px/g, "");
+  expect(shown(drag(section(set), "Candidate", 0))).toEqual([180, 90]);
+  expect(shown(drag(set.replace(/ data-[a-z-]+="[^"]*"/g, ""), "Candidate", 0)), "without HyPlug's marks").toEqual([180, 90]);
+  window.localStorage.clear();
+  const quoted = drag(`<p>Hi</p><hr>${section(set)}`, "Candidate", 30);
+  expect(quoted.querySelector("th")?.style.minWidth, "its column is widened too").toBe(`${String(shown(quoted)[0])}px`);
+  expect(keptWidths(), "but that is no table put in here").toEqual({});
+  expect(shown(drag(`<hr>${section(set)}`, "Notice period", 0)).reduce((a, b) => a + b, 0), "fitted to the message").toBeLessThan(200);
 });
 
 it("knows a column by its values where its heading was reworded, and leaves out one the writer added", () => {

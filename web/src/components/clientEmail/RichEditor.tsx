@@ -11,6 +11,7 @@ import { useEditorHistory } from "./editorHistory";
 import { blockAt, ownPartEnd } from "./editorPlaces";
 import { deletesPicture, PictureTools, takeOut } from "./PictureTools";
 import { useTableResize } from "./tableResize";
+import { standAsSet } from "./tableWidths";
 import { updateCandidates } from "./candidateRows";
 import { type OnPicture, usePictures } from "./usePictures";
 import { addRow, caretInto, cellAt, nextCell, type TableSpot, tableSpot } from "./tableRows";
@@ -101,6 +102,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   useEffect(() => {
     if (!box.current) return;
     box.current.innerHTML = html;
+    standAsSet(box.current);
     show();
     reported.current = box.current.innerHTML;
     history.replaced();

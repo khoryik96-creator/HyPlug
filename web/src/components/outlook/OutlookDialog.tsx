@@ -95,7 +95,7 @@ export function OutlookDialog({ className, labelledBy, onCancel, dialogRef, dock
     return () => { root.style.removeProperty("--outlook-docked"); };
   }, [docked, width]);
   return (
-    <dialog ref={dialog} className={`panel outlook-dialog ${className}${docked ? " docked" : ""}`} aria-labelledby={labelledBy}
+    <dialog ref={dialog} className={`panel outlook-dialog ${className}${docked ? " docked" : ""}${docked && width < 540 ? " snug" : ""}`} aria-labelledby={labelledBy}
       style={docked ? { width: `${String(width)}px`, top: `${String(top)}px`, height: `calc(100dvh - ${String(top)}px)` } : { width: `${String(width)}px` }}
       onCancel={(event) => { event.preventDefault(); onCancel(); }}>
       <div className="outlook-dialog-body"><WithPreviewBeside enabled={!docked} onShowing={setPreviewing}>{children}</WithPreviewBeside></div>

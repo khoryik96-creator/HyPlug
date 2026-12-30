@@ -229,6 +229,9 @@ describe("the window of an email opened from the docked mail", () => {
     // As wide as the dock is in styles.css: 36% of the screen, 380 to 620px; 390px at most over a narrow one.
     expect([width(1920), width(1280), width(1052), width(1050), width(360)]).toEqual(["620px", "461px", "380px", "390px", "360px"]);
     expect([width(1280, 700), width(1280, 330), width(1280, 1500), width(1000, 1500), width(360, 700)]).toEqual(["700px", "461px", "920px", "640px", "360px"]);
+    // As narrow as the dock, its buttons are smaller, so that each row of them stays one row (outlook-workspace.css).
+    const snug = (screenWidth: number, dragged?: number) => { width(screenWidth, dragged); return screen.getByRole("dialog").classList.contains("snug"); };
+    expect([snug(1280), snug(360), snug(1920), snug(1280, 700)]).toEqual([true, true, false, false]);
     localStorage.setItem("hiringplug.outlook.dockedWidth", "900");
     fireEvent.keyDown(screen.getByRole("separator", { name: "Editor width" }), { key: "ArrowLeft" });
     expect(localStorage.getItem("hiringplug.outlook.dockedWidth"), "the full page's width is its own").toBe("900");

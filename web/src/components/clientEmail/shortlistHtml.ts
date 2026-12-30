@@ -58,10 +58,11 @@ export function blocksHtml(people: Person[], details: Detail[]): string {
 
 /** One table, a row for each candidate and a column for each detail, as wide as widths says (else as its words need). */
 export function tableHtml(people: Person[], details: Detail[], widths: Widths = {}): string {
-  /** A cell's look; its column's width as a style and as Outlook's, as a resized one has them (tableResize.ts). */
+  /** A cell's look; its column's width as a style and as Outlook's, and held, as a resized one has them (tableResize.ts). */
   const look = (id: string, style: string, unsized = "") => {
     const width = widths[id];
-    return width ? `width="${String(width)}" style="${style};width:${String(width)}px"` : `style="${style}${unsized}"`;
+    const px = `${String(width)}px`;
+    return width ? `width="${String(width)}" style="${style};width:${px};min-width:${px}"` : `style="${style}${unsized}"`;
   };
   const head = [NAMES, ...details].map((c) => `<th ${look(c.id, HEADING_LOOK)}>${escapeHtml(c.label)}</th>`).join("");
   const rows = people.map((p) => {
