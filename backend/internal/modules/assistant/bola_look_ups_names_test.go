@@ -24,6 +24,7 @@ type fullDoor struct{}
 
 const (
 	arifR   = "cand_01jbz6w0m0k8q9x2r3s4t5v6w7"
+	graceG  = "cand_01jbz6w0m0k8q9x2r3s4t5v6w6"
 	freely  = "Ask Arif Rahman on +60 12-345 6789 or arif.rahman@contoh.test"
 	contoh  = "comp_01jbz6w0m0k8q9x2r3s4t5v6w8"
 	manager = "jo_01jbz6w0m0k8q9x2r3s4t5v6w9"
@@ -52,6 +53,8 @@ func known(of, field string) (string, bool) {
 		return named[of], true
 	case field == "Title" && of != "Interview" && of != "CalendarEvent" && of != "Task":
 		return "Finance Manager", true // a job's, or someone's at work
+	case field == "ReasonNote": // someone the rest of a candidate's profile does not name
+		return "Grace Goh said no", true
 	case field == "Location" && of == "CalendarEvent", field == "Label" && of != "FunnelStage":
 		return "", false
 	case strings.HasSuffix(field, "Id"):
@@ -133,9 +136,11 @@ func TestNoLookUpNamesAnyone(t *testing.T) {
 				l := &looker{door: fullDoor{}, p: authz.NewPrincipal("t", "user_1", "", "Farah Aziz", api.RoleOwner), now: time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC), zone: time.UTC,
 					labels: Labels{siti, meiTan}, names: map[string]string{siti: "Siti Aisyah", meiTan: "Mei Tan"}, called: map[string]string{}, needs: map[api.Permission]bool{},
 					find: func(_ context.Context, text string) (inText, error) {
-						var found inText
-						if strings.Contains(text, "Arif Rahman") {
-							found.people = map[string]string{arifR: "Arif Rahman"}
+						found := inText{people: map[string]string{}}
+						for id, name := range map[string]string{arifR: "Arif Rahman", graceG: "Grace Goh"} {
+							if strings.Contains(text, name) {
+								found.people[id] = name
+							}
 						}
 						return found, nil
 					}}
@@ -143,7 +148,7 @@ func TestNoLookUpNamesAnyone(t *testing.T) {
 				require.Len(t, got, 1)
 				said := got[0].Title + "\n" + got[0].Text
 				t.Log(said)
-				for _, never := range []string{"Arif", "Rahman", "Siti", "Aisyah", "Mei Tan", "345 6789", "arif.", "siti@", "could not be read", "no such look-up"} {
+				for _, never := range []string{"Arif", "Rahman", "Grace", "Goh", "Siti", "Aisyah", "Mei Tan", "345 6789", "arif.", "siti@", "could not be read", "no such look-up"} {
 					assert.NotContains(t, said, never)
 				}
 				if strings.Contains(said, "Ask Candidate 3 on [phone removed] or [email removed]") {

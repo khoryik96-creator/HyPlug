@@ -124,3 +124,56 @@ func TestAColleaguesCandidateInANoteIsNeverNamed(t *testing.T) {
 		assert.NotContains(t, all, name)
 	}
 }
+
+// What goes with a question by itself holds people's words too: the notes
+// Catch me up reads and the descriptions of the jobs asked about.
+func TestPeopleNamedInWhatGoesWithAQuestionAreLabels(t *testing.T) {
+	t.Parallel()
+	d := newLookUpDesk(t)
+	conn := aiConnFor(t)
+	d.a.createContact(d.token, map[string]any{"companyId": d.harmoni.Id, "firstName": "Grace", "lastName": "Goh"})
+	d.a.createCandidate(d.token, map[string]any{"firstName": "Arif", "lastName": "Rahman"})
+	res := d.a.request(http.MethodPost, "/v1/notes", d.token, map[string]any{"subjectType": "candidate", "subjectId": d.dana.Id, "kind": "general", "body": "Heard of the depot from Arif Rahman."})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	d.a.createJob(d.token, map[string]any{"companyId": d.northwind.Id, "title": "Treasury Lead", "description": "Reports to Grace Goh, on 012-345 6789."})
+
+	for question, says := range map[string]struct{ name, text string }{
+		"what's the latest on Dana Lim?":                  {"Arif Rahman", "Heard of the depot from %."},
+		"is Dana Lim a fit for the Treasury Lead job?":    {"Grace Goh", "Reports to %, on [phone removed]."},
+		"which of my open jobs suit Dana Lim? match them": {"Grace Goh", "Description: Reports to %, on [phone removed]."},
+	} {
+		asked := aiAnswers(t, d.a, conn, d.ask(t, question).Id, done("Yes."))
+		label := d.labelled(t, d.token)[says.name]
+		require.NotEmpty(t, label, question)
+		all := told(t, asked)
+		assert.Contains(t, all, strings.Replace(says.text, "%", label, 1), question)
+		for _, name := range []string{"Arif", "Rahman", "Grace", "Goh", "345 6789"} {
+			assert.NotContains(t, all, name, question)
+		}
+	}
+}
+
+// A candidate the chat knew by a label, whom the recruiter may no longer see:
+// a reminder of theirs that names them tells nobody who the label is.
+func TestSomeoneNoLongerTheirsStaysUnnamed(t *testing.T) {
+	t.Parallel()
+	d := newLookUpDesk(t)
+	conn := aiConnFor(t)
+	d.a.createCandidate(d.owner.Token, map[string]any{"firstName": "Arif", "lastName": "Rahman"})
+	aiAnswers(t, d.a, conn, d.ask(t, "what do you think of Arif Rahman?").Id, done("Good."))
+	label := d.labelled(t, d.token)["Arif Rahman"]
+	require.NotEmpty(t, label)
+
+	d.write(t, "company", d.northwind.Id, "Arif Rahman may do.")
+	d.a.setRole(d.owner.Token, "recruiter", map[string]any{"version": 0, "permissions": authz.PermissionsForRole(api.RoleRecruiter), "candidateScope": "own", "jobCandidates": false}, http.StatusOK)
+	answer := d.ask(t, "what is on my list?")
+	is := map[string]string{}
+	for _, p := range answer.People {
+		is[p.Label] = p.Name.GetOrEmpty()
+	}
+	assert.Contains(t, is, label)
+	assert.Empty(t, is[label])
+	asked := aiAnswers(t, d.a, conn, answer.Id, done("A reminder."))
+	assert.Contains(t, told(t, asked), label+" may do.")
+	assert.NotContains(t, told(t, asked), "Arif")
+}

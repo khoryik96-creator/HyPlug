@@ -132,7 +132,7 @@ func (l *looker) interviewees(ctx context.Context, from, to time.Time, events []
 	if !l.p.Can(api.PermissionInterviewsRead) || !slices.ContainsFunc(events, func(e api.CalendarEvent) bool {
 		return e.Source == api.CalendarEventSourceInterview || e.Source == api.CalendarEventSourceInterviewInvitation
 	}) {
-		return nil, nil
+		return map[string]string{}, nil
 	}
 	var found api.InterviewList
 	if err := l.get(ctx, api.PermissionInterviewsRead, "/v1/interviews", url.Values{"from": {from.Format(time.RFC3339)}, "to": {to.AddDate(0, 0, 1).Format(time.RFC3339)}}, &found); err != nil {

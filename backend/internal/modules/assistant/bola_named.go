@@ -92,7 +92,7 @@ func (s *Service) named(ctx context.Context, tx pgx.Tx, names []string) (map[str
 		return !slices.ContainsFunc(words(n), func(w string) bool { return !postWords[w] })
 	})
 	if s.deps.Desk == nil || len(names) == 0 {
-		return nil, nil
+		return map[string]string{}, nil
 	}
 	return s.deps.Desk.Called(ctx, tx, names)
 }
