@@ -80,11 +80,21 @@ func newMailSender(c config.SMTP) mail.Sender {
 // while an update has two of them: 89.
 const minConnections = 16
 
-// NewDeps connects to the database and refuses to continue if it is unsafe or
+// databaseWait is how long the API and the worker wait for a database that is
+// not up yet as they start: when the server itself starts again everything
+// starts at once, and a database stopped hard puts its files right first.
+// Giving up at once had Docker start them again and again, up to a minute
+// apart and each time perhaps at another address.
+const databaseWait = 5 * time.Minute
+
+// NewDeps connects to the database (one that is not up yet is waited for,
+// databaseWait at most) and refuses to continue if it is unsafe or
 // out of date: connected as a role that bypasses tenant isolation, or behind
 // the code's migrations.
 func NewDeps(ctx context.Context, cfg config.Config, logger *slog.Logger) (Deps, func(), error) {
-	pool, err := database.ConnectAtLeast(ctx, cfg.DatabaseURL, minConnections)
+	pool, err := database.ConnectWhenUp(ctx, cfg.DatabaseURL, minConnections, databaseWait, func(why error) {
+		logger.Warn("waiting for the database", "error", why)
+	})
 	if err != nil {
 		return Deps{}, nil, err
 	}

@@ -50,7 +50,8 @@ ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw --force enable
 
 The server's own security updates: installed every day by themselves, with a
 restart at 4 in the morning when one needs it (HyPlug starts again on its
-own). The restart time is the server's clock, often UTC: first set it to your
+own: the API waits for its database, and the web app finds the API wherever
+it comes back). The restart time is the server's clock, often UTC: first set it to your
 own time zone (Malaysia below):
 
 ```bash
@@ -498,7 +499,9 @@ as well; going back is described above.
 
 **The repository is public**, so anyone can read a run's output. The server's
 address and key are GitHub secrets, hidden in the output, and the server
-leaves its web address out of what it prints.
+leaves its web address out of what it prints. Before it changes anything it
+says when the server last started and since when each part has been running:
+after a time when nobody could sign in, that tells what had happened.
 
 **Setting it up, once** (after updating the usual way to 1.113.0 or later, so
 the server has the scripts):

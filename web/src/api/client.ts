@@ -66,12 +66,17 @@ export class ApiError extends Error {
 /** A failure without the API's own answer (a gateway gave up waiting, 5xx): what was asked may be done or not. */
 export class UnclearError extends Error {}
 
+/** What the web server answers while the API behind it is away (an update, the server starting again). */
+const NOT_ANSWERING = [502, 503];
+const AWAY = "HyPlug is not answering right now. It usually comes back within a minute.";
+
 /** Returns the data of a call, or throws ApiError for an error response. */
 export function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {
   if (result.data !== undefined) return result.data;
   // 204 No Content (a delete): done, with nothing to return.
   if (result.response.status === 204) return undefined as T;
   if (isErrorBody(result.error)) throw new ApiError(result.error);
+  if (NOT_ANSWERING.includes(result.response.status)) throw new UnclearError(AWAY);
   const why = `Unexpected response ${String(result.response.status)}`;
   throw result.response.status >= 500 ? new UnclearError(why) : new Error(why);
 }
@@ -90,6 +95,7 @@ export async function throwFor(res: Response): Promise<never> {
   }
   if (isErrorBody(body)) throw new ApiError(body);
   if (res.status === 413) throw new Error("The file is too large to upload.");
+  if (NOT_ANSWERING.includes(res.status)) throw new UnclearError(AWAY);
   const why = `The server answered ${String(res.status)}: try again in a moment.`;
   throw res.status >= 500 ? new UnclearError(why) : new Error(why);
 }

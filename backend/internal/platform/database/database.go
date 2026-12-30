@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -24,13 +25,17 @@ import (
 
 // Connect opens a connection pool and checks the database is reachable.
 func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
-	return ConnectAtLeast(ctx, url, 0)
+	return ConnectWhenUp(ctx, url, 0, 0, nil)
 }
 
-// ConnectAtLeast is Connect with a pool that may open at least n connections
-// (pgx allows one per processor, 4 at least). An address that says how many
-// itself (pool_max_conns) is taken at its word.
-func ConnectAtLeast(ctx context.Context, url string, n int32) (*pgxpool.Pool, error) {
+// ConnectWhenUp is Connect for a program that starts together with its
+// database (the whole server started again): one that is not up yet gets as
+// long as wait to come, and waiting is told once why there is a wait. A
+// database that is there and refuses (a wrong password, no such database)
+// fails at once: waiting would not mend it. The pool may open at least n
+// connections (pgx allows one per processor, 4 at least); an address that
+// says how many itself (pool_max_conns) is taken at its word.
+func ConnectWhenUp(ctx context.Context, url string, n int32, wait time.Duration, waiting func(why error)) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		return nil, fmt.Errorf("database: %w", err)
@@ -42,11 +47,36 @@ func ConnectAtLeast(ctx context.Context, url string, n int32) (*pgxpool.Pool, er
 	if err != nil {
 		return nil, fmt.Errorf("database: %w", err)
 	}
-	if err := pool.Ping(ctx); err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("database: cannot reach the database: %w", err)
+	giveUp := time.Now().Add(wait)
+	for told := false; ; told = true {
+		err := pool.Ping(ctx)
+		if err == nil {
+			return pool, nil
+		}
+		if ctx.Err() != nil || !notUpYet(err) || !time.Now().Before(giveUp) {
+			pool.Close()
+			return nil, fmt.Errorf("database: cannot reach the database: %w", err)
+		}
+		if !told && waiting != nil {
+			waiting(err)
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(time.Second):
+		}
 	}
-	return pool, nil
+}
+
+// notUpYet reports whether a failed connection means the database is not
+// there yet: nothing listens, its name is not known yet, or it says that it
+// is starting or stopping (57P01 to 57P03).
+func notUpYet(err error) bool {
+	var said *pgconn.PgError
+	if errors.As(err, &said) {
+		return said.Code == "57P01" || said.Code == "57P02" || said.Code == "57P03"
+	}
+	var connect *pgconn.ConnectError
+	return errors.As(err, &connect)
 }
 
 // InTx runs fn in a transaction scoped to p. If fn returns an error (or

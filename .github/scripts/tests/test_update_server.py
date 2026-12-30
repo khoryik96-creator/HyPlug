@@ -40,6 +40,9 @@ case " $* " in
     [ -z "${SPEECH_RUNNING:-}" ] || gone old_1 || echo old_1
     if grep -q -e "--scale speech=2" "$CALLS" && [ -z "${NOT_MADE:-}" ]; then gone new_1 || echo new_1; fi
     exit 0 ;;
+  *" ps -a -q ") [ -z "${PARTS:-}" ] || echo "$PARTS"; exit 0 ;;
+  *"com.docker.compose.service"*" part_api "*) echo "  api: running since 2026-12-29T20:00:41Z, started again 3 times"; exit 0 ;;
+  *"com.docker.compose.service"*" part_gone "*) echo "No such object: part_gone" >&2; exit 1 ;;
   *" inspect -f {{.State.Status}} "*)
     if restarted; then echo "${UP_STATE-running healthy}"; exit 0; fi ;;
   *" cat /tmp/speech-ready "*) if [ -n "${UP_READS:-}" ] && restarted; then echo "$UP_READS"; exit 0; fi ;;
@@ -81,7 +84,7 @@ ROUTINE_STEPS = ["build", "up -d --remove-orphans"]
 # After a restart, the images it replaced are removed (only those no longer named or used).
 PRUNE = "docker image prune -f"
 # What the update asks Docker without changing anything (is the AI worker's image new?).
-QUERIES = (COMPOSE + "ps -q ai-worker", COMPOSE + "ps -a -q speech", COMPOSE + "config --hash speech",
+QUERIES = (COMPOSE + "ps -q ai-worker", COMPOSE + "ps -a -q", COMPOSE + "config --hash speech",
            "docker inspect ", "docker image inspect ", "docker exec ", "docker logs ")
 # The new reader of recorded calls started beside the one that reads.
 BESIDE = "up -d --no-deps --no-recreate --scale speech=2 speech"
@@ -169,6 +172,15 @@ class Server(unittest.TestCase):
 
 
 class UpdateToACommit(Server):
+    def test_the_update_says_how_the_parts_ran_before_it_replaces_them(self):
+        # People could not sign in, the update mended it, and with the old
+        # containers went every trace of why.
+        done = self.button(f"update {self.commits[2]}", PARTS="part_gone\npart_api")
+        self.assertEqual(done.returncode, 0, f"one it cannot read never stops the update: {done.stdout}{done.stderr}")
+        self.assertRegex(done.stdout, r"This server last started 20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ")
+        said = done.stdout.index("api: running since 2026-12-29T20:00:41Z, started again 3 times")
+        self.assertLess(said, done.stdout.index("Building"), "before anything is built or restarted")
+
     def test_the_button_updates_to_the_commit_ci_passed_not_beyond(self):
         done = self.button(f"update {self.commits[2]}")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)

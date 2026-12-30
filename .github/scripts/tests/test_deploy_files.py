@@ -111,11 +111,34 @@ class DeployFiles(unittest.TestCase):
         callbacks = re.findall(r"^  (/v1/\S*/callback):$", CONTRACT, re.MULTILINE)
         self.assertIn("/v1/auth/microsoft/callback", callbacks)
         for path in callbacks:
-            self.assertRegex(NGINX, rf"location = {re.escape(path)} \{{ access_log off;[^}}]*proxy_pass http://api:8080;", path)
+            self.assertRegex(NGINX, rf"location = {re.escape(path)} \{{ access_log off;[^}}]*proxy_pass http://api;", path)
 
     def test_an_uptime_monitor_can_ask_whether_the_app_is_up(self):
         self.assertIn("location = /health/ready {", NGINX, "not the app's own page, which always loads")
-        self.assertRegex(NGINX, r"location = /health/ready \{[^}]*proxy_pass http://api:8080;")
+        self.assertRegex(NGINX, r"location = /health/ready \{[^}]*proxy_pass http://api;")
+
+    def test_the_api_is_found_again_at_another_address(self):
+        # A name written out in proxy_pass is looked up once, as nginx starts.
+        # After the server restarted the API stood at another address, and
+        # every sign-in got a 502 until somebody restarted nginx too. (The
+        # docker job in CI moves the API for real: web-finds-the-api.sh.)
+        settings = re.sub(r"(?m)^\s*#.*$", "", NGINX)
+        asked = re.findall(r"proxy_pass ([^;]+);", settings)
+        self.assertGreaterEqual(len(asked), 9)
+        self.assertEqual(set(asked), {"http://api"}, "the upstream, never a name and port of its own")
+        upstream = re.search(r"(?m)^upstream api \{\n(.*?)^\}", NGINX, re.S).group(1)
+        self.assertIn("server api:8080 resolve max_fails=0;", upstream, "looked up again while nginx runs")
+        # Docker's name server says a name is good for ten minutes: valid=
+        # is what has nginx ask again before that.
+        self.assertRegex(upstream, r"resolver 127\.0\.0\.11 valid=[1-5]s ipv6=off;")
+
+    def test_a_sign_in_never_leaves_for_a_stranger_while_the_api_is_away(self):
+        # Docker asks the outside for a name it does not know (the API is
+        # restarting). A name server that answers everything would be sent
+        # what people type: passwords. With ndots set, Docker keeps names
+        # without a dot inside.
+        web = re.search(r"(?m)^  web:\n(.*?)^  \S", COMPOSE, re.S).group(1)
+        self.assertRegex(web, r'(?m)^    dns_opt: \["ndots:1"\]')
 
 
 def logged(uri: str) -> str:
@@ -152,7 +175,7 @@ class SecretLinksStayOutOfLogs(unittest.TestCase):
             self.assertNotIn(whole, log_format + " ")
         self.assertIn("$logged_uri", log_format)
         for prefix in ("/v1/public/", "/v1/auth/links/"):
-            self.assertRegex(NGINX, rf"location {re.escape(prefix)} \{{ error_log /var/log/nginx/error.log crit;[^}}]*proxy_pass http://api:8080;",
+            self.assertRegex(NGINX, rf"location {re.escape(prefix)} \{{ error_log /var/log/nginx/error.log crit;[^}}]*proxy_pass http://api;",
                              "its error log would name the whole address")
         for path in self.secret_api_paths():
             self.assertTrue(path.startswith(("/v1/public/", "/v1/auth/links/")), path)
