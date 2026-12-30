@@ -14,6 +14,7 @@ describe("the clients an answer shows (1.299.0)", () => {
       { id: "comp_1", name: "Northwind", terms: true, benefits: true, items: ["annual_leave"] },
       { id: "comp_2", name: "Bluewater Logistics", terms: true, benefits: false },
     ]);
+    expect(clientCards([shows("client_benefits", "comp_1", "Northwind", undefined, true)]), "every detail was asked for").toEqual([{ id: "comp_1", name: "Northwind", terms: false, benefits: true, full: true }]);
   });
 
   it("show the benefits and steps asked for, as far as something is saved of them; asked for none, all that is", () => {

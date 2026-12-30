@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, type Permission, type Schemas } from "../../api/client";
 import { failure, renderWithClient } from "../../test-utils";
 import { BolaClientCards, type CardTold } from "./BolaClientCards";
-import { benefits, clientele, NO_BENEFITS, NO_TERMS, shows, terms, TWO_RATES } from "./clientFixtures";
+import { benefits, clientele, LONG_BENEFITS, NO_BENEFITS, NO_TERMS, shows, terms, TWO_RATES } from "./clientFixtures";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); window.location.hash = ""; });
 
@@ -51,28 +51,82 @@ describe("a client's benefits under Bola's answer", () => {
     for (const said of ["16 days", "20 days"]) expect(within(c).getByText(said)).toBeTruthy();
     expect(within(c).getByRole("button", { name: "Manager" }), "one grade can be picked").toBeTruthy();
     for (const not of ["Dental & optical", "Fixed bonus", "Reference check", "Pre-offer process"]) expect(within(c).queryByText(not), not).toBeNull();
-    expect(within(c).queryByRole("button", { name: /^Show all/ })).toBeNull();
+    expect(within(c).queryByRole("button", { name: /list|summary/ }), "as they are saved: there is no more of them").toBeNull();
   });
 
-  it("are all that is saved, with the steps before an offer; the grades only where a benefit goes by grade", async () => {
-    clientele({ comp_1: { benefits: benefits() }, comp_2: { benefits: benefits({ benefits: [{ key: "dental_optical", label: "Dental & optical", value: "RM 600 a year", remarks: null }] }) } });
-    show([shows("client_benefits", "comp_1", "Northwind"), shows("client_benefits", "comp_2", "Bluewater")]);
-    const c = await card("Northwind: benefits");
-    for (const said of ["Annual leave", "Dental & optical", "Reference check"]) expect(within(c).getByText(said)).toBeTruthy();
-    for (const blank of ["Fixed bonus", "Health screening"]) expect(within(c).queryByText(blank), "nothing saved of it").toBeNull();
-    expect(within(await card("Bluewater: benefits")).queryByRole("button", { name: "Manager" })).toBeNull();
-  });
+  const lines = (c: HTMLElement) => within(c).getAllByRole("listitem").map(text);
 
-  it("fold a long list to its first five, and show all of it on a press", async () => {
-    const many = Array.from({ length: 9 }, (_, i) => ({ key: `b${String(i + 1)}`, label: `Benefit ${String(i + 1)}`, value: "Yes", remarks: null }));
-    clientele({ comp_1: { benefits: benefits({ benefits: many }) } });
+  it("are in short when all were asked for, a line each, with the full list on a press and back (1.300.0)", async () => {
+    clientele({ comp_1: { benefits: LONG_BENEFITS } });
     show([shows("client_benefits", "comp_1", "Northwind")]);
-    const c = await card("Northwind: benefits"), listed = () => within(c).queryAllByText(/^(?:Benefit \d|Reference check)$/).map((x) => x.textContent);
-    expect(listed()).toEqual(["Benefit 1", "Benefit 2", "Benefit 3", "Benefit 4", "Benefit 5"]);
-    fireEvent.click(within(c).getByRole("button", { name: "Show all 10" }));
-    expect(listed()).toHaveLength(10);
-    fireEvent.click(within(c).getByRole("button", { name: "Show fewer" }));
-    expect(listed()).toHaveLength(5);
+    const c = await card("Northwind: benefits");
+    expect(within(c).getByRole("heading").textContent).toBe("Benefits · in short");
+    expect(lines(c)).toEqual([
+      "Annual leave: Executive 16 days · Manager 20 days · Up to 5 days carried forward…", "Medical: Outpatient RM 150 a visit at the panel clinics · Hospital RM 90,000 a year · +2 more",
+      "Work mode: Hybrid · 3 days in the office", "Before an offer: Reference check · Background check…",
+    ]);
+    expect(within(c).getByText("RM 90,000").tagName, "an amount stands out").toBe("B");
+    const more = within(c).getByRole("button", { name: "See the full list" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(more);
+    expect(within(c).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Benefits", "Pre-offer process"]);
+    for (const said of ["+1 day every 2 years", "to be used by March of the next year", "after confirmation", "24 months of basic salary", "Two, one a superior"]) expect(text(c)).toContain(said);
+    const back = within(c).getByRole("button", { name: "Show the summary" });
+    expect(back.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(back);
+    expect(lines(c)).toHaveLength(4);
+  });
+
+  it("are read from their start whichever way they open, though Chrome keeps the button in place (1.300.0)", async () => {
+    clientele({ comp_1: { terms: terms(), benefits: LONG_BENEFITS } });
+    // The chat is 100 px down the page. The card grows by 900 px as the list opens, and Chrome scrolls as far with it.
+    let scrolled = 0, anchored = 0;
+    const open = () => screen.queryByRole("button", { name: "Show the summary" }) !== null;
+    vi.spyOn(Element.prototype, "scrollTop", "get").mockImplementation(() => scrolled);
+    vi.spyOn(Element.prototype, "scrollTop", "set").mockImplementation((to: number) => { scrolled = to; });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      if (open() !== anchored > 0) { scrolled += open() ? 900 : -900; anchored = open() ? 900 : 0; }
+      return new DOMRect(0, this.matches(".bola-chat-body") ? 100 : 100 + (this.matches(".bola-client") ? 300 : 500) - scrolled, 0, 0); // the card, or its benefits under the terms
+    });
+    const press = (name: string) => { fireEvent.click(screen.getByRole("button", { name })); };
+    renderWithClient(<div className="bola-chat-body"><BolaClientCards actions={[shows("client_benefits", "comp_1", "Northwind")]} permissions={READER} /></div>);
+    await card("Northwind: benefits");
+    scrolled = 200;
+    press("See the full list");
+    expect(scrolled, "the card is where it was").toBe(200);
+    scrolled = 1000;
+    press("Show the summary");
+    expect(scrolled, "folded from its end: the card is at the top").toBe(290);
+    scrolled = 420;
+    press("See the full list");
+    expect(scrolled, "opened from below its start").toBe(290);
+    cleanup();
+    renderWithClient(<div className="bola-chat-body"><BolaClientCards actions={[shows("client_terms", "comp_1", "Northwind"), shows("client_benefits", "comp_1", "Northwind")]} permissions={READER} /></div>);
+    await card("Northwind: terms of business and benefits");
+    anchored = 0; scrolled = 600;
+    press("See the full list");
+    expect(scrolled, "under the terms, the benefits are").toBe(490);
+  });
+
+  it("are the full list at once when every detail was asked for", async () => {
+    clientele({ comp_1: { benefits: LONG_BENEFITS } });
+    show([shows("client_benefits", "comp_1", "Northwind", undefined, true)]);
+    const c = await card("Northwind: benefits");
+    expect(text(c)).toContain("24 months of basic salary");
+    fireEvent.click(within(c).getByRole("button", { name: "Show the summary" }));
+    expect(lines(c)[2]).toBe("Work mode: Hybrid · 3 days in the office");
+  });
+
+  it("have no button where the lines hold all that is saved, and no line for what is not", async () => {
+    clientele({ comp_1: { benefits: benefits({ preOffer: [] }) } });
+    for (const full of [false, true]) {
+      show([shows("client_benefits", "comp_1", "Northwind", undefined, full)]);
+      const c = await card("Northwind: benefits");
+      expect(within(c).getByRole("heading").textContent).toBe("Benefits");
+      expect(lines(c)).toEqual(["Annual leave: Executive 16 days · Manager 20 days · Carried forward: up to 5 days", "Dental & optical: RM 600 a year"]);
+      expect(within(c).queryByRole("button")).toBeNull();
+      cleanup();
+    }
   });
 });
 
@@ -81,7 +135,7 @@ describe("a client's card", () => {
     clientele({ comp_1: { terms: NO_TERMS, benefits: benefits() }, comp_2: { terms: NO_TERMS, benefits: NO_BENEFITS } });
     show([shows("client_terms", "comp_1", "Northwind"), shows("client_benefits", "comp_1", "Northwind")], EDITOR);
     const c = await card("Northwind: terms of business and benefits");
-    expect(within(c).getAllByRole("heading").map((h) => h.textContent).slice(0, 2)).toEqual(["Terms of business", "Benefits"]);
+    expect(within(c).getAllByRole("heading").map((h) => h.textContent).slice(0, 2)).toEqual(["Terms of business", "Benefits · in short"]);
     expect(within(c).getAllByText("None saved yet.")).toHaveLength(1);
     expect(within(c).getByRole("link", { name: "Add them on the client's page" }).getAttribute("href")).toBe("#/companies/comp_1?tab=terms");
     cleanup();

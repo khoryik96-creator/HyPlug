@@ -144,10 +144,10 @@ const BOLA: HelpTopic = {
       heading: "Ask what we signed with a client, or what benefits they give",
       needs: ["companies:read"],
       points: [
-        "Ask from any page, typed or spoken: \"what is the rate we signed with Northwind?\", \"payment terms with Northwind\", \"what are the benefits at Bluewater?\", \"annual leave at Bluewater\". A part of the client's name is enough, and a small slip in it does not matter. Malay works too.",
-        "Bola answers at once, with what is saved for the client drawn under it as on their page: the fee, guarantee and payment terms, or the benefits you asked about, grade by grade. Of a long list the first five show; Show all has the rest. What is not saved yet, it says so.",
+        "Ask from any page, typed or spoken: \"what is the rate we signed with Northwind?\", \"payment terms with Northwind\", \"what are the benefits at Bluewater?\", \"annual leave at Bluewater\". A part of the client's name is enough, and a small slip or a missing apostrophe (\"northwinds benefits\") does not matter. Malay works too.",
+        "Bola answers at once, with what is saved for the client drawn under it: the fee, guarantee and payment terms, or the benefits you asked about, grade by grade. Ask for all the benefits and they come in short, a line for each, days and amounts first: press See the full list, or type \"show me the full list\", for every detail. What is not saved yet, it says so.",
         "Open Terms & benefits under it opens the client's page there, to change something or to see the documents.",
-        "On a client's page, or on one of their jobs, \"what is the rate?\" is enough. After an answer, \"and the benefits?\" or \"and Bluewater?\" goes on from it. Name up to three clients at a time to see them one under the other.",
+        "On a client's page, or on one of their jobs, \"what is the rate?\" is enough. After an answer, \"and the benefits?\" or \"and Bluewater?\" goes on from it. Name up to three clients at a time to see them one under the other. You can ask for a client's jobs and benefits in one question.",
         "The AI never sees a client's rate: HyPlug shows it to you itself, so these questions work with the AI off too. Ask for more than what is saved (\"email Northwind our terms\") and the AI answers that, with what is saved under its answer.",
         "What you see is what is saved now, also when you open the chat again later. With the speaker on, Bola reads the figures aloud.",
       ],

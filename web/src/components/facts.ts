@@ -71,7 +71,7 @@ export function factsOf(text: string | null | undefined): Fact[] {
 const NUMBER = String.raw`\d+(?:,\d{2,3})*(?:\.\d+)?`;
 const UNIT = String.raw`(?:days?|weeks?|months?|years?|hours?|hrs?|times|hari|minggu|bulan|tahun|jam)`;
 const FIGURE = new RegExp([
-  String.raw`(?:\b(?:${CURRENCY})|${SIGN})\s?${NUMBER}(?:\s?(?:k|mil(?:lion)?|m)\b)?`,
+  String.raw`(?:\b(?:${CURRENCY})|${SIGN})\s?${NUMBER}(?:[–-]${NUMBER})?(?:\s?(?:k|mil(?:lion)?|m)\b)?`,
   String.raw`\b${NUMBER}(?:\s?(?:-|–|to)\s?${NUMBER})?\s?%`,
   String.raw`\b${NUMBER}(?:\s?(?:-|–|to)\s?${NUMBER})?[\s-](?:(?:consecutive|calendar|working|business)\s){0,2}${UNIT}\b`,
 ].join("|"), "gi");

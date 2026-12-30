@@ -10,6 +10,7 @@ import { sameTogether } from "../GradeValues";
 import { benefitsQuery, termsQuery } from "../ofCompany";
 import { conditionsOf } from "../termsNotes";
 import { guaranteeLabel, rangeLabel, type Tier } from "../termsTiers";
+import { type Gist, gistEnd, gistsOf } from "./benefitsGist";
 import { benefitAsked, type ClientCard, clientCards, stepAsked } from "./clientCards";
 
 type Terms = Schemas["CompanyTerms"];
@@ -75,32 +76,44 @@ export const benefitsLines = (b: Benefits, items?: readonly string[]): string[] 
   ...b.benefits.filter((x) => benefitAsked(x, items)).flatMap(benefitLines), ...b.preOffer.filter((x) => stepAsked(x, items)).map(stepLine),
 ];
 
+/** All of them in short (1.300.0), as the card has them. */
+const inShort = (b: Benefits) => gistsOf(b.benefits.filter((x) => benefitAsked(x)), b.preOffer, b.grades);
+const shortLine = (g: Gist) => `${g.label}: ${g.text}${gistEnd(g)}`;
+/** Said by a voice: a pause where the card has a dot. */
+const shortAloud = (g: Gist) => `${g.label}: ${g.text.replaceAll(" · ", "; ")}${g.left > 0 ? `; and ${String(g.left)} more` : ""}`;
+
 /** Read a moment ago, not again: the companion asks for the chat every second while an answer is written. */
 const FRESH = 60_000;
-async function linesOf(client: QueryClient, c: ClientCard, aloud: boolean): Promise<string[]> {
+/** more: the benefits are in short, and there is more of them. */
+async function linesOf(client: QueryClient, c: ClientCard, aloud: boolean): Promise<{ lines: string[]; more: boolean }> {
   const [terms, benefits] = await Promise.all([
     c.terms ? client.query({ ...termsQuery(c.id), staleTime: FRESH }) : null, c.benefits ? client.query({ ...benefitsQuery(c.id), staleTime: FRESH }) : null,
   ]);
-  return [...(terms ? [...rateLines(terms), ...(aloud ? [] : conditionLines(terms))] : []), ...(benefits ? benefitsLines(benefits, c.items) : [])];
+  const short = benefits && !c.items && !c.full ? inShort(benefits) : [];
+  return {
+    lines: [
+      ...(terms ? [...rateLines(terms), ...(aloud ? [] : conditionLines(terms))] : []),
+      ...(short.length > 0 ? short.map(aloud ? shortAloud : shortLine) : benefits ? benefitsLines(benefits, c.items) : []),
+    ],
+    more: short.some((g) => g.more),
+  };
 }
 
 type Actions = readonly Schemas["AssistantAction"][];
 
-/** Under an answer in the companion: a point for each thing saved, under the client's name where there are several. */
+/** Under an answer in the companion: a point for each thing saved, under the client's name where there are several; how to get the rest of the benefits, which are in short. */
 export async function clientPoints(client: QueryClient, actions: Actions): Promise<string> {
   const cards = clientCards(actions);
-  const said = await Promise.all(cards.map(async (c) => {
-    const lines = await linesOf(client, c, false).catch(() => ["HyPlug could not read it just now: ask again, or open Bola in HyPlug."]);
-    return lines.length === 0 ? "" : `\n\n${cards.length > 1 ? `**${c.name}**\n` : ""}${lines.map((l) => `- ${l}`).join("\n")}`;
-  }));
-  return said.join("");
+  const said = await Promise.all(cards.map((c) => linesOf(client, c, false).catch(() => ({ lines: ["HyPlug could not read it just now: ask again, or open Bola in HyPlug."], more: false }))));
+  const points = said.map(({ lines }, i) => (lines.length === 0 ? "" : `\n\n${cards.length > 1 ? `**${cards[i]?.name ?? ""}**\n` : ""}${lines.map((l) => `- ${l}`).join("\n")}`));
+  return points.join("") + (said.some((x) => x.more) ? '\n\nAsk "show me the full list" for everything that is saved.' : "");
 }
 
 /** After an answer read aloud: the rates, or the benefits asked for, as far as they are short; "" when there is nothing to say. */
 export async function clientAloud(client: QueryClient, actions: Actions): Promise<string> {
   const cards = clientCards(actions);
   const all = (await Promise.all(cards.map(async (c) => {
-    const lines = await linesOf(client, c, true).catch(() => []);
+    const { lines } = await linesOf(client, c, true).catch(() => ({ lines: [] as string[] }));
     return cards.length > 1 && lines.length > 0 ? [`${c.name}.`, ...lines] : lines;
   }))).flat();
   const read: string[] = [];

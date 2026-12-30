@@ -35,7 +35,7 @@ export const asksNotOpens = (q: string, found: OpenPick) => !found.go && asksOfC
 
 /**
  * With the AI off: whether HyPlug is asked, which answers what is saved of a client itself. It names such a thing, or
- * (when the words mean nothing else in the chat) goes on from an answer HyPlug gave itself: "and Bluewater?".
+ * (when the words surely mean nothing else in the chat) goes on from an answer HyPlug gave itself: "and Bluewater?".
  */
 export const askedWithoutAi = (words: string, last: Pick<Schemas["AssistantAnswer"], "status" | "model"> | undefined, nothingElse: boolean) =>
   asksOfClient(words) || (nothingElse && words.trim() !== "" && last?.status === "done" && last.model === null);
