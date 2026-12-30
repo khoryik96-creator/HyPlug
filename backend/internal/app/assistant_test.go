@@ -31,9 +31,11 @@ func (a *testApp) answers(token, subjectType, subjectID string) []api.AssistantA
 	return list.Items
 }
 
-// aiAnswers plays the Python worker: it claims the question and answers it.
+// aiAnswers plays the Python worker: it claims the question, once HyPlug has
+// looked up what it looks up first, and answers it.
 func aiAnswers(t *testing.T, a *testApp, conn *pgx.Conn, answerID string, answer api.AssistantAnsweredJob) api.AssistantAskJob {
 	t.Helper()
+	lookedUpFirst(t, a, answerID)
 	job := claimAIJobWhere(t, conn, "answerId", answerID)
 	require.Equal(t, string(api.JobKindAssistantAsk), job.Kind)
 	var asked api.AssistantAskJob

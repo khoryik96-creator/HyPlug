@@ -33,10 +33,11 @@ type OnScreen struct {
 	CompanyID       string            // the company open, or the contact's
 	Company         string            // its name
 	Industry, About *string           // what it does (a company, or the contact's)
+	ContactID       string            // the contact open: a label to the AI, "Contact n" (1.301.0)
 	Title           *string           // the contact's job title
 	NotRead         bool              // the recruiter may not see it: nothing is known of it
 	Remembered      bool              // not open now: the record this chat read last (1.241.0)
-	Names           map[string]string // candidate id → name: only to take the names out
+	Names           map[string]string // candidates' and the contact's names by id: only to take them out
 }
 
 // Limits on what Bola reads of the record on screen.
@@ -52,10 +53,13 @@ const (
 	RememberedTitle = "What this chat was about last (not open on the recruiter's screen now)"
 )
 
-// screenIDs are the candidates the record on screen writes out.
+// screenIDs are the people the record on screen writes out.
 func screenIDs(s *OnScreen) []string {
 	if s == nil {
 		return nil
+	}
+	if s.ContactID != "" {
+		return []string{s.ContactID}
 	}
 	apps := s.Apps[:min(len(s.Apps), screenApps)]
 	out := make([]string, len(apps))
@@ -130,7 +134,11 @@ func screenSections(s *OnScreen, labels Labels, text catchUpText, day func(time.
 	case ScreenCompany:
 		fmt.Fprintf(&b, "%s: \"this client\", \"this company\" or \"they\" means it.", has("the client "+clip(strings.TrimSpace(s.Company), 120)))
 	case ScreenContact:
-		b.WriteString(has("a contact") + " (not named here): \"this contact\", \"him\" or \"her\" means them.")
+		who := "a contact"
+		if s.ContactID != "" {
+			who += ", " + labels.of(s.ContactID) + ","
+		}
+		b.WriteString(has(who) + " (not named here): \"this contact\", \"him\" or \"her\" means them.")
 		if s.Title != nil && strings.TrimSpace(*s.Title) != "" {
 			b.WriteString(" Their job title: " + clip(redact.Scrub(strings.TrimSpace(*s.Title), redact.Identity{}), 120) + ".")
 		}

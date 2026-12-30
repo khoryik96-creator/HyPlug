@@ -123,6 +123,15 @@ type Deps struct {
 		// onScreen is the job open on the recruiter's screen ("": none), for "find candidates for this job" (1.224.0).
 		Find(ctx context.Context, tx pgx.Tx, p authz.Principal, question, onScreen string) (Found, error)
 	}
+	// Door reads HyPlug through its own API as whoever asks Bola (1.301.0),
+	// for what a question needs that is not among what goes with every one:
+	// nobody is told more than the pages would show them. Askers says who
+	// that is, with today's role (ok false: they may no longer sign in).
+	// Nil: Bola looks nothing up.
+	Door   Door
+	Askers interface {
+		PrincipalFor(ctx context.Context, tx pgx.Tx, userID string) (p authz.Principal, ok bool, err error)
+	}
 	// Reminders puts the placeholder of a reminder set from offer on the
 	// recruiter's calendar (1.253.13), in the caller's transaction, once:
 	// asked again while it is there it makes none (made false). noteID is
@@ -189,6 +198,17 @@ func (m *Module) Forget(ctx context.Context, tx pgx.Tx, subjectType string, ids 
 func (m *Module) JobHandlers() jobqueue.Handlers {
 	return jobqueue.Handlers{api.JobKindAssistantAnswered: m.service.answered, api.JobKindAssistantAnswerPart: m.service.answerPart, api.JobKindAssistantEmailed: m.service.emailed,
 		api.JobKindAssistantChatExpire: m.service.chatExpired}
+}
+
+// OutsideJobHandlers returns the handlers that run with no transaction open:
+// looking things up asks HyPlug's own API, which opens its own.
+func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
+	return jobqueue.OutsideHandlers{api.JobKindAssistantLookUp: m.service.lookUp}
+}
+
+// DeadJobHandlers say so under a question whose look-up was given up.
+func (m *Module) DeadJobHandlers() jobqueue.Handlers {
+	return jobqueue.Handlers{api.JobKindAssistantLookUp: m.service.lookUpDead}
 }
 
 // Insight is an answer for other modules (a job's market map).

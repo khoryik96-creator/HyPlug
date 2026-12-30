@@ -127,13 +127,15 @@ func RecentTurns(newestFirst []Turn) []Turn {
 	return out
 }
 
-// CleanChat is a chat question (or an earlier one) as the AI may see it: like
-// the page, without money, contact details or the page's person ("the person").
+// CleanChat is a chat question (or an earlier one) as the AI may see it:
+// without contact details or the page's person ("the person"). The amounts
+// typed in it are kept: what HyPlug holds beside them the AI may see too, by
+// the recruiter's role (1.301.0).
 func CleanChat(q *string, person redact.Identity) *string {
 	if q == nil {
 		return nil
 	}
-	clean := redact.WithoutMoney(redact.ScrubWith(*q, person, "the person"))
+	clean := redact.ScrubWith(*q, person, "the person")
 	return &clean
 }
 

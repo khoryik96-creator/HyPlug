@@ -57,7 +57,8 @@ type DeskApp struct {
 const (
 	deskJobs      = 30
 	deskPerJob    = 12
-	deskPeopleMax = 400 // labels kept through a chat (the database keeps at most 400); past it they start again
+	deskPeopleMax = 400 // labels kept through a chat; past it they start again
+	labelsMax     = 700 // and with those of the people looked up for one question (1.301.0; the database keeps no more)
 )
 
 // DeskTitle is the first of Bola's sections (the AI is told what they are).
@@ -65,21 +66,35 @@ const (
 // actions only beside it, where today's date is given (1.232.0).
 const DeskTitle = "The recruiter's HyPlug: their Today list"
 
-// Labels is who "Candidate n" is in a chat: the n-th candidate id. Kept with
-// each answer (ids only, never names), so the labels stay the same all
-// through the chat and the reader sees names.
+// Labels is who "Candidate n" is in a chat: the n-th id, a candidate's or
+// (1.301.0, "Contact n") a client's contact's. Kept with each answer (ids
+// only, never names), so the labels stay the same all through the chat and
+// the reader sees names.
 type Labels []string
 
-// of is the candidate's label, or "a candidate" when they have none.
+// of is the person's label, or "a candidate" ("a contact") when they have none.
 func (l Labels) of(id string) string {
 	if i := slices.Index(l, id); i >= 0 {
-		return labelAt(i)
+		return l.at(i)
+	}
+	return unlabelled(id)
+}
+
+// at is the label of the i-th person of a chat (from 0).
+func (l Labels) at(i int) string {
+	if isKind(l[i], ScreenContact) {
+		return fmt.Sprintf("Contact %d", i+1)
+	}
+	return fmt.Sprintf("Candidate %d", i+1)
+}
+
+// unlabelled is what a person without a label is called.
+func unlabelled(id string) string {
+	if isKind(id, ScreenContact) {
+		return "a contact"
 	}
 	return "a candidate"
 }
-
-// labelAt is the label of the i-th candidate of a chat (from 0).
-func labelAt(i int) string { return fmt.Sprintf("Candidate %d", i+1) }
 
 // labelsFor is the chat's labels after the desk: the earlier ones kept and
 // the candidates the desk writes out added; when that would pass
@@ -249,12 +264,12 @@ func deskText(d Desk, labels Labels) catchUpText {
 	var t catchUpText
 	for i, id := range labels {
 		if name := strings.TrimSpace(d.Names[id]); name != "" {
-			t.people = append(t.people, labelled{id: redact.IdentityOf(name, "", ""), label: labelAt(i)})
+			t.people = append(t.people, labelled{id: redact.IdentityOf(name, "", ""), label: labels.at(i)})
 		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(d.Names)) {
 		if name := strings.TrimSpace(d.Names[id]); name != "" && !slices.Contains(labels, id) {
-			t.people = append(t.people, labelled{id: redact.IdentityOf(name, "", ""), label: "a candidate"})
+			t.people = append(t.people, labelled{id: redact.IdentityOf(name, "", ""), label: unlabelled(id)})
 		}
 	}
 	return t.withShared()
@@ -282,7 +297,17 @@ func (c catchUpText) names(text string) string {
 // the candidates as their labels, but its counts, days and times kept ("at
 // Submitted for 9 days", "Today, 3:00 PM"): HyPlug wrote them, not a person.
 func (c catchUpText) row(text string, n int) string {
-	text = redact.WithoutAmounts(redact.WithoutMoney(redact.Scrub(strings.TrimSpace(text), redact.Identity{})))
+	return clip(c.labelled(redact.WithoutAmounts(redact.WithoutMoney(redact.Scrub(strings.TrimSpace(text), redact.Identity{})))), n)
+}
+
+// withAmounts is row with its amounts kept: what Bola looks up may hold a
+// salary or a fee, for someone whose role shows it (1.301.0).
+func (c catchUpText) withAmounts(text string, n int) string {
+	return clip(c.labelled(redact.Scrub(strings.TrimSpace(text), redact.Identity{})), n)
+}
+
+// labelled puts the labels in place of the names.
+func (c catchUpText) labelled(text string) string {
 	for _, p := range c.people {
 		text = redact.ScrubWith(text, redact.Identity{Full: p.id.Full}, p.label)
 	}
@@ -293,7 +318,7 @@ func (c catchUpText) row(text string, n int) string {
 	if len(c.shared) > 0 {
 		text = redact.ScrubWith(text, redact.Identity{Names: c.sharedNames()}, "a candidate")
 	}
-	return clip(text, n)
+	return text
 }
 
 // stageCounts is "Applied 3, Interview 1" in the stages' order.

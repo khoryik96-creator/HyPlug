@@ -49,10 +49,10 @@ func ActionsFor(proposals []api.AssistantProposal, people []string) []api.Assist
 			continue
 		}
 		i := labelIndex(p.Label)
-		if i < 0 || i >= len(people) || people[i] == "" {
+		if i < 0 || i >= len(people) || people[i] == "" || isKind(people[i], ScreenContact) {
 			continue // not a candidate of this answer
 		}
-		a := api.AssistantAction{Kind: p.Kind, Label: labelAt(i), CandidateId: people[i], Text: clipRunes(strings.TrimSpace(p.Text), maxActionText)}
+		a := api.AssistantAction{Kind: p.Kind, Label: Labels(people).at(i), CandidateId: people[i], Text: clipRunes(strings.TrimSpace(p.Text), maxActionText)}
 		switch p.Kind {
 		case api.AssistantActionKindNote:
 			if a.Text == "" {

@@ -117,14 +117,34 @@ func (a assistantDesk) todayNames(ctx context.Context, tx pgx.Tx, d *assistant.D
 	return err
 }
 
+// Names are candidates' names, and those of clients' contacts (1.301.0).
 func (a assistantDesk) Names(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
-	briefs, err := a.m.Candidates.Briefs(ctx, tx, ids)
-	if err != nil {
-		return nil, err
+	var candidateIDs, contactIDs []string
+	for _, id := range ids {
+		if strings.HasPrefix(id, "cont_") {
+			contactIDs = append(contactIDs, id)
+		} else {
+			candidateIDs = append(candidateIDs, id)
+		}
 	}
-	out := make(map[string]string, len(briefs))
-	for id, b := range briefs {
-		out[id] = b.Name
+	out := make(map[string]string, len(ids))
+	if len(candidateIDs) > 0 {
+		briefs, err := a.m.Candidates.Briefs(ctx, tx, candidateIDs)
+		if err != nil {
+			return nil, err
+		}
+		for id, b := range briefs {
+			out[id] = b.Name
+		}
+	}
+	if len(contactIDs) > 0 {
+		briefs, err := a.m.Contacts.Briefs(ctx, tx, contactIDs)
+		if err != nil {
+			return nil, err
+		}
+		for id, b := range briefs {
+			out[id] = b.Name
+		}
 	}
 	return out, nil
 }

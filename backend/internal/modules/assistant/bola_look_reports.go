@@ -1,0 +1,204 @@
+package assistant
+
+// Looking up how the agency is doing (1.301.0): each recruiter's work and
+// fees, the funnel, the forecast and the pipeline, as the reports show them
+// to the recruiter.
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+)
+
+// monthStart is the first day of the asker's month.
+func (l *looker) monthStart() time.Time { return l.today().AddDate(0, 0, 1-l.today().Day()) }
+
+func amounts(of []api.MoneyTotal) string {
+	out := make([]string, len(of))
+	for i, m := range of {
+		out[i] = money(m.Currency, m.Amount)
+	}
+	return strings.Join(out, " and ")
+}
+
+// lookUpPerformance is what each colleague did in some days and the fees of
+// their placements; without days, this month.
+func lookUpPerformance(ctx context.Context, l *looker, ask lookUpAsk) (string, error) {
+	from, to, err := l.days(ask, l.monthStart(), l.today())
+	if err != nil {
+		return "", err
+	}
+	q := url.Values{"from": {from.Format("2006-01-02")}, "to": {to.Format("2006-01-02")}}
+	var work api.ActivityReport
+	if err := l.get(ctx, api.PermissionReportsRead, "/v1/reports/activity", url.Values{"period": {"custom"}, "from": q["from"], "to": q["to"]}, &work); err != nil {
+		return "", err
+	}
+	var sums api.Report
+	if err := l.get(ctx, api.PermissionReportsRead, "/v1/reports/summary", q, &sums); err != nil {
+		return "", err
+	}
+	if !sums.FeesHidden {
+		l.needs[api.PermissionPlacementsFeesRead] = true
+	}
+	rows := work.Rows
+	if who := ask.args["owner"]; who != "" || ask.is("mine") {
+		id, _, err := l.colleague(ctx, orWords(who, "me"))
+		if err != nil {
+			return "", err
+		}
+		rows = keepIf(slices.Clone(rows), func(r api.ActivityRow) bool { return r.UserId == id })
+	}
+	fees := map[string]string{}
+	for _, r := range sums.Recruiters {
+		fees[given(r.RecruiterId)] = facts("Fees", amounts(r.Fees), "Fell through", strings.TrimPrefix(strconv.Itoa(r.FellThrough), "0"))
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "What each did, %s", l.between(from, to))
+	if !work.Team {
+		b.WriteString(" (the recruiter's own work: their role does not show others')")
+	}
+	b.WriteString(":")
+	for _, r := range rows[:min(len(rows), 2*rowsShown)] {
+		b.WriteString("\n- " + r.UserName + ": " + activityWords(r.Done))
+		if t, err := r.Target.Get(); err == nil {
+			fmt.Fprintf(&b, "; target: %d calls with candidates, %d CVs sent, %d interviews, %d placements", t.Calls, t.CvsSent, t.Interviews, t.Placements)
+		}
+		if f := fees[r.UserId]; f != "" {
+			b.WriteString("; " + f)
+		}
+	}
+	if len(rows) == 0 {
+		b.WriteString(" nothing.")
+	}
+	if sums.FeesHidden {
+		b.WriteString("\nFees are not shown to the recruiter's role.")
+	}
+	return b.String(), nil
+}
+
+func activityWords(d api.ActivityCounts) string {
+	return fmt.Sprintf("%d calls with candidates, %d calls with clients, %d client meetings, %d internal interviews, %d CVs sent, %d interviews, %d placements",
+		d.Calls, d.ClientCalls, d.ClientMeetings, d.InternalInterviews, d.CvsSent, d.Interviews, d.Placements)
+}
+
+// lookUpReport is the agency's funnel, where candidates come from and how
+// long jobs take to fill; without days, the last 90.
+func lookUpReport(ctx context.Context, l *looker, ask lookUpAsk) (string, error) {
+	from, to, err := l.days(ask, l.today().AddDate(0, 0, -90), l.today())
+	if err != nil {
+		return "", err
+	}
+	var r api.Report
+	if err := l.get(ctx, api.PermissionReportsRead, "/v1/reports/summary", url.Values{"from": {from.Format("2006-01-02")}, "to": {to.Format("2006-01-02")}}, &r); err != nil {
+		return "", err
+	}
+	if !r.FeesHidden {
+		l.needs[api.PermissionPlacementsFeesRead] = true
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "The agency's report, %s.\nHow far applications got:", l.between(from, to))
+	for _, s := range r.Funnel {
+		fmt.Fprintf(&b, "\n- %s: %d", l.line(s.Label, 80), s.Reached)
+		if p, err := s.PercentOfPrevious.Get(); err == nil {
+			fmt.Fprintf(&b, " (%d%% of the stage before)", p)
+		}
+	}
+	b.WriteString("\nWhere candidates came from:")
+	for _, s := range r.Sources[:min(len(r.Sources), 15)] {
+		fmt.Fprintf(&b, "\n- %s: %d applications, %d interviewed, %d placed", orWords(plain(s.Source), "not said"), s.Applications, s.Interviewed, s.Placed)
+	}
+	b.WriteString("\nPlacements by recruiter:")
+	for _, p := range r.Recruiters[:min(len(r.Recruiters), 2*rowsShown)] {
+		b.WriteString("\n- " + orWords(given(p.RecruiterName), "nobody") + ": " + facts("", strconv.Itoa(p.Placements), "Fees", amounts(p.Fees), "Fell through", strings.TrimPrefix(strconv.Itoa(p.FellThrough), "0")))
+	}
+	if d, err := r.TimeToFill.MedianDaysToFill.Get(); err == nil {
+		fmt.Fprintf(&b, "\nHalf the jobs were filled within %v days.", d)
+	}
+	if r.FeesHidden {
+		b.WriteString("\nFees are not shown to the recruiter's role.")
+	}
+	return b.String(), nil
+}
+
+// lookUpForecast are the fees expected from what is in the pipeline.
+func lookUpForecast(ctx context.Context, l *looker, _ lookUpAsk) (string, error) {
+	var f api.Forecast
+	if err := l.get(ctx, api.PermissionReportsForecastRead, "/v1/reports/forecast", nil, &f); err != nil {
+		return "", err
+	}
+	totals := func(of []api.ForecastTotal) string {
+		out := make([]string, len(of))
+		for i, t := range of {
+			out[i] = money(t.Currency, t.Expected) + " expected (" + money(t.Currency, t.Full) + " if all are placed)"
+		}
+		return orWords(strings.Join(out, " and "), "nothing")
+	}
+	var b strings.Builder
+	b.WriteString("Fees forecast, by month:")
+	for _, m := range f.Months {
+		b.WriteString("\n- " + m.Month + ": " + totals(m.Totals))
+	}
+	b.WriteString("\nBy recruiter:")
+	for _, r := range f.Recruiters[:min(len(f.Recruiters), 2*rowsShown)] {
+		b.WriteString("\n- " + orWords(given(r.RecruiterName), "nobody") + ": " + totals(r.Totals))
+	}
+	b.WriteString("\nThe largest:")
+	for _, x := range f.Lines[:min(len(f.Lines), rowsShown)] {
+		b.WriteString("\n- " + facts("", l.applicant(x.CandidateName), "For", l.job(x.JobTitle), "At", l.company(x.CompanyName), "", plain(x.Stage), "Expected", money(x.Currency, x.Expected)+" ("+strconv.Itoa(x.Percent)+"%)",
+			"Full fee", money(x.Currency, given(x.Fee)), "Month", x.Month, "Recruiter", given(x.RecruiterName)))
+	}
+	if n := len(f.Gaps); n > 0 {
+		fmt.Fprintf(&b, "\nNot counted, since no fee could be worked out: %d.", n)
+	}
+	return b.String() + moreWords(rowsShown, len(f.Lines)), nil
+}
+
+// applicant is a candidate a page names without saying which record: their
+// label when they have one, else no name at all.
+func (l *looker) applicant(name string) string {
+	for id, n := range l.names {
+		if n == strings.TrimSpace(name) && slices.Contains(l.labels, id) {
+			return l.labels.of(id)
+		}
+	}
+	return "a candidate"
+}
+
+// lookUpPipeline is the pipeline as the dashboard shows it: how many are at
+// each stage, by job, and who has not moved for long.
+func lookUpPipeline(ctx context.Context, l *looker, ask lookUpAsk) (string, error) {
+	q := url.Values{}
+	if d, err := strconv.Atoi(ask.args["stuck"]); err == nil && d > 0 {
+		q.Set("stuckDays", strconv.Itoa(min(d, 365)))
+	}
+	if err := l.ownedBy(ctx, ask, q); err != nil {
+		return "", err
+	}
+	var s api.PipelineSummary
+	if err := l.get(ctx, api.PermissionPipelineRead, "/v1/pipeline/summary", q, &s); err != nil {
+		return "", err
+	}
+	counts := func(c api.StageCounts) string {
+		return orWords(stageCounts(map[string]int{"applied": c.Applied, "screening": c.Screening, "submitted": c.Submitted, "interview": c.Interview, "offer": c.Offer, "placed": c.Placed}), "nobody")
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Open jobs: %d (%d opened in the last 7 days).\nCandidates by stage: %s.\nIn the last 7 days: %d added, %d moved (%d the 7 days before). Placed in the last 30 days: %d.",
+		s.OpenJobs, s.OpenedLast7Days, counts(s.StageCounts), s.AddedLast7Days, s.MovedLast7Days, s.MovedPrev7Days, s.PlacedLast30Days)
+	for _, j := range s.Jobs[:min(len(s.Jobs), rowsShown)] {
+		b.WriteString("\n- " + l.job(j.Title) + " at " + l.company(j.CompanyName) + ": " + counts(j.StageCounts))
+	}
+	b.WriteString(moreWords(rowsShown, len(s.Jobs)))
+	if len(s.Stuck) > 0 {
+		b.WriteString("\nNot moved for long:")
+	}
+	for _, a := range s.Stuck[:min(len(s.Stuck), rowsShown)] {
+		b.WriteString("\n- " + facts("", l.person(a.CandidateId, a.CandidateName), "For", l.job(a.JobTitle), "At", l.company(a.CompanyName), "", stageWord(string(a.Stage), stepOf(a)), "Since", l.day(a.StageChangedAt)))
+	}
+	return b.String(), nil
+}

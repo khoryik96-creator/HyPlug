@@ -212,11 +212,28 @@ func (s *Service) chatNames(ctx context.Context, tx pgx.Tx, rows []store.Assista
 	return s.deps.Desk.Names(ctx, tx, ids)
 }
 
+// namesFor are the names p may see: a candidate's with candidates:read, a
+// client's contact's with contacts:read. One left out shows as "a candidate"
+// or "a contact".
+func namesFor(p authz.Principal, names map[string]string) map[string]string {
+	out := make(map[string]string, len(names))
+	for id, n := range names {
+		need := api.PermissionCandidatesRead
+		if isKind(id, ScreenContact) {
+			need = api.PermissionContactsRead
+		}
+		if p.Can(need) {
+			out[id] = n
+		}
+	}
+	return out
+}
+
 // peopleToAPI is who each label of an answer is.
 func peopleToAPI(ids []string, names map[string]string) []api.AssistantPerson {
 	out := make([]api.AssistantPerson, len(ids))
 	for i, id := range ids {
-		out[i] = api.AssistantPerson{Label: labelAt(i), CandidateId: id, Name: nullable.NewNullNullable[string]()}
+		out[i] = api.AssistantPerson{Label: Labels(ids).at(i), CandidateId: id, Name: nullable.NewNullNullable[string]()}
 		if n := names[id]; n != "" {
 			out[i].Name = nullable.NewNullableWithValue(n)
 		}

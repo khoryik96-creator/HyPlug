@@ -1,11 +1,12 @@
 -- Queries owned by the assistant module. Run inside a tenant-scoped transaction.
 
 -- actions: what HyPlug itself offers with the answer (whom to pitch, 1.283.0).
+-- needs: the permissions of what it is made from (1.301.0).
 -- name: InsertAnswer :one
-INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, used_cv, read, people, market_scope, focus, dropped, question_ai, actions)
+INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, used_cv, read, people, market_scope, focus, dropped, question_ai, actions, needs)
 VALUES (app_current_tenant(), app_current_user(), @subject_type, @subject_id, @kind, sqlc.narg(question), @used_cv, sqlc.narg(read), @people::text[],
         CASE WHEN @kind = 'market_map' THEN current_setting('app.scope_users', true) || ':' || current_setting('app.scope_jobs', true) END,
-        @focus::jsonb, sqlc.narg(dropped), sqlc.narg(question_ai), @actions::jsonb)
+        @focus::jsonb, sqlc.narg(dropped), sqlc.narg(question_ai), @actions::jsonb, coalesce(@needs::text[], '{}'))
 RETURNING *;
 
 -- An answer HyPlug gives itself, at once (1.299.0): no AI, so no model or tokens.
@@ -26,6 +27,7 @@ WHERE user_id = app_current_user() AND subject_type = @subject_type AND subject_
   AND (subject_type <> 'chat' OR created_at > now() - interval '30 days') -- Owl keeps 30 days (1.163.0)
   AND (kind <> 'market_map' OR (app_has_permission('candidates:read') AND
        (app_scope_all() OR market_scope = current_setting('app.scope_users', true) || ':' || current_setting('app.scope_jobs', true))))
+  AND NOT EXISTS (SELECT 1 FROM unnest(needs) AS need WHERE NOT app_has_permission(need)) -- what it was made from (1.301.0)
 ORDER BY created_at DESC, id DESC
 LIMIT 20;
 
@@ -88,6 +90,20 @@ DELETE FROM assistant_answer WHERE subject_type = @subject_type AND subject_id =
 -- labels: only those of its people are kept, 1.232.0).
 -- name: QueuedAnswer :one
 SELECT subject_type, people, question FROM assistant_answer WHERE id = @id AND status = 'queued';
+
+-- A chat question HyPlug is to look things up for (1.301.0): who asked, and
+-- who its labels are so far. No row: answered, or forgotten, meanwhile.
+-- name: AskedToLookUp :one
+SELECT user_id, people, looked FROM assistant_answer WHERE id = @id AND status = 'queued' AND subject_type = 'chat';
+
+-- HyPlug looked things up for it in this round, once: no row when that was
+-- done already (its job ran twice) or the answer is in. The part of an answer
+-- shown so far goes: what comes now is written with what was found.
+-- name: LookedUp :execrows
+UPDATE assistant_answer
+SET looked = @round::smallint, people = @people::text[], question_ai = coalesce(sqlc.narg(question_ai), question_ai), answer = NULL,
+    needs = ARRAY(SELECT DISTINCT need FROM unnest(needs || @needs::text[]) AS need ORDER BY need)
+WHERE id = @id AND status = 'queued' AND looked < @round::smallint;
 
 -- One of Bola's offers on your own chat answer, marked done once (1.232.0),
 -- with the folder a search or folder offer saved to (1.250.0), and, for a

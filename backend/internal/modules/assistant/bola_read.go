@@ -78,12 +78,12 @@ const ReadTitle = "Candidates the recruiter asks about, from HyPlug"
 
 var labelRe = regexp.MustCompile(`(?i)\bcandidate\s+(\d{1,3})\b`)
 
-// LabelledIn is who the question names by the chat's labels, in order.
+// LabelledIn are the candidates the question names by the chat's labels, in order.
 func LabelledIn(question string, labels Labels) []string {
 	var out []string
 	for _, m := range labelRe.FindAllStringSubmatch(question, -1) {
 		n, err := strconv.Atoi(m[1])
-		if err != nil || n < 1 || n > len(labels) || slices.Contains(out, labels[n-1]) {
+		if err != nil || n < 1 || n > len(labels) || slices.Contains(out, labels[n-1]) || isKind(labels[n-1], ScreenContact) {
 			continue
 		}
 		out = append(out, labels[n-1])

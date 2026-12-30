@@ -30,6 +30,25 @@ func (q *Queries) ApproveLesson(ctx context.Context, arg ApproveLessonParams) (s
 	return rating, err
 }
 
+const askedToLookUp = `-- name: AskedToLookUp :one
+SELECT user_id, people, looked FROM assistant_answer WHERE id = $1 AND status = 'queued' AND subject_type = 'chat'
+`
+
+type AskedToLookUpRow struct {
+	UserID string
+	People []string
+	Looked int16
+}
+
+// A chat question HyPlug is to look things up for (1.301.0): who asked, and
+// who its labels are so far. No row: answered, or forgotten, meanwhile.
+func (q *Queries) AskedToLookUp(ctx context.Context, id string) (AskedToLookUpRow, error) {
+	row := q.db.QueryRow(ctx, askedToLookUp, id)
+	var i AskedToLookUpRow
+	err := row.Scan(&i.UserID, &i.People, &i.Looked)
+	return i, err
+}
+
 const chatFocus = `-- name: ChatFocus :many
 SELECT focus, created_at FROM assistant_answer
 WHERE user_id = app_current_user() AND subject_type = 'chat' AND subject_id = $1
@@ -159,11 +178,11 @@ func (q *Queries) GetEmail(ctx context.Context, id string) (AssistantEmail, erro
 
 const insertAnswer = `-- name: InsertAnswer :one
 
-INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, used_cv, read, people, market_scope, focus, dropped, question_ai, actions)
+INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, used_cv, read, people, market_scope, focus, dropped, question_ai, actions, needs)
 VALUES (app_current_tenant(), app_current_user(), $1, $2, $3, $4, $5, $6, $7::text[],
         CASE WHEN $3 = 'market_map' THEN current_setting('app.scope_users', true) || ':' || current_setting('app.scope_jobs', true) END,
-        $8::jsonb, $9, $10, $11::jsonb)
-RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai
+        $8::jsonb, $9, $10, $11::jsonb, coalesce($12::text[], '{}'))
+RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai, looked, needs
 `
 
 type InsertAnswerParams struct {
@@ -178,10 +197,12 @@ type InsertAnswerParams struct {
 	Dropped     *string
 	QuestionAi  *string
 	Actions     []byte
+	Needs       []string
 }
 
 // Queries owned by the assistant module. Run inside a tenant-scoped transaction.
 // actions: what HyPlug itself offers with the answer (whom to pitch, 1.283.0).
+// needs: the permissions of what it is made from (1.301.0).
 func (q *Queries) InsertAnswer(ctx context.Context, arg InsertAnswerParams) (AssistantAnswer, error) {
 	row := q.db.QueryRow(ctx, insertAnswer,
 		arg.SubjectType,
@@ -195,6 +216,7 @@ func (q *Queries) InsertAnswer(ctx context.Context, arg InsertAnswerParams) (Ass
 		arg.Dropped,
 		arg.QuestionAi,
 		arg.Actions,
+		arg.Needs,
 	)
 	var i AssistantAnswer
 	err := row.Scan(
@@ -221,6 +243,8 @@ func (q *Queries) InsertAnswer(ctx context.Context, arg InsertAnswerParams) (Ass
 		&i.Focus,
 		&i.Dropped,
 		&i.QuestionAi,
+		&i.Looked,
+		&i.Needs,
 	)
 	return i, err
 }
@@ -256,7 +280,7 @@ const insertOwnAnswer = `-- name: InsertOwnAnswer :one
 INSERT INTO assistant_answer (tenant_id, user_id, subject_type, subject_id, kind, question, focus, question_ai, actions, status, answer, answered_at)
 VALUES (app_current_tenant(), app_current_user(), $1, $2, $3, $4,
         $5::jsonb, $6, $7::jsonb, 'done', $8, now())
-RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai
+RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai, looked, needs
 `
 
 type InsertOwnAnswerParams struct {
@@ -307,6 +331,8 @@ func (q *Queries) InsertOwnAnswer(ctx context.Context, arg InsertOwnAnswerParams
 		&i.Focus,
 		&i.Dropped,
 		&i.QuestionAi,
+		&i.Looked,
+		&i.Needs,
 	)
 	return i, err
 }
@@ -372,7 +398,7 @@ func (q *Queries) LessonsForAsk(ctx context.Context, arg LessonsForAskParams) ([
 }
 
 const listAnswers = `-- name: ListAnswers :many
-SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai FROM assistant_answer
+SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai, looked, needs FROM assistant_answer
 WHERE user_id = app_current_user() AND subject_type = $1 AND subject_id = $2
   AND (NOT used_cv OR app_has_permission('documents:read'))
   AND (subject_type NOT IN ('candidate','application') OR app_has_permission('candidates:read'))
@@ -381,6 +407,7 @@ WHERE user_id = app_current_user() AND subject_type = $1 AND subject_id = $2
   AND (subject_type <> 'chat' OR created_at > now() - interval '30 days') -- Owl keeps 30 days (1.163.0)
   AND (kind <> 'market_map' OR (app_has_permission('candidates:read') AND
        (app_scope_all() OR market_scope = current_setting('app.scope_users', true) || ':' || current_setting('app.scope_jobs', true))))
+  AND NOT EXISTS (SELECT 1 FROM unnest(needs) AS need WHERE NOT app_has_permission(need)) -- what it was made from (1.301.0)
 ORDER BY created_at DESC, id DESC
 LIMIT 20
 `
@@ -424,6 +451,8 @@ func (q *Queries) ListAnswers(ctx context.Context, arg ListAnswersParams) ([]Ass
 			&i.Focus,
 			&i.Dropped,
 			&i.QuestionAi,
+			&i.Looked,
+			&i.Needs,
 		); err != nil {
 			return nil, err
 		}
@@ -482,7 +511,7 @@ func (q *Queries) ListLessons(ctx context.Context) ([]ListLessonsRow, error) {
 }
 
 const lockOwnChatAnswer = `-- name: LockOwnChatAnswer :one
-SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai FROM assistant_answer WHERE id = $1 AND user_id = app_current_user() AND subject_type = 'chat' FOR UPDATE
+SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai, looked, needs FROM assistant_answer WHERE id = $1 AND user_id = app_current_user() AND subject_type = 'chat' FOR UPDATE
 `
 
 // A reminder's placeholder is made with this row locked, in one transaction
@@ -515,8 +544,42 @@ func (q *Queries) LockOwnChatAnswer(ctx context.Context, id string) (AssistantAn
 		&i.Focus,
 		&i.Dropped,
 		&i.QuestionAi,
+		&i.Looked,
+		&i.Needs,
 	)
 	return i, err
+}
+
+const lookedUp = `-- name: LookedUp :execrows
+UPDATE assistant_answer
+SET looked = $1::smallint, people = $2::text[], question_ai = coalesce($3, question_ai), answer = NULL,
+    needs = ARRAY(SELECT DISTINCT need FROM unnest(needs || $4::text[]) AS need ORDER BY need)
+WHERE id = $5 AND status = 'queued' AND looked < $1::smallint
+`
+
+type LookedUpParams struct {
+	Round      int16
+	People     []string
+	QuestionAi *string
+	Needs      []string
+	ID         string
+}
+
+// HyPlug looked things up for it in this round, once: no row when that was
+// done already (its job ran twice) or the answer is in. The part of an answer
+// shown so far goes: what comes now is written with what was found.
+func (q *Queries) LookedUp(ctx context.Context, arg LookedUpParams) (int64, error) {
+	result, err := q.db.Exec(ctx, lookedUp,
+		arg.Round,
+		arg.People,
+		arg.QuestionAi,
+		arg.Needs,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const markActionDone = `-- name: MarkActionDone :one
@@ -527,7 +590,7 @@ SET actions = jsonb_set(actions, ARRAY[($1::int)::text],
     'noteId', CASE WHEN (actions -> $1::int) ->> 'kind' = 'remind' THEN $5::text END)))
 WHERE id = $6 AND user_id = app_current_user() AND subject_type = 'chat'
   AND $1::int < jsonb_array_length(actions) AND (actions -> $1::int) -> 'done' IS NULL
-RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai
+RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai, looked, needs
 `
 
 type MarkActionDoneParams struct {
@@ -577,6 +640,8 @@ func (q *Queries) MarkActionDone(ctx context.Context, arg MarkActionDoneParams) 
 		&i.Focus,
 		&i.Dropped,
 		&i.QuestionAi,
+		&i.Looked,
+		&i.Needs,
 	)
 	return i, err
 }
@@ -586,7 +651,7 @@ UPDATE assistant_answer
 SET actions = jsonb_set(actions, ARRAY[($1::int)::text],
   jsonb_build_object('done', $2::text) || (actions -> $1::int) || jsonb_build_object('onCalendar', true))
 WHERE id = $3
-RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai
+RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai, looked, needs
 `
 
 type MarkActionOnCalendarParams struct {
@@ -623,12 +688,14 @@ func (q *Queries) MarkActionOnCalendar(ctx context.Context, arg MarkActionOnCale
 		&i.Focus,
 		&i.Dropped,
 		&i.QuestionAi,
+		&i.Looked,
+		&i.Needs,
 	)
 	return i, err
 }
 
 const ownChatAnswer = `-- name: OwnChatAnswer :one
-SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai FROM assistant_answer WHERE id = $1 AND user_id = app_current_user() AND subject_type = 'chat'
+SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai, looked, needs FROM assistant_answer WHERE id = $1 AND user_id = app_current_user() AND subject_type = 'chat'
 `
 
 func (q *Queries) OwnChatAnswer(ctx context.Context, id string) (AssistantAnswer, error) {
@@ -658,6 +725,8 @@ func (q *Queries) OwnChatAnswer(ctx context.Context, id string) (AssistantAnswer
 		&i.Focus,
 		&i.Dropped,
 		&i.QuestionAi,
+		&i.Looked,
+		&i.Needs,
 	)
 	return i, err
 }
