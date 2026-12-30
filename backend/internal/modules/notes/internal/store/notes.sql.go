@@ -1475,7 +1475,7 @@ func (q *Queries) RecentPlainNotes(ctx context.Context, arg RecentPlainNotesPara
 
 const recentPlainReplies = `-- name: RecentPlainReplies :many
 SELECT r.id, n.kind, r.body, r.created_at FROM note_reply r JOIN note n ON n.id = r.note_id
-WHERE n.subject_type = $1 AND n.subject_id = $2 AND NOT n.sensitive AND n.kind <> 'transcript' AND r.created_at >= $3
+WHERE n.subject_type = $1 AND n.subject_id = $2 AND NOT n.sensitive AND r.created_at >= $3
 ORDER BY r.created_at DESC, r.id DESC
 LIMIT $4::integer
 `
@@ -1495,8 +1495,8 @@ type RecentPlainRepliesRow struct {
 }
 
 // What was replied since a moment under a record's notes that are not
-// sensitive (never a call's transcript), newest first: for Catch me up, as
-// RecentPlainNotes. Under one copied from JobAdder too: the reply is new.
+// sensitive (a whole recorded call always is), newest first: for Catch me up,
+// as RecentPlainNotes. Under one copied from JobAdder too: the reply is new.
 func (q *Queries) RecentPlainReplies(ctx context.Context, arg RecentPlainRepliesParams) ([]RecentPlainRepliesRow, error) {
 	rows, err := q.db.Query(ctx, recentPlainReplies,
 		arg.SubjectType,
@@ -1535,7 +1535,7 @@ FROM ((SELECT t.reply_id FROM note_reply_told t WHERE t.user_id = $1::text AND t
   UNION (SELECT m.reply_id FROM note_reply_mention m WHERE m.user_id = $1::text AND m.created_at >= $2 ORDER BY m.created_at DESC LIMIT 200)) x
 JOIN note_reply r ON r.id = x.reply_id JOIN note n ON n.id = r.note_id
 WHERE r.author_id <> $1::text
-ORDER BY r.created_at DESC, r.id DESC LIMIT 200
+ORDER BY r.created_at DESC, r.id DESC
 `
 
 type RepliesToParams struct {

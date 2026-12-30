@@ -72,6 +72,7 @@ func TestCatchMeUpReadsTheReplies(t *testing.T) {
 func TestBolaLooksUpNotesWithTheirReplies(t *testing.T) {
 	t.Parallel()
 	d := newLookUpDesk(t)
+	d.a.createCandidate(d.token, map[string]any{"firstName": "Hafiz", "lastName": "Ismail"}) // named in a reply, nowhere else
 	var call api.Note
 	for _, n := range d.a.notesOn(d.token, "candidate", d.dana.Id) {
 		call = n
@@ -79,7 +80,7 @@ func TestBolaLooksUpNotesWithTheirReplies(t *testing.T) {
 	for i := range 6 {
 		body := "Reply number " + string(rune('A'+i)) + "."
 		if i == 0 {
-			body += " Her passport, please: Siti Aisyah has it."
+			body += " Her passport, please: Hafiz Ismail has it."
 		}
 		d.a.mustReply(d.owner.Token, call.Id, body)
 	}
@@ -109,7 +110,7 @@ func TestBolaLooksUpNotesWithTheirReplies(t *testing.T) {
 		assert.Regexp(t, want[search], strings.TrimSpace(text), line)
 		assert.NotContains(t, text, "Reply number B.", line)
 	}
-	for _, private := range []string{"Mei Tan", "345 6789", "Siti", "Aisyah"} {
+	for _, private := range []string{"Mei Tan", "345 6789", "Hafiz", "Ismail"} {
 		assert.NotContains(t, all, private)
 	}
 }

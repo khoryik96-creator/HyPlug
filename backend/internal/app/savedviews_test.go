@@ -68,11 +68,8 @@ func TestViewsOfTheListsAreEachPersonsOwn(t *testing.T) {
 	change(map[string]any{}, http.StatusBadRequest)
 
 	// The audit log says a view was saved, not what it looks for.
-	var entries, telling int
-	require.NoError(t, testutil.Current.Admin.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE a::text ILIKE '%penang%' OR a::text ILIKE '%sap%')
-		FROM audit_log a WHERE entity_type = 'saved_view' AND entity_id = $1`, sap.Id).Scan(&entries, &telling))
-	assert.Equal(t, 3, entries)
-	assert.Zero(t, telling)
+	assert.Equal(t, 3, todayCount(t, `SELECT count(*) FROM audit_log WHERE entity_type = 'saved_view' AND entity_id = $1`, sap.Id))
+	assert.Zero(t, auditSaying(t, tenant.ID, "penang", "sap"))
 
 	assert.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/saved-views/"+sap.Id, mine, nil).Status)
 	assert.Equal(t, http.StatusNotFound, a.request(http.MethodDelete, "/v1/saved-views/"+sap.Id, mine, nil).Status)

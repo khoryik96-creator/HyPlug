@@ -282,7 +282,7 @@ func TestTheBellTellsOfAWeeksRepliesNewestFirst(t *testing.T) {
 	// More than it reads: the newest are the ones told.
 	todaySQL(t, `WITH r AS (
 		INSERT INTO note_reply (id, tenant_id, note_id, body, author_id, author_name, created_at)
-		SELECT new_id('nrep'), $1, $2, 'More.', $3, 'Test sourcer', now() - interval '2 days' + i * interval '1 second' FROM generate_series(1, 199) i
+		SELECT new_id('nrep'), $1, $2, 'More.', $3, 'Test sourcer', now() - interval '2 days' + i * interval '1 second' FROM generate_series(1, 200) i
 		RETURNING id, created_at)
 		INSERT INTO note_reply_told (tenant_id, reply_id, user_id, created_at) SELECT $1, id, $4, created_at FROM r`,
 		tenant.ID, n.Id, sourcer.ID, recruiter.ID)
@@ -310,6 +310,18 @@ func TestTheBellTellsOfAWeeksRepliesNewestFirst(t *testing.T) {
 	}
 	aged("note_reply_mention", "7 days 1 hour")
 	assert.Empty(t, toldOf(a, sourcer.Token))
+
+	// Tagged more often than it reads: the newest are the ones told.
+	todaySQL(t, `WITH r AS (
+		INSERT INTO note_reply (id, tenant_id, note_id, body, author_id, author_name, created_at)
+		SELECT new_id('nrep'), $1, $2, '@Test sourcer more.', $3, 'Test recruiter', now() - interval '2 days' + i * interval '1 second' FROM generate_series(1, 200) i
+		RETURNING id, created_at)
+		INSERT INTO note_reply_mention (tenant_id, reply_id, user_id, tagged_by, tagged_by_name, created_at) SELECT $1, id, $4, $3, 'Test recruiter', created_at FROM r`,
+		tenant.ID, theirs.Id, recruiter.ID, sourcer.ID)
+	other = a.mustNote(recruiter.Token, map[string]any{"subjectType": "candidate", "subjectId": arif.Id, "body": "Rang again."})
+	newest := a.mustReply(recruiter.Token, other.Id, "@Test sourcer he agrees.", sourcer.ID)
+	assert.Equal(t, []string{"Test recruiter replied to a note on Arif Rahman", "Test recruiter replied to a note on Dana Lim"}, toldOf(a, sourcer.Token))
+	todaySQL(t, `DELETE FROM note_reply WHERE note_id = $1 OR id = $2`, theirs.Id, newest.Id)
 	mute()
 	assert.Empty(t, mentionsIn(a, sourcer.Token))
 	assert.Empty(t, mentionsIn(a, recruiter.Token))
