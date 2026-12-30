@@ -135,6 +135,31 @@ func (m *Module) Briefs(ctx context.Context, tx pgx.Tx, ids []string) (map[strin
 	return m.service.Briefs(ctx, tx, ids)
 }
 
+// Ways are how to reach a candidate, as saved: the first is the main one.
+type Ways struct{ Phones, Emails []string }
+
+// Ways returns how to reach the given candidates the caller may see (missing
+// ones are left out), in the caller's transaction (1.301.0).
+func (m *Module) Ways(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Ways, error) {
+	rows, err := store.New(tx).CandidateWays(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	saved := func(some ...*string) (out []string) {
+		for _, s := range some {
+			if s != nil && *s != "" {
+				out = append(out, *s)
+			}
+		}
+		return out
+	}
+	out := make(map[string]Ways, len(rows))
+	for _, r := range rows {
+		out[r.ID] = Ways{Phones: saved(r.Phone, r.AltPhone), Emails: saved(r.Email, r.AltEmail)}
+	}
+	return out, nil
+}
+
 // NamesWithWords returns the whole names of candidates the caller may see
 // with a name word among words (lowercase, at least 3 letters), newest first,
 // at most max, in the caller's transaction (Bola learns: names taken out of a

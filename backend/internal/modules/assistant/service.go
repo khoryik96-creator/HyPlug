@@ -64,8 +64,11 @@ func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subj
 			if feedback, err = ownFeedback(ctx, tx, out); err != nil {
 				return err
 			}
-			names, err = s.chatNames(ctx, tx, out)
-			names = namesFor(p, names)
+			answers := make([]*store.AssistantAnswer, len(out))
+			for i := range out {
+				answers[i] = &out[i]
+			}
+			names, err = s.peopleNamed(ctx, tx, p, answers...)
 		case "candidate":
 			_, err = s.deps.Candidates.ForAssistant(ctx, tx, p, subjectID)
 		case "application":

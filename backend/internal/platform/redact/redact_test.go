@@ -105,3 +105,14 @@ func TestATypedNameIsTakenOutInSmallLettersToo(t *testing.T) {
 	may := IdentityOf("May", "", "")
 	assert.Equal(t, "may I ask about X?", ScrubTyped("may I ask about May?", may, "X"))
 }
+
+// "whats siti aminahs salary": a whole name typed without the apostrophe is
+// the person's too; a first name alone is not ("Ana" is not "Anas").
+func TestAWholeNameTypedWithABareSIsThePersons(t *testing.T) {
+	siti := IdentityOf("Siti Aminah", "", "")
+	assert.Equal(t, "whats X's salary, and X's?", ScrubTyped("whats siti aminahs salary, and Siti Aminah's?", siti, "X"))
+	assert.Equal(t, "whats sitis salary", ScrubTyped("whats sitis salary", siti, "X"))
+	whole := Identity{Full: siti.Full}
+	assert.Equal(t, "X and siti aminahsan", ScrubTyped("siti aminah and siti aminahsan", whole, "X"))
+	assert.Equal(t, "Siti Aminahs CV", ScrubWith("Siti Aminahs CV", whole, "X"), "only what is typed in a chat")
+}

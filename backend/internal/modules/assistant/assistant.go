@@ -63,11 +63,14 @@ type Deps struct {
 	}
 	// Desk is the recruiter's own work that Bola reads (1.215.0): their
 	// Today list, open jobs, the candidates on them and their clients, as
-	// they may see it; Names are candidates' names as they may see them
-	// (one they may not see is left out). Nil: Bola reads nothing.
+	// they may see it; Names are the names of candidates and of clients'
+	// contacts as they may see them (one they may not see is left out), and
+	// Ways how to reach them, for the reader only (1.301.0). Nil: Bola reads
+	// nothing.
 	Desk interface {
 		Desk(ctx context.Context, tx pgx.Tx, p authz.Principal) (Desk, error)
-		Names(ctx context.Context, tx pgx.Tx, candidateIDs []string) (map[string]string, error)
+		Names(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
+		Ways(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Ways, error)
 	}
 	// Namer finds the names that hold any of the words of a lesson (1.244.0):
 	// candidates' and contacts' first, last or whole names and companies'

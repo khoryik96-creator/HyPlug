@@ -21,7 +21,7 @@ const firstPeople = 3 // candidates whose pay HyPlug looks up by itself
 
 // Words that say what is asked of a client, a candidate, or HyPlug as a whole.
 var (
-	contactAsk = wordSet(`contact contacts pic hr hod know reach`)
+	contactAsk = wordSet(`contact contacts pic hr hod know reach phone phones telephone mobile email emails whatsapp`)
 	whoAsk     = wordSet(`who whom whose who's whos anyone anybody someone person people`)
 	roleAsk    = wordSet(`manager managers director directors head heads boss charge call ring talk speak maker makers`)
 	feeAsk     = wordSet(`rate rates fee fees percent percentage terms guarantee guarantees billing billed bill invoice invoiced invoices revenue earned commission charge charges`)

@@ -52,13 +52,13 @@ func (s *Service) PutOnCalendar(ctx context.Context, p authz.Principal, id strin
 			return err
 		}
 		if !made && acts[index].OnCalendar != nil && *acts[index].OnCalendar {
-			names, err = s.peopleNamed(ctx, tx, p, out)
+			names, err = s.peopleNamed(ctx, tx, p, &out)
 			return err
 		}
 		if out, err = q.MarkActionOnCalendar(ctx, store.MarkActionOnCalendarParams{Idx: int32(index), Said: reminderSet, ID: id}); err != nil { //nolint:gosec // an index of the answer's own offers
 			return err
 		}
-		names, err = s.offerDone(ctx, tx, p, out, index)
+		names, err = s.offerDone(ctx, tx, p, &out, index)
 		return err
 	})
 	return out, names, err

@@ -194,43 +194,6 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 	return out, nil
 }
 
-// chatNames are the names behind the labels of the given answers, as the
-// user may see them now (a candidate they may not see, or one removed, is
-// left out: shown as "a candidate").
-func (s *Service) chatNames(ctx context.Context, tx pgx.Tx, rows []store.AssistantAnswer) (map[string]string, error) {
-	var ids []string
-	seen := map[string]bool{}
-	for _, r := range rows {
-		for _, id := range r.People {
-			if !seen[id] {
-				seen[id] = true
-				ids = append(ids, id)
-			}
-		}
-	}
-	if len(ids) == 0 || s.deps.Desk == nil {
-		return map[string]string{}, nil
-	}
-	return s.deps.Desk.Names(ctx, tx, ids)
-}
-
-// namesFor are the names p may see: a candidate's with candidates:read, a
-// client's contact's with contacts:read. One left out shows as "a candidate"
-// or "a contact".
-func namesFor(p authz.Principal, names map[string]string) map[string]string {
-	out := make(map[string]string, len(names))
-	for id, n := range names {
-		need := api.PermissionCandidatesRead
-		if isKind(id, ScreenContact) {
-			need = api.PermissionContactsRead
-		}
-		if p.Can(need) {
-			out[id] = n
-		}
-	}
-	return out
-}
-
 // peopleToAPI is who each label of an answer is.
 func peopleToAPI(ids []string, names map[string]string) []api.AssistantPerson {
 	out := make([]api.AssistantPerson, len(ids))

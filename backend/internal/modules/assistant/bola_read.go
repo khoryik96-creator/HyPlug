@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
@@ -113,6 +114,7 @@ func LabelledIn(question string, labels Labels) []string {
 // someone's whole name, as written ("is mei ling tan good?" holds "mei ling
 // tan"), and each with its surname moved, as a name is often said surname
 // first ("tan mei ling"): the database matches them ignoring case and accents.
+// "Mei Tans" may be Mei Tan's, typed without the apostrophe.
 func NameRuns(question string) []string {
 	var ws []string
 	for _, f := range strings.Fields(question) {
@@ -134,7 +136,11 @@ func NameRuns(question string) []string {
 	}
 	for n := 2; n <= nameRunMax; n++ {
 		for i := 0; i+n <= len(ws); i++ {
-			add(surnameMoved(ws[i : i+n]))
+			run := ws[i : i+n]
+			add(surnameMoved(run))
+			if last := strings.TrimSuffix(run[n-1], "s"); last != run[n-1] && utf8.RuneCountInString(last) > 1 {
+				add(surnameMoved(append(slices.Clone(run[:n-1]), last)))
+			}
 		}
 	}
 	return out

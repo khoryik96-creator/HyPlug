@@ -117,9 +117,8 @@ func (a assistantDesk) todayNames(ctx context.Context, tx pgx.Tx, d *assistant.D
 	return err
 }
 
-// Names are candidates' names, and those of clients' contacts (1.301.0).
-func (a assistantDesk) Names(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
-	var candidateIDs, contactIDs []string
+// byKind parts the ids of a chat's people: candidates and clients' contacts.
+func byKind(ids []string) (candidateIDs, contactIDs []string) {
 	for _, id := range ids {
 		if strings.HasPrefix(id, "cont_") {
 			contactIDs = append(contactIDs, id)
@@ -127,6 +126,47 @@ func (a assistantDesk) Names(ctx context.Context, tx pgx.Tx, ids []string) (map[
 			candidateIDs = append(candidateIDs, id)
 		}
 	}
+	return candidateIDs, contactIDs
+}
+
+// Ways are how to reach them, as saved: a contact's mobile first (1.301.0).
+func (a assistantDesk) Ways(ctx context.Context, tx pgx.Tx, ids []string) (map[string]assistant.Ways, error) {
+	candidateIDs, contactIDs := byKind(ids)
+	out := make(map[string]assistant.Ways, len(ids))
+	if len(candidateIDs) > 0 {
+		ways, err := a.m.Candidates.Ways(ctx, tx, candidateIDs)
+		if err != nil {
+			return nil, err
+		}
+		for id, w := range ways {
+			out[id] = assistant.Ways(w)
+		}
+	}
+	if len(contactIDs) > 0 {
+		briefs, err := a.m.Contacts.Briefs(ctx, tx, contactIDs)
+		if err != nil {
+			return nil, err
+		}
+		for id, b := range briefs {
+			var w assistant.Ways
+			if b.Mobile != nil && *b.Mobile != "" {
+				w.Phones = append(w.Phones, *b.Mobile+" (mobile)")
+			}
+			if b.Phone != nil && *b.Phone != "" {
+				w.Phones = append(w.Phones, *b.Phone+" (office)")
+			}
+			if b.Email != nil && *b.Email != "" {
+				w.Emails = append(w.Emails, *b.Email)
+			}
+			out[id] = w
+		}
+	}
+	return out, nil
+}
+
+// Names are candidates' names, and those of clients' contacts (1.301.0).
+func (a assistantDesk) Names(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
+	candidateIDs, contactIDs := byKind(ids)
 	out := make(map[string]string, len(ids))
 	if len(candidateIDs) > 0 {
 		briefs, err := a.m.Candidates.Briefs(ctx, tx, candidateIDs)

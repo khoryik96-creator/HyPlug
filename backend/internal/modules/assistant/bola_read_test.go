@@ -22,6 +22,12 @@ func TestBolaLooksForANameSaidSurnameFirst(t *testing.T) {
 	assert.Contains(t, NameRuns("Is Mei Ling Tan a fit?"), "Tan Mei Ling", "kept as Tan / Mei Ling, asked surname last")
 }
 
+func TestBolaKnowsANameTypedWithoutItsApostrophe(t *testing.T) {
+	runs := NameRuns("whats dana lims salary")
+	assert.Contains(t, runs, "dana lim")
+	assert.Contains(t, runs, "dana lims", "it may be the name itself")
+}
+
 func TestBolaKnowsAQuestionAboutTheCandidateOnScreen(t *testing.T) {
 	for _, q := range []string{"Is she a fit for the DevOps role?", "What are this candidate's gaps?", "calon ini sesuai?", "Summarise the experience", "Any gaps in the CV?", "Tell me about the profile"} {
 		assert.True(t, OnPageAsked(q), q)
