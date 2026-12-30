@@ -152,7 +152,7 @@ func TestBolaAnswersAClientsRateAndBenefitsAtOnce(t *testing.T) {
 	assert.Equal(t, 9, audited)
 	for _, figure := range []string{"23.5", "77", "41", "17%", "1,234", "155", "18 days", "25 days"} {
 		assert.NotContains(t, idsAndTimes.ReplaceAllString(kept, ""), figure, "no figure stays in the chat")
-		assert.NotContains(t, log, figure)
+		assert.NotContains(t, idsAndTimes.ReplaceAllString(log, ""), figure, "nor in the audit log")
 	}
 
 	res := c.a.ask(c.token, map[string]any{"subjectType": "chat", "subjectId": "me", "kind": "question", "question": "What should I do first today?"})
