@@ -45,8 +45,8 @@ func TestATitleWithoutTheLettersAClientIsKnownBy(t *testing.T) {
 	for _, c := range []struct{ client, title, want string }{
 		{"Tenaga Contoh Berhad", "TCB Project Manager", "Project Manager"},
 		{"Tenaga Contoh Berhad", "Project Manager (TC)", "Project Manager"},
-		{"Hijau Langit Bank Berhad", "HLB - Credit Analyst", "Credit Analyst"},
-		{"Hijau Langit Bank Berhad", "Credit Analyst, HLBB", "Credit Analyst"},
+		{"Rimbun Langit Bank Berhad", "RLB - Credit Analyst", "Credit Analyst"},
+		{"Rimbun Langit Bank Berhad", "Credit Analyst, RLBB", "Credit Analyst"},
 		{"Lembaga Kopi & Teh Berhad", "LKT Brand Manager", "Brand Manager"},
 		{"EQ", "EQ Tax Manager", "Tax Manager"},              // two letters are its whole name
 		{"Contoh Food Operations", "CFO", "CFO"},             // letters every title may have

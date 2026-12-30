@@ -73,6 +73,10 @@
 }
 .candidate-workspace .icon-action.icon-primary { color: white; background: var(--accent); border-color: var(--accent); }
 .candidate-workspace .icon-action.icon-done { color: #15803d; background: #f0fdf4; border-color: #16a34a; }
+/* WhatsApp about a job (1.306.0): as large as the buttons beside it, its icon in WhatsApp's green. */
+.candidate-workspace .icon-action.icon-whatsapp { color: #128c4b; }
+.candidate-workspace .icon-action.icon-whatsapp:is(:hover, :focus-visible):not(:disabled) { background: #e7f8ee; color: #0e7a40; border-color: #128c4b; }
+.candidate-workspace .icon-action.icon-whatsapp:disabled { background: #f3f4f6; color: #9ca3af; border-color: var(--line); cursor: not-allowed; }
 .candidate-workspace .docs-actions > .icon-action:last-child::after, .candidate-workspace .app-card-actions .icon-action::after,
 .candidate-workspace .cv-beside-toggle::after { left: auto; right: 0; transform: none; }
 @media (max-width: 760px) {

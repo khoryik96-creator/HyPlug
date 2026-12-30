@@ -32,7 +32,7 @@ type Part = "matches" | "offers" | "placements" | "interviews";
 const partOf = (path: string): Part | undefined => (["matches", "offers", "placements", "interviews"] as const).find((p) => path.endsWith(p));
 
 /** The card, each part answered only when told to (or at once, without `held`). */
-function card(stage: Application["stage"], answers: Partial<Record<Part, unknown>> = {}, { held = false, permissions = ALL }: { held?: boolean; permissions?: Permission[] } = {}) {
+function card(stage: Application["stage"], answers: Partial<Record<Part, unknown>> = {}, { held = false, permissions = ALL, hasNumber }: { held?: boolean; permissions?: Permission[]; hasNumber?: boolean } = {}) {
   const waiting = new Map<Part, () => void>();
   const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => {
     if (path === "/v1/me") return Promise.resolve(ok(testMe(permissions)));
@@ -41,7 +41,7 @@ function card(stage: Application["stage"], answers: Partial<Record<Part, unknown
     if (!held || !part) return Promise.resolve(answer);
     return new Promise((done) => { waiting.set(part, () => { done(answer); }); });
   }) as never);
-  renderWithClient(<ul><CandidateJobCard app={app(stage)} canUpdate permissions={permissions} moving={false} onMove={vi.fn()} onEmail={vi.fn()} /></ul>);
+  renderWithClient(<ul><CandidateJobCard app={app(stage)} canUpdate permissions={permissions} hasNumber={hasNumber} moving={false} onMove={vi.fn()} onEmail={vi.fn()} onWhatsApp={vi.fn()} /></ul>);
   const find = (css: string) => document.querySelector(css) as HTMLElement;
   return {
     get, row: () => find(".app-card-actions"), body: () => find(".app-card-body"),
@@ -65,6 +65,22 @@ describe("a candidate's job card", () => {
       expect(c.body().childNodes, "nothing more to tell: one row").toHaveLength(0);
       cleanup();
     }
+  });
+
+  it("has WhatsApp right after Email client, for who may send and note, and says when a number is missing", async () => {
+    const permissions: Permission[] = [...ALL, "notes:create"];
+    const c = card("interview", {}, { permissions, hasNumber: true });
+    await waitFor(() => { expect(icons(c.row())).toEqual(["Email client", "WhatsApp about this job", ...LONE.slice(1)]); });
+    expect(screen.getByRole("button", { name: "WhatsApp about this job" }).dataset.tip).toBe("WhatsApp Dana Lim about this job, without naming the client");
+    cleanup();
+
+    card("interview", {}, { permissions });
+    const grey = screen.getByRole<HTMLButtonElement>("button", { name: "WhatsApp about this job" });
+    expect([grey.disabled, grey.title]).toEqual([true, "Add their phone number, with the country code (+60...), to WhatsApp them"]);
+    cleanup();
+
+    card("interview", {}, { permissions: permissions.filter((p) => p !== "emails:send"), hasNumber: true });
+    expect(screen.queryByRole("button", { name: "WhatsApp about this job" })).toBeNull();
   });
 
   it("ends the offer's line with Record placement, and never shows it elsewhere while the offer loads", async () => {

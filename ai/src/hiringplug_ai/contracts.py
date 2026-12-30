@@ -18458,7 +18458,7 @@ class Preferences(BaseModel):
     bolaSize: Annotated[
         int | None,
         Field(
-            description="How large Bola's ball is for you, and only for you, in pixels across. Left out until you choose one in Settings › Bola: it is 48 then.\n",
+            description="How large Bola's ball is for you, and only for you, in pixels across. Left out until you choose one in Settings › Bola: it is 40 then.\n",
             ge=24,
             le=56,
         ),

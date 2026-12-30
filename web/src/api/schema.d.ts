@@ -15088,7 +15088,7 @@ export interface components {
             whatsNewSeen?: string;
             cvFormat?: components["schemas"]["CvFormatChoices"];
             bolaLook?: components["schemas"]["BolaLook"];
-            /** @description How large Bola's ball is for you, and only for you, in pixels across. Left out until you choose one in Settings › Bola: it is 48 then. */
+            /** @description How large Bola's ball is for you, and only for you, in pixels across. Left out until you choose one in Settings › Bola: it is 40 then. */
             bolaSize?: number;
         };
         /**

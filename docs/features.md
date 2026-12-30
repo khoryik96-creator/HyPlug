@@ -1609,8 +1609,8 @@ picture, with no trail and no flight.
 **Each person picks how large the ball is** (1.282.0, the owner: "gotta
 increase it", "add a gauge in settings that allow me to adjust bola size"):
 the slider under **Bola's size**, below the looks in Settings › Bola, from 24 px (the ball of
-before) to 56 (as large as fits in the top bar, which keeps its height); 48
-until they choose (`START_SIZE`, `bolaSize.ts`; 32 before 1.285.1). On a phone the ball in the
+before) to 56 (as large as fits in the top bar, which keeps its height); 40
+until they choose (`START_SIZE`, `bolaSize.ts`; 48 before 1.306.0). On a phone the ball in the
 bar is at most 42. The ball in the bar follows
 the slider, and the size is saved when it is let go (`bolaSize` of
 `/v1/me/preferences`). Thrown, dancing off or showing how, the ball is as

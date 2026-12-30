@@ -43,9 +43,9 @@ const shownTitle = (ad: Schemas["JobAd"]) => (ad.publishBlind && ad.blindTitle) 
 
 const isWord = (name: string) => /\.docx?$/i.test(name);
 
-/** Pick a job (the one given first), then its original JD or an ad's blind JD. */
-export function JobFilePicker({ jobId, action, busy = false, error, onPick, onClose }: {
-  jobId?: string; action: string; busy?: boolean; error?: unknown;
+/** Pick a job (the one given first), then its original JD or an ad's blind JD. blind: only what does not name the client. */
+export function JobFilePicker({ jobId, action, blind = false, busy = false, error, onPick, onClose }: {
+  jobId?: string; action: string; blind?: boolean; busy?: boolean; error?: unknown;
   onPick: (choice: JobFileChoice) => void; onClose: () => void;
 }) {
   const [search, setSearch] = useState("");
@@ -72,7 +72,7 @@ export function JobFilePicker({ jobId, action, busy = false, error, onPick, onCl
   const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")) });
   const slug = me.data?.tenant.careersSlug;
   const jobs = [...(given.data ? [given.data] : []), ...(found.data ?? []).filter((j) => j.id !== jobId)];
-  const published = (ads.data ?? []).filter(onCareersPage);
+  const published = (ads.data ?? []).filter((ad) => onCareersPage(ad) && (!blind || ad.publishBlind));
   const originals = (jds.data ?? []).filter((f) => f.status !== "failed");
   return (
     <section className="job-file-picker" aria-label="The job's JD">
@@ -94,15 +94,17 @@ export function JobFilePicker({ jobId, action, busy = false, error, onPick, onCl
       </div>
       {chosen && jds.data && ads.data && slug && (
         <div className="job-file-files">
-          <span className="muted small">Original JD, as uploaded (it may name the client)</span>
-          {originals.map((f) => (
-            <button key={f.id} type="button" className="file-chip" disabled={busy}
-              onClick={() => { onPick({ kind: "original", jobId: chosen, jdFileId: f.id, fileName: f.fileName, contentType: f.contentType }); }}>
-              {isWord(f.fileName) ? <WordDownloadIcon /> : <FileIcon />} {f.fileName}
-            </button>
-          ))}
-          {originals.length === 0 && <span className="muted small">None kept with this job.</span>}
-          <span className="muted small">The ad on your careers page, as a link (they can read it and apply there)</span>
+          {!blind && <>
+            <span className="muted small">Original JD, as uploaded (it may name the client)</span>
+            {originals.map((f) => (
+              <button key={f.id} type="button" className="file-chip" disabled={busy}
+                onClick={() => { onPick({ kind: "original", jobId: chosen, jdFileId: f.id, fileName: f.fileName, contentType: f.contentType }); }}>
+                {isWord(f.fileName) ? <WordDownloadIcon /> : <FileIcon />} {f.fileName}
+              </button>
+            ))}
+            {originals.length === 0 && <span className="muted small">None kept with this job.</span>}
+          </>}
+          <span className="muted small">The {blind && "blind "}ad on your careers page, as a link (they can read it and apply there)</span>
           {published.map((ad) => (
             <button key={ad.id} type="button" className="file-chip" disabled={busy}
               onClick={() => { onPick({ kind: "ad", jobId: chosen, adId: ad.id, title: shownTitle(ad), url: careersUrl(window.location.origin, slug, ad.id) }); }}>
@@ -110,7 +112,9 @@ export function JobFilePicker({ jobId, action, busy = false, error, onPick, onCl
             </button>
           ))}
           {published.length === 0 && (
-            <span className="muted small">{ads.data.length === 0 ? "No ad yet: write one on the job’s Job ads tab." : "No ad on the careers page now: publish one (or move its closing date) on the job’s Job ads tab."}</span>
+            <span className="muted small">{ads.data.length === 0 ? "No ad yet: write one on the job’s Job ads tab."
+              : blind ? "No blind ad on the careers page now: publish one blind on the job’s Job ads tab."
+                : "No ad on the careers page now: publish one (or move its closing date) on the job’s Job ads tab."}</span>
           )}
         </div>
       )}

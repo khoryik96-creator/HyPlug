@@ -23195,7 +23195,7 @@ components:
           minimum: 24
           maximum: 56
           description: >
-            How large Bola's ball is for you, and only for you, in pixels across. Left out until you choose one in Settings › Bola: it is 48 then.
+            How large Bola's ball is for you, and only for you, in pixels across. Left out until you choose one in Settings › Bola: it is 40 then.
 
     BolaLook:
       type: string

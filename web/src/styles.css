@@ -865,12 +865,13 @@ article.offer { font-size: 0.93rem; min-width: 0; }
   .app-card-actions > select { flex: 1 1 6rem; min-width: 6rem; }
   .app-card-actions > .close-form { flex-basis: 100%; }
 }
-@media (max-width: 380px) { /* a small phone: Move to and four icons still in one line */
+@media (max-width: 420px) { /* a phone: Move to and five icons still in one line, the icons a little narrower on a small one */
   .app-card { padding-inline: 0.6rem; }
-  .app-card-actions { gap: 0.25rem; }
-  .app-card-body .interview { padding-inline: 0.5rem 0; }
-  .app-card-actions > select { flex-basis: 5rem; min-width: 5rem; padding-inline: 0.45rem 1.3rem; background-position: right 0.35rem center; }
+  .app-card-actions { gap: 0.2rem; }
+  .app-card-actions > select { flex-basis: 5.5rem; min-width: 5.5rem; padding-inline: 0.4rem 1.2rem; background-position: right 0.3rem center; }
+  .app-card-actions :is(.icon-action, .icon-place) { flex: 1 0 30px; max-width: 36px; }
 }
+@media (max-width: 380px) { .app-card-body .interview { padding-inline: 0.5rem 0; } }
 
 /* A placement on a candidate's job. */
 .placement-box { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 0.9rem 1rem; display: grid; gap: 0.9rem; }
