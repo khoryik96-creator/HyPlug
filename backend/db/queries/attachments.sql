@@ -4,6 +4,17 @@
 -- name: ListAttachments :many
 SELECT * FROM attachment WHERE subject_type = @subject_type AND subject_id = @subject_id ORDER BY created_at DESC, id DESC;
 
+-- Until the transaction ends, no record is merged or deleted for good with its
+-- files: one adding a file sees first whether the record is still there.
+-- Shared: two add files at once.
+-- name: HoldAttachmentSubjects :exec
+SELECT pg_advisory_xact_lock_shared(hashtextextended('attachment subjects:' || app_current_tenant(), 0));
+
+-- Moving or deleting records' files with them: waits for files just being
+-- added, so that those go along.
+-- name: TakeAttachmentSubjects :exec
+SELECT pg_advisory_xact_lock(hashtextextended('attachment subjects:' || app_current_tenant(), 0));
+
 -- created_at: when it was added elsewhere (an import), else now.
 -- name: InsertAttachment :one
 INSERT INTO attachment (tenant_id, subject_type, subject_id, file_name, content_type, size_bytes, sha256, storage_key, imported_from, source_type, created_by, created_at)

@@ -86,4 +86,22 @@ describe("the files kept with a contact, a job or a placement (1.303.0)", () => 
     fireEvent.click(dialog.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("of a placement stay open when the file picker, or a file looked at, is left", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [file("att_3", "Offer letter.pdf")] }));
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(new Response("%PDF-1.4", { status: 200 })));
+    const p = { id: "plc_1", candidateName: "Siti Aisyah", jobTitle: "Accountant" } as Schemas["Placement"];
+    renderWithClient(<PlacementFiles p={p} files={1} permissions={[...PAY, "placements:manage", "attachments:create"]} />);
+    fireEvent.click(screen.getByRole("button", { name: "1 file of Siti Aisyah’s placement" }));
+    const files = screen.getByRole("dialog", { name: "Files: Siti Aisyah · Accountant" });
+    const cancel = (on: Element, bubbles: boolean) => { fireEvent(on, new Event("cancel", { bubbles, cancelable: true })); };
+    cancel(await within(files).findByLabelText("Drop a file here"), true); // Cancel in the system's file picker
+    expect(files.isConnected).toBe(true);
+    fireEvent.click(await within(files).findByRole("button", { name: "View Offer letter.pdf" }));
+    cancel(screen.getByRole("dialog", { name: "Offer letter.pdf" }), false); // Escape
+    expect(screen.queryByRole("dialog", { name: "Offer letter.pdf" }), "the file closes").toBeNull();
+    expect(files.isConnected, "its list does not").toBe(true);
+    cancel(files, false);
+    expect(files.isConnected, "Escape in the list closes it").toBe(false);
+  });
 });

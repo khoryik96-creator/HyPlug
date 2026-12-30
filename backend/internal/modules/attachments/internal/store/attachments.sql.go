@@ -105,6 +105,18 @@ func (q *Queries) GetAttachment(ctx context.Context, id string) (Attachment, err
 	return i, err
 }
 
+const holdAttachmentSubjects = `-- name: HoldAttachmentSubjects :exec
+SELECT pg_advisory_xact_lock_shared(hashtextextended('attachment subjects:' || app_current_tenant(), 0))
+`
+
+// Until the transaction ends, no record is merged or deleted for good with its
+// files: one adding a file sees first whether the record is still there.
+// Shared: two add files at once.
+func (q *Queries) HoldAttachmentSubjects(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, holdAttachmentSubjects)
+	return err
+}
+
 const insertAttachment = `-- name: InsertAttachment :one
 INSERT INTO attachment (tenant_id, subject_type, subject_id, file_name, content_type, size_bytes, sha256, storage_key, imported_from, source_type, created_by, created_at)
 VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6, $7,
@@ -243,4 +255,15 @@ func (q *Queries) SameAttachment(ctx context.Context, arg SameAttachmentParams) 
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const takeAttachmentSubjects = `-- name: TakeAttachmentSubjects :exec
+SELECT pg_advisory_xact_lock(hashtextextended('attachment subjects:' || app_current_tenant(), 0))
+`
+
+// Moving or deleting records' files with them: waits for files just being
+// added, so that those go along.
+func (q *Queries) TakeAttachmentSubjects(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, takeAttachmentSubjects)
+	return err
 }

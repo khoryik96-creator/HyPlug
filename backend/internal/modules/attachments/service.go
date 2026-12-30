@@ -88,9 +88,15 @@ func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subj
 }
 
 // PlacementCounts are how many files each placement has that has any: none
-// for someone who may not see its pay (row-level security).
+// for someone who may not see placements or their pay (row-level security
+// says so too).
 func (s *Service) PlacementCounts(ctx context.Context, p authz.Principal) (map[string]int, error) {
 	out := map[string]int{}
+	for _, perm := range s.subjects["placement"].See {
+		if !p.Can(perm) {
+			return out, nil
+		}
+	}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		rows, err := store.New(tx).CountPlacementAttachments(ctx)
 		for _, r := range rows {
@@ -102,7 +108,10 @@ func (s *Service) PlacementCounts(ctx context.Context, p authz.Principal) (map[s
 }
 
 // Add keeps a file with a record. Its type is told from its bytes, never
-// from its name alone.
+// from its name alone. The file is stored (and checked for viruses, which can
+// take seconds) between two looks at the record: the second, in the
+// transaction that adds it, holds off a merge or a deletion for good, so the
+// file never stays behind with a record that is gone.
 func (s *Service) Add(ctx context.Context, p authz.Principal, subjectType, subjectID, fileName string, data []byte) (Attachment, error) {
 	if len(data) == 0 {
 		return Attachment{}, apperr.Validation(apperr.FieldErrors{{Field: "file", Message: "is required and must not be empty"}})
@@ -114,16 +123,23 @@ func (s *Service) Add(ctx context.Context, p authz.Principal, subjectType, subje
 	}
 	key := newKey(p.TenantID)
 	var out Attachment
-	stored := false
+	if err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		return s.mayUse(ctx, tx, p, subjectType, subjectID, true)
+	}); err != nil {
+		return out, err
+	}
+	if err := s.files.Put(key, data); err != nil {
+		return out, err
+	}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		if err := q.HoldAttachmentSubjects(ctx); err != nil {
+			return err
+		}
 		if err := s.mayUse(ctx, tx, p, subjectType, subjectID, true); err != nil {
 			return err
 		}
-		if err := s.files.Put(key, data); err != nil {
-			return err
-		}
-		stored = true
-		row, err := store.New(tx).InsertAttachment(ctx, store.InsertAttachmentParams{SubjectType: subjectType, SubjectID: subjectID, FileName: name,
+		row, err := q.InsertAttachment(ctx, store.InsertAttachmentParams{SubjectType: subjectType, SubjectID: subjectID, FileName: name,
 			ContentType: ctype, SizeBytes: int32(len(data)), Sha256: sha256Hex(data), StorageKey: key}) //nolint:gosec // at most maxBytes
 		if err != nil {
 			return err
@@ -132,7 +148,7 @@ func (s *Service) Add(ctx context.Context, p authz.Principal, subjectType, subje
 		out.CreatedByName = &p.Name
 		return record(ctx, tx, "file_added", row)
 	})
-	if err != nil && stored {
+	if err != nil {
 		_ = s.files.Delete(key)
 	}
 	return out, err

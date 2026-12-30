@@ -34,7 +34,7 @@ CREATE POLICY tenant_isolation ON attachment
 -- row-level security says whose).
 CREATE POLICY placement_pay ON attachment AS RESTRICTIVE FOR SELECT
   USING (subject_type <> 'placement'
-         OR (app_has_permission('placements.fees:read') AND app_has_permission('candidates.compensation:read')
+         OR (app_has_permission('placements:read') AND app_has_permission('placements.fees:read') AND app_has_permission('candidates.compensation:read')
              AND EXISTS (SELECT 1 FROM placement p WHERE p.id = subject_id)));
 
 -- So do the archive's of a placement not made live yet.
@@ -49,6 +49,12 @@ CREATE INDEX jobadder_file_unplaced_idx ON jobadder_file (tenant_id, record_id) 
 -- Deleted for good in HyPlug (or a placement of someone who was): its files
 -- went with it, here too, and no import keeps them again.
 ALTER TABLE jobadder_record ADD COLUMN files_gone_at timestamptz;
+-- Those deleted for good before this version too: their Bin entry is gone, so
+-- nothing would take away files an import kept of them now.
+UPDATE jobadder_record r SET files_gone_at = now()
+WHERE (r.entity = 'companies' AND r.target_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM company c WHERE c.id = r.target_id))
+   OR (r.entity = 'contacts' AND r.target_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM contact c WHERE c.id = r.target_id))
+   OR (r.entity = 'jobs' AND r.target_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM job_order j WHERE j.id = r.target_id));
 
 -- +goose Down
 ALTER TABLE jobadder_record DROP COLUMN IF EXISTS files_gone_at;

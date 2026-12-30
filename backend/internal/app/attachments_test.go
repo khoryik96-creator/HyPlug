@@ -132,8 +132,9 @@ func TestFilesAreKeptWithContactsAndJobs(t *testing.T) {
 func TestAPlacementsFilesAreForThoseWhoSeeItsPay(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
-	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter, api.RoleViewer)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleAdmin, api.RoleRecruiter, api.RoleViewer)
 	owner, recruiter, viewer := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleViewer].Token
+	admin := tenant.Users[api.RoleAdmin].Token
 	company := a.createCompany(recruiter.Token, map[string]any{"name": "Contoh Berhad"})
 	job := a.createJob(recruiter.Token, map[string]any{"companyId": company.Id, "title": "Accountant"})
 	place := func(name string) api.Placement {
@@ -161,12 +162,23 @@ func TestAPlacementsFilesAreForThoseWhoSeeItsPay(t *testing.T) {
 	assert.NotContains(t, adminText(t, `SELECT changes::text FROM audit_log WHERE action = 'placement.file_added' AND entity_id = $1`, p.Id), "8500",
 		"its name, which may say who and for how much, is not in the audit log")
 
-	// By the database too: no row for one who sees placements but not their pay.
+	noPlacements := []api.Permission{}
+	for _, perm := range authz.PermissionsForRole(api.RoleAdmin) {
+		if perm != api.PermissionPlacementsRead {
+			noPlacements = append(noPlacements, perm)
+		}
+	}
+	assert.Equal(t, map[string]int{p.Id: 1}, counts(admin))
+	a.setRole(owner, "admin", map[string]any{"version": 0, "permissions": noPlacements, "candidateScope": "all", "jobCandidates": true}, http.StatusOK)
+	assert.Empty(t, counts(admin), "pay, but no placements")
+
+	// By the database too: no row for one who sees placements but not their
+	// pay, nor the other way round.
 	ctx := context.Background()
 	tx, err := testutil.Current.App.Begin(ctx)
 	require.NoError(t, err)
 	defer func() { _ = tx.Rollback(ctx) }()
-	for perms, want := range map[string]int{"placements:read": 0, "placements:read,placements.fees:read": 0,
+	for perms, want := range map[string]int{"placements:read": 0, "placements:read,placements.fees:read": 0, "placements.fees:read,candidates.compensation:read": 0,
 		"placements:read,placements.fees:read,candidates.compensation:read": 1} {
 		_, err = tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true), set_config('app.permissions', $2, true)`, tenant.ID, perms)
 		require.NoError(t, err)

@@ -113,11 +113,19 @@ func (m *Module) DeleteFor(ctx context.Context, tx pgx.Tx, subjectType string, i
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	return store.New(tx).DeleteSubjectAttachments(ctx, store.DeleteSubjectAttachmentsParams{SubjectType: subjectType, SubjectIds: ids})
+	q := store.New(tx)
+	if err := q.TakeAttachmentSubjects(ctx); err != nil {
+		return nil, err
+	}
+	return q.DeleteSubjectAttachments(ctx, store.DeleteSubjectAttachmentsParams{SubjectType: subjectType, SubjectIds: ids})
 }
 
 // MoveContact moves contact fromID's files to toID, inside the transaction
 // merging two duplicate contacts.
 func (m *Module) MoveContact(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
-	return store.New(tx).MoveSubjectAttachments(ctx, store.MoveSubjectAttachmentsParams{SubjectType: "contact", FromID: fromID, ToID: toID})
+	q := store.New(tx)
+	if err := q.TakeAttachmentSubjects(ctx); err != nil {
+		return err
+	}
+	return q.MoveSubjectAttachments(ctx, store.MoveSubjectAttachmentsParams{SubjectType: "contact", FromID: fromID, ToID: toID})
 }

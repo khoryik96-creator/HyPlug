@@ -880,9 +880,11 @@ words ("Terms", "Job description"; not "Other") and its date there.
   import is held: **Import again** reads the export the server has already.
 - **A record in the Bin** waits until it is restored; one deleted for good
   takes its files along, the archive's copies too (a company's as well), and
-  later imports leave them out (`jobadder_record.files_gone_at`). A contact merged into another: they go to the one kept.
+  later imports leave them out (`jobadder_record.files_gone_at`, set by the migration for those
+  deleted for good before it). A contact merged into another: they go to the one kept.
 - **A placement's files show pay** (an offer letter, a contract). Reading them
-  takes `placements.fees:read` and `candidates.compensation:read`, in the
+  takes `placements:read`, `placements.fees:read` and
+  `candidates.compensation:read`, in the
   service and in the database (`placement_pay`, also on the archive's
   `jobadder_file`), and their names are never in the audit trail. A candidate
   deleted for good takes the files of their JobAdder placements along, and
