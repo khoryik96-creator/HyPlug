@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.299.2
+
+- HyPlug comes back by itself after its server restarts. Before, its pages could open while every sign-in answered "Unexpected response 502", until somebody restarted it.
+- While HyPlug is not answering (during an update, say), its pages say so in plain words instead of showing an error number.
+
 ## 1.299.1
 
 - Bola keeps clients of almost the same name apart (a Sdn Bhd and a Pte Ltd, say), asks which one you mean when it is not clear, and still knows what you asked once you say it.

@@ -60,6 +60,20 @@ fi
 compose() {
   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml "$@"
 }
+# Since when each part has been running, and how often Docker had to start it
+# again: said before the update replaces the containers, whose logs go with
+# them, so that an evening when nobody could sign in can still be explained
+# (the server restarted at night, a part ran out of memory). Only times and
+# counts: GitHub shows the run to everyone. Not knowing never stops an update.
+how_they_ran() {
+  started=$(sed -n 's/^btime //p' /proc/stat 2>/dev/null) && [ -n "$started" ] &&
+    echo "This server last started $(date -u -d "@$started" +%Y-%m-%dT%H:%M:%SZ). Its parts:"
+  for id in $(compose ps -a -q 2>/dev/null || true); do
+    docker inspect -f '  {{index .Config.Labels "com.docker.compose.service"}}: {{.State.Status}} since {{.State.StartedAt}}, started again {{.RestartCount}} times' "$id" 2>/dev/null
+  done
+  return 0
+}
+how_they_ran || true
 # Docker adds a note of how and when it was built to every image, and counts
 # it into the image's id: an image built again from the very same parts then
 # looks changed, and every update stopped the AI worker, with the calls it

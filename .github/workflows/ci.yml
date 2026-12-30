@@ -396,12 +396,16 @@ jobs:
       - run: docker build -f deploy/web.Dockerfile -t hiringplug-web .
       - name: The web image sends the security headers
         run: |
-          docker run -d --name web --add-host api:127.0.0.1 -p 3000:80 hiringplug-web
+          docker run -d --name web -p 3000:80 hiringplug-web
           for i in $(seq 1 20); do curl -sf -o /dev/null localhost:3000 && break; sleep 1; done
           curl -sI localhost:3000 | tee headers.txt
           grep -qi "^content-security-policy: default-src 'self'; script-src 'self'" headers.txt
           grep -qi "^x-frame-options: SAMEORIGIN" headers.txt
           grep -qi "^x-content-type-options: nosniff" headers.txt
+      # After a server restarts the API may stand at another address: signing
+      # in must work again by itself (with the image just built, in Docker).
+      - name: The web image finds the API again at another address
+        run: .github/scripts/web-finds-the-api.sh hiringplug-web
       - run: docker build -f deploy/backup.Dockerfile -t hiringplug-backup .
       # Known security holes in every image built above: a high or critical
       # one with a fix fails (each build upgrades its system packages, so its

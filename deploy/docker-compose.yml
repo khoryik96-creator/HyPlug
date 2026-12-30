@@ -237,6 +237,11 @@ services:
     restart: unless-stopped
     mem_limit: ${HP_MEM_WEB:-256m}
     ports: ["3000:80"]
+    # It asks only for "api" (deploy/nginx.conf). While that is away, Docker
+    # would ask the outside for the name: a name server there that answers
+    # everything would be sent what people type, passwords too. Set by hand,
+    # ndots keeps names without a dot inside.
+    dns_opt: ["ndots:1"]
     depends_on: [api]
 
   # The Word-like editor formatted CVs are edited in (ONLYOFFICE Docs, free
