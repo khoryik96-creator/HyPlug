@@ -8,7 +8,7 @@ import { Bola } from "./Bola";
 const ALLOWED: Permission[] = ["assistant:use", "notes:read", "pipeline:read", "candidates:read", "jobs:read"];
 const CANDIDATE = "#/candidates/cand_01dana", JOB = "#/jobs/jo_01auditor";
 const HISTORY = {
-  since: "2026-09-14T02:00:00Z", read: { notes: 1, calls: 0, interviews: 0, stageMoves: 1, clientComments: 0, tasks: 0 }, readText: "1 note, 1 stage move",
+  since: "2026-09-14T02:00:00Z", read: { notes: 1, calls: 0, replies: 0, interviews: 0, stageMoves: 1, clientComments: 0, tasks: 0 }, readText: "1 note, 1 stage move",
   moves: [{ candidateName: "Dana Lim", jobTitle: "Finance Manager", companyName: "Maju Foods Bhd", fromStage: "screening", toStage: "submitted", at: "2026-12-10T03:00:00Z" }],
   lastContact: null, nextInterview: null, clientAnswers: [], tasks: [],
 };

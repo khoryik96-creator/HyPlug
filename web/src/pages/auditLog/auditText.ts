@@ -31,7 +31,8 @@ const VERB: Record<string, string> = {
 
 /** Actions whose sentence the record timeline already words well (activityText's describe). */
 const TIMELINE = new Set([
-  "candidate.screened", "candidate.compensation_updated", "job.salary_updated", "note.deleted", "note.updated", "candidate.merged",
+  "candidate.screened", "candidate.compensation_updated", "job.salary_updated", "note.deleted", "note.updated",
+  "note.reply_updated", "note.reply_deleted", "candidate.merged",
   "candidate.merged_into", "candidate.filled_from_cv", "candidate.word_renamed", "email.shortlist_sent", "client_shortlist.created",
   "client_shortlist.shared", "client_shortlist.opened", "client_shortlist.revoked", "client_shortlist.answered", "client_shortlist.answer_changed",
   "job.jd_uploaded", "job.jd_deleted", "job.jd_kept", "contact.employment_check_started", "contact.employment_checked",
@@ -61,6 +62,7 @@ export function whatHappened(entry: Pick<AuditEntry, "action" | "changes">): str
     case "user.two_step_failed": return "Someone failed to sign in: wrong two-step code";
     case "user.signed_out": return "Signed out";
     case "note.created": return "Added a note";
+    case "note.reply_created": return "Replied to a note";
     // A full call's summary by the AI (1.203.0): never its words.
     case "note.summary_asked": return "Asked the AI to summarise a full call";
     case "note.summarized": return changes.ok === true ? "The AI summarised a full call" : "The AI could not summarise a full call";

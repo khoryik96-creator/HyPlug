@@ -25,7 +25,7 @@ import { Field } from "./Field";
 import { fieldErrors } from "./forms";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { useMentionPicker } from "./MentionPicker";
-import { tagsIn } from "./mentions";
+import { sameTags, tagsAfterEdit } from "./mentions";
 import { MAX_REMINDERS } from "./noteDates";
 import {
   callListOf, callPartsOf, heldText, lacks, sectionsNotReadText, sectionsOfNote, SOMEONE_ELSE_CHANGED, withGoneSections, writtenAsText,
@@ -160,16 +160,8 @@ function TextEdit({ note, onDone, notice }: { note: Note; onDone: () => void; no
   const [text, setText] = useState(note.body.slice(held.length));
   const tags = useMentionPicker({ subjectType: note.subjectType, subjectId: note.subjectId, value: text, onValue: setText, sensitive: note.sensitive });
   const { save, problem } = useEditNote(note, onDone);
-  // Who is tagged now: those named in it, whoever was tagged before still among them (one who has left too).
-  // A tag is taken out only when its "@Name" was in the text opened and is no longer: one whose name is
-  // not there (renamed since, or tagged through the API) stays tagged however the words change.
   const opened = note.body.slice(held.length);
-  const ids = [...new Set([
-    ...note.mentions.filter((m) => tagsIn(text, [m.name]).length > 0 || tagsIn(opened, [m.name]).length === 0).map((m) => m.id),
-    ...tags.tagged.map((t) => t.id),
-  ])];
-  const was = note.mentions.map((m) => m.id);
-  const sameTags = ids.length === was.length && ids.every((id) => was.includes(id));
+  const ids = tagsAfterEdit(note.mentions, opened, text, tags.tagged);
   const dates = useDateShortcut({ value: text, onValue: setText });
   const ended = useCallOutcome(note.outcome);
   const blocked = tags.cannotReadIt.length > 0 || new Set([...dates.reminders, ...ended.reminders]).size > MAX_REMINDERS;
@@ -181,7 +173,7 @@ function TextEdit({ note, onDone, notice }: { note: Note; onDone: () => void; no
       if (!text.trim() || blocked) return;
       const change: Change = {};
       if (text.trim() !== opened.trim()) change.body = text;
-      if (!sameTags) change.mentions = ids;
+      if (!sameTags(ids, note.mentions.map((m) => m.id))) change.mentions = ids;
       const send = withOutcome(change, note, ended, change.body === undefined && change.mentions === undefined ? [] : dates.reminders);
       if (unchanged(send)) onDone();
       else save.mutate(send);

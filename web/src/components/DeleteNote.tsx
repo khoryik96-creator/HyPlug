@@ -23,6 +23,12 @@ const withFile = ({ file }: Schemas["Note"]) => {
   return file.available ? ` Its file, ${file.fileName}, is deleted from CV and files too.` : ` Its file, ${file.fileName}, is deleted from the Bin too if it is there.`;
 };
 
+/** The replies under it go with it. */
+const withReplies = ({ replies = [] }: Schemas["Note"]) => {
+  if (replies.length === 0) return "";
+  return replies.length === 1 ? " The reply under it goes too." : ` The ${String(replies.length)} replies under it go too.`;
+};
+
 export function DeleteNote({ note, onDeleted, label = "Delete note", tip = "Delete this note" }: { note: Schemas["Note"]; onDeleted: () => void;
   /** Its name and tip where another note's Delete is beside it (a call's full call, under the call's own). */
   label?: string; tip?: string }) {
@@ -49,7 +55,7 @@ export function DeleteNote({ note, onDeleted, label = "Delete note", tip = "Dele
   return (
     <>
       <IconButton label={label} tip={tip} icon={<TrashIcon />} danger disabled={remove.isPending}
-        onClick={() => { if (window.confirm(`Delete ${what(note)} by ${note.authorName}?${withFile(note)} It cannot be undone.`)) remove.mutate(); }} />
+        onClick={() => { if (window.confirm(`Delete ${what(note)} by ${note.authorName}?${withFile(note)}${withReplies(note)} It cannot be undone.`)) remove.mutate(); }} />
       <ErrorMessage error={remove.error} />
     </>
   );

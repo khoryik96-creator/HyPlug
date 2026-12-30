@@ -114,9 +114,14 @@ function ownWords(entry: Entry): string | null | undefined {
     case "job.salary_updated":
       return "changed the salary budget";
     case "note.created":
+    case "note.reply_created": // read under its note
       return null;
     case "note.deleted":
       return "deleted a note";
+    case "note.reply_updated":
+      return "edited a reply to a note";
+    case "note.reply_deleted":
+      return "deleted a reply to a note";
     case "note.updated": {
       // An edit in place (1.156.0): which parts, never the words; its date and kind stay, so the counts do too.
       const kind = typeof entry.changes.kind === "string" ? (NOTE_KIND as Record<string, string>)[entry.changes.kind] : undefined;

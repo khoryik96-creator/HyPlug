@@ -128,7 +128,7 @@ describe("a role without Edit notes", () => {
     expect(edit.title).toBe(TIP);
     fireEvent.click(edit);
     expect(within(reader).queryByText("Loading…")).toBeNull();
-    expect(within(reader).queryByRole("form")).toBeNull();
+    expect(within(reader).queryByRole("form", { name: /^Edit/ })).toBeNull();
     expect(within(reader).getByRole<HTMLButtonElement>("button", { name: "Delete note" }).disabled, "Delete notes: their own").toBe(false);
   });
 

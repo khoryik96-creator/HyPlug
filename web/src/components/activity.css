@@ -70,3 +70,24 @@
 .note-call-full-actions { flex: none; display: inline-flex; flex-direction: column; align-items: flex-end; }
 /* A call whose full call is under it, said in its row. */
 .activity-with { margin-left: 0.35rem; font-size: 0.75rem; color: #7c6fd0; }
+
+/* Replies under a note (1.305.0): each beside the thread's line, then one line to write the next, which grows as it is typed in. */
+.activity-replies { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 0.8rem; font-weight: 600; color: var(--accent-dark); }
+.activity-replies svg { width: 14px; height: 14px; flex: none; }
+.activity-replies .muted { font-weight: 400; }
+.activity-unsent { font-size: 0.8rem; color: #92400e; }
+.note-replies { display: grid; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.reply-lines { list-style: none; display: grid; gap: 6px; margin: 0; padding: 0 0 0 12px; border-left: 2px solid var(--line-strong); }
+.reply { border-radius: 8px; }
+.reply.linked { box-shadow: 0 0 0 2px var(--accent); }
+.reply-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 28px; font-size: 0.85rem; }
+.reply-actions { display: inline-flex; margin-left: auto; }
+.reply-actions .icon-action { width: 28px; height: 28px; }
+.reply-actions svg { width: 15px; height: 15px; }
+.reply-body { margin: 0; overflow-wrap: anywhere; }
+.reply-line { display: flex; align-items: flex-end; gap: 8px; }
+.reply-line .mention-box { flex: 1; min-width: 0; }
+.reply-write textarea { display: block; width: 100%; box-sizing: border-box; min-height: 40px; max-height: 14rem; padding: 9px 12px; border: 1px solid var(--line-strong); border-radius: 10px; font: inherit; line-height: 20px; resize: none; field-sizing: content; }
+.reply-write button { min-height: 40px; }
+.reply-edit-actions { margin-top: 6px; }
+.reply-write .error, .reply-write .warning { margin: 6px 0 0; }
