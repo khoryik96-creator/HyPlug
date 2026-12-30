@@ -47,7 +47,7 @@ func TestATitleWithoutTheLettersAClientIsKnownBy(t *testing.T) {
 		{"Tenaga Contoh Berhad", "Project Manager (TC)", "Project Manager"},
 		{"Rimbun Langit Bank Berhad", "RLB - Credit Analyst", "Credit Analyst"},
 		{"Rimbun Langit Bank Berhad", "Credit Analyst, RLBB", "Credit Analyst"},
-		{"Lembaga Kopi & Teh Berhad", "LKT Brand Manager", "Brand Manager"},
+		{"Lembaga Kopi & Gula Berhad", "LKG Brand Manager", "Brand Manager"},
 		{"EQ", "EQ Tax Manager", "Tax Manager"},                   // two letters are its whole name
 		{"Contoh Food Operations", "CFO", "CFO"},                  // letters every title may have
 		{"Harmoni Runcit", "HR Manager", "HR Manager"},            // the same

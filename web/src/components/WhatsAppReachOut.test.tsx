@@ -39,7 +39,8 @@ function jobsTab() {
   const drafts: Record<string, unknown>[] = [];
   const post = vi.spyOn(api, "POST").mockImplementation(((path: string, { body }: { body: Record<string, unknown> }) => {
     if (path === "/v1/notes") return Promise.resolve(ok({ id: "note_1" }));
-    const { timeZone: _, ...asked } = body;
+    const asked = { ...body };
+    delete asked.timeZone;
     drafts.push(asked);
     return Promise.resolve(ok({
       text: `${asked.templateId ? "Template" : "First message"} about ${String(asked.applicationId)}`, missing: [], fields: [],
@@ -83,7 +84,7 @@ it("drafts a first message about the row's job without its client, and keeps wha
   fireEvent.click(screen.getByRole("button", { name: "Open in WhatsApp" }));
   expect(opened).toHaveBeenCalledWith("https://wa.me/60123456789?text=Hi%20Dana%2C%20a%20quick%20call%3F", "_blank", "noopener,noreferrer");
   await waitFor(() => { expect(screen.queryByRole("dialog")).toBeNull(); });
-  expect(post.mock.calls.at(-1)).toEqual(["/v1/notes", { body: { subjectType: "candidate", subjectId: "cand_1", kind: "whatsapp", body: "WhatsApp to +60123456789:\nHi Dana, a quick call?" } }]);
+  expect((post.mock.calls as unknown[][]).at(-1)).toEqual(["/v1/notes", { body: { subjectType: "candidate", subjectId: "cand_1", kind: "whatsapp", body: "WhatsApp to +60123456789:\nHi Dana, a quick call?" } }]);
 });
 
 it("offers as a link only what does not name the client: the ad published blind", async () => {
