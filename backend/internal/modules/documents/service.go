@@ -163,6 +163,10 @@ func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, can
 			return Document{}, "", err
 		}
 	}
+	main, err := becomesMain(ctx, tx, candidateID, source, replace, imported) // the first CV of a profile is its main CV
+	if err != nil {
+		return Document{}, "", err
+	}
 	if err := s.binReplaced(ctx, tx, tenantID, actorID, replace); err != nil {
 		return Document{}, "", err
 	}
@@ -179,10 +183,15 @@ func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, can
 	if err := s.files.Put(key, data); err != nil {
 		return Document{}, "", err
 	}
+	if main { // one that gives way to it
+		if err := q.ClearMainDocument(ctx, candidateID); err != nil {
+			return Document{}, key, err
+		}
+	}
 	row, err := q.InsertDocument(ctx, store.InsertDocumentParams{
 		ID: id, CandidateID: candidateID, Source: source, FileName: CleanFileName(fileName),
 		ContentType: contentType, SizeBytes: int64(len(data)), Sha256: SumOf(data), StorageKey: key, CreatedBy: addedBy(actorID),
-		Imported: imported != nil, CreatedAt: at,
+		Imported: imported != nil, CreatedAt: at, IsMain: main,
 	})
 	if err != nil {
 		return Document{}, key, err
@@ -214,6 +223,9 @@ func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, can
 	uploaded := map[string]any{"candidateId": candidateID, "source": source, "fileName": row.FileName}
 	if row.ReadFree {
 		uploaded["readFree"] = true
+	}
+	if main {
+		uploaded["main"] = true
 	}
 	if !IsCV(source) {
 		delete(uploaded, "fileName") // ids only: a referee's file name may say who they are

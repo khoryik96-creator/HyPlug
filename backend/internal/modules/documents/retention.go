@@ -126,6 +126,11 @@ func (s *Service) binReplaced(ctx context.Context, tx pgx.Tx, tenantID, actorID 
 			if err := s.bin.RecordDocument(ctx, tx, tenantID, row.ID, binLabel(row.Source, row.FileName), actorID); err != nil {
 				return err
 			}
+			if row.IsMain {
+				if err := leftMain(ctx, tx, row.CandidateID); err != nil {
+					return err
+				}
+			}
 			if err := s.cvBinned(ctx, tx, tenantID, row.CandidateID, row.ID, row.Source, true); err != nil {
 				return err
 			}
@@ -181,6 +186,11 @@ func (m *Module) BinActiveDocument(ctx context.Context, tx pgx.Tx, id string) er
 	if err != nil {
 		return err
 	}
+	if row.IsMain {
+		if err := leftMain(ctx, tx, row.CandidateID); err != nil {
+			return err
+		}
+	}
 	return m.service.cvBinned(ctx, tx, row.TenantID, row.CandidateID, row.ID, row.Source, true)
 }
 
@@ -222,6 +232,9 @@ func (m *Module) RestoreDocument(ctx context.Context, tx pgx.Tx, id string) erro
 		return apperr.NotFound("binned document")
 	}
 	if err != nil {
+		return err
+	}
+	if err := restoredMain(ctx, tx, row); err != nil {
 		return err
 	}
 	return m.service.cvBinned(ctx, tx, row.TenantID, row.CandidateID, row.ID, row.Source, false)

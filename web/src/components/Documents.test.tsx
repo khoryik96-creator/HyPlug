@@ -270,7 +270,7 @@ describe("CVs and documents", () => {
 
   it("uploads a file as the kind chosen", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [] }));
-    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 201 }));
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(doc({}), { status: 201 }));
     renderWithClient(<Documents candidate={testCandidate({ id: "cand_1" })} canUpload canEdit={false} />);
     expect(await screen.findByText(/No CV yet/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Upload" }));
@@ -290,7 +290,7 @@ describe("CVs and documents", () => {
     const post = vi.spyOn(api, "POST")
       .mockResolvedValueOnce(ok({ items: [{ fileName: "copy.pdf", sha256: "a", sameContent: existing, sameName: [] }] }))
       .mockResolvedValueOnce(ok({ items: [{ fileName: "Siti.pdf", sha256: "b", sameContent: null, sameName: [existing] }] }));
-    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 201 }));
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(doc({}), { status: 201 }));
     renderWithClient(<Documents candidate={testCandidate({ id: "cand_1" })} canUpload canEdit={false} />);
     await screen.findByText(/No CV yet/);
     fireEvent.click(screen.getByRole("button", { name: "Upload" }));

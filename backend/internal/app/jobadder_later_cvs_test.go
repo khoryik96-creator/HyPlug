@@ -64,6 +64,39 @@ func TestARefusedCVFromJobAdderTakesNoOnesPlace(t *testing.T) {
 	assert.Empty(t, a.binList(owner))
 }
 
+// The main CV gives its place to a newer one from JobAdder last of all, and
+// never when a person chose it.
+func TestTheMainCVGivesItsPlaceToANewerOneFromJobAdderLast(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	e := people(dana, arif)
+	resume(e, "1", "10", "Dana 2020.pdf", "Resume", "2020-05-01")
+	resume(e, "2", "20", "Arif 2020.pdf", "Resume", "2020-05-01")
+	_, err := a.importJobAdder(tenant.ID, e, false)
+	require.NoError(t, err)
+	oldest := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+	for i, year := range []int{2021, 2022, 2023} {
+		resume(e, "1", fmt.Sprint(11+i), fmt.Sprintf("Dana %d.pdf", year), "Resume", fmt.Sprintf("%d-05-01", year))
+	}
+	require.Equal(t, 3, a.later(tenant.ID, e).CVs)
+	require.Equal(t, "Dana 2020.pdf", mainCVOf(t, oldest))
+	chosen := a.bringIn(owner, archivePerson(t, tenant.ID, "2")).CandidateId
+	a.tags(owner, cvNamed(t, chosen, "Arif 2020.pdf"), map[string]any{"main": true})
+	for i := range 3 {
+		a.adds(owner, chosen, "original", fmt.Sprintf("added %d.docx", i))
+	}
+
+	resume(e, "1", "14", "Dana 2024.pdf", "Resume", "2024-05-01")
+	resume(e, "2", "21", "Arif 2024.pdf", "Resume", "2024-05-01")
+	assert.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1, CVsLeft: 1}, a.later(tenant.ID, e))
+	assert.Equal(t, "Dana 2021.pdf", inBinNow(t, oldest))
+	assert.Equal(t, "Dana 2020.pdf", mainCVOf(t, oldest))
+	assert.Empty(t, inBinNow(t, chosen), "no room for theirs")
+	assert.Equal(t, "Arif 2020.pdf", mainCVOf(t, chosen))
+}
+
 // Before 1.262.0 a CV brought in was dated that day, not its day in JobAdder
 // (and before 1.254.15 not marked as an import's): a newer one from there is
 // still their newest, and takes the oldest's place.

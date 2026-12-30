@@ -232,7 +232,7 @@ func TestALinkOpenedOnceALeakingCVIsInTheBinDidNotShowIt(t *testing.T) {
 	doc := a.uploadCV(token, tenant.ID, dana.Id, "formatted", "Dana formatted.docx", simpleDocx(t, leakedText), leakedText)
 	_, link := a.makeShortlist(token, jobID, map[string]any{"candidates": []any{map[string]any{"applicationId": app.Id, "documentId": doc}}}, http.StatusCreated)
 	a.afterTheUpdate(aiConn, tenant.ID)
-	_, err := testutil.Current.Admin.Exec(t.Context(), `UPDATE document SET binned_at = now() WHERE id = $1`, doc)
+	_, err := testutil.Current.Admin.Exec(t.Context(), `UPDATE document SET binned_at = now(), is_main = false WHERE id = $1`, doc)
 	require.NoError(t, err)
 	a.clientPage(link)
 	leaks := a.contactLeaks(token)

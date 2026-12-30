@@ -189,6 +189,8 @@ func TestALaterNoteAboutTwoRecordsOfOnePersonIsCopiedOnce(t *testing.T) {
 
 // A profile keeps four CVs: a newer one from JobAdder takes the place of
 // their oldest from there, never of one a person added or chose as the main one.
+// One that is the main CV by itself (the first brought in) goes last, and the
+// newer one is the main CV then.
 func TestANewerCVFromJobAdderTakesThePlaceOfTheOldestFromThere(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
@@ -202,6 +204,7 @@ func TestANewerCVFromJobAdderTakesThePlaceOfTheOldestFromThere(t *testing.T) {
 	_, err := a.importJobAdder(tenant.ID, e, false)
 	require.NoError(t, err)
 	full := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+	assert.Equal(t, "Dana 2020.pdf", mainCVOf(t, full), "the newest there is brought in first")
 	hers := adminText(t, `SELECT id FROM document WHERE candidate_id = $1 AND file_name = 'Dana 2017.pdf'`, full)
 	res := a.request(http.MethodPatch, "/v1/documents/"+hers, owner, map[string]any{"main": true})
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
@@ -221,7 +224,9 @@ func TestANewerCVFromJobAdderTakesThePlaceOfTheOldestFromThere(t *testing.T) {
 	assert.Equal(t, "Dana 2018.pdf", inBinNow(t, full), "the oldest, but for the one chosen as main")
 	assert.Equal(t, "Dana 2017.pdf, Dana 2019.pdf, Dana 2020.pdf, Dana 2024.pdf",
 		adminText(t, `SELECT string_agg(file_name, ', ' ORDER BY file_name) FROM document WHERE candidate_id = $1 AND binned_at IS NULL`, full))
+	assert.Equal(t, "Dana 2017.pdf", mainCVOf(t, full))
 	assert.Equal(t, "Arif 2018.pdf", inBinNow(t, mixed))
+	assert.Equal(t, "Arif 2024.pdf", mainCVOf(t, mixed))
 	assert.Equal(t, "Arif 2024.pdf, added 0.pdf, added 1.pdf, added 2.pdf",
 		adminText(t, `SELECT string_agg(file_name, ', ' ORDER BY file_name COLLATE "C") FROM document WHERE candidate_id = $1 AND binned_at IS NULL`, mixed))
 	entries := a.binList(owner)

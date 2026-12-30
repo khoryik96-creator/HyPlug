@@ -73,12 +73,12 @@ func (s *Service) Tag(ctx context.Context, p authz.Principal, id string, source 
 			}
 			changes["source"] = map[string]any{"from": from, "to": *source}
 		}
-		if main != nil && *main != row.IsMain {
+		if main != nil && (*main != row.IsMain || (*main && row.MainAuto)) { // chosen now, where it was by itself
 			if err := q.ClearMainDocument(ctx, row.CandidateID); err != nil {
 				return err
 			}
 			if *main {
-				if row, err = q.SetMainDocument(ctx, id); database.IsNoRows(err) {
+				if row, err = q.SetMainDocument(ctx, store.SetMainDocumentParams{ID: id, Auto: false}); database.IsNoRows(err) {
 					return apperr.NotFound("document") // moved to the Bin meanwhile
 				} else if err != nil {
 					return err
@@ -127,6 +127,12 @@ func (s *Service) retag(ctx context.Context, tx pgx.Tx, tenantID string, row sto
 		return tagged, apperr.NotFound("document") // moved to the Bin meanwhile
 	}
 	if err != nil || wasFormatted == toFormatted {
+		return tagged, err
+	}
+	if err := leftMain(ctx, tx, row.CandidateID); err != nil {
+		return tagged, err
+	}
+	if tagged, err = q.GetDocument(ctx, row.ID); err != nil { // the main CV now, or no more
 		return tagged, err
 	}
 	// "original" stands for any CV of their own: the hooks run for it.

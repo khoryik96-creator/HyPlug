@@ -147,9 +147,10 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
         await queryClient.invalidateQueries({ queryKey: ["documents", candidateId] });
       }
     },
-    onSuccess: async () => {
+    onSuccess: async ({ id }) => {
       setUploading(false);
       setReplacement(null);
+      setPicked(id); // shown now; opened next time is the main CV, mostly their first (1.303.0)
       await queryClient.invalidateQueries({ queryKey: ["documents", candidateId] });
     },
   });

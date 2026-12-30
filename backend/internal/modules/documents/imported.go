@@ -42,6 +42,7 @@ type Imported struct {
 	// the place of the oldest of Over (makeRoom).
 	Over, Under []string
 	Replace     bool
+	main        bool // the CV it takes the place of was the main one (makeRoom)
 }
 
 // Place is where an archive's CV comes among a candidate's: by the date it
@@ -68,8 +69,9 @@ func (i *Imported) newID(ctx context.Context, q *store.Queries, candidateID stri
 
 // makeRoom moves the CV this one takes the place of to the Bin, as one a
 // person replaces, and says which: on a profile with no room for another (its
-// own CVs, or its files altogether), the oldest of those it may (Over). With
-// none (""), this one stays out.
+// own CVs, or its files altogether), the oldest of those it may (Over): their
+// main CV only when no one chose it and there is no other. With none (""),
+// this one stays out.
 func (s *Service) makeRoom(ctx context.Context, tx pgx.Tx, tenantID, candidateID string, i *Imported) (string, error) {
 	if i == nil || !i.Replace || len(i.Over) == 0 {
 		return "", nil
@@ -86,14 +88,15 @@ func (s *Service) makeRoom(ctx context.Context, tx pgx.Tx, tenantID, candidateID
 	if err != nil || (len(own) < originalLimit && files < FileLimit) {
 		return "", err
 	}
-	id, err := q.OldestArchivedCV(ctx, store.OldestArchivedCVParams{CandidateID: candidateID, Over: i.Over})
+	goes, err := q.OldestArchivedCV(ctx, store.OldestArchivedCVParams{CandidateID: candidateID, Over: i.Over})
 	if database.IsNoRows(err) {
 		return "", nil
 	}
 	if err != nil {
 		return "", err
 	}
-	return id, s.binReplaced(ctx, tx, tenantID, "", []string{id})
+	i.main = goes.IsMain
+	return goes.ID, s.binReplaced(ctx, tx, tenantID, "", []string{goes.ID})
 }
 
 // rank is where a new CV's first jobs go in the queue (nil: one uploaded):

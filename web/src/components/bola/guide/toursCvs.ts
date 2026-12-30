@@ -70,7 +70,7 @@ export const CV_TOURS: readonly WrittenTour[] = [
     id: "main-cv", title: "Choose a candidate's main CV", on: "candidate", needs: ["documents:create"], words: [["main cv", "primary cv", "default cv", "main resume"]],
     steps: [
       { at: { role: "tab", name: "CV & files" }, press: true, say: "Their CVs are under CV & files." },
-      { at: { role: "fold", name: "More for *" }, say: "Pick the CV in the list, open this, and choose Make this the main CV.", missing: "There is no file here yet." }],
+      { at: { role: "fold", name: "More for *" }, say: "Their first CV is the main one by itself. For another, pick it in the list, open this, and choose Make this the main CV.", missing: "There is no file here yet." }],
   },
   {
     id: "delete-file", title: "Delete a CV or file", on: "candidate", needs: ["documents:delete"],

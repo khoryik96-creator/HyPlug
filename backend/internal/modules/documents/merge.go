@@ -64,19 +64,23 @@ func roomForBoth(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
 }
 
 // mergeMoved is what a candidate merge moved here, to be put back (1.192.0):
-// every file (CVs, formatted CVs, reference files, those in the Bin) by id.
+// every file (CVs, formatted CVs, reference files, those in the Bin) by id,
+// and the main CV each of the two had before (1.303.0).
 type mergeMoved struct {
-	Files []string `json:"files,omitempty"`
+	Files    []string `json:"files,omitempty"`
+	Main     string   `json:"main,omitempty"`     // the duplicate's
+	KeptMain string   `json:"keptMain,omitempty"` // that of the one kept
 }
 
-// moveNoted moves every file of fromID to toID and returns which.
-func moveNoted(ctx context.Context, tx pgx.Tx, fromID, toID string) ([]string, error) {
+// moveNoted moves every file of fromID to toID and returns which. keepMain:
+// the main CV among them stays one, as toID's.
+func moveNoted(ctx context.Context, tx pgx.Tx, fromID, toID string, keepMain bool) ([]string, error) {
 	q := store.New(tx)
 	var ids []string
 	// The Bin keeps references to CV IDs. Move those CVs with the active ones
 	// so they do not disappear when the duplicate candidate is deleted.
 	err := withBinnedDocuments(ctx, tx, func() error {
-		moved, err := q.MoveDocumentsToCandidateNoted(ctx, store.MoveDocumentsToCandidateNotedParams{FromID: fromID, ToID: toID})
+		moved, err := q.MoveDocumentsToCandidateNoted(ctx, store.MoveDocumentsToCandidateNotedParams{FromID: fromID, ToID: toID, KeepMain: keepMain})
 		if err != nil {
 			return err
 		}
@@ -94,11 +98,15 @@ func (m *Module) MoveCandidateKeeping(ctx context.Context, tx pgx.Tx, fromID, to
 	if err := roomForBoth(ctx, tx, fromID, toID); err != nil {
 		return nil, err
 	}
-	ids, err := moveNoted(ctx, tx, fromID, toID)
+	theirs, kept, comes, err := mainOfMerged(ctx, tx, fromID, toID)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := moveNoted(ctx, tx, fromID, toID, comes)
 	if err != nil || len(ids) == 0 {
 		return nil, err
 	}
-	return json.Marshal(mergeMoved{Files: ids})
+	return json.Marshal(mergeMoved{Files: ids, Main: theirs, KeptMain: kept})
 }
 
 // MoveCandidateBack puts the files a merge moved back on fromID (those in
@@ -112,7 +120,7 @@ func (m *Module) MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID 
 	q := store.New(tx)
 	missing := 0
 	err := withBinnedDocuments(ctx, tx, func() error {
-		back, err := q.MoveDocumentsBack(ctx, store.MoveDocumentsBackParams{FromID: toID, ToID: fromID, Ids: mv.Files})
+		back, err := q.MoveDocumentsBack(ctx, store.MoveDocumentsBackParams{FromID: toID, ToID: fromID, Ids: mv.Files, KeepMain: true})
 		if err != nil {
 			return err
 		}
@@ -124,17 +132,44 @@ func (m *Module) MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID 
 		missing = len(rest) - len(hidden)
 		return err
 	})
-	if err != nil || missing == 0 {
+	if err != nil {
 		return "", err
 	}
-	return "a CV or file that moved was deleted", nil
+	if missing > 0 {
+		return "a CV or file that moved was deleted", nil
+	}
+	// Each has the main CV they had, unless one was made it since.
+	for _, had := range []store.GiveMainBackParams{{ID: mv.Main, CandidateID: fromID}, {ID: mv.KeptMain, CandidateID: toID}} {
+		if had.ID == "" {
+			continue
+		}
+		if err := q.GiveMainBack(ctx, had); err != nil {
+			return "", err
+		}
+	}
+	return "", nil
 }
 
 // MoveCVs moves some of candidate fromID's CVs (those in the Bin too) to
-// toID, in the caller's transaction. One deleted since is passed over.
+// toID, in the caller's transaction. One deleted since is passed over. When
+// the main CV is among them, each of the two has theirs settled.
 func (m *Module) MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, ids []string) error {
-	return withBinnedDocuments(ctx, tx, func() error {
-		_, err := store.New(tx).MoveDocumentsBack(ctx, store.MoveDocumentsBackParams{FromID: fromID, ToID: toID, Ids: ids})
+	main, _, err := mainOf(ctx, tx, fromID)
+	if err != nil {
+		return err
+	}
+	goes, comes := slices.Contains(ids, main), false
+	if goes {
+		if _, _, comes, err = mainOfMerged(ctx, tx, fromID, toID); err != nil {
+			return err
+		}
+	}
+	err = withBinnedDocuments(ctx, tx, func() error {
+		_, err := store.New(tx).MoveDocumentsBack(ctx, store.MoveDocumentsBackParams{FromID: fromID, ToID: toID, Ids: ids, KeepMain: comes})
 		return err
 	})
+	if err != nil || !goes {
+		return err
+	}
+	return leftMain(ctx, tx, fromID)
 }

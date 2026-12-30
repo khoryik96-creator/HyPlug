@@ -196,7 +196,7 @@ const SCREEN: HelpTopic = {
       needs: ["candidates:read"],
       points: [
         "Files are grouped as From the candidate, Formatted and References. Main CV marks the one used first; under each name it says where it came from (Their CV, JobStreet, LinkedIn…), when it was added and how far reading it got.",
-        "⋯ beside a file has its downloads, Make this the main CV, Tag as a formatted CV and Move to Bin.",
+        "⋯ beside a file has its downloads, Make this the main CV, Tag as a formatted CV and Move to Bin. The first CV added is the main CV by itself, and stays it when a newer one comes, until you choose another. LinkedIn's PDF of a profile is it only until the first CV they sent is there.",
       ],
     },
     {

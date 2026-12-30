@@ -56,8 +56,12 @@ func (m *Module) ReplaceFormatted(ctx context.Context, tx pgx.Tx, tenantID, acto
 	if err != nil || !was.IsMain {
 		return documentID, undo, err
 	}
-	// The main CV stays the main CV (the Bin took the mark off the one replaced).
-	if _, err := q.SetMainDocument(ctx, documentID); err != nil {
+	// The main CV stays the main CV (the Bin took the mark off the one replaced,
+	// and the only one of their own had it meanwhile).
+	if err := q.ClearMainDocument(ctx, candidateID); err != nil {
+		return documentID, undo, err
+	}
+	if _, err := q.SetMainDocument(ctx, store.SetMainDocumentParams{ID: documentID, Auto: was.MainAuto}); err != nil {
 		return documentID, undo, err
 	}
 	return documentID, undo, nil

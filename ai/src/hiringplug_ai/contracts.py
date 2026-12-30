@@ -18796,7 +18796,7 @@ class Document(BaseModel):
     main: Annotated[
         bool,
         Field(
-            description="The candidate's main CV: shown first and opened by default; at most one a candidate (1.228.0)."
+            description="The candidate's main CV: shown first and opened by default; at most one a candidate (1.228.0). The first of their own is it by itself (1.303.0)."
         ),
     ]
     fileName: str

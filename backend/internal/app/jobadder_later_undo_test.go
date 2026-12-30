@@ -130,6 +130,36 @@ func TestAnUndoneMergeGivesBackTheCVsThatMadeRoom(t *testing.T) {
 	assert.Zero(t, a.later(tenant.ID, e))
 }
 
+// A CV that came for a merged duplicate and is the main CV since goes back to
+// them as it: before LinkedIn's PDF, not before one they sent. The kept one's
+// only CV is theirs again.
+func TestAnUndoneMergeSettlesTheMainCVOfBoth(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	for theirs, main := range map[string]string{"linkedin": "Arif 2025.pdf", "original": "Arif.docx"} {
+		tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+		owner := tenant.Users[api.RoleOwner].Token
+		e := people(dana, arif)
+		_, err := a.importJobAdder(tenant.ID, e, false)
+		require.NoError(t, err)
+		kept := a.bringIn(owner, archivePerson(t, tenant.ID, "1")).CandidateId
+		dup := a.bringIn(owner, archivePerson(t, tenant.ID, "2")).CandidateId
+		a.adds(owner, kept, "linkedin", "Dana LinkedIn.docx")
+		a.adds(owner, dup, theirs, "Arif.docx")
+		id := a.mergeAway(owner, kept, dup)
+		resume(e, "2", "20", "Arif 2025.pdf", "Resume", "2025-05-01")
+		require.Equal(t, jobadder.LaterCounts{People: 1, CVs: 1}, a.later(tenant.ID, e))
+		if theirs == "original" {
+			a.tags(owner, cvNamed(t, kept, "Arif 2025.pdf"), map[string]any{"main": true})
+		}
+		require.Equal(t, "Arif 2025.pdf", mainCVOf(t, kept), theirs)
+
+		a.undone(owner, id)
+		assert.Equal(t, "Dana LinkedIn.docx", mainCVOf(t, kept), theirs)
+		assert.Equal(t, main, mainCVOf(t, dup), theirs)
+	}
+}
+
 // A CV that came for a merged duplicate counts for the profile once the merge
 // can no longer be undone.
 func TestACVForAMergedDuplicateCountsOnceTheMergeIsSettled(t *testing.T) {

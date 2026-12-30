@@ -129,6 +129,23 @@ func TestTheMainCVStaysTheMainCVWhenItsEditIsSaved(t *testing.T) {
 		require.Equal(t, api.OfficeEditStateSaved, done.State, "%s: %v", name, done.Message)
 		assert.True(t, a.getDocument(token, done.SavedDocumentId.MustGet()).Main, "%s: still the main CV", name)
 	}
+
+	// Also beside the only CV of their own, and as much a person's choice as
+	// it was: one that was the main CV by itself still gives way to theirs.
+	c = a.createCandidate(token, map[string]any{"firstName": "Wei", "lastName": "Tan"})
+	a.adds(token, c.Id, "original", "Wei Tan.docx")
+	made := a.uploadFormatted(token, c.Id, "Wei Tan profile.docx", agencyCV(t))
+	a.tags(token, made.Id, map[string]any{"main": true})
+	a.saveOfficeEdit(office, token, made.Id, simpleDocx(t, "Wei Tan | edited"))
+	assert.NotEqual(t, "Wei Tan.docx", mainCVOf(t, c.Id))
+	c = a.createCandidate(token, map[string]any{"firstName": "Cara", "lastName": "Tan"})
+	made = a.uploadFormatted(token, c.Id, "Cara Tan profile.docx", agencyCV(t))
+	a.tags(token, made.Id, map[string]any{"source": "original"})
+	a.tags(token, made.Id, map[string]any{"source": "formatted"})
+	a.saveOfficeEdit(office, token, made.Id, simpleDocx(t, "Cara Tan | edited"))
+	require.NotEmpty(t, mainCVOf(t, c.Id), "the edit is it")
+	a.adds(token, c.Id, "original", "Cara Tan.docx")
+	assert.Equal(t, "Cara Tan.docx", mainCVOf(t, c.Id))
 }
 
 func TestAJoinedEditOfACVTheCandidateSentIsToldWhyItWasNotSavedOnceTheCVIsTheirsAgain(t *testing.T) {

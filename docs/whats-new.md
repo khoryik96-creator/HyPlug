@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.303.0
+
+- The first CV of a new profile is now its main CV by itself: marked, first in the list and opened by default. Profiles with just one CV got theirs marked too. A newer CV does not take over: in its ⋯ menu, choose Make this the main CV.
+- Someone added from LinkedIn starts with LinkedIn's PDF as their main CV: the first CV they send takes its place by itself. A CV that one of you chose as the main one always stays.
+
 ## 1.302.0
 
 - CV editor: a double-click in the About Him / Her box no longer locks you out of it, also in CVs you made before. The box keeps its size while you type: for more room, pull the handle in the middle of its lower edge down.
