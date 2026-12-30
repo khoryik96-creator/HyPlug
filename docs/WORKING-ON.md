@@ -35,5 +35,5 @@ How to write an entry (newest at the top, one per task):
 - Branch: `claude/jobadder-record-files`
 - Touches: a new `attachments` module (files kept with a contact, job or placement: contract, one migration, `backend/internal/modules/attachments`), the JobAdder import (`backend/internal/modules/jobadder`), the Bin's purge and the contact merge (`backend/internal/app`), a Files panel on the contact, job and Placements pages.
 - Started: 2026-12-30. Last update: 2026-12-30.
-- State: in progress.
-- Next: build, checks, review; then the owner says when to merge.
+- State: ready to merge (1.301.0, migration 00383), reviewed, every check green.
+- Next: the owner says when to merge.
