@@ -451,7 +451,13 @@ only code that touches it). In CV Studio's own order:
    normalize) against the prepared CV. When CV Studio refuses an answer (a
    summary bullet lost or still naming the candidate) its own reason is shown.
 5. CV Studio's renderer (`node generate.js`, a time limit) writes the Word file,
-   with the Word file's own bullet depth when the source was Word.
+   with the Word file's own bullet depth when the source was Word. In a PDF the
+   depth comes from the numbering: "1. New warehouse" with plain lines under it
+   is a title, its points one step in (`_infer_outline_levels`), and numbered
+   lines right under a plain one ("Responsible for:") are its items. Each list
+   under its own heading starts at the edge and no line stands more than a step
+   deeper than the one above it (`cvstudio.settled_levels`). The first step in
+   has a hollow bullet, as on the page editor.
 6. A blind file is checked as the client would open it, twice: the AI worker
    runs CV Studio's identity sweep over all of the file's text (body,
    headers, footers, properties, link addresses; runs joined as Word shows

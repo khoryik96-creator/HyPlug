@@ -386,6 +386,22 @@ function bulletPara(text, alignmentXml = BODY_ALIGNMENT_XML, levelOverride = nul
   return para(children, pPr);
 }
 
+// ── The bullet one step in is hollow (HyPlug) ─────────────────────────────────
+// The template's list (numId 47) had the same filled dot at both depths. This
+// is Word's own hollow bullet, as HyPlug's page editor shows it, so a point is
+// told from the line it stands under.
+function hollowSubBullets(numberingXml) {
+  const list = numberingXml.match(/<w:num w:numId="47"[^>]*>\s*<w:abstractNumId w:val="(\d+)"/);
+  if (!list) return numberingXml;
+  const start = numberingXml.indexOf(`<w:abstractNum w:abstractNumId="${list[1]}"`);
+  const end = numberingXml.indexOf('</w:abstractNum>', start);
+  if (start < 0 || end < 0) return numberingXml;
+  const hollow = numberingXml.slice(start, end).replace(/<w:lvl w:ilvl="1"[\s\S]*?<\/w:lvl>/, (level) => level
+    .replace(/<w:lvlText w:val="[^"]*"\/>/, '<w:lvlText w:val="o"/>')
+    .replace(/<w:rFonts [^>]*\/>/, '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New" w:hint="default"/>'));
+  return numberingXml.slice(0, start) + hollow + numberingXml.slice(end);
+}
+
 // ── About Him table ───────────────────────────────────────────────────────────
 function makeAboutTable(c, cv) {
   const fill = 'DEEBF6';
@@ -1049,6 +1065,8 @@ zip.getEntries().forEach(entry => {
   if (entry.entryName === 'word/document.xml') return; // skip - we add fresh below
   if (entry.isDirectory) {
     outZip.addFile(entry.entryName, Buffer.alloc(0));
+  } else if (entry.entryName === 'word/numbering.xml') {
+    outZip.addFile(entry.entryName, Buffer.from(hollowSubBullets(entry.getData().toString('utf8')), 'utf8'));
   } else {
     outZip.addFile(entry.entryName, entry.getData());
   }

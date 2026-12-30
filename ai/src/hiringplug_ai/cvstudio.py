@@ -38,6 +38,7 @@ import cvstudio_cv_reconcile as reconcile  # type: ignore[import-not-found]  # n
 import portable_pipeline as pipeline  # type: ignore[import-not-found]  # noqa: E402
 from cvstudio_docx_extract import (  # type: ignore[import-not-found]  # noqa: E402
     _cv_bullet_match_key,
+    _drawn_lists,
     _extract_docx_bullet_levels,
     _merge_bullet_level_lists,
 )
@@ -109,6 +110,27 @@ def docx_bullet_levels(data: bytes) -> list[Any]:
 
 def merge_levels(*lists: list[Any]) -> list[Any]:
     return list(_merge_bullet_level_lists(*[x for x in lists if isinstance(x, list)]))
+
+
+def settled_levels(cv: dict[str, Any], levels: list[Any]) -> list[Any]:
+    """The depths as an outline within each list the CV draws (a role's lines
+    from one heading to the next): its first line at the edge, no line more
+    than a step deeper than the one above. The source's depths count from the
+    source's own list, whose first line may have become a heading here: the
+    points under it stood a step in below nothing."""
+    given = {str(e["text"]): int(e["level"]) for e in merge_levels(levels)}
+    drawn: dict[str, int] = {}
+    for exp in cv.get("work_experiences") or []:
+        for role in (exp.get("roles") or []) if isinstance(exp, dict) else []:
+            for lines in _drawn_lists(role.get("bullets")) if isinstance(role, dict) else []:
+                above: list[int] = []
+                for key in map(_cv_bullet_match_key, lines):
+                    depth = given.get(key, 0)
+                    while above and depth <= above[-1]:
+                        above.pop()
+                    drawn[key] = max(drawn.get(key, 0), len(above))
+                    above.append(depth)
+    return [{"text": key, "level": level} for key, level in {**given, **drawn}.items() if key and level]
 
 
 def after_parse(

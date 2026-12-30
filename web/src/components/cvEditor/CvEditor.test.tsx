@@ -133,6 +133,23 @@ describe("editing a formatted CV on its page", () => {
     await waitFor(() => { expect(saved).toHaveBeenCalledWith("doc_2"); }, { timeout: 4000 });
   });
 
+  it("shows numbered titles above their points, and Save sends them so (a CV formatted before 1.301.1)", async () => {
+    const upside = { ...cv, work_experiences: [{ date_range: "2021 to Present", company: "Contoh Berhad", roles: [
+      { title: "Senior Accountant", bullets: [{ heading: "Key achievements", bullets: ["ERP project", "Moved ledgers to SAP.", "Year end", "Closed in three days."] }] },
+    ] }] };
+    const bulletLevels = [{ text: "erp project", level: 1 }, { text: "year end", level: 1 }];
+    vi.spyOn(api, "GET").mockImplementation((() => Promise.resolve(ok(content({ cv: upside, bulletLevels })))) as never);
+    const put = vi.spyOn(api, "PUT").mockImplementation((() => Promise.resolve(ok(content({ saving: true })))) as never);
+    renderWithClient(<CvEditor studioCvId="scv_1" onClose={vi.fn()} onSaved={vi.fn()} />);
+    const dialog = await screen.findByRole("dialog", { name: "Edit Hyppies CV - Siti Aisyah.docx" });
+    const depth = (words: string) => within(dialog).getByText(words).closest("li")?.dataset.level;
+    expect(["ERP project", "Moved ledgers to SAP.", "Year end", "Closed in three days."].map(depth)).toEqual(["0", "1", "0", "1"]);
+    fireEvent.click(within(dialog).getByRole("button", { name: /Save/ }));
+    await waitFor(() => { expect(put).toHaveBeenCalledTimes(1); });
+    const body = (put.mock.calls[0]?.[1] as unknown as { body: { bulletLevels: unknown[] } }).body;
+    expect(body.bulletLevels).toEqual([{ text: "moved ledgers to sap.", level: 1 }, { text: "closed in three days.", level: 1 }]);
+  });
+
   it("shows projects listed under a project label, and Save keeps them (a CV formatted before 1.81.1)", async () => {
     const nested = { ...cv, work_experiences: [{ date_range: "2021 to Present", company: "Contoh Berhad", roles: [
       { title: "Senior Accountant", bullets: ["Led the year-end audit.", { heading: "Project / Assignment", bullets: [
