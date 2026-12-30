@@ -28,3 +28,12 @@ How to write an entry (newest at the top, one per task):
 - Started: 2026-12-30. Last update: 2026-12-30.
 - State: in progress. Bola's look-ups go through HyPlug's own API as the person who asks, so each gets what their role allows.
 - Next: replies on notes (all records), then a WhatsApp button on a candidate's job.
+
+### JobAdder's files of contacts, jobs and placements come over
+
+- Who: Claude (JobAdder migration session)
+- Branch: `claude/jobadder-record-files`
+- Touches: a new `attachments` module (files kept with a contact, job or placement: contract, one migration, `backend/internal/modules/attachments`), the JobAdder import (`backend/internal/modules/jobadder`), the Bin's purge and the contact merge (`backend/internal/app`), a Files panel on the contact, job and Placements pages.
+- Started: 2026-12-30. Last update: 2026-12-30.
+- State: in progress.
+- Next: build, checks, review; then the owner says when to merge.
