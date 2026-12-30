@@ -27,7 +27,7 @@ func placeWithoutClient(location, code string, c Client) string {
 	var kept []string
 	for _, part := range strings.FieldsFunc(location, func(r rune) bool { return r == ',' || r == ';' || r == '\n' }) {
 		part = strings.TrimSpace(part)
-		if NamesClient(part, c) {
+		if givesAway(part, c) {
 			continue
 		}
 		part = postcode.ReplaceAllString(notAPlace.ReplaceAllString(part, " "), "")

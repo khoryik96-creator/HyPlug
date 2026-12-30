@@ -48,7 +48,7 @@ func (m *Module) BlindBrief(ctx context.Context, tx pgx.Tx, jobID string) (Blind
 	}
 	for _, ad := range ads { // newest first
 		// The client may have got another name since it was described.
-		if d := said(ad.ClientDescription); d != "" && !NamesClient(d, c) {
+		if d := said(ad.ClientDescription); d != "" && !givesAway(d, c) {
 			first, _, _ := strings.Cut(d, ". ")
 			out.Client = lowerArticle(strings.TrimRight(first, " ."))
 			break
@@ -124,16 +124,33 @@ func titleNames(c Client) []*regexp.Regexp {
 	if re := namesPattern(slices.DeleteFunc(ClientNames(c), aJobs), short); re != nil {
 		out = append(out, re)
 	}
-	if letters := knownBy(c.Name); len(letters) > 0 {
-		out = append(out, regexp.MustCompile(`(^|[^\p{L}\p{N}])(`+strings.Join(letters, "|")+`)('s|’s)?($|[^\p{L}\p{N}])`))
+	if re := lettersPattern(c); re != nil {
+		out = append(out, re)
 	}
 	return out
 }
 
+// givesAway reports whether text names the client, or says the letters it is
+// known by.
+func givesAway(text string, c Client) bool {
+	letters := lettersPattern(c)
+	return NamesClient(text, c) || letters != nil && letters.MatchString(text)
+}
+
+// lettersPattern finds the letters a client is known by, with the groups of
+// namesPattern; nil when it has none.
+func lettersPattern(c Client) *regexp.Regexp {
+	letters := knownBy(c.Name)
+	if len(letters) == 0 {
+		return nil
+	}
+	return regexp.MustCompile(`(^|[^\p{L}\p{N}])(` + strings.Join(letters, "|") + `)('s|’s)?($|[^\p{L}\p{N}])`)
+}
+
 // knownBy are the letters a client may be called by, in capitals: "CDB" and
 // "CD" for Contoh Digital Berhad, or its name when it is two letters (too
-// short to look for in a whole ad). Letters many titles have (HR, CFO) are
-// left out. Longest first.
+// short to look for in a whole ad). Letters many titles have (HR, CFO) and
+// those of towns and countries (KL, UK) are left out. Longest first.
 func knownBy(name string) []string {
 	core := strings.Trim(coreName(name), " ,")
 	letters := func(s string) string {
@@ -148,7 +165,7 @@ func knownBy(name string) []string {
 	var out []string
 	for _, l := range []string{letters(name), letters(core), core} {
 		n := utf8.RuneCountInString(l)
-		if n < 2 || n > 6 || l != strings.ToUpper(l) || strings.ContainsAny(l, " ") || jobLetters[l] || slices.Contains(out, l) {
+		if n < 2 || n > 6 || l != strings.ToUpper(l) || strings.ContainsAny(l, " ") || jobLetters[l] || placeLetters[l] || slices.Contains(out, l) {
 			continue
 		}
 		out = append(out, regexp.QuoteMeta(l))
@@ -181,4 +198,7 @@ var (
 	jobLetters = wordSet(`AI AML AP API AR AVP AWS BA BD BI BIM CAD CEO CFO CHRO CIO CISO CMO COO CPA CRM CRO CS CSR CTO CX DBA EA EHS
 		ER ERP ESG EVP FX GIS GL GM GRC GST HR HRBP HSE IFRS IOS IOT IP IT KYC MD ML OT PA PHP PLC PM PMO PR PWM QA QC QS RF RM RPA
 		SA SAP SCM SE SEM SEO SQL SRE SVP TA UI UX VAT VP`)
+	// placeLetters are towns, states, regions and countries as people write them.
+	placeLetters = wordSet(`KL PJ JB KK KB KT BP SP SJ USJ TTDI KLCC KLIA MY SG ID TH VN PH HK CN TW JP KR IN LK BD PK AU NZ UK US USA UAE
+		EU KSA NS NY LA SF HCM HCMC BKK SEA APAC ASEAN EMEA GCC ANZ CBD`)
 )

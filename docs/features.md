@@ -4246,8 +4246,9 @@ withdraw) and the webhook events that go with them, for outside programs.
 
 The card of a job on the Jobs tab is one row when there is nothing more to
 tell (1.261.16): the job and client, the fit with **Why 82%?**, the stage,
-**Move to…**, then its buttons, always in one order (email client, score fit,
-make offer, schedule interview). The offer is one line under it: the figure,
+**Move to…**, then its buttons, always in one order (email client, WhatsApp,
+score fit, make offer, schedule interview), on a phone too (its icons a little
+narrower there). The offer is one line under it: the figure,
 its status, the pencil, its other buttons and **Record placement**, then its
 terms and who approved it. Without an offer, Record placement ends the first
 row. Forms, reasons and errors open under the row they belong to.
@@ -6467,7 +6468,22 @@ only they see it, use it, change it and delete it, owners and admins included
 (row-level security on `whatsapp_template`; someone else's is not found), and
 two people may use the same name. Everyone gets the three starters as their
 own the first time they open the list (and again if they have none left).
-Email templates are the company's or one's own (Email). Salary fields are never filled. "Open in WhatsApp" opens the
+Email templates are the company's or one's own (Email). Salary fields are never filled.
+**A first message about a job** (1.306.0, the owner: "auto draft a message to
+reach out for the specific job … but it shouldn't reveal the job client"): on a
+candidate's Jobs tab the row's **WhatsApp** icon, beside Email client, opens the
+same window with a message about that job typed in: who the recruiter is, the
+job's title, its place, and whether it is hybrid, remote, permanent, contract
+(`reachOut` of `POST /v1/whatsapp-drafts`). HyPlug writes it by its own rules,
+without the AI, and never names the client there (`jobs.BlindBrief`): their name,
+its short forms and its letters are taken out of the title and the place, an
+address becomes the country's name, and the client is what the job's newest ad
+says under *In the blind ad, the client is* (left out when none says it, or when
+that names them). The person's own templates are filled in the same way
+(`{{company.name}}` says those words, or "our client"; `{{client.name}}`, the
+hiring contact, stays open), and **JD link** offers only an ad published blind.
+What the recruiter types is theirs: nothing warns of a name. The button beside
+the phone number is as before: a template there may name the client. "Open in WhatsApp" opens the
 recruiter's own WhatsApp (app or web, a wa.me chat link) with the message
 typed in (a blank message just opens the chat, 1.41.0), and keeps it on their
 timeline as a **WhatsApp** note. In the window (1.42.0): **Insert field** puts

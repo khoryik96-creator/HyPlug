@@ -48,14 +48,15 @@ func TestATitleWithoutTheLettersAClientIsKnownBy(t *testing.T) {
 		{"Rimbun Langit Bank Berhad", "RLB - Credit Analyst", "Credit Analyst"},
 		{"Rimbun Langit Bank Berhad", "Credit Analyst, RLBB", "Credit Analyst"},
 		{"Lembaga Kopi & Teh Berhad", "LKT Brand Manager", "Brand Manager"},
-		{"EQ", "EQ Tax Manager", "Tax Manager"},              // two letters are its whole name
-		{"Contoh Food Operations", "CFO", "CFO"},             // letters every title may have
-		{"Harmoni Runcit", "HR Manager", "HR Manager"},       // the same
-		{"Contoh Berhad", "CB Designer", "Designer"},         // its name's and its ending's first letters
-		{"Tenaga Contoh Berhad", "tcb lead", "tcb lead"},     // only as capitals
-		{"contoh kecil", "CK Engineer", "CK Engineer"},       // not a name in capitals: no letters to go by
-		{"Contoh", "C Developer", "C Developer"},             // one letter is nobody's name
-		{"Contoh C++ Lab", "C++ Developer", "C++ Developer"}, // nor part of one
+		{"EQ", "EQ Tax Manager", "Tax Manager"},                   // two letters are its whole name
+		{"Contoh Food Operations", "CFO", "CFO"},                  // letters every title may have
+		{"Harmoni Runcit", "HR Manager", "HR Manager"},            // the same
+		{"Contoh Berhad", "CB Designer", "Designer"},              // its name's and its ending's first letters
+		{"Tenaga Contoh Berhad", "tcb lead", "tcb lead"},          // only as capitals
+		{"contoh kecil", "CK Engineer", "CK Engineer"},            // not a name in capitals: no letters to go by
+		{"Kasih Logistik Berhad", "KLB Driver, KL", "Driver, KL"}, // a town's letters stay
+		{"Contoh", "C Developer", "C Developer"},                  // one letter is nobody's name
+		{"Contoh C++ Lab", "C++ Developer", "C++ Developer"},      // nor part of one
 	} {
 		assert.Equal(t, c.want, titleWithoutClient(c.title, Client{Name: c.client}), "%s for %s", c.title, c.client)
 	}
@@ -69,6 +70,17 @@ func TestATitleKeepsItsWordsWhenTheClientIsNamedAfterThem(t *testing.T) {
 	assert.Equal(t, "Finance Manager", titleWithoutClient("Finance Manager", Client{Name: "Finance Berhad"}))
 }
 
+func TestTheLettersOfAClientGiveItAway(t *testing.T) {
+	bank := Client{Name: "Rimbun Langit Bank Berhad"}
+	for text, gives := range map[string]bool{
+		"RLB, a leading bank": true, "a bank (RLBB)": true, "Rimbun Langit": true,
+		"a leading Malaysian bank": false, "rlb": false, "a bank in KL": false,
+	} {
+		assert.Equal(t, gives, givesAway(text, bank), "%q", text)
+	}
+	assert.False(t, givesAway("a food maker", Client{}), "no client known")
+}
+
 func TestAPlaceWithoutTheClientOrItsAddress(t *testing.T) {
 	maju := Client{Name: "Maju Foods Berhad"}
 	for location, want := range map[string]string{
@@ -80,6 +92,8 @@ func TestAPlaceWithoutTheClientOrItsAddress(t *testing.T) {
 		"KL / Penang":                     "KL / Penang",
 		"Menara Maju Foods, Kuala Lumpur": "Kuala Lumpur",
 		"Maju Foods HQ, Shah Alam":        "Shah Alam",
+		"MFB office, Penang":              "Penang", // the letters it is known by
+		"MF - Shah Alam":                  "Malaysia",
 		"Level 12, Menara Contoh, Jalan Ampang, 50450 Kuala Lumpur": "Kuala Lumpur",
 		"Lot 5, Kilang Contoh; Bayan Lepas":                         "Bayan Lepas",
 		"Kuala Lumpur (Hybrid)":                                     "Kuala Lumpur",
@@ -95,6 +109,7 @@ func TestAPlaceWithoutTheClientOrItsAddress(t *testing.T) {
 	} {
 		assert.Equal(t, want, placeWithoutClient(location, "MY", maju), "%q", location)
 	}
+	assert.Equal(t, "KL / Penang", placeWithoutClient("KL / Penang", "MY", Client{Name: "Kasih Logistik Berhad"}), "letters that are a town's own")
 	assert.Empty(t, placeWithoutClient("Menara Maju Foods", "", maju), "no country either: nothing is said")
 	assert.Equal(t, "the Philippines", placeWithoutClient("", "PH", maju))
 	assert.Equal(t, "the United Kingdom", placeWithoutClient("", "GB", maju))
