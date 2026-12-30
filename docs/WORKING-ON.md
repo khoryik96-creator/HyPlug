@@ -20,3 +20,10 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Code review of everything new since 1.299.1 (1.299.2 to 1.306.0), every finding fixed
+- Who: Claude (account A), session "HyPlug pipeline"
+- Branch: claude/review-since-1299
+- Touches: wherever a finding is: so far the assistant's look-ups (files of contacts, jobs and placements), the attachments and privacy modules (a person's data copy), tests
+- Started: 31 Dec 2026    Last update: 31 Dec 2026
+- State: in progress (reading version by version, then fixing)
+- Next: finish the reading, fix every finding with a test, merge as 1.306.1
