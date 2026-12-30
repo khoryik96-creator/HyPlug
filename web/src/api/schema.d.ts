@@ -361,6 +361,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The files kept with a contact, a job or a placement, newest first
+         * @description The record's own permission is needed too (contacts:read, jobs:read, or placements:read with its salary and fee).
+         */
+        get: operations["listAttachments"];
+        put?: never;
+        /**
+         * Keep a file with a contact, a job or a placement (PDF, Word, text or a picture)
+         * @description The record's own permission to change it is needed too (contacts:update, jobs:update, or placements:manage with its salary and fee).
+         */
+        post: operations["addAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/attachments/placement-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many files each placement has (those with none are left out)
+         * @description For the Placements page. Empty without placements.fees:read and candidates.compensation:read: their files show pay.
+         */
+        get: operations["countPlacementAttachments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachmentId: components["parameters"]["AttachmentIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a file kept with a contact, a job or a placement */
+        delete: operations["deleteAttachment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/attachments/{attachmentId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachmentId: components["parameters"]["AttachmentIdPath"];
+            };
+            cookie?: never;
+        };
+        /** Download a file kept with a contact, a job or a placement */
+        get: operations["getAttachmentFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/audit-log": {
         parameters: {
             query?: never;
@@ -9326,7 +9408,7 @@ export interface components {
         /** @enum {string} */
         Role: "owner" | "admin" | "recruiter" | "sourcer" | "hiring_manager" | "viewer";
         /** @enum {string} */
-        Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant.lessons:manage" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "companion.actions:manage" | "companion:use" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "dictations:create" | "documents.corrections:read" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobadder.bring_all:manage" | "jobadder.cv_check:manage" | "jobadder.transfer:manage" | "jobadder.transfer:send" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads.any:delete" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:manage" | "matching:read" | "notes.activity:read" | "notes.any:delete" | "notes.any:update" | "notes.sensitive:read" | "notes:create" | "notes:delete" | "notes:read" | "notes:update" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "problems:read" | "reports.forecast:read" | "reports.forecast:update" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share" | "today:read";
+        Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant.lessons:manage" | "assistant:use" | "attachments:create" | "attachments:delete" | "attachments:read" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "companion.actions:manage" | "companion:use" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "dictations:create" | "documents.corrections:read" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobadder.bring_all:manage" | "jobadder.cv_check:manage" | "jobadder.transfer:manage" | "jobadder.transfer:send" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads.any:delete" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:manage" | "matching:read" | "notes.activity:read" | "notes.any:delete" | "notes.any:update" | "notes.sensitive:read" | "notes:create" | "notes:delete" | "notes:read" | "notes:update" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "problems:read" | "reports.forecast:read" | "reports.forecast:update" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share" | "today:read";
         /** @enum {string} */
         ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_CHECK_FAILED" | "AI_PROVIDER_KEY_FORMAT" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CALL_SAVED_ALREADY" | "CALL_SUMMARY_AI_OFF" | "CANDIDATE_DUPLICATE_EMAIL" | "CANDIDATE_DUPLICATE_LINKEDIN" | "CANDIDATE_DUPLICATE_PHONE" | "CANDIDATE_IN_BIN" | "CANDIDATE_MERGE_CHANGED" | "CAREERS_ADDRESS_TAKEN" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANION_FIX_AI_OFF" | "COMPANION_FIX_DECIDED" | "COMPANION_NO_SAMPLE" | "COMPANION_SELF_HEAL_CHANGED" | "COMPANY_BENEFITS_AI_LIMIT" | "COMPANY_BENEFITS_AI_OFF" | "COMPANY_BENEFITS_UNREADABLE" | "COMPANY_DUPLICATE_NAME" | "COMPANY_TERMS_AI_LIMIT" | "COMPANY_TERMS_AI_OFF" | "COMPANY_TERMS_UNREADABLE" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_NOT_RETRYABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_A_CV" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FILE_LIMIT" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "FORECAST_STALE" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOBADDER_ALREADY_BROUGHT" | "JOBADDER_BRING_ALL_BUSY" | "JOBADDER_BRING_ALL_DISK_FULL" | "JOBADDER_BRING_ALL_ENDED" | "JOBADDER_CONTACTS_NOT_SORTED" | "JOBADDER_NOTHING_TO_BRING" | "JOBADDER_NOT_WAITING" | "JOBADDER_TRANSFER_BAD_FILE" | "JOBADDER_TRANSFER_BUSY" | "JOBADDER_TRANSFER_DISK_FULL" | "JOBADDER_TRANSFER_INCOMPLETE" | "JOBADDER_TRANSFER_OFF" | "JOBADDER_TRANSFER_OFFSET" | "JOBADDER_WAITING_CHANGED" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "JOB_LEAD_HAS_JOB" | "JOB_LEAD_PITCH_OFF" | "LEAD_AI_OFF" | "LEAD_CV_NOT_READABLE" | "LEAD_MORNING_OFF" | "LEAD_RUN_BUSY" | "LEAD_SEARCH_KEYS_NOT_SET_UP" | "LEAD_SEARCH_LIMIT_REACHED" | "LEAD_SEARCH_NOT_SET_UP" | "LEAD_SEARCH_NO_KEY" | "LEAD_SEARCH_PROVIDER_FAILED" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOTE_NOT_EDITABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_MEETING_CANCELLED" | "OUTLOOK_MEETING_GONE" | "OUTLOOK_MEETING_REFUSED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_NO_CALENDAR" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_ANSWER_FINAL" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
         /** @enum {string} */
@@ -10161,6 +10243,40 @@ export interface components {
             answer: string;
             /** @description The ask job's records, handed back unchanged (Bola never exports, 1.241.0). */
             records?: components["schemas"]["AssistantRecordName"][];
+        };
+        /** @example att_01jbz6w0m0k8q9x2r3s4t5v6w7 */
+        AttachmentId: string;
+        /** @enum {string} */
+        AttachmentSubjectType: "contact" | "job" | "placement";
+        Attachment: {
+            id: components["schemas"]["AttachmentId"];
+            fileName: string;
+            contentType: string;
+            sizeBytes: number;
+            /**
+             * @description Where it was brought over from; null: added here.
+             * @enum {string|null}
+             */
+            importedFrom: "jobadder" | null;
+            /** @description What JobAdder had it as (Terms, Reference, Job description); null: added here, or it says only Other. */
+            sourceType: string | null;
+            /**
+             * Format: date-time
+             * @description When it was added: in JobAdder for one brought over from there, when it says.
+             */
+            createdAt: string;
+            /** @description Who added it here; null: brought over, or no longer known. */
+            createdByName: string | null;
+        };
+        AttachmentList: {
+            items: components["schemas"]["Attachment"][];
+        };
+        AttachmentCount: {
+            subjectId: string;
+            files: number;
+        };
+        AttachmentCounts: {
+            items: components["schemas"]["AttachmentCount"][];
         };
         /** @description One action or kind of action, or several separated by commas (at most 20). */
         AuditActionFilter: string;
@@ -16517,11 +16633,11 @@ export interface components {
         JobadderWaitingCategory: string;
         /** @enum {string} */
         JobadderWaitingLinkedin: "none";
-        /** @description A file JobAdder keeps of a company, and which of its documents in HyPlug it goes with. */
-        JobadderCompanyFile: {
+        /** @description A file JobAdder keeps of a company, contact, job or placement, and where it goes in HyPlug: which of a company's documents, else with the record (files). */
+        JobadderRecordFile: {
             name: string;
             /** @enum {string} */
-            section: "terms" | "benefits" | "other";
+            section: "terms" | "benefits" | "other" | "files";
             /** Format: int64 */
             sizeBytes: number;
         };
@@ -16581,7 +16697,7 @@ export interface components {
             category: string | null;
             /** @description A company's LinkedIn page. */
             linkedinUrl: string | null;
-            /** @description How many files JobAdder keeps of a company: they go with its documents. */
+            /** @description How many files JobAdder keeps of it that go into HyPlug with it (a placement's only for those who may see its pay). */
             files: number;
         };
         JobadderLeftOut: {
@@ -16625,8 +16741,8 @@ export interface components {
             editable: components["schemas"]["JobadderWaitingField"][];
             /** @description Every value of the record as extracted, in its order (pay and fees left out, and any amount of money written in a text). */
             fields: components["schemas"]["JobadderField"][];
-            /** @description A company's files, which go with its documents in HyPlug. */
-            files: components["schemas"]["JobadderCompanyFile"][];
+            /** @description Its files, which go into HyPlug with it (a placement's only for those who may see its pay). */
+            files: components["schemas"]["JobadderRecordFile"][];
         };
         /** @description Make live uses it as it is: what is filled in there stays. A company's empty fields are filled, and its files added (1.271.0). */
         JobadderWaitingInHyplug: {
@@ -21464,6 +21580,7 @@ export interface components {
     };
     parameters: {
         AiProviderPath: components["schemas"]["AiProviderName"];
+        AttachmentIdPath: components["schemas"]["AttachmentId"];
         /** @description The `nextCursor` of the previous page (it says where that page ended, so the next one follows on even if lines were merged away since). */
         AuditCursor: components["schemas"]["AuditCursor"];
         /** @description Only what this actor did - a user id, an API key id, or "system" (what happened automatically). */
@@ -22120,6 +22237,139 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listAttachments: {
+        parameters: {
+            query: {
+                subjectType: components["schemas"]["AttachmentSubjectType"];
+                subjectId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    subjectType: components["schemas"]["AttachmentSubjectType"];
+                    subjectId: string;
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attachment"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+        };
+    };
+    countPlacementAttachments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentCounts"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    deleteAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachmentId: components["parameters"]["AttachmentIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAttachmentFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachmentId: components["parameters"]["AttachmentIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    /** @description attachment, with the file name. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];

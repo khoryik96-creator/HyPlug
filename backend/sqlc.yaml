@@ -372,3 +372,9 @@ sql:
       go:
         <<: *go
         out: internal/modules/savedviews/internal/store
+  - <<: *module
+    queries: db/queries/attachments.sql
+    gen:
+      go:
+        <<: *go
+        out: internal/modules/attachments/internal/store

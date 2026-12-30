@@ -2708,6 +2708,15 @@ for each of their jobs, with **Score fit** / **Score again**.
   them; deleting is a permission of its own (`companies.documents:delete`,
   owners and admins to start with), which an owner can give to any role in
   Settings, Roles and access.
+- **Files of a contact, a job or a placement** ✅ (1.304.0): a contact's
+  Files tab, a job's Job details (Other files, below its job description
+  files) and a placement (the paperclip on the Placements page, and its card
+  on the candidate's job) keep any file: drop or choose a PDF, Word, text or
+  picture, view it, download it. Those JobAdder had come with the JobAdder
+  import, marked From JobAdder, with their type and date there. Whoever may
+  change the record can add; deleting is a permission of its own
+  (`attachments:delete`, owners and admins to start with). A placement's
+  files are shown only to those who see its salary and fee.
 - **Company categories and card** ✅: each company is in a category
   (Signed client, Prospective client, Unknown, VIP client to start with),
   set from Settings, Dropdowns & categories, Company categories: rename them, add your

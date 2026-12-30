@@ -15,6 +15,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/aiproviders"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/aiusage"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/assistant"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/attachments"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/auditlog"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/automations"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/bin"
@@ -107,6 +108,7 @@ type Modules struct {
 	Today         *today.Module
 	Jobadder      *jobadder.Module
 	SavedViews    *savedviews.Module
+	Attachments   *attachments.Module
 	// scaffold:fields
 }
 
@@ -319,20 +321,7 @@ func NewModules(d Deps) *Modules {
 	m.Today = today.New(d.Pool, todaySources{m}, today.Settings{TimeZone: d.Config.TimeZone}) // the dashboard's Today list
 	m.Leads.WhenFollowedUp(m.Today.FollowedUp)                                                // ... whose Archive keeps each follow-up sent (1.259.0)
 	m.Leads.WhenPitched(m.Today.Pitched)                                                      // ... and each candidate pitched (1.283.0)
-	m.Jobadder = jobadder.New(d.Pool, d.Files, jobadder.Deps{                                 // the JobAdder archive (1.196.0)
-		Candidates: jobadderCandidates{m.Candidates}, Notes: m.Notes, Documents: jobadderDocuments{m.Documents, m.Bin},
-		Clients: jobadderClients{m.Companies, m.Contacts, m.Settings}, Jobs: jobadderJobs{m.Jobs, m.Matching}, Placements: jobadderPlacements{m.Placements}, Applications: jobadderApplications{m.Pipeline},
-		Bin: jobadderBin{m.Companies, m.Contacts, m.Jobs}, Users: m.Identity, Zone: d.Config.TimeZone,
-		Reader: jobadderCVReader{m.Documents}, MaxCVBytes: d.Config.MaxUploadBytes, // the CV check (1.206.0)
-		Cost:   cvReadingCost{m.AIUsage, m.AIProviders}, // the paid AI for some of its résumés, within a budget (1.254.15)
-		Emails: jobadderEmails{m.Contacts},              // migrated contacts' health (1.226.0)
-		// Send to HyPlug (1.250.0): MigratorX's export, kept apart from the (backed-up) file store.
-		TransferDir: d.Config.JobadderTransferDir, MaxUploadBytes: d.Config.MaxUploadBytes, PublicURL: d.Config.PublicURL,
-		FilesDir: d.Config.FilesDir, BackupDir: d.Config.BackupDir, BackupsKept: d.Config.BackupKeep, // the room Bring in all needs (1.262.0)
-		CVsKept: documents.OwnCVLimit,
-	})
-	m.Placements.ShowArchiveWith(placementArchive{m.Jobadder}) // imported placements' people
-	m.Jobadder.RecordSalaryViewsWith(m.AuditLog)               // an archive person's pay shown counts as a salary shown
+	wireJobAdder(m, d)                                                                        // files of contacts, jobs and placements, and the JobAdder archive (modules_jobadder.go)
 	m.SavedViews = savedviews.New(d.Pool)
 	// scaffold:constructors
 	followRecords(m) // merged records, removals and the AI allowance (modules_follow.go)
@@ -386,6 +375,7 @@ type (
 	todayHTTP         = today.HTTP
 	jobadderHTTP      = jobadder.HTTP
 	savedviewsHTTP    = savedviews.HTTP
+	attachmentsHTTP   = attachments.HTTP
 	// scaffold:aliases
 )
 
@@ -437,6 +427,7 @@ type Server struct {
 	*todayHTTP
 	*jobadderHTTP
 	*savedviewsHTTP
+	*attachmentsHTTP
 	// scaffold:embeds
 }
 
@@ -489,6 +480,7 @@ func (m *Modules) Server() *Server {
 		todayHTTP:         m.Today.HTTP,
 		jobadderHTTP:      m.Jobadder.HTTP,
 		savedviewsHTTP:    m.SavedViews.HTTP,
+		attachmentsHTTP:   m.Attachments.HTTP,
 		// scaffold:server-fields
 	}
 }

@@ -18,6 +18,8 @@ import { MailboxBadge } from "../components/MailboxBadge";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { useTabName } from "../components/openRecords";
 import { useCallSavedLine } from "../components/savedCalls";
+import { RecordFiles } from "../components/RecordFiles";
+import { seesFilesOf, useRecordFiles } from "../components/recordFilesRead";
 import { hashParam } from "../hashQuery";
 import { useRememberedSection } from "../components/rememberedSection";
 import { type Section, SectionTabs } from "../components/SectionTabs";
@@ -28,7 +30,7 @@ import { CONTACT_STATUS } from "../labels";
 import { keepSaved } from "../api/keepSaved";
 import { Owner } from "../components/Owner";
 
-type Tab = "details" | "employment" | "email" | "activity";
+type Tab = "details" | "employment" | "email" | "files" | "activity";
 
 /**
  * One contact, laid out like a candidate: their card (email and phones on it)
@@ -59,6 +61,8 @@ export function ContactDetail({ id, permissions }: { id: string; permissions: Pe
       await queryClient.invalidateQueries({ queryKey: contactsKey });
     },
   });
+  const seesFiles = seesFilesOf("contact", permissions);
+  const files = useRecordFiles("contact", id, seesFiles); // their count on the tab
   useTabName(`#/contacts/${id}`, contact.data?.fullName); // its tab, by the contact's name
   const c = contact.data;
   if (!c) return contact.error ? <ErrorMessage error={contact.error} /> : <p className="muted">Loading…</p>;
@@ -109,6 +113,8 @@ export function ContactDetail({ id, permissions }: { id: string; permissions: Pe
     ) },
     ...(permissions.includes("emails:read") ? [{ id: "email" as const, label: "Email", content:
       <ContactEmails contactId={c.id} email={c.email} permissions={permissions} writing={writing} onWritingChange={setWriting} /> }] : []),
+    ...(seesFiles ? [{ id: "files" as const, label: "Files", count: files.data?.length || undefined, content:
+      <section className="panel" aria-label="Files"><RecordFiles of="contact" id={c.id} permissions={permissions} /></section> }] : []),
     { id: "activity", label: "Activity", content: <Timeline subjectType="contact" subjectId={c.id} permissions={permissions} /> },
   ];
 

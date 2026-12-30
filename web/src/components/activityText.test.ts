@@ -143,6 +143,10 @@ group("what happened with a contact or a company, in words", () => {
     expect(describe(entry("company.industries_saved", { categoryCount: 1 }))).toBe("changed the industries");
     expect(describe(entry("candidate.industries_saved", { categoryCount: 2 }))).toBe("changed the industries");
     expect(describe(entry("company.document_added", { documentId: "cdoc_1", section: "other", fileName: "Rate card.pdf" }))).toBe("added the file Rate card.pdf");
+    expect(describe(entry("contact.file_added", { attachmentId: "att_1", fileName: "Org chart.pdf" }))).toBe("added the file Org chart.pdf");
+    expect(describe(entry("job.file_deleted", { attachmentId: "att_1", fileName: "Brief.pdf" }))).toBe("deleted the file Brief.pdf");
+    expect(describe(entry("jobadder.contact_files", { record: "jar_1", attachments: ["att_1", "att_2"] }))).toBe("brought 2 files over from JobAdder");
+    expect(describe(entry("jobadder.job_files", { record: "jar_1", attachments: ["att_1"] }))).toBe("brought a file over from JobAdder");
     expect(describe(entry("company.hr_scan_started", { country: "Malaysia", keywords: ["hr"], pages: 3 }))).toBe("looked for its HR people on LinkedIn");
   });
 

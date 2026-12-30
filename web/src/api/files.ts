@@ -232,3 +232,13 @@ export async function keepCompanyDocument(companyId: string, section: Schemas["C
   });
   if (!res.ok) await throwFor(res);
 }
+
+/** Keeps a file with a contact, a job or a placement (1.304.0). */
+export async function addRecordFile(subjectType: Schemas["AttachmentSubjectType"], subjectId: string, file: File): Promise<void> {
+  const body = new FormData();
+  body.append("subjectType", subjectType);
+  body.append("subjectId", subjectId);
+  body.append("file", file, file.name);
+  const res = await fetch("/v1/attachments", { method: "POST", body, headers: { Authorization: `Bearer ${getToken() ?? ""}` } });
+  if (!res.ok) await throwFor(res);
+}

@@ -1,0 +1,177 @@
+# Module contract: attachments (files kept with a contact, a job or a placement).
+# See contracts/README.md for the format.
+x-module:
+  name: attachments
+  description: >
+    Files kept with a contact, a job or a placement (1.304.0): what JobAdder
+    had attached to them, brought over by its import, and any file added
+    here. A company's files are kept by the companies module, with its terms
+    and benefits; a candidate's by the documents module. A placement's files
+    (an offer letter, a contract) show pay, so they also need
+    placements.fees:read and candidates.compensation:read; the database
+    enforces it.
+  permissions:
+    attachments:read:
+      description: "See and download the files kept with the contacts and jobs you can see (a placement's also need its salary and fee)."
+      roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
+    attachments:create:
+      description: "Add files to the contacts, jobs and placements you can change."
+      roles: [owner, admin, recruiter, sourcer]
+    attachments:delete:
+      description: "Delete files kept with a contact, a job or a placement (give it to the people you trust)."
+      roles: [owner, admin]
+  errorCodes: {}
+  jobs: {}
+
+paths:
+  /v1/attachments:
+    get:
+      operationId: listAttachments
+      tags: [attachments]
+      summary: The files kept with a contact, a job or a placement, newest first
+      description: The record's own permission is needed too (contacts:read, jobs:read, or placements:read with its salary and fee).
+      x-permission: attachments:read
+      parameters:
+        - name: subjectType
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/AttachmentSubjectType' }
+        - name: subjectId
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 40 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttachmentList' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      operationId: addAttachment
+      tags: [attachments]
+      summary: Keep a file with a contact, a job or a placement (PDF, Word, text or a picture)
+      description: The record's own permission to change it is needed too (contacts:update, jobs:update, or placements:manage with its salary and fee).
+      x-permission: attachments:create
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [subjectType, subjectId, file]
+              properties:
+                subjectType: { $ref: '#/components/schemas/AttachmentSubjectType' }
+                subjectId: { type: string, minLength: 1, maxLength: 40 }
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Attachment' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+
+  /v1/attachments/placement-counts:
+    get:
+      operationId: countPlacementAttachments
+      tags: [attachments]
+      summary: How many files each placement has (those with none are left out)
+      description: "For the Placements page. Empty without placements.fees:read and candidates.compensation:read: their files show pay."
+      x-permission: attachments:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttachmentCounts' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/attachments/{attachmentId}:
+    parameters:
+      - $ref: '#/components/parameters/AttachmentIdPath'
+    delete:
+      operationId: deleteAttachment
+      tags: [attachments]
+      summary: Delete a file kept with a contact, a job or a placement
+      x-permission: attachments:delete
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/attachments/{attachmentId}/file:
+    parameters:
+      - $ref: '#/components/parameters/AttachmentIdPath'
+    get:
+      operationId: getAttachmentFile
+      tags: [attachments]
+      summary: Download a file kept with a contact, a job or a placement
+      x-permission: attachments:read
+      responses:
+        '200':
+          description: The file
+          headers:
+            Content-Disposition:
+              description: attachment, with the file name.
+              schema: { type: string }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  parameters:
+    AttachmentIdPath:
+      name: attachmentId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/AttachmentId' }
+
+  schemas:
+    AttachmentId:
+      type: string
+      pattern: '^att_[0-9a-hjkmnp-tv-z]{26}$'
+      example: att_01jbz6w0m0k8q9x2r3s4t5v6w7
+    AttachmentSubjectType:
+      type: string
+      enum: [contact, job, placement]
+    Attachment:
+      type: object
+      required: [id, fileName, contentType, sizeBytes, importedFrom, sourceType, createdAt, createdByName]
+      properties:
+        id: { $ref: '#/components/schemas/AttachmentId' }
+        fileName: { type: string }
+        contentType: { type: string }
+        sizeBytes: { type: integer }
+        importedFrom: { type: string, enum: [jobadder], nullable: true, description: "Where it was brought over from; null: added here." }
+        sourceType: { type: string, nullable: true, description: "What JobAdder had it as (Terms, Reference, Job description); null: added here, or it says only Other." }
+        createdAt: { type: string, format: date-time, description: "When it was added: in JobAdder for one brought over from there, when it says." }
+        createdByName: { type: string, nullable: true, description: "Who added it here; null: brought over, or no longer known." }
+    AttachmentList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Attachment' } }
+    AttachmentCount:
+      type: object
+      required: [subjectId, files]
+      properties:
+        subjectId: { type: string }
+        files: { type: integer }
+    AttachmentCounts:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AttachmentCount' } }

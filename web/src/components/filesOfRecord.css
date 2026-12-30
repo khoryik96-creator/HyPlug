@@ -1,0 +1,14 @@
+/* The files of a contact, a job or a placement (1.304.0): RecordFiles. */
+.record-files { display: grid; gap: 0.6rem; }
+.record-files h4 { margin: 0; }
+.record-files .drop-zone { margin: 0; }
+.record-files .company-doc-list { max-height: 28rem; }
+.record-files .doc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.4rem; }
+.panel > .record-files:not(:first-child), .placement-box > .record-files { border-top: 1px solid var(--line); margin-top: 0.85rem; padding-top: 0.75rem; }
+.record-files-foot { margin-top: 0.85rem; }
+.placement-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.35rem; }
+.placement-files { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 0.2rem; cursor: pointer; color: var(--accent); font-weight: 600; font-size: 0.85rem; padding: 0.2rem 0.35rem; border-radius: 8px; }
+.placement-files svg { width: 1.05rem; height: 1.05rem; }
+.placement-files.none { color: var(--muted); }
+.placement-files:hover, .placement-files:focus-visible { background: var(--accent-soft); }
+.placement-files:focus-visible { outline: 2px solid var(--accent); }

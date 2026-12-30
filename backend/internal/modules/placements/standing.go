@@ -23,3 +23,9 @@ func (m *Module) Standing(ctx context.Context, tx pgx.Tx, applicationIDs, jobIDs
 	}
 	return applications, jobs, err
 }
+
+// Exists reports whether a placement is there for the user (row-level
+// security: whose candidates they see), in the caller's transaction.
+func (m *Module) Exists(ctx context.Context, tx pgx.Tx, placementID string) (bool, error) {
+	return store.New(tx).PlacementExists(ctx, placementID)
+}

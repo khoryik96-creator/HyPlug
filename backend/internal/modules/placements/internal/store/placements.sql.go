@@ -1077,6 +1077,17 @@ func (q *Queries) MoveInvoicesToContact(ctx context.Context, arg MoveInvoicesToC
 	return result.RowsAffected(), nil
 }
 
+const placementExists = `-- name: PlacementExists :one
+SELECT EXISTS (SELECT 1 FROM placement WHERE id = $1)
+`
+
+func (q *Queries) PlacementExists(ctx context.Context, id string) (bool, error) {
+	row := q.db.QueryRow(ctx, placementExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const placementFacts = `-- name: PlacementFacts :many
 SELECT p.id, coalesce(p.application_id, '')::text AS application_id, p.recruiter_id, p.status, p.start_date, p.created_at, m.fee_amount, m.fee_currency
 FROM placement p LEFT JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id

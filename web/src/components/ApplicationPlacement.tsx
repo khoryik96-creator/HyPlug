@@ -9,6 +9,7 @@ import { ErrorMessage } from "./ErrorMessage";
 import { InPlace, type Place } from "./Place";
 import { PlacementForm } from "./PlacementForm";
 import { PlacementInvoice } from "./PlacementInvoicing";
+import { RecordFiles } from "./RecordFiles";
 import { billingTimeline, feeNote, invoiceBadge, monthsLong, todayISO, trimZeros } from "./placementTimeline";
 
 type Placement = Schemas["Placement"];
@@ -120,6 +121,7 @@ function PlacementCard({ p, permissions, onEdit }: { p: Placement; permissions: 
           {p.statusNote && detail("Note", p.statusNote)}
         </dl>
       </details>
+      <RecordFiles of="placement" id={p.id} permissions={permissions} title="Files" />
       {!p.importedFrom && <PlacementInvoice p={p} permissions={permissions} />}
     </div>
   );

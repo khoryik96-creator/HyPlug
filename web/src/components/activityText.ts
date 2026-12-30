@@ -234,9 +234,18 @@ function ownWords(entry: Entry): string | null | undefined {
     case "company.industry_picked":
       return `chose its industry with AI: ${show(entry.changes.industry)}`;
     case "company.document_added":
+    case "contact.file_added": // 1.304.0
+    case "job.file_added":
       return `added the file ${show(entry.changes.fileName)}`;
     case "company.document_deleted":
+    case "contact.file_deleted":
+    case "job.file_deleted":
       return `deleted the file ${show(entry.changes.fileName)}`;
+    case "jobadder.contact_files": // the import (1.304.0)
+    case "jobadder.job_files": {
+      const n = Array.isArray(entry.changes.attachments) ? entry.changes.attachments.length : 0;
+      return `brought ${n === 1 ? "a file" : `${String(n)} files`} over from JobAdder`;
+    }
     case "contact.employment_check_started":
       return `checked their LinkedIn profile (${show(entry.changes.fileName)})`;
     case "contact.employment_checked":

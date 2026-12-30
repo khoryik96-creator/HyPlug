@@ -1842,13 +1842,13 @@ components:
     JobadderWaitingLinkedin:
       type: string
       enum: [none]
-    JobadderCompanyFile:
+    JobadderRecordFile:
       type: object
-      description: "A file JobAdder keeps of a company, and which of its documents in HyPlug it goes with."
+      description: "A file JobAdder keeps of a company, contact, job or placement, and where it goes in HyPlug: which of a company's documents, else with the record (files)."
       required: [name, section, sizeBytes]
       properties:
         name: { type: string }
-        section: { type: string, enum: [terms, benefits, other] }
+        section: { type: string, enum: [terms, benefits, other, files] }
         sizeBytes: { type: integer, format: int64 }
     JobadderWaitingItem:
       type: object
@@ -1886,7 +1886,7 @@ components:
         leftOut: { allOf: [{ $ref: '#/components/schemas/JobadderLeftOut' }], nullable: true, description: "Who left it out of Make live, and when (null: it is waiting)." }
         category: { type: string, nullable: true, description: "The category a company goes into HyPlug with (a key of the company_category list), read from its status and client fields in JobAdder or its signed terms, or as chosen here (null: none)." }
         linkedinUrl: { type: string, nullable: true, description: "A company's LinkedIn page." }
-        files: { type: integer, description: "How many files JobAdder keeps of a company: they go with its documents." }
+        files: { type: integer, description: "How many files JobAdder keeps of it that go into HyPlug with it (a placement's only for those who may see its pay)." }
     JobadderLeftOut:
       type: object
       required: [by, at]
@@ -1942,8 +1942,8 @@ components:
           items: { $ref: '#/components/schemas/JobadderField' }
         files:
           type: array
-          description: "A company's files, which go with its documents in HyPlug."
-          items: { $ref: '#/components/schemas/JobadderCompanyFile' }
+          description: "Its files, which go into HyPlug with it (a placement's only for those who may see its pay)."
+          items: { $ref: '#/components/schemas/JobadderRecordFile' }
     JobadderWaitingInHyplug:
       type: object
       description: "Make live uses it as it is: what is filled in there stays. A company's empty fields are filled, and its files added (1.271.0)."

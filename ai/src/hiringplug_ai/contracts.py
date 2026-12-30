@@ -24,6 +24,9 @@ class Permission(StrEnum):
     aiusage_read = "aiusage:read"
     assistant_lessons_manage = "assistant.lessons:manage"
     assistant_use = "assistant:use"
+    attachments_create = "attachments:create"
+    attachments_delete = "attachments:delete"
+    attachments_read = "attachments:read"
     auditlog_salary_views_read = "auditlog.salary_views:read"
     auditlog_read = "auditlog:read"
     automations_tasks_read = "automations.tasks:read"
@@ -1393,6 +1396,58 @@ class AssistantAnswerPartJob(BaseModel):
             max_length=500,
         ),
     ] = None
+
+
+class AttachmentId(RootModel[str]):
+    root: Annotated[
+        str, Field(examples=["att_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^att_[0-9a-hjkmnp-tv-z]{26}$")
+    ]
+
+
+class AttachmentSubjectType(StrEnum):
+    contact = "contact"
+    job = "job"
+    placement = "placement"
+
+
+class ImportedFrom(StrEnum):
+    jobadder = "jobadder"
+
+
+class Attachment(BaseModel):
+    id: AttachmentId
+    fileName: str
+    contentType: str
+    sizeBytes: int
+    importedFrom: Annotated[
+        ImportedFrom | None, Field(description="Where it was brought over from; null: added here.")
+    ]
+    sourceType: Annotated[
+        str | None,
+        Field(
+            description="What JobAdder had it as (Terms, Reference, Job description); null: added here, or it says only Other."
+        ),
+    ]
+    createdAt: Annotated[
+        AwareDatetime,
+        Field(description="When it was added: in JobAdder for one brought over from there, when it says."),
+    ]
+    createdByName: Annotated[
+        str | None, Field(description="Who added it here; null: brought over, or no longer known.")
+    ]
+
+
+class AttachmentList(BaseModel):
+    items: list[Attachment]
+
+
+class AttachmentCount(BaseModel):
+    subjectId: str
+    files: int
+
+
+class AttachmentCounts(BaseModel):
+    items: list[AttachmentCount]
 
 
 class AuditActionFilter(RootModel[str]):
@@ -3098,10 +3153,6 @@ class CompanySize(StrEnum):
     medium = "medium"
     large = "large"
     enterprise = "enterprise"
-
-
-class ImportedFrom(StrEnum):
-    jobadder = "jobadder"
 
 
 class CompanyLinkedinNumber(BaseModel):
@@ -8312,9 +8363,10 @@ class Section(StrEnum):
     terms = "terms"
     benefits = "benefits"
     other = "other"
+    files = "files"
 
 
-class JobadderCompanyFile(BaseModel):
+class JobadderRecordFile(BaseModel):
     name: str
     section: Section
     sizeBytes: int
@@ -16232,7 +16284,10 @@ class JobadderWaitingItem(BaseModel):
     ]
     linkedinUrl: Annotated[str | None, Field(description="A company's LinkedIn page.")]
     files: Annotated[
-        int, Field(description="How many files JobAdder keeps of a company: they go with its documents.")
+        int,
+        Field(
+            description="How many files JobAdder keeps of it that go into HyPlug with it (a placement's only for those who may see its pay)."
+        ),
     ]
 
 
@@ -16279,8 +16334,10 @@ class JobadderWaitingRecord(BaseModel):
         ),
     ]
     files: Annotated[
-        list[JobadderCompanyFile],
-        Field(description="A company's files, which go with its documents in HyPlug."),
+        list[JobadderRecordFile],
+        Field(
+            description="Its files, which go into HyPlug with it (a placement's only for those who may see its pay)."
+        ),
     ]
 
 
