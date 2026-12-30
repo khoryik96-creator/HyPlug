@@ -407,7 +407,7 @@ WHERE user_id = app_current_user() AND subject_type = $1 AND subject_id = $2
   AND (subject_type <> 'chat' OR created_at > now() - interval '30 days') -- Owl keeps 30 days (1.163.0)
   AND (kind <> 'market_map' OR (app_has_permission('candidates:read') AND
        (app_scope_all() OR market_scope = current_setting('app.scope_users', true) || ':' || current_setting('app.scope_jobs', true))))
-  AND NOT EXISTS (SELECT 1 FROM unnest(needs) AS need WHERE NOT app_has_permission(need)) -- what it was made from (1.301.0)
+  AND app_has_permissions(needs) -- what it was made from (1.301.0)
 ORDER BY created_at DESC, id DESC
 LIMIT 20
 `
@@ -511,7 +511,7 @@ func (q *Queries) ListLessons(ctx context.Context) ([]ListLessonsRow, error) {
 }
 
 const lockOwnChatAnswer = `-- name: LockOwnChatAnswer :one
-SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai, looked, needs FROM assistant_answer WHERE id = $1 AND user_id = app_current_user() AND subject_type = 'chat' FOR UPDATE
+SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai, looked, needs FROM assistant_answer WHERE id = $1 AND user_id = app_current_user() AND subject_type = 'chat' AND app_has_permissions(needs) FOR UPDATE
 `
 
 // A reminder's placeholder is made with this row locked, in one transaction
@@ -588,7 +588,7 @@ SET actions = jsonb_set(actions, ARRAY[($1::int)::text],
   (actions -> $1::int) || jsonb_strip_nulls(jsonb_build_object('done', $2::text, 'folderId', $3::text,
     'onCalendar', CASE WHEN (actions -> $1::int) ->> 'kind' IN ('remind', 'remind_me') THEN $4::boolean END,
     'noteId', CASE WHEN (actions -> $1::int) ->> 'kind' = 'remind' THEN $5::text END)))
-WHERE id = $6 AND user_id = app_current_user() AND subject_type = 'chat'
+WHERE id = $6 AND user_id = app_current_user() AND subject_type = 'chat' AND app_has_permissions(needs)
   AND $1::int < jsonb_array_length(actions) AND (actions -> $1::int) -> 'done' IS NULL
 RETURNING id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai, looked, needs
 `
@@ -695,7 +695,7 @@ func (q *Queries) MarkActionOnCalendar(ctx context.Context, arg MarkActionOnCale
 }
 
 const ownChatAnswer = `-- name: OwnChatAnswer :one
-SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai, looked, needs FROM assistant_answer WHERE id = $1 AND user_id = app_current_user() AND subject_type = 'chat'
+SELECT id, tenant_id, user_id, subject_type, subject_id, kind, question, status, answer, error, model, input_tokens, output_tokens, created_at, answered_at, used_cv, market_scope, read, people, actions, focus, dropped, question_ai, looked, needs FROM assistant_answer WHERE id = $1 AND user_id = app_current_user() AND subject_type = 'chat' AND app_has_permissions(needs)
 `
 
 func (q *Queries) OwnChatAnswer(ctx context.Context, id string) (AssistantAnswer, error) {

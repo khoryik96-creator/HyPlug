@@ -27,7 +27,7 @@ WHERE user_id = app_current_user() AND subject_type = @subject_type AND subject_
   AND (subject_type <> 'chat' OR created_at > now() - interval '30 days') -- Owl keeps 30 days (1.163.0)
   AND (kind <> 'market_map' OR (app_has_permission('candidates:read') AND
        (app_scope_all() OR market_scope = current_setting('app.scope_users', true) || ':' || current_setting('app.scope_jobs', true))))
-  AND NOT EXISTS (SELECT 1 FROM unnest(needs) AS need WHERE NOT app_has_permission(need)) -- what it was made from (1.301.0)
+  AND app_has_permissions(needs) -- what it was made from (1.301.0)
 ORDER BY created_at DESC, id DESC
 LIMIT 20;
 
@@ -115,7 +115,7 @@ SET actions = jsonb_set(actions, ARRAY[(@idx::int)::text],
   (actions -> @idx::int) || jsonb_strip_nulls(jsonb_build_object('done', @said::text, 'folderId', sqlc.narg(folder_id)::text,
     'onCalendar', CASE WHEN (actions -> @idx::int) ->> 'kind' IN ('remind', 'remind_me') THEN sqlc.narg(on_calendar)::boolean END,
     'noteId', CASE WHEN (actions -> @idx::int) ->> 'kind' = 'remind' THEN sqlc.narg(note_id)::text END)))
-WHERE id = @id AND user_id = app_current_user() AND subject_type = 'chat'
+WHERE id = @id AND user_id = app_current_user() AND subject_type = 'chat' AND app_has_permissions(needs)
   AND @idx::int < jsonb_array_length(actions) AND (actions -> @idx::int) -> 'done' IS NULL
 RETURNING *;
 
@@ -123,7 +123,7 @@ RETURNING *;
 -- with its mark: two presses (or two devices) take turns, and the answer
 -- never says other than what is on the calendar (1.253.13).
 -- name: LockOwnChatAnswer :one
-SELECT * FROM assistant_answer WHERE id = @id AND user_id = app_current_user() AND subject_type = 'chat' FOR UPDATE;
+SELECT * FROM assistant_answer WHERE id = @id AND user_id = app_current_user() AND subject_type = 'chat' AND app_has_permissions(needs) FOR UPDATE;
 
 -- Set as well, when the press's own mark was lost.
 -- name: MarkActionOnCalendar :one
@@ -134,7 +134,7 @@ WHERE id = @id
 RETURNING *;
 
 -- name: OwnChatAnswer :one
-SELECT * FROM assistant_answer WHERE id = @id AND user_id = app_current_user() AND subject_type = 'chat';
+SELECT * FROM assistant_answer WHERE id = @id AND user_id = app_current_user() AND subject_type = 'chat' AND app_has_permissions(needs);
 
 -- Bola learns (1.244.0): a thumbs up or down on one's own chat answer, the
 -- second press replacing the first (changed words ask for approval again:
