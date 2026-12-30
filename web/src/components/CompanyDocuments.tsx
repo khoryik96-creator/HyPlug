@@ -11,11 +11,12 @@ import { getToken } from "../auth";
 import { formatWhen } from "../labels";
 import { DownloadIcon, IconButton, SparkIcon, TrashIcon, ViewIcon } from "./ActionIcons";
 import { BenefitsDropReading } from "./BenefitsDropReading";
+import { addEach } from "./addEach";
 import { CV_TYPES, DropZone } from "./DropZone";
 import { ErrorMessage } from "./ErrorMessage";
 import { FileViewer } from "./FileViewer";
 import { TermsDropReading } from "./TermsDropReading";
-import { fileKind, fileSize } from "./fileKind";
+import { fileBadge, fileSize } from "./fileKind";
 import { browserShows } from "../fileShown";
 
 type Doc = Schemas["CompanyDocument"];
@@ -29,9 +30,6 @@ const WORDS: Record<Section, { label: string; drop: string }> = {
   other: { label: "Other files", drop: "Drop any other file here" },
 };
 
-/** The badge: one of a type HyPlug does not read (a spreadsheet an import brought) by its name's ending. */
-const kindOf = (d: Doc) => (d.contentType === "application/octet-stream" ? /\.([a-z0-9]{1,4})$/i.exec(d.fileName)?.[1]?.toUpperCase() ?? "FILE" : fileKind(d.contentType));
-
 export function CompanyDocuments({ companyId, companyName = "", section, permissions }: {
   companyId: string; companyName?: string; section: Section; permissions: Permission[];
 }) {
@@ -42,17 +40,15 @@ export function CompanyDocuments({ companyId, companyName = "", section, permiss
     queryFn: async () => unwrap(await api.GET("/v1/companies/{companyId}/documents", { params: { path: { companyId } } })).items,
   });
   const upload = useMutation({
-    mutationFn: async (files: File[]) => {
-      for (const file of files) {
-        const body = new FormData();
-        body.append("section", section);
-        body.append("file", file);
-        const res = await fetch(`/v1/companies/${companyId}/documents`, {
-          method: "POST", body, headers: { Authorization: `Bearer ${getToken() ?? ""}` },
-        });
-        if (!res.ok) await throwFor(res);
-      }
-    },
+    mutationFn: (files: File[]) => addEach(files, async (file) => {
+      const body = new FormData();
+      body.append("section", section);
+      body.append("file", file);
+      const res = await fetch(`/v1/companies/${companyId}/documents`, {
+        method: "POST", body, headers: { Authorization: `Bearer ${getToken() ?? ""}` },
+      });
+      if (!res.ok) await throwFor(res);
+    }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
     // It is also read into the form above for review: benefits (1.252.3), or terms (1.270.0). The first one dropped. Another file is only kept.
     onSuccess: (_, files) => {
@@ -101,7 +97,7 @@ export function CompanyDocuments({ companyId, companyName = "", section, permiss
         <ul className="company-doc-list">
           {mine.map((d) => (
             <li key={d.id} className="doc-line">
-              <span className={`doc-icon ${kindOf(d).toLowerCase()}`} aria-hidden="true">{kindOf(d)}</span>
+              <span className={`doc-icon ${fileBadge(d).toLowerCase()}`} aria-hidden="true">{fileBadge(d)}</span>
               <div className="doc-main">
                 <button type="button" className="doc-name" title={viewable(d) ? "View" : "Download"}
                   onClick={() => { if (viewable(d)) setViewing(d); else download.mutate(d); }}>{d.fileName}</button>

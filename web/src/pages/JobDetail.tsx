@@ -12,6 +12,7 @@ import { InterviewQuestions } from "../components/interviewprep/InterviewQuestio
 import { JobAds } from "../components/JobAds";
 import { MarketMap } from "../components/MarketMap";
 import { JdFiles } from "../components/JdFiles";
+import { RecordFiles } from "../components/RecordFiles";
 import { JobDescriptionView } from "../components/JobDescriptionView";
 import { JobForm } from "../components/JobForm";
 import { JobRetainer } from "../components/JobRetainer";
@@ -68,6 +69,7 @@ export function JobDetail({ id, permissions }: { id: string; permissions: Permis
         <p>{facts}</p>
         <JobDescriptionView jobId={j.id} pasted={j.description} />
         <JdFiles jobId={j.id} permissions={permissions} />
+        <RecordFiles of="job" id={j.id} permissions={permissions} title="Other files" />
       </section>
     ) },
     { id: "ads", label: "Job ads", content: <JobAds job={j} canEdit={permissions.includes("jobs:update")} /> },

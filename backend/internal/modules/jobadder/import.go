@@ -65,6 +65,10 @@ type ImportCounts struct {
 	Detailed struct{ Filled, Categories, Files, FilesNotPlaced int }
 	Objects  int // objects checked
 
+	RecordFiles FileCounts // contacts', jobs' and placements' (1.304.0)
+	// Given counts the files put with the contacts, jobs and placements in HyPlug they are of.
+	Given struct{ Contacts, Jobs, Placements, NotPlaced int }
+
 	// Holding: the company's records are held in the archive (since
 	// HeldSince): those new to HyPlug are kept there (Held) and nothing live
 	// is made or changed, until hp jobadder-release.
@@ -274,7 +278,8 @@ func (im *importer) steps(ctx context.Context) error {
 	}{{"people", im.people}, {"notes", im.notes}, {"files", im.filesThenPeopleIn},
 		{"new notes and CVs of people in HyPlug already", im.later}, {"companies", im.companies},
 		{"companies' files", im.companyFiles}, {"companies' details", im.companyDetails}, {"contacts", im.contacts},
-		{"jobs", im.jobs}, {"placements", im.placements}, {"invoices", im.invoices},
+		{"jobs", im.jobs}, {"placements", im.placements}, {"contacts', jobs' and placements' files", im.recordFiles},
+		{"those files onto the records in HyPlug", im.giveRecordsFiles}, {"invoices", im.invoices},
 		{"job applications", im.applications}, {"applications of people in HyPlug onto their jobs", im.putApplications}} {
 		im.say("Importing %s…", step.what)
 		if err := step.run(ctx); err != nil {
@@ -374,8 +379,11 @@ func countsSummary(c ImportCounts) map[string]any {
 			"notKept": len(c.CompanyFiles.NotKept)},
 		"companyDetails": map[string]int{"filled": c.Detailed.Filled, "categories": c.Detailed.Categories, "files": c.Detailed.Files,
 			"filesNotPlaced": c.Detailed.FilesNotPlaced},
-		"objects": c.Objects,
-		"holding": c.Holding,
+		"recordFiles": map[string]int{"added": c.RecordFiles.Added, "unchanged": c.RecordFiles.Unchanged, "noOwner": c.RecordFiles.NoOwner,
+			"notKept": len(c.RecordFiles.NotKept)},
+		"recordFilesGiven": map[string]int{"contacts": c.Given.Contacts, "jobs": c.Given.Jobs, "placements": c.Given.Placements, "filesNotPlaced": c.Given.NotPlaced},
+		"objects":          c.Objects,
+		"holding":          c.Holding,
 		"companies": map[string]int{"added": c.Companies.Added, "matched": c.Companies.Matched, "unchanged": c.Companies.Unchanged,
 			"inBin": c.Companies.InBin, "held": c.Companies.Held, "leftOut": c.Companies.LeftOut},
 		"contacts": map[string]int{"added": c.Contacts.Added, "matched": c.Contacts.Matched, "unchanged": c.Contacts.Unchanged,

@@ -24,6 +24,11 @@ number is not the top one here.
 - Reply to a note: every note, call or meeting on a candidate, contact, company or job has a Reply line under it, and you can tag a colleague in it with @. Replies stay under the note they answer, and never count as a call or a contact.
 - The bell tells whoever wrote the note, is tagged in it or replied before, once per note, and opens it at that reply. The switch for it is in Settings › Your account › Notifications.
 
+## 1.304.0
+
+- A contact, a job and a placement can keep files now: a contact's Files tab, a job's Job details (Other files), and the paperclip on the Placements page. Drop a file in, view it or download it. A placement's files are shown only to those who see its salary and fee.
+- The files JobAdder had on them come along with the JobAdder import. If you imported before, open Settings › JobAdder import and press Import again once: they are in the export HyPlug has already.
+
 ## 1.303.0
 
 - The first CV of a new profile is now its main CV by itself: marked, first in the list and opened by default. Profiles with just one CV got theirs marked too. A newer CV does not take over: in its ⋯ menu, choose Make this the main CV.

@@ -32,6 +32,9 @@ export const summaryKey = ["pipeline-summary"] as const;
 export const usedValuesKey = ["candidates", "used-values"] as const;
 export const jobAdsKey = (jobId: string) => ["job-ads", jobId] as const;
 export const jobJdFilesKey = (jobId: string) => ["job-jd-files", jobId] as const;
+/** The files kept with a contact, a job or a placement (1.304.0), and how many each placement has. */
+export const recordFilesKey = (of: string, id: string) => ["record-files", of, id] as const;
+export const placementFileCountsKey = ["record-files", "placement", "counts"] as const;
 export const interviewsKey = ["interviews"] as const;
 export const applicationInterviewsKey = (applicationId: string) => ["interviews", "application", applicationId] as const;
 export const usersKey = ["users"] as const;

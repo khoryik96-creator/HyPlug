@@ -12,6 +12,8 @@ import { PlacementInvoice } from "../components/PlacementInvoicing";
 import {
   DEFAULT_VIEW, filtered, forCard, GUARANTEE_LABEL, guarantee, KPIS, loadView, onCard, type Range, rangeDates, saveView, SORTS, type View,
 } from "../components/placementDashboard";
+import { PlacementFiles } from "../components/RecordFiles";
+import { usePlacementFileCounts } from "../components/recordFilesRead";
 import { invoiceBadge, localDay } from "../components/placementTimeline";
 import { archiveHref } from "../components/jobadder/jobadder";
 import { PLACEMENT_JOB_TYPE, PLACEMENT_STATUS, REPLACEMENT, formatDay, formatMoney } from "../labels";
@@ -75,6 +77,7 @@ export function Placements({ permissions }: { permissions: Permission[] }) {
   const recruiters = unique(items.map((p) => [p.recruiterId ?? "", p.recruiterName ?? ""]));
   const companies = unique(items.map((p) => [p.companyId, p.companyName]));
   const seesFees = permissions.includes("placements.fees:read");
+  const files = usePlacementFileCounts(permissions);
 
   return (
     <main className="placements-dashboard list-page">
@@ -137,7 +140,7 @@ export function Placements({ permissions }: { permissions: Permission[] }) {
                       <PlacementEditor p={p} permissions={permissions} onDone={() => { setEditing(null); }} />
                     </td></tr>
                   ) : (
-                    <PlacementRow key={p.id} p={p} permissions={permissions} today={today} seesFees={seesFees} onEdit={() => { setEditing(p.id); }} />
+                    <PlacementRow key={p.id} p={p} permissions={permissions} today={today} seesFees={seesFees} files={files ? files.get(p.id) ?? 0 : null} onEdit={() => { setEditing(p.id); }} />
                   ))}
                 </tbody>
               </table>
@@ -213,8 +216,10 @@ function Billing({ totals }: { totals: Schemas["FeeTotal"][] }) {
 }
 
 /** One placement in the table; its menu has Change and the invoice. */
-function PlacementRow({ p, permissions, today, seesFees, onEdit }: {
+function PlacementRow({ p, permissions, today, seesFees, files, onEdit }: {
   p: Schemas["Placement"]; permissions: Permission[]; today: string; seesFees: boolean; onEdit: () => void;
+  /** How many files it has; null for those who do not see them. */
+  files: number | null;
 }) {
   const fee = p.money?.feeAmount && p.money.feeCurrency ? formatMoney(p.money.feeAmount, p.money.feeCurrency) : null;
   const badge = invoiceBadge(p, today);
@@ -222,6 +227,7 @@ function PlacementRow({ p, permissions, today, seesFees, onEdit }: {
   const change = permissions.includes("placements:manage")
     ? (close: () => void) => <button type="button" onClick={() => { close(); onEdit(); }}>Change</button>
     : undefined;
+  const canAddFiles = permissions.includes("attachments:create") && permissions.includes("placements:manage");
   const href = personHref(p);
   return (
     <tr>
@@ -243,7 +249,10 @@ function PlacementRow({ p, permissions, today, seesFees, onEdit }: {
         {p.invoicing.deliveryStatus === "queued" && <div className="muted small">Email queued</div>}
       </td>
       <td className="small">{p.recruiterName ?? <span className="muted">—</span>}</td>
-      <td className="actions">{!p.importedFrom && <PlacementInvoice p={p} permissions={permissions} variant="menu" extra={change} />}</td>
+      <td className="actions"><span className="placement-actions">
+        {files !== null && (files > 0 || canAddFiles) && <PlacementFiles p={p} files={files} permissions={permissions} />}
+        {!p.importedFrom && <PlacementInvoice p={p} permissions={permissions} variant="menu" extra={change} />}
+      </span></td>
     </tr>
   );
 }

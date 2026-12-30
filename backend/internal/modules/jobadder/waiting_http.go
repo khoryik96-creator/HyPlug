@@ -60,9 +60,9 @@ func (h *HTTP) GetJobadderWaiting(ctx context.Context, req api.GetJobadderWaitin
 	}
 	out := api.GetJobadderWaiting200JSONResponse{Item: waitingToAPI(w.Waiting), Fields: fieldsToAPI(w.Fields), Version: w.Version,
 		Editable: make([]api.JobadderWaitingField, len(w.Form)), InHyplug: nullable.NewNullNullable[api.JobadderWaitingInHyplug](),
-		EditedBy: orNull(w.EditedBy), EditedAt: orNull(w.EditedAt), Files: make([]api.JobadderCompanyFile, len(w.Files))}
+		EditedBy: orNull(w.EditedBy), EditedAt: orNull(w.EditedAt), Files: make([]api.JobadderRecordFile, len(w.Files))}
 	for i, f := range w.Files {
-		out.Files[i] = api.JobadderCompanyFile{Name: f.Name, Section: api.JobadderCompanyFileSection(f.Section), SizeBytes: f.Size}
+		out.Files[i] = api.JobadderRecordFile{Name: f.Name, Section: api.JobadderRecordFileSection(f.Section), SizeBytes: f.Size}
 	}
 	for i, f := range w.Form {
 		out.Editable[i] = api.JobadderWaitingField{Field: api.JobadderWaitingFieldName(f.Name), Value: orNull(f.Value), Sent: orNull(f.Sent),

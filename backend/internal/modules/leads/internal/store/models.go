@@ -226,6 +226,22 @@ type AssistantLesson struct {
 	UpdatedAt  time.Time
 }
 
+type Attachment struct {
+	ID           string
+	TenantID     string
+	SubjectType  string
+	SubjectID    string
+	FileName     string
+	ContentType  string
+	SizeBytes    int32
+	Sha256       string
+	StorageKey   string
+	ImportedFrom *string
+	SourceType   *string
+	CreatedBy    string
+	CreatedAt    time.Time
+}
+
 type AuditLog struct {
 	ID         string
 	TenantID   string
@@ -2251,6 +2267,7 @@ type JobadderRecord struct {
 	EditedAt       *time.Time
 	ScoredAs       *string
 	DetailsAt      *time.Time
+	FilesGoneAt    *time.Time
 }
 
 type JobadderRecordPay struct {

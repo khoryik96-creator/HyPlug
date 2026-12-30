@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api, type Schemas } from "../api/client";
+import { api, type Permission, type Schemas } from "../api/client";
 import { ApplicationPlacement } from "../components/ApplicationPlacement";
 import { ok, renderWithClient, sentBody } from "../test-utils";
 import { daysUntil, Placements } from "./Placements";
@@ -45,6 +45,24 @@ describe("placements", () => {
     expect(row.textContent).toContain("Invoiced");
     expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
     expect(screen.queryByText("⋯"), "nothing to do: no menu").toBeNull();
+  });
+
+  it("shows how many files a placement has to those who see its salary and fee, and lets those who may add one (1.304.0)", async () => {
+    const list = { items: [placement(), placement({ id: "plc_2", candidateName: "Dana Lim" })], total: 2, today: "2026-12-10" } as Schemas["PlacementList"];
+    const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/attachments/placement-counts" ? { items: [{ subjectId: "plc_1", files: 2 }] } : list))) as never);
+    const sees: Permission[] = ["attachments:read", "placements:read", "placements.fees:read", "candidates.compensation:read"];
+    renderWithClient(<Placements permissions={sees} />);
+    expect(await screen.findByRole("button", { name: "2 files of Siti Aisyah’s placement" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Dana Lim’s placement/ }), "none, and nothing to add one with").toBeNull();
+    cleanup();
+    renderWithClient(<Placements permissions={[...sees, "attachments:create", "placements:manage"]} />);
+    expect(await screen.findByRole("button", { name: "Add a file to Dana Lim’s placement" })).toBeTruthy();
+    cleanup();
+    get.mockClear();
+    renderWithClient(<Placements permissions={sees.filter((p) => p !== "candidates.compensation:read")} />);
+    expect(await screen.findByText("Siti Aisyah")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /’s placement/ })).toBeNull();
+    expect((get.mock.calls as unknown[][]).map((c) => c[0])).not.toContain("/v1/attachments/placement-counts");
   });
 
   it("shows a placement from JobAdder read-only, its person's record linked, never to chase", async () => {

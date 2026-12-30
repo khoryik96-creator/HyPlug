@@ -110,10 +110,10 @@ func (s *Service) purgeRecords(ctx context.Context, tx pgx.Tx, e store.BinEntry)
 		}
 		return keys, nil
 	case "contact":
-		return keys, s.purgeContacts(ctx, tx, []string{e.RecordID})
+		return s.purgeContacts(ctx, tx, []string{e.RecordID})
 	}
 	went := decodeWentWith(e.WentWith)
-	err := s.purgeContacts(ctx, tx, went.Contacts)
+	err := keep(s.purgeContacts(ctx, tx, went.Contacts))
 	if err == nil && len(went.Jobs) > 0 {
 		var apps []Application
 		if apps, err = d.Pipeline.ApplicationsOf(ctx, tx, nil, went.Jobs); err == nil {
@@ -123,11 +123,17 @@ func (s *Service) purgeRecords(ctx context.Context, tx pgx.Tx, e store.BinEntry)
 			err = d.Files.DeleteNotes(ctx, tx, "job", went.Jobs)
 		}
 		if err == nil {
+			err = keep(d.Files.DeleteAttachments(ctx, tx, "job", went.Jobs))
+		}
+		if err == nil {
 			err = keep(d.Jobs.Purge(ctx, tx, went.Jobs))
 		}
 	}
 	if err == nil {
 		err = d.Files.DeleteNotes(ctx, tx, "company", []string{e.RecordID})
+	}
+	if err == nil {
+		err = keep(d.Files.DeleteAttachments(ctx, tx, "company", []string{e.RecordID}))
 	}
 	if err == nil {
 		err = keep(d.Companies.Purge(ctx, tx, e.RecordID))
@@ -165,15 +171,21 @@ func (s *Service) purgeCandidate(ctx context.Context, tx pgx.Tx, id string) ([]s
 	return keys, err
 }
 
-func (s *Service) purgeContacts(ctx context.Context, tx pgx.Tx, ids []string) error {
+// purgeContacts deletes binned contacts for good, returning the stored files
+// to remove.
+func (s *Service) purgeContacts(ctx context.Context, tx pgx.Tx, ids []string) ([]string, error) {
 	if len(ids) == 0 {
-		return nil
+		return nil, nil
 	}
 	if err := s.deps.Jobs.ClearContacts(ctx, tx, ids); err != nil {
-		return err
+		return nil, err
 	}
 	if err := s.deps.Files.DeleteNotes(ctx, tx, "contact", ids); err != nil {
-		return err
+		return nil, err
 	}
-	return s.deps.Contacts.Purge(ctx, tx, ids)
+	keys, err := s.deps.Files.DeleteAttachments(ctx, tx, "contact", ids)
+	if err != nil {
+		return nil, err
+	}
+	return keys, s.deps.Contacts.Purge(ctx, tx, ids)
 }

@@ -147,7 +147,8 @@ func (s *Service) companiesAround(ctx context.Context, tx pgx.Tx, q *store.Queri
 	return nil
 }
 
-// WaitingFile is a company's file as the Waiting list shows it.
+// WaitingFile is a record's file as the Waiting list shows it: a company's
+// with where it goes among its documents, another's kept with it (ownFiles).
 type WaitingFile struct {
 	Name, Section string
 	Size          int64

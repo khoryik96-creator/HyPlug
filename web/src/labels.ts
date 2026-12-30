@@ -349,7 +349,8 @@ export const CANDIDATE_SCOPE: Record<Schemas["CandidateScope"], string> = {
 
 /** Readable names for the contract's modules (permissions are grouped by them). */
 export const MODULE: Record<string, string> = {
-  aiproviders: "AI provider", aiusage: "AI use and limits", assistant: "AI assistant", auditlog: "Audit log", automations: "Automations and tasks",
+  aiproviders: "AI provider", aiusage: "AI use and limits", assistant: "AI assistant", attachments: "Files of contacts, jobs and placements",
+  auditlog: "Audit log", automations: "Automations and tasks",
   bin: "Bin", calendars: "Calendar", candidates: "Candidates", careers: "Careers page", claims: "Expense claims", companies: "Companies",
   companion: "LinkedIn companion", contacts: "Contacts", cvformats: "Formatted CVs", dictations: "Speak instead of typing",
   documents: "CVs and documents", emails: "Email", folders: "Folders", identity: "Team and sign-in", intake: "CV imports",

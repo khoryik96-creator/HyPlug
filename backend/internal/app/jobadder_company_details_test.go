@@ -68,7 +68,7 @@ func TestAJobAdderCompanyIsMadeLiveWithItsFilesAndCategory(t *testing.T) {
 	assert.Equal(t, map[string]string{"Northwind Trading Sdn Bhd": "vip_client", "Bluewater Logistics": "signed_client"}, said)
 	r := a.opened(admin, waitingID(t, tenant.ID, "companies", "1001"))
 	assert.Equal(t, 3, r.Item.Files)
-	assert.ElementsMatch(t, []api.JobadderCompanyFile{{Name: "Service agreement.pdf", Section: "terms", SizeBytes: 18},
+	assert.ElementsMatch(t, []api.JobadderRecordFile{{Name: "Service agreement.pdf", Section: "terms", SizeBytes: 18},
 		{Name: "Benefits 2024.pdf", Section: "benefits", SizeBytes: 17}, {Name: "site.bin", Section: "other", SizeBytes: 4}}, r.Files)
 
 	dry := a.releaseJobAdder(tenant.ID, true)
