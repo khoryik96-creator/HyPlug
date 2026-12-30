@@ -9,6 +9,8 @@ import { CloseIcon, IconButton, RefreshIcon, TrashIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { Field } from "../Field";
 import { fieldErrors } from "../forms";
+import { forgetEmail, keptEmail, useKeptKey } from "../keepOnClose";
+import { KeptEmailNotice } from "../KeptEmailNotice";
 import { zonedInput } from "../calendar/dates";
 import { RichEditor } from "../clientEmail/RichEditor";
 import { editorText, fillTokens } from "../clientEmail/richText";
@@ -23,7 +25,7 @@ import { OutlookDialog, useOutlookDock, useWhenGone } from "./OutlookDialog";
 import { maxDraftFileSize, OutlookDraftFiles, useCvViews, useDraftAttach } from "./OutlookDraftFiles";
 import { hasSignature, ownPart, withOwnPart, withSignature } from "./outlookSignature";
 import { useFileDrop } from "./useFileDrop";
-import { formOf, inputOf, keepInDrafts, keptFirst, sendTime, whileKept } from "./outlookDraftForm";
+import { emptyDraft, formOf, inputOf, keepInDrafts, keptFirst, sendTime, whileKept } from "./outlookDraftForm";
 
 type Draft = Schemas["OutlookDraft"];
 
@@ -81,14 +83,17 @@ function DraftFields({ opened, onClose: closed, closeRef, setBusy, focusMessage,
   focusMessage: boolean; fresh: boolean; permissions: Permission[]; about: ComposeContext;
 }) {
   const client = useQueryClient();
+  // What left with the dock when HyPlug or Outlook could not be reached is kept here (keepInDrafts): the next new message is it.
+  const keptKey = useKeptKey(`outlook:${about.candidateId ?? about.contactId ?? ""}`);
+  const [kept, setKept] = useState(() => (opened ? null : keptEmail(keptKey)));
   const [draft, setDraftState] = useState(opened);
   // The draft as last saved, read by files attached one after another (a drop
   // of several): each upload needs the version the one before it left.
   const latest = useRef(opened);
-  const setDraft = (next: Schemas["OutlookDraft"] | undefined) => { latest.current = next; setDraftState(next); };
+  const setDraft = (next: Schemas["OutlookDraft"] | undefined) => { latest.current = next; setDraftState(next); if (kept && next) forgetEmail(keptKey); }; // in Drafts now
   const over = useRef(false); // closed here (sent, kept, thrown away): nothing left to keep
   const onClose: DraftClose = (...how) => { over.current = true; closed(...how); };
-  const [form, setForm] = useState(() => formOf(opened));
+  const [form, setForm] = useState(() => kept ?? formOf(opened));
   const [toFirst] = useState(() => fresh && !focusMessage && !!opened && opened.to.length === 0); // a forward just made: who it goes to first, as Outlook
   const [originalReplyText, setOriginalReplyText] = useState(() => focusMessage ? editorText(form.html).replace(/\s+/g, " ") : undefined);
   const [editorReset, setEditorReset] = useState(0);
@@ -163,7 +168,7 @@ function DraftFields({ opened, onClose: closed, closeRef, setBusy, focusMessage,
         return "files";
       }
       if (operation === "leave") {
-        if (!over.current) await keepInDrafts(filled, latest.current);
+        if (!over.current && await keepInDrafts(filled, keptKey, latest.current) && kept) forgetEmail(keptKey);
         return "files";
       }
       if (operation === "discard" && draft) {
@@ -243,7 +248,7 @@ function DraftFields({ opened, onClose: closed, closeRef, setBusy, focusMessage,
   const written = !!form.to.trim() || !!form.subject.trim() || !!editorText(unsigned(form.html)).trim();
   const changed = draft ? Object.keys(inputOf(filled, draft)).length > 0 : written;
   const closeKeeping = () => { if (changed && !locked) run("keep"); else onClose(); };
-  useEffect(() => { closeRef.current = closeKeeping; });
+  useEffect(() => { closeRef.current = closeKeeping; if (kept && !written) forgetEmail(keptKey); }); // emptied by hand: not kept any more
   useWhenGone(() => { if (inDock && !over.current && changed && !locked) whileKept(latest.current?.messageId ?? "", action.mutateAsync("leave")); });
   // A salary field whose value is still to come (asked for once it is in): never sent as [Expected salary].
   const salaryToCome = tools.withheld.filter((t) => mentionsField(`${subject}\n${messageText}`, [t]));
@@ -254,6 +259,7 @@ function DraftFields({ opened, onClose: closed, closeRef, setBusy, focusMessage,
       <span className="row">{dock}<IconButton label="Close" tip={changed ? "Close: kept in Outlook Drafts" : undefined} icon={<CloseIcon />} disabled={action.isPending} onClick={closeKeeping} /></span>
     </div>
     <form className={`form-grid outlook-draft-form${drop.dropping ? " dropping" : ""}`} onSubmit={(event) => { event.preventDefault(); run("save"); }} {...drop.handlers}>
+      {kept && !draft && <KeptEmailNotice onDiscard={() => { forgetEmail(keptKey); setKept(null); setSigned(!fresh); setForm(emptyDraft); setEditorReset((n) => n + 1); }} />}
       <fieldset disabled={locked || action.isPending} className="full outlook-draft-fields">
         {!draft?.bodyTruncated && <OutlookComposeTools data={tools} html={form.html} subject={subject} permissions={permissions}
           onInsert={replaceMessage} onSubject={(s) => { update("subject", s); }}

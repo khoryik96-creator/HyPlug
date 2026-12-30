@@ -180,6 +180,7 @@ def test_a_sentence_that_only_says_it_will_look_is_not_shown() -> None:
         (f"DO look up | {CONTACTS}", [CONTACTS]),
         (f"- do look up | {CONTACTS}\n* DO LOOK UP | team", [CONTACTS, "team"]),
         (f"1. DO look_up | {CONTACTS}\n2) DO lookup | team", [CONTACTS, "team"]),
+        (f"• DO look up | {CONTACTS}\n• DO look up | team", [CONTACTS, "team"]),
         (f"```\nDO look up | {CONTACTS}\n```", [CONTACTS]),
         (f"**DO look up | {CONTACTS}**", [CONTACTS]),
         (f"`DO look up | {CONTACTS}`", [CONTACTS]),

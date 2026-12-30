@@ -200,6 +200,16 @@ func (m *Module) IDsByNames(ctx context.Context, tx pgx.Tx, names []string, max 
 	return store.New(tx).CandidateIDsByNames(ctx, store.CandidateIDsByNamesParams{Names: names, MaxRows: int32(max)}) //nolint:gosec // a small limit
 }
 
+// IDsOfNames returns one candidate for each of names that is someone's whole
+// name (case, accents and spaces aside), the newest, in the caller's
+// transaction: whom a text names, however many (Bola, 1.306.1).
+func (m *Module) IDsOfNames(ctx context.Context, tx pgx.Tx, names []string) ([]string, error) {
+	if len(names) == 0 {
+		return nil, nil
+	}
+	return store.New(tx).CandidateIDsOfNames(ctx, names)
+}
+
 // IDsByEmails resolves normalized addresses within the caller's scope.
 func (m *Module) IDsByEmails(ctx context.Context, tx pgx.Tx, addresses []string) ([]string, error) {
 	return store.New(tx).CandidateIDsByEmails(ctx, addresses)

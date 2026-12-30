@@ -23,6 +23,7 @@ type Desk struct {
 	Names   map[string]string // candidate id → name: only to take the names out
 	Named   []string          // those a task, a note or the page open names besides (1.301.0)
 	Hidden  map[string]string // and those of them the recruiter may not see: never told who, to the reader neither
+	As      asWritten         // how what was typed and written has their names, where it is not as they are saved (1.306.1)
 	Clients []string          // the clients this and the chat's earlier questions may name: their names stay whole (1.301.0)
 	NotRead []string          // what they may not see ("the Today list"), so nothing is known of it
 	Found   *Found            // the candidates found for a job the question asks about (1.217.0); nil: none asked

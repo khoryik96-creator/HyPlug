@@ -172,7 +172,7 @@ func TestSomeoneDeletedForGoodTakesTheirPlacementsFilesAlong(t *testing.T) {
 	admin := tenant.Users[api.RoleAdmin].Token
 	account := func() *jobaddertest.Export {
 		e := jobAdderAccount()
-		e.PlacementFile("801", "21", "Offer Aina.pdf", pdf, []byte("%PDF-1.4 offer"), `{"attachmentId":21,"type":"Other","fileName":"Offer Aina.pdf"}`)
+		e.PlacementFile("801", "21", "Offer Aina.pdf", pdf, []byte("%PDF-1.4 offer"), `{"attachmentId":21,"type":"Offer letter","fileName":"Offer Aina.pdf"}`)
 		e.PlacementFile("802", "22", "Offer of another.pdf", pdf, []byte("%PDF-1.4 another"), `{"attachmentId":22,"type":"Other","fileName":"Offer of another.pdf"}`)
 		return e
 	}
@@ -185,7 +185,12 @@ func TestSomeoneDeletedForGoodTakesTheirPlacementsFilesAlong(t *testing.T) {
 	require.Len(t, keys, 2)
 
 	brought := a.bringIn(admin, archivePerson(t, tenant.ID, "7"))
-	res := a.bin(admin, map[string]any{"kind": "candidate", "id": brought.CandidateId})
+	res := a.request(http.MethodGet, "/v1/candidates/"+brought.CandidateId+"/data-export", admin, nil)
+	for _, held := range []string{`"File","value":"Offer Aina.pdf"`, `"Placement","value":"Finance Manager at Contoh Foods Sdn Bhd"`, `"Kind","value":"Offer letter"`} {
+		assert.Contains(t, string(res.Body), held, "in a copy of their data")
+	}
+	assert.NotContains(t, string(res.Body), "Offer of another")
+	res = a.bin(admin, map[string]any{"kind": "candidate", "id": brought.CandidateId})
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 	purgeNow(t, a, tenant.ID)
 	assert.Equal(t, "placement Offer of another.pdf", filesNow(t, tenant.ID))
@@ -241,8 +246,8 @@ func TestARecordDeletedForGoodTakesTheArchivesFilesAlong(t *testing.T) {
 }
 
 // whileWaiting runs what while another transaction has done first, uncommitted,
-// and commits that one once what waits for it.
-func whileWaiting(t *testing.T, first func(tx pgx.Tx), what func()) {
+// and commits that one once what waits for it (and it has done then).
+func whileWaiting(t *testing.T, first func(tx pgx.Tx), what func(), then ...func(tx pgx.Tx)) {
 	t.Helper()
 	ctx := context.Background()
 	tx, err := testutil.Current.Admin.Begin(ctx)
@@ -258,6 +263,9 @@ func whileWaiting(t *testing.T, first func(tx pgx.Tx), what func()) {
 		err := testutil.Current.Admin.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))`, pid).Scan(&waits)
 		return err == nil && waits
 	}, 30*time.Second, 20*time.Millisecond, "it waits for the other")
+	for _, do := range then {
+		do(tx)
+	}
 	require.NoError(t, tx.Commit(ctx))
 	<-done
 }

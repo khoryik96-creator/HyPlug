@@ -510,6 +510,13 @@ SELECT id FROM contact
 WHERE binned_at IS NULL AND name_text = ANY(SELECT app_normalize_text(n) FROM unnest(@names::text[]) AS n)
 ORDER BY created_at DESC, id LIMIT @max_rows;
 
+-- One contact for each of these whole names that someone has, the newest, as
+-- CandidateIDsOfNames (Bola, 1.306.1).
+-- name: ContactIDsOfNames :many
+SELECT DISTINCT ON (name_text) id FROM contact
+WHERE binned_at IS NULL AND name_text = ANY(SELECT app_normalize_text(n) FROM unnest(@names::text[]) AS n)
+ORDER BY name_text, created_at DESC, id;
+
 -- A company's contacts a job waiting in the JobAdder archive can name, by
 -- every word of a search in the name. Never one in the Bin.
 -- name: ContactsToName :many

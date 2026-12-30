@@ -56,7 +56,8 @@ func TestAFirstMessageAboutAJobNamesNoClient(t *testing.T) {
 
 	// What a field puts in at the cursor is without the client too.
 	assert.Equal(t, "Finance Manager", draftValue(t, d, "job.title"))
-	assert.Equal(t, "our client", draftValue(t, d, "company.name"))
+	assert.Empty(t, draftValue(t, d, "company.name"))
+	assert.Empty(t, draftValue(t, d, "company.unnamed"))
 	assert.Empty(t, draftValue(t, d, "client.name"))
 
 	// What the job's ad says instead of the client's name, once it has one:
@@ -80,6 +81,33 @@ func TestAFirstMessageAboutAJobNamesNoClient(t *testing.T) {
 	d = draft(map[string]any{"templateId": tpl.Id})
 	assert.Equal(t, "Hi Dana, [client.name] of a leading Malaysian food maker is hiring a Finance Manager. Test recruiter", d.Text)
 	assert.Equal(t, []string{"client.name"}, d.Missing)
+	assert.Equal(t, "a leading Malaysian food maker", draftValue(t, d, "company.unnamed"))
+
+	// A template saved from such a message, used from the button beside the
+	// phone number: it says no more there. Only the client's own fields do.
+	res = a.request(http.MethodPost, "/v1/whatsapp-templates", token, map[string]any{"name": "First message",
+		"body": "Hi {{candidate.firstName}}, I have a role: {{job.title}} with {{company.unnamed}}."})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var saved api.WhatsAppTemplate
+	res.JSON(&saved)
+	elsewhere := func(body map[string]any) (d api.WhatsAppDraft) {
+		t.Helper()
+		body["timeZone"], body["candidateId"] = "Asia/Kuala_Lumpur", dana.Id
+		res := a.request(http.MethodPost, "/v1/whatsapp-drafts", token, body)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		res.JSON(&d)
+		return d
+	}
+	d = elsewhere(map[string]any{"applicationId": app.Id, "templateId": saved.Id})
+	assert.Equal(t, "Hi Dana, I have a role: Finance Manager with a leading Malaysian food maker.", d.Text)
+	assert.Empty(t, d.Missing)
+	assert.Equal(t, "Finance Manager", draftValue(t, d, "job.title"))
+	assert.Equal(t, "a leading Malaysian food maker", draftValue(t, d, "company.unnamed"))
+	assert.Equal(t, "Maju Foods Berhad", draftValue(t, d, "company.name"))
+	assert.Empty(t, elsewhere(map[string]any{"applicationId": app.Id}).Text, "blank without a template")
+	d = elsewhere(map[string]any{"templateId": saved.Id})
+	assert.Equal(t, "Hi Dana, I have a role: [job.title] with [company.unnamed].", d.Text, "about no job")
+	assert.Equal(t, []string{"job.title", "company.unnamed"}, d.Missing)
 
 	// The company now goes by a name the ad had used for it: said no longer.
 	company := map[string]any{"version": maju.Version, "name": "Leading Malaysian Food Maker Berhad"}

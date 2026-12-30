@@ -32,6 +32,10 @@ concurrency:
 
 env:
   HP_TEST_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+  # A Go part that the download server fails to hand over comes from its own
+  # repository. With Go's usual comma that is only so where the server says "not
+  # there": one timeout among the linter's 200 parts failed a whole run.
+  GOPROXY: "https://proxy.golang.org|direct"
 
 jobs:
   tooling:

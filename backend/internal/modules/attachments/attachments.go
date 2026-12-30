@@ -106,6 +106,25 @@ func (m *Module) AddImported(ctx context.Context, tx pgx.Tx, tenantID string, in
 	return row.ID, undo, err
 }
 
+// Exported is a file as it goes into a copy of a candidate's data.
+type Exported struct {
+	SubjectID, FileName string
+	SourceType          *string
+	AddedAt             time.Time
+}
+
+// ForExport returns the files kept with these records of a kind, newest
+// first, in the caller's transaction: a placement's only for someone who may
+// see its pay (row-level security).
+func (m *Module) ForExport(ctx context.Context, tx pgx.Tx, subjectType string, ids []string) ([]Exported, error) {
+	rows, err := store.New(tx).ListAttachmentsOf(ctx, store.ListAttachmentsOfParams{SubjectType: subjectType, SubjectIds: ids})
+	out := make([]Exported, len(rows))
+	for i, r := range rows {
+		out[i] = Exported{SubjectID: r.SubjectID, FileName: r.FileName, SourceType: r.SourceType, AddedAt: r.CreatedAt}
+	}
+	return out, err
+}
+
 // DeleteFor deletes the files of records deleted for good (subjectType
 // contact, job or placement), in the caller's transaction: the stored files
 // to remove once it commits.

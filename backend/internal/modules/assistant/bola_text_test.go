@@ -148,5 +148,27 @@ func TestWholeNamesWrittenInAText(t *testing.T) {
 	for i := range 400 {
 		fmt.Fprintf(&many, "Dana%c%c Lim%c%c, ", 'a'+i%26, 'a'+i/26, 'a'+i%26, 'a'+i/26)
 	}
-	assert.Len(t, WrittenNames(many.String()), writtenRuns)
+	assert.Contains(t, WrittenNames(many.String()+"Arif Rahman"), "Arif Rahman", "however many come before")
+}
+
+// HyPlug finds someone also by their name said surname first or without its
+// accents, so it is taken out as it stands there, not as it is saved.
+func TestANameIsTakenOutTheWayATextHasIt(t *testing.T) {
+	desk := func(looked []string, names map[string]string) catchUpText {
+		return deskText(Desk{Names: names, As: writtenAs(looked, names)}, Labels{danaLim, siti})
+	}
+	for written, saved := range map[string]string{
+		"Tan May": "May Tan", "HO ANGEL": "Angel Ho", "Yi An Ng": "Ng Yi An", "Nguyen Van An": "Nguyễn Văn An", "Nguyễn Văn An": "Nguyen Van An", "Dang Thi Hoa": "Đặng Thị Hoa",
+		"Jurgen Gross": "Jürgen Groß", "Soren Kjaer": "Søren Kjær", "Isik Yilmaz": "Işık Yılmaz", "Thorir Gudmundsson": "Þórir Guðmundsson",
+	} {
+		note := written + " said no"
+		assert.Equal(t, "Candidate 1 said no", desk(WrittenNames(note), map[string]string{danaLim: saved}).withAmounts(note, 100), "saved as %s", saved)
+		typed := strings.ToLower("did " + written + " say no?")
+		assert.Equal(t, "did Candidate 1 say no?", desk(NameRuns(typed), map[string]string{danaLim: saved}).names(typed), "saved as %s", saved)
+	}
+
+	const both = "Tan May came. Nguyen will too."
+	assert.Equal(t, "Candidate 2 came. Nguyen will too.", desk(WrittenNames(both), map[string]string{danaLim: "May Tan", siti: "Tan May"}).withAmounts(both, 100), "whoever is saved just so")
+	const again = "Nguyen Van An came; ask Nguyen."
+	assert.Equal(t, "Candidate 1 came; ask Candidate 1.", desk(WrittenNames(again), map[string]string{danaLim: "Nguyễn Văn An"}).withAmounts(again, 100))
 }

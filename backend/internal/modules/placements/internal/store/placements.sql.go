@@ -1278,6 +1278,50 @@ func (q *Queries) PlacementOfApplication(ctx context.Context, applicationID stri
 	return i, err
 }
 
+const placementsOfPerson = `-- name: PlacementsOfPerson :many
+SELECT id, application_id, job_title, company_name FROM placement
+WHERE application_id = ANY($1::text[]) OR jobadder_person_id = ANY($2::text[])
+`
+
+type PlacementsOfPersonParams struct {
+	ApplicationIds []string
+	ArchivePeople  []string
+}
+
+type PlacementsOfPersonRow struct {
+	ID            string
+	ApplicationID *string
+	JobTitle      *string
+	CompanyName   *string
+}
+
+// Someone's placements: of their applications, and those imported from JobAdder of the archive people they were brought in
+// from (the files kept with them, in a copy of their data, 1.306.1).
+func (q *Queries) PlacementsOfPerson(ctx context.Context, arg PlacementsOfPersonParams) ([]PlacementsOfPersonRow, error) {
+	rows, err := q.db.Query(ctx, placementsOfPerson, arg.ApplicationIds, arg.ArchivePeople)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PlacementsOfPersonRow
+	for rows.Next() {
+		var i PlacementsOfPersonRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ApplicationID,
+			&i.JobTitle,
+			&i.CompanyName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const placementsToInvoice = `-- name: PlacementsToInvoice :many
 SELECT p.id, p.application_id::text AS application_id, p.recruiter_id, p.start_date, m.fee_amount, m.fee_currency,
   -- When its fee was last set: the placement recorded, or its money changed since.

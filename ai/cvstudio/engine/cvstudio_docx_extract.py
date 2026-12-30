@@ -134,8 +134,8 @@ def _points_of_a_title(labels, texts, start, i, end, stack, titled):
         introduced = start > 0 and str(texts[start - 1]).rstrip().endswith(":")
         lone = i - start == 1 and (start == 0 or labels[start][1] == 1) and not introduced
         return end - i if titled or lone else 0
-    if after[1] > numbers[after[0]]:  # it goes on after them
-        return end - i - 1 if introduces and row else end - i
+    if after[1] > numbers[after[0]]:  # it goes on after them, or right under the last of them ("Phase 2:", "3. …")
+        return end - i - 1 if introduces and row and labels[end][0] == stack[0][0] else end - i
     # It starts again: titles that all say "1.", or a new list under its own line.
     if not introduces and not row and (i < 2 or labels[i - 2] is None):
         return end - i
@@ -151,9 +151,11 @@ def _infer_outline_levels(texts):
     "a)" over "(i)"); going back to a style goes back to its depth. A line
     without a label is a point of the labelled line above it, one step deeper,
     when the numbering goes on after it ("1. Project", its points, "2.
-    Project", its points: titles, at the edge). Otherwise it is a line of the
-    list itself, and labelled lines right under it are its items, one step in
-    ("Responsible for:", "1. …", "2. …"). A list's first line is at the edge.
+    Project", its points: titles, at the edge). Such a point may have items of
+    its own ("1. Sites", "In charge of:", "a) North", "b) South", "2. …").
+    Otherwise it is a line of the list itself, and labelled lines right under
+    it are its items, one step in ("Responsible for:", "1. …", "2. …"). A
+    list's first line is at the edge.
     """
     labels = _outline_labels(texts)
     levels = [0] * len(labels)
@@ -175,6 +177,8 @@ def _infer_outline_levels(texts):
                 levels[k] -= base
             base, titled = 0, True
             levels[i:i + points] = [len(stack)] * points
+            if i + points == end and str(texts[end - 1]).rstrip().endswith(":"):
+                stack.append((None, 0))  # "In charge of:": what is labelled right under it is a step below it
         if i + points < end:
             stack, titled, start = [], False, end
             row = end + 1 < len(labels) and labels[end + 1] is not None

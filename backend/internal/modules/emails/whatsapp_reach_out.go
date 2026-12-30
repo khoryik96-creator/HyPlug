@@ -31,17 +31,30 @@ func checkReachOut(r WhatsAppDraftRequest) error {
 	return errs.Err()
 }
 
-// withoutClient are a draft's values with the job as j tells it: a template
-// that names the client or its contact says neither.
-func withoutClient(values map[string]string, j JobBrief) map[string]string {
-	out := maps.Clone(values)
-	delete(out, "client.name")
-	delete(out, "job.title")
-	if j.Title != "" {
-		out["job.title"] = j.Title
+// aboutJob are a candidate's values with their job as j tells it: the fields
+// to choose from, and what a template is filled with. The job's title never
+// says whose job it is (1.306.1): a template says so with the client's own
+// fields, or in the words of the job's ad with unnamedClient ("our client"
+// while no ad says more). In a first message those words are all there is of
+// the client, also where a template would name it.
+func aboutJob(values map[string]string, j JobBrief, first bool) (fields, template map[string]string) {
+	fields = maps.Clone(values)
+	delete(fields, "job.title")
+	for key, v := range map[string]string{"job.title": j.Title, unnamedClient.Key: j.Client} {
+		if v != "" {
+			fields[key] = v
+		}
 	}
-	out["company.name"] = cmp.Or(j.Client, "our client")
-	return out
+	if first {
+		delete(fields, "company.name")
+		delete(fields, "client.name")
+	}
+	template = maps.Clone(fields)
+	template[unnamedClient.Key] = cmp.Or(j.Client, "our client")
+	if first {
+		template["company.name"] = template[unnamedClient.Key]
+	}
+	return fields, template
 }
 
 // firstMessage introduces the sender and the job, and asks for a call.

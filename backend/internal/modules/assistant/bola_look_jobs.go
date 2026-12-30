@@ -158,6 +158,11 @@ func lookUpJob(ctx context.Context, l *looker, ask lookUpAsk) (string, error) {
 		return "", err
 	}
 	b.WriteString(more)
+	files, err := l.jobFiles(ctx, j.Id)
+	if err != nil {
+		return "", err
+	}
+	b.WriteString(files)
 	if d := given(j.Description); d != "" {
 		b.WriteString("\nDescription: " + l.said(d, jobText))
 	}

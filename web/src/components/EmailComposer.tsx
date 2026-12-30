@@ -25,7 +25,8 @@ import { EditIcon, IconLink } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { emailFieldErrors } from "./clientEmail/emailFieldErrors";
 import { SaveError } from "./SaveError";
-import { forgetEmail, keptEmail, useKeepOnClose } from "./keepOnClose";
+import { forgetEmail, keptEmail, useKeepOnClose, useKeptKey } from "./keepOnClose";
+import { KeptEmailNotice } from "./KeptEmailNotice";
 
 import { addresses } from "./emailAddresses";
 
@@ -83,7 +84,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   const filled = useRef<{ to: string; subject: string; html: string } | null>(null);
   const lastPick = useRef(0); // the latest template fill asked for: one asked before it and answered after is not put in
   // An email closed unsent here before, kept on this computer (no Outlook mailbox): back, to finish (1.174.0).
-  const keptKey = `${contactId ? `contact:${contactId}` : `candidate:${candidateId ?? ""}`}:${interviewId ?? ""}`;
+  const keptKey = useKeptKey(`${contactId ? `contact:${contactId}` : `candidate:${candidateId ?? ""}`}:${interviewId ?? ""}`);
   const [kept] = useState(() => (template || start ? null : keptEmail(keptKey)));
   const [form, setForm] = useState({ templateId: "", to: kept?.to ?? defaultTo, cc: kept?.cc ?? "", bcc: kept?.bcc ?? "", subject: kept?.subject ?? start?.subject ?? "" });
   // Whom the fields are filled from: the candidate (and a job), or the contact (and their company).
@@ -221,17 +222,12 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   return (
     <form className="panel form-grid" aria-label="Write email" onSubmit={(e) => { e.preventDefault(); setTried(true); if (unfilled.length === 0 && written && !spoken.tidying) send.mutate(); }}>
       <MailDeliveryNotice/>
-      {keptShown && (
-        <p className="full email-kept small" role="status">
-          Your email from before, not sent yet.{" "}
-          <button type="button" className="link" onClick={() => {
-            forgetEmail(keptKey);
-            setKeptShown(false);
-            setForm((f) => ({ ...f, to: defaultTo, cc: "", bcc: "", subject: "" }));
-            setHtml(""); setReset((n) => n + 1);
-          }}>Discard it</button>
-        </p>
-      )}
+      {keptShown && <KeptEmailNotice onDiscard={() => {
+        forgetEmail(keptKey);
+        setKeptShown(false);
+        setForm((f) => ({ ...f, to: defaultTo, cc: "", bcc: "", subject: "" }));
+        setHtml(""); setReset((n) => n + 1);
+      }} />}
       <ErrorMessage error={templates.error ?? draft.error ?? uploadBanner.error} />
       {/* The template, and making or changing templates, together (1.133.0). */}
       <div className="full email-template-row">

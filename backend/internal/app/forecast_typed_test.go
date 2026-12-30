@@ -134,9 +134,8 @@ func TestAForecastTypedBeforeThePlacementGivesWayToItsRecordedFee(t *testing.T) 
 	require.True(t, boardRow(t, a.forecastBoard(owner.Token, month(0)), "Arif Rahman").Typed)
 
 	// The placement is recorded with the fee agreed, 12,000, starting next month.
-	start := time.Now().In(a.deps.Config.TimeZone).AddDate(0, 1, 0)
 	a.placement(http.MethodPost, "/v1/applications/"+app.Id+"/placement", owner.Token, map[string]any{
-		"startDate": start.Format(time.DateOnly), "money": map[string]any{"feeAmount": "12000", "feeCurrency": "MYR"},
+		"startDate": a.nextMonth(), "money": map[string]any{"feeAmount": "12000", "feeCurrency": "MYR"},
 	}, http.StatusCreated)
 	b := a.forecastBoard(owner.Token, month(1))
 	row = boardRow(t, b, "Arif Rahman")
@@ -179,7 +178,7 @@ func TestAForecastTypedBeforeAPlacementsFeeWasSetGivesWayToIt(t *testing.T) {
 
 	// Placed with no fee recorded: 18,000 typed over the 14,400 from the client's terms.
 	p := a.placement(http.MethodPost, "/v1/applications/"+app.Id+"/placement", owner.Token, map[string]any{
-		"startDate": next.AddDate(0, 1, 0).Format(time.DateOnly)}, http.StatusCreated)
+		"startDate": a.nextMonth()}, http.StatusCreated)
 	row := boardRow(t, a.forecastBoard(owner.Token, month), "Arif Rahman")
 	require.Equal(t, api.ForecastBoardRowValueFromTerms, row.ValueFrom.MustGet())
 	require.Equal(t, http.StatusNoContent, typeForecastAt(a, owner.Token, row.ApplicationId, row.Version, "18000", "MYR").Status)

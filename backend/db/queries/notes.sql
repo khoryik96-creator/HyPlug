@@ -273,10 +273,12 @@ SELECT DISTINCT subject_id FROM note
 WHERE subject_type = @subject_type AND created_at >= @since AND kind IN ('general', 'screening', 'call', 'bd_call', 'update_call', 'whatsapp', 'interview', 'internal_interview', 'client_meeting');
 
 -- Replies under a note (note_reply, 00386, 1.305.0): each is seen, changed and
--- told of only by those who may see its note (row-level security).
+-- told of only by those who may see its note (row-level security). Its time is
+-- when it is written, not when its transaction began: one that waited for a
+-- colleague's (LockReplies) comes after it.
 -- name: InsertReply :one
-INSERT INTO note_reply (tenant_id, note_id, body, author_id, author_name)
-VALUES (app_current_tenant(), @note_id, @body, app_current_user(), @author_name) RETURNING *;
+INSERT INTO note_reply (tenant_id, note_id, body, author_id, author_name, created_at)
+VALUES (app_current_tenant(), @note_id, @body, app_current_user(), @author_name, clock_timestamp()) RETURNING *;
 
 -- name: CountReplies :one
 SELECT count(*)::integer AS replies FROM note_reply WHERE note_id = @note_id;
@@ -297,10 +299,11 @@ RETURNING *;
 -- name: DeleteReply :execrows
 DELETE FROM note_reply WHERE id = @id;
 
--- Teammates tagged with @ in a reply (note_reply_mention, 00386).
+-- Teammates tagged with @ in a reply (note_reply_mention, 00386), all at the
+-- moment it is written, as InsertReply.
 -- name: InsertReplyMentions :exec
-INSERT INTO note_reply_mention (tenant_id, reply_id, user_id, tagged_by, tagged_by_name)
-SELECT app_current_tenant(), @reply_id::text, unnest(@user_ids::text[]), app_current_user(), @tagged_by_name::text;
+INSERT INTO note_reply_mention (tenant_id, reply_id, user_id, tagged_by, tagged_by_name, created_at)
+SELECT app_current_tenant(), @reply_id::text, unnest(@user_ids::text[]), app_current_user(), @tagged_by_name::text, (SELECT clock_timestamp());
 
 -- name: ReplyMentions :many
 SELECT reply_id, user_id FROM note_reply_mention WHERE reply_id = ANY(@reply_ids::text[]) ORDER BY reply_id, created_at, user_id;

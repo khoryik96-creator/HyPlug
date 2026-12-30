@@ -17,8 +17,8 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apiconv"
 )
 
-// monthStart is the first day of the asker's month.
-func (l *looker) monthStart() time.Time { return l.today().AddDate(0, 0, 1-l.today().Day()) }
+// monthStart is the first day of that day's month.
+func monthStart(day time.Time) time.Time { return day.AddDate(0, 0, 1-day.Day()) }
 
 func amounts(of []api.MoneyTotal) string {
 	out := make([]string, len(of))
@@ -29,9 +29,13 @@ func amounts(of []api.MoneyTotal) string {
 }
 
 // lookUpPerformance is what each colleague did in some days and the fees of
-// their placements; without days, this month.
+// their placements; without days, this month, and up to a day, that one's.
 func lookUpPerformance(ctx context.Context, l *looker, ask lookUpAsk) (string, error) {
-	from, to, err := l.days(ask, l.monthStart(), l.today())
+	last, err := ask.day("to", l.today(), l.zone)
+	if err != nil {
+		return "", err
+	}
+	from, to, err := l.days(ask, monthStart(last), last)
 	if err != nil {
 		return "", err
 	}

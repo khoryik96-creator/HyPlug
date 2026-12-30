@@ -245,6 +245,35 @@ func (q *Queries) CandidateIDsCalled(ctx context.Context, arg CandidateIDsCalled
 	return items, nil
 }
 
+const candidateIDsOfNames = `-- name: CandidateIDsOfNames :many
+SELECT DISTINCT ON (name_text) id FROM candidate
+WHERE binned_at IS NULL AND name_text = ANY(SELECT app_normalize_text(n) FROM unnest($1::text[]) AS n)
+ORDER BY name_text, created_at DESC, id
+`
+
+// One candidate for each of these whole names that someone has, the newest,
+// ignoring case, accents and spaces: whom a text names (Bola, 1.306.1), so
+// no limit: one left out would be named to the AI.
+func (q *Queries) CandidateIDsOfNames(ctx context.Context, names []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, candidateIDsOfNames, names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const candidateLabel = `-- name: CandidateLabel :one
 SELECT btrim(first_name || ' ' || last_name)::text AS label FROM candidate WHERE id = $1
 `

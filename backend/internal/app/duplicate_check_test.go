@@ -101,11 +101,12 @@ func auditChanges(t *testing.T, id, action string) []map[string]any {
 }
 
 // auditSaying counts a company's audit entries with one of the words (small
-// letters), ids aside: made of random letters, one has a short word now and then.
+// letters) in what they say, ids aside: made of random letters, one has a
+// short word now and then, as their time has a figure.
 func auditSaying(t *testing.T, tenantID string, words ...string) int {
 	t.Helper()
 	return todayCount(t, `SELECT count(*) FROM audit_log a WHERE tenant_id = $1
-		AND regexp_replace(a::text, '[a-z]+_[0-9a-hjkmnp-tv-z]{26}', '', 'g') ~* $2`, tenantID, strings.Join(words, "|"))
+		AND regexp_replace(concat_ws(' ', a.entity_id, a.changes), '[a-z]+_[0-9a-hjkmnp-tv-z]{26}', '', 'g') ~* $2`, tenantID, strings.Join(words, "|"))
 }
 
 // careersAd publishes an ad for a new job and returns where to apply and the job.

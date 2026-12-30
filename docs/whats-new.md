@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.306.1
+
+- WhatsApp templates have a new field, "Client, not named": it says what the job's ad says, such as "a leading Malaysian bank". A template you save from a message about a job uses it, so it never names the client. Job titles in WhatsApp messages leave the client's name out too.
+- Ask Bola which files are kept with a contact, a job or a placement; a copy of a candidate's data lists those of their placements. An email in the docked Outlook is not lost when Outlook cannot be reached as the dock closes: your next new message starts with it. Only you see your unsent emails.
+
 ## 1.306.0
 
 - WhatsApp about a job: on a candidate's Jobs tab, the green WhatsApp icon beside Email client types a first message about that job for you, without naming the client. Your own templates work there too. Read it, change what you like, then open it in WhatsApp.
@@ -56,7 +61,7 @@ number is not the top one here.
 ## 1.301.0
 
 - Bola can look up anything in HyPlug you could open yourself: a client's contacts, a phone number, a candidate's expected salary, notes, offers, placements, fees, reports. Try "what is the highest rate we signed so far?" or "how many contacts do we have at" and a client.
-- It follows your role: whoever may not see salaries or fees gets none. When you may and you ask for one, the figures now go to your agency's AI provider; phone numbers and emails never do, and people go as "Candidate 1".
+- It follows your role: whoever may not see salaries or fees gets none. When you may and you ask for one, the figures now go to your agency's AI provider; people's phone numbers and emails never do, and they go as "Candidate 1".
 
 ## 1.300.0
 - Ask Bola for a client's benefits and you get a short summary: a line for each, days and amounts first. Press "See the full list" under it, or type "show me the full list", for every detail.

@@ -25,10 +25,12 @@ beforeEach(() => {
   held = { notes: [noteOf("note_1", "Their HR is back on Monday")], calls: [] };
   serveNotes(held);
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); sessionStorage.clear(); forgetPages(); window.location.hash = ""; });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); sessionStorage.clear(); forgetPages(); window.location.hash = ""; });
 
 describe("reading replies", () => {
   it("shows them under their note, oldest first, with who wrote each and when, and counts them on its row", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-09T10:00:00Z")); // a day of another year is shown with its year
     held.notes = [noteOf("note_1", "Their HR is back on Monday", { replies: [replyOf("nrep_1", "I'll call them"),
       replyOf("nrep_2", "@Ben Tan thanks", { authorId: FARAH, authorName: "Farah Aziz", createdAt: "2026-12-03T10:00:00Z", mentions: [{ id: BEN, name: "Ben Tan" }], editedAt: "2026-12-04T10:00:00Z", editedBy: { id: FARAH, name: "Farah Aziz" } })] }),
     noteOf("note_2", "A note nobody answered")];

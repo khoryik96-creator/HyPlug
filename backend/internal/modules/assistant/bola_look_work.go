@@ -25,18 +25,26 @@ const (
 	emailsAtOnce     = 200
 )
 
-// days are the from and to of a look-up, as given or as usual for it. The
-// day "to" is meant to its end.
+// days are the from and to of a look-up, as given or as usual for it. With
+// only one of them given, and outside the usual days, it is as many days from
+// it, or up to it. The day "to" is meant to its end.
 func (l *looker) days(ask lookUpAsk, from, to time.Time) (time.Time, time.Time, error) {
 	a, err := ask.day("from", from, l.zone)
 	if err != nil {
 		return a, a, err
 	}
 	b, err := ask.day("to", to, l.zone)
-	if err == nil && b.Before(a) {
-		err = inWords("The day after \"to\" is before the one after \"from\".")
+	if err != nil || !b.Before(a) {
+		return a, b, err
 	}
-	return a, b, err
+	usual := int(to.Sub(from).Hours()+12) / 24 // a day is an hour longer or shorter where the clocks change
+	switch {
+	case ask.args["to"] == "":
+		return a, a.AddDate(0, 0, usual), nil
+	case ask.args["from"] == "":
+		return b.AddDate(0, 0, -usual), b, nil
+	}
+	return a, b, inWords("The day after \"to\" is before the one after \"from\".")
 }
 
 func (l *looker) between(from, to time.Time) string { return l.day(from) + " to " + l.day(to) }
@@ -59,6 +67,7 @@ func lookUpInterviews(ctx context.Context, l *looker, ask lookUpAsk) (string, er
 	shown := found.Items[:min(len(found.Items), rowsShown)]
 	var texts []string
 	for _, i := range shown {
+		l.person(i.CandidateId, i.CandidateName) // known before the feedback is written out: it calls them by their first name
 		texts = append(texts, i.Title)
 		for _, f := range i.Feedback {
 			texts = append(texts, given(f.Comments))

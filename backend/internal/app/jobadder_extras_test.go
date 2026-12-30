@@ -123,7 +123,7 @@ func TestSomeoneWhoMayNotSeeSalariesBringsOneInUnseen(t *testing.T) {
 	assert.Equal(t, deviSalary, salaryText(t, id))
 	res := a.request(http.MethodGet, "/v1/candidates/"+id, recruiter, nil)
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
-	assert.NotContains(t, string(res.Body), "7654")
+	assert.NotContains(t, withoutIDsAndTimes(string(res.Body)), "7654")
 	assert.Equal(t, tenant.Users[api.RoleRecruiter].ID, adminText(t, `SELECT actor_id FROM audit_log WHERE tenant_id = $1 AND action = 'candidate.compensation_updated'`, tenant.ID))
 	assert.Equal(t, "7654.00", given(given(a.candidate(owner, id).Compensation).CurrentSalary).Amount)
 }

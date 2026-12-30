@@ -32,7 +32,7 @@ STOP = re.compile(r"^\s*(```|~~~|\||\{|\[\s*(?:[{\[\"\d-]|$))")
 # A point's marker ("- ", "1. "): its dot ends no sentence.
 MARKER = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
 # A line being written that may yet turn out to be an offer or a look-up ("D", "- DO no…", "1. DO look…").
-MAYBE_OFFER = re.compile(r"^[\s>*`-]*(?:\d+[.)]\s*)?[*`]*(?:d|do|do\s.*)?$", re.IGNORECASE)
+MAYBE_OFFER = re.compile(r"^[\s>*•`-]*(?:\d+[.)]\s*)?[*`]*(?:d|do|do\s.*)?$", re.IGNORECASE)
 
 
 def shown(text: str) -> str:

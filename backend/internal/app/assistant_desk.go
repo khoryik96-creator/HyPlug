@@ -23,7 +23,7 @@ import (
 const deskJobs = 31
 
 // calledByName is how many candidates, and how many contacts, are found by
-// the names in one text.
+// the names in one question.
 const calledByName = 40
 
 type assistantDesk struct{ m *Modules }
@@ -176,6 +176,20 @@ func (a assistantDesk) Called(ctx context.Context, tx pgx.Tx, names []string) (m
 		return nil, err
 	}
 	contactIDs, err := a.m.Contacts.IDsByNames(ctx, tx, names, calledByName)
+	if err != nil {
+		return nil, err
+	}
+	return a.Names(ctx, tx, append(ids, contactIDs...))
+}
+
+// Written is Called for what people wrote (1.306.1): all whom it names are to
+// be found, and one person of each name is enough to take the name out.
+func (a assistantDesk) Written(ctx context.Context, tx pgx.Tx, names []string) (map[string]string, error) {
+	ids, err := a.m.Candidates.IDsOfNames(ctx, tx, names)
+	if err != nil {
+		return nil, err
+	}
+	contactIDs, err := a.m.Contacts.IDsOfNames(ctx, tx, names)
 	if err != nil {
 		return nil, err
 	}

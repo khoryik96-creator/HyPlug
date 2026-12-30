@@ -1690,7 +1690,8 @@ needs more than what comes with it has HyPlug read the rest first, as the
 recruiter who asks: how many contacts a client has and who they are, a phone
 number or an email, a candidate's current and expected salary, a job's budget,
 notes and calls, emails sent, interviews with their feedback, offers,
-placements with their fees and invoices, reports and the forecast, leads,
+placements with their fees and invoices, which files are kept with a contact, a
+job or a placement (their kind and day, 1.306.1), reports and the forecast, leads,
 claims, tasks, folders, colleagues, who changed what. "How many contacts do we
 have at Northwind?" is looked up before the AI is asked, so its answer comes as
 fast as any other; for the rest the AI says what it needs, at most twice for a
@@ -1709,11 +1710,12 @@ other. Notes marked sensitive are read for those who may read them. An answer
 made with something a role no longer shows goes from the chat too.
 **What goes to the AI provider**: what the question needs, salaries, fees and
 notes among it (figures the recruiter types stay in the question too). Candidates
-and contacts are "Candidate 1" and "Contact 2" there, and phone numbers, emails
-and links are never sent: HyPlug puts the names back, and the number asked for in
-its place. Until then whole names in the Today list's reminders, in the notes
-**Catch me up** reads and in job descriptions went as written when the chat did
-not know the person; they are labels now. How it works, and its limits:
+and contacts are "Candidate 1" and "Contact 2" there, and their phone numbers,
+emails and links are never sent (a company's own main number and website are):
+HyPlug puts the names back, and the number asked for in its place. Until then
+whole names in the Today list's reminders, in the notes **Catch me up** reads and
+in job descriptions went as written when the chat did not know the person; they
+are labels now. How it works, and its limits:
 [ai-worker.md](ai-worker.md) ("Bola looks things up").
 Bola **finds candidates for a job** (1.217.0), its first skill: a chat question
 that asks to find, source or shortlist ("candidates for", "cari" too), or to
@@ -6104,9 +6106,10 @@ decide otherwise**: it shows you what needs deciding and records what you did.
 - **A copy of their data** (for access requests): **Download a copy of their
   data** on the candidate's page gives a plain text file (or JSON): profile,
   work history, education, salary, CVs with their text, the jobs they were put
-  forward for, notes, emails sent, consent and requests. It holds only what
-  the person downloading may see, and says what was left out (e.g. salary,
-  sensitive notes). Each download is in the audit log.
+  forward for, the names of the files kept with their placements (1.306.1), notes,
+  emails sent, consent and requests. It holds only what the person downloading may
+  see, and says what was left out (e.g. salary, sensitive notes). Each download is
+  in the audit log.
 - Merging duplicates keeps both candidates' requests, and withdrawn consent
   wins.
 
@@ -6484,7 +6487,11 @@ that names them). The person's own templates are filled in the same way
 (`{{company.name}}` says those words, or "our client"; `{{client.name}}`, the
 hiring contact, stays open), and **JD link** offers only an ad published blind.
 What the recruiter types is theirs: nothing warns of a name. The button beside
-the phone number is as before: a template there may name the client. "Open in WhatsApp" opens the
+the phone number names the client only where the template asks for it: the job's
+title comes without their name there too, and a field of its own, **Client, not
+named** (`{{company.unnamed}}`, WhatsApp only), says the ad's words or "our
+client". A template saved from a first message has that field in it, so it names
+nobody from either button (1.306.1). "Open in WhatsApp" opens the
 recruiter's own WhatsApp (app or web, a wa.me chat link) with the message
 typed in (a blank message just opens the chat, 1.41.0), and keeps it on their
 timeline as a **WhatsApp** note. In the window (1.42.0): **Insert field** puts
@@ -6539,7 +6546,9 @@ mail (New mail, a reply, a forward, a draft opened from the list, one written
 with HyPlug) opens docked too, in the dock's place and at least as wide
 (1.302.0); its left edge is dragged for more room, and the button in its top
 row makes that one email large. Closing the dock, docking the calendar or
-opening the full mail while it is being written keeps it in Outlook's Drafts.
+opening the full mail while it is being written keeps it in Outlook's Drafts;
+when HyPlug or Outlook cannot be reached just then, it is kept on this
+computer and the next new message starts with it (1.306.1).
 The top bar's icons (Outlook,
 Calendar, the bell, the menu), and the buttons above the full Outlook mail
 (1.111.0), light up with a ring for a

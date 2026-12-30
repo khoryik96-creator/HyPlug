@@ -356,6 +356,12 @@ SELECT count(*)::integer FROM placement WHERE imported_from IS NOT NULL AND job_
 SELECT jobadder_person_id::text AS person_id, company_name::text AS company_name FROM placement
 WHERE jobadder_person_id = ANY(@person_ids::text[]) AND status = 'active' AND company_name IS NOT NULL;
 
+-- Someone's placements: of their applications, and those imported from JobAdder of the archive people they were brought in
+-- from (the files kept with them, in a copy of their data, 1.306.1).
+-- name: PlacementsOfPerson :many
+SELECT id, application_id, job_title, company_name FROM placement
+WHERE application_id = ANY(@application_ids::text[]) OR jobadder_person_id = ANY(@archive_people::text[]);
+
 -- The placements that stand of these applications, and those imported from JobAdder on these jobs (how many people each
 -- company of a list has had placed, 1.287.0).
 -- name: StandingPlacements :many

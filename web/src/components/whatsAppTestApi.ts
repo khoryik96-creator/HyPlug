@@ -14,6 +14,7 @@ export const templateFields = [
   { key: "candidate.nationality", label: "Nationality" },
   { key: "job.title", label: "Job title" },
   { key: "company.name", label: "Client company" },
+  { key: "company.unnamed", label: "Client, not named" },
   { key: "sender.name", label: "Your name" },
 ];
 const values: Record<string, string> = {

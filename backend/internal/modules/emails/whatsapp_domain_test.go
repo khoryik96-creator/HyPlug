@@ -1,6 +1,7 @@
 package emails
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -66,6 +67,10 @@ func TestWhatsAppFieldsHaveLabelsAndNoSalary(t *testing.T) {
 	assert.Equal(t, WhatsAppField{Key: "candidate.firstName", Label: "First name", Value: "Siti"}, fields[0], "in the order of Fields")
 	assert.Contains(t, fields, WhatsAppField{Key: "job.title", Label: "Job title", Value: "Finance Manager"})
 	assert.Contains(t, fields, WhatsAppField{Key: "candidate.lastName", Label: "Last name", Value: ""}, "unknown values are empty")
+	client := slices.Index(keys, "company.name")
+	assert.Equal(t, WhatsAppField{Key: "company.unnamed", Label: "Client, not named"}, fields[client+1], "beside its name")
+	assert.Equal(t, "client.name", fields[client+2].Key)
+	assert.NotContains(t, Placeholders, "company.unnamed", "emails have none")
 
 	assert.Equal(t, "Interview title", fieldLabel("interview.title"), "a key not in Fields gets a label from its key")
 	assert.Equal(t, "Candidate work permit", fieldLabel("candidate.workPermit"))

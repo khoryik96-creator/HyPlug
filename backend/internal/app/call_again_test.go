@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/oapi-codegen/nullable"
 	"github.com/stretchr/testify/assert"
@@ -129,6 +130,9 @@ func again(items []api.MatchSuggestion) map[string]api.CallAgain {
 	return out
 }
 
+// lately is a month too near for "2 years in the same role", in any year.
+func lately() string { return time.Now().AddDate(0, -4, 0).Format("2006-01") }
+
 // People HyPlug already knows who fit an open job and may be ready to move
 // are marked worth a call again: 2 years in the same role or looking out,
 // and nobody in touch for 6 months; those brought in from JobAdder too,
@@ -143,8 +147,8 @@ func TestPeopleAlreadyKnownAreWorthACallAgainForAnOpenJob(t *testing.T) {
 	d.called(aina, "14 months")
 	d.called(d.someone("Bea", "Lim", "Recruiter", "Northwind Trading", "2021"), "1 month")
 	d.someone("Cara", "Tan", "Recruiter", "Bluewater Logistics Sdn Bhd", "2020") // works for the client
-	d.someone("Dewi", "Ng", "Recruiter", "Northwind Trading", "2026-01")         // in the role since this year
-	farah := d.someone("Farah", "Aziz", "Headhunter", "Contoh Berhad", "2026-01")
+	d.someone("Dewi", "Ng", "Recruiter", "Northwind Trading", lately())          // new in the role
+	farah := d.someone("Farah", "Aziz", "Headhunter", "Contoh Berhad", lately())
 	res := d.request(http.MethodPatch, "/v1/candidates/"+farah.Id, d.token, map[string]any{"version": farah.Version + 1, "availability": "looking"})
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	gita := d.someone("Gita", "Rao", "Recruiter", "Northwind Trading", "2019")
@@ -217,7 +221,7 @@ func TestPeopleWorthACallAgainAreFoundBeyondTheListShown(t *testing.T) {
 		require.NotEmpty(t, c.Id) // added today: somebody dealt with them
 	}
 	hana := d.someone("Hana", "Lee", "Recruitment Lead", "Northwind Trading", "2020")
-	d.someone("Ivan", "Low", "Recruitment Lead", "Northwind Trading", "2026-02")
+	d.someone("Ivan", "Low", "Recruitment Lead", "Northwind Trading", lately())
 	d.read("recruitment manager")
 
 	list := suggestionsFor(t, d.testApp, d.token, d.job.Id)

@@ -7,7 +7,10 @@ whenever the cache misses, such as after a go.sum change.
 A program left running in the background is never started with "uv run": that
 uv process holds uv's cache until the job ends, and setup-uv's clean-up, which
 prunes the cache whenever it missed (after a uv.lock change), waits 5 minutes
-for it and fails the job after every test passed."""
+for it and fails the job after every test passed.
+
+A Go part that does not come from the download server (a timeout, say) comes
+from its own repository instead of failing the job."""
 
 from __future__ import annotations
 
@@ -41,6 +44,12 @@ class GoAsRoot(unittest.TestCase):
                 fetched = [s for s in steps[:i] if "go mod download" in s and "sudo" not in s]
                 self.assertTrue(fetched, f"{job}: the runner user fetches the modules before Go runs as root")
         self.assertTrue(checked, "the backup tests run as root in some job")
+
+
+class GoPartsHaveASecondSource(unittest.TestCase):
+    def test_any_failed_download_is_tried_elsewhere(self):
+        for_every_job = WORKFLOW[WORKFLOW.index("\nenv:\n"):WORKFLOW.index("\njobs:\n")]
+        self.assertRegex(for_every_job, r'(?m)^  GOPROXY: "https://proxy\.golang\.org\|direct"$')
 
 
 if __name__ == "__main__":

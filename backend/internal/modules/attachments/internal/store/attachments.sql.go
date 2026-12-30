@@ -216,6 +216,51 @@ func (q *Queries) ListAttachments(ctx context.Context, arg ListAttachmentsParams
 	return items, nil
 }
 
+const listAttachmentsOf = `-- name: ListAttachmentsOf :many
+SELECT id, tenant_id, subject_type, subject_id, file_name, content_type, size_bytes, sha256, storage_key, imported_from, source_type, created_by, created_at FROM attachment WHERE subject_type = $1 AND subject_id = ANY($2::text[]) ORDER BY created_at DESC, id DESC
+`
+
+type ListAttachmentsOfParams struct {
+	SubjectType string
+	SubjectIds  []string
+}
+
+// The files kept with several records of a kind (a copy of a candidate's data
+// names those of their placements, 1.306.1).
+func (q *Queries) ListAttachmentsOf(ctx context.Context, arg ListAttachmentsOfParams) ([]Attachment, error) {
+	rows, err := q.db.Query(ctx, listAttachmentsOf, arg.SubjectType, arg.SubjectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Attachment
+	for rows.Next() {
+		var i Attachment
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.SubjectType,
+			&i.SubjectID,
+			&i.FileName,
+			&i.ContentType,
+			&i.SizeBytes,
+			&i.Sha256,
+			&i.StorageKey,
+			&i.ImportedFrom,
+			&i.SourceType,
+			&i.CreatedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const moveSubjectAttachments = `-- name: MoveSubjectAttachments :exec
 UPDATE attachment SET subject_id = $1 WHERE subject_type = $2 AND subject_id = $3
 `
