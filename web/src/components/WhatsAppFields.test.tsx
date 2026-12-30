@@ -80,7 +80,7 @@ describe("WhatsApp window: Insert field", () => {
     await openWindow();
     const dropdown = screen.getByLabelText("Insert field");
     const options = within(dropdown).getAllByRole<HTMLOptionElement>("option");
-    expect(options.map((o) => o.textContent)).toEqual(["Insert field…", "First name", "Full name", "Nationality (empty)", "Job title", "Client company", "Your name"]);
+    expect(options.map((o) => o.textContent)).toEqual(["Insert field…", "First name", "Full name", "Nationality (empty)", "Job title", "Client company", "Client, not named (empty)", "Your name"]);
     expect(options.find((o) => o.textContent === "Nationality (empty)")?.disabled).toBe(true);
     expect(options.find((o) => o.textContent === "First name")?.disabled).toBe(false);
   });
@@ -131,6 +131,21 @@ describe("WhatsApp window: Save as template", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save as template" }));
     const text = await screen.findByLabelText<HTMLTextAreaElement>("Template text");
     expect(text.value).toBe("Hi {{candidate.firstName}}, I have a {{job.title}} role at {{company.name}}.");
+  });
+
+  it("never makes a template that names the client out of a message that does not", async () => {
+    const { post } = mockWhatsAppApi(all, { values: { "company.name": "", "company.unnamed": "a leading Malaysian bank" } });
+    const message = await openWindow();
+    expect(within(screen.getByLabelText("Insert field")).getByRole<HTMLOptionElement>("option", { name: "Client company (empty)" }).disabled).toBe(true);
+    fireEvent.change(message, { target: { value: "Hi Siti, a Finance Manager role with " } });
+    fireEvent.change(screen.getByLabelText("Insert field"), { target: { value: "company.unnamed" } });
+    expect(message.value).toBe("Hi Siti, a Finance Manager role with a leading Malaysian bank");
+    fireEvent.click(screen.getByRole("button", { name: "Save as template" }));
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "First message" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save template" }));
+    await screen.findByText(/Saved as the .First message. template/);
+    const saved = post.mock.calls.filter((c) => c[0] === "/v1/whatsapp-templates").map((c) => sentBody({ mock: { calls: [c] } }));
+    expect(saved).toEqual([{ name: "First message", body: "Hi {{candidate.firstName}}, a {{job.title}} role with {{company.unnamed}}" }]);
   });
 
   it("says the template saved is one's own, for any candidate or contact", async () => {

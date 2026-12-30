@@ -27,12 +27,31 @@ func TestTheFirstMessageAboutAJob(t *testing.T) {
 
 func TestATemplateInAFirstMessageNamesNoClient(t *testing.T) {
 	values := map[string]string{"job.title": "Finance Manager (Maju Foods)", "company.name": "Maju Foods Berhad", "client.name": "Mei Tan", "candidate.firstName": "Dana"}
-	body := "Hi {{candidate.firstName}}, {{client.name}} of {{company.name}} needs a {{job.title}}."
-	text, missing := Fill(body, withoutClient(values, JobBrief{Title: "Finance Manager", Client: "a food maker"}))
-	assert.Equal(t, "Hi Dana, [client.name] of a food maker needs a Finance Manager.", text)
+	body := "Hi {{candidate.firstName}}, {{client.name}} of {{company.name}} needs a {{job.title}}. It is {{company.unnamed}}."
+	fields, template := aboutJob(values, JobBrief{Title: "Finance Manager", Client: "a food maker"}, true)
+	assert.Equal(t, map[string]string{"job.title": "Finance Manager", "company.unnamed": "a food maker", "candidate.firstName": "Dana"}, fields)
+	text, missing := Fill(body, template)
+	assert.Equal(t, "Hi Dana, [client.name] of a food maker needs a Finance Manager. It is a food maker.", text)
 	assert.Equal(t, []string{"client.name"}, missing)
-	text, missing = Fill(body, withoutClient(values, JobBrief{}))
-	assert.Equal(t, "Hi Dana, [client.name] of our client needs a [job.title].", text)
+
+	fields, template = aboutJob(values, JobBrief{}, true)
+	assert.Equal(t, map[string]string{"candidate.firstName": "Dana"}, fields, "words that say nothing of the client are no field's: they stay as typed")
+	text, missing = Fill(body, template)
+	assert.Equal(t, "Hi Dana, [client.name] of our client needs a [job.title]. It is our client.", text)
 	assert.ElementsMatch(t, []string{"client.name", "job.title"}, missing)
 	assert.Equal(t, "Maju Foods Berhad", values["company.name"], "other drafts keep theirs")
+}
+
+// Any other message about a job names the client only where its template asks
+// for the name.
+func TestAMessageAboutAJobNamesTheClientOnlyWhereAsked(t *testing.T) {
+	values := map[string]string{"job.title": "Finance Manager (Maju Foods)", "company.name": "Maju Foods Berhad", "client.name": "Mei Tan"}
+	fields, template := aboutJob(values, JobBrief{Title: "Finance Manager", Client: "a food maker"}, false)
+	assert.Equal(t, map[string]string{"job.title": "Finance Manager", "company.unnamed": "a food maker", "company.name": "Maju Foods Berhad", "client.name": "Mei Tan"}, fields)
+	assert.Equal(t, fields, template)
+	fields, template = aboutJob(values, JobBrief{}, false)
+	assert.NotContains(t, fields, "company.unnamed")
+	text, missing := Fill("A {{job.title}} with {{company.unnamed}}, {{company.name}}.", template)
+	assert.Equal(t, "A [job.title] with our client, Maju Foods Berhad.", text)
+	assert.Equal(t, []string{"job.title"}, missing)
 }

@@ -21,11 +21,19 @@ var salaryPlaceholders = []string{
 	"candidate.currentBreakdown", "candidate.expectedNotes",
 }
 
+// unnamedClient is a field only WhatsApp messages have: a job's client in the
+// words of its ad, "a leading Malaysian bank", never by its name (1.306.1).
+var unnamedClient = Field{Label: "Client, not named", Key: "company.unnamed"}
+
 // WhatsAppPlaceholders are the placeholders a WhatsApp template may use: the
-// email ones, salary aside, and none about an interview.
-var WhatsAppPlaceholders = slices.DeleteFunc(slices.Clone(Placeholders), func(p string) bool {
-	return slices.Contains(salaryPlaceholders, p) || strings.HasPrefix(p, "interview.")
-})
+// email ones, salary aside, and none about an interview; beside the client's
+// name, the client not named.
+var WhatsAppPlaceholders = func() []string {
+	out := slices.DeleteFunc(slices.Clone(Placeholders), func(p string) bool {
+		return slices.Contains(salaryPlaceholders, p) || strings.HasPrefix(p, "interview.")
+	})
+	return slices.Insert(out, slices.Index(out, "company.name")+1, unnamedClient.Key)
+}()
 
 // WhatsAppTemplate is a message to start from.
 type WhatsAppTemplate struct{ Name, Body string }
@@ -73,8 +81,12 @@ func WhatsAppFields(values map[string]string) []WhatsAppField {
 	return out
 }
 
-// fieldOrder is a key's place in Fields; keys not there come last.
+// fieldOrder is a key's place in Fields; keys not there come last, but for
+// the client not named, which stands beside its name.
 func fieldOrder(key string) int {
+	if key == unnamedClient.Key {
+		key = "company.name"
+	}
 	if i := slices.IndexFunc(Fields, func(f Field) bool { return f.Key == key }); i >= 0 {
 		return i
 	}
@@ -84,6 +96,9 @@ func fieldOrder(key string) int {
 // fieldLabel is a field's label, or one made from its key ("interview.title"
 // is "Interview title") when it is not in Fields.
 func fieldLabel(key string) string {
+	if key == unnamedClient.Key {
+		return unnamedClient.Label
+	}
 	if f, ok := fieldByKey(key); ok {
 		return f.Label
 	}

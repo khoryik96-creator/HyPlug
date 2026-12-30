@@ -21,6 +21,11 @@ describe("valuesToFields", () => {
       .toBe("Hi {{candidate.fullName}}, {{candidate.firstName}} here? The {{job.title}} role at {{company.name}}.");
   });
 
+  it("turns what an ad says instead of the client's name into the field that never names them", () => {
+    const first = [{ key: "job.title", value: "Finance Manager" }, { key: "company.name", value: "" }, { key: "company.unnamed", value: "a leading Malaysian bank" }];
+    expect(valuesToFields("A Finance Manager with a leading Malaysian bank in Ipoh", first)).toBe("A {{job.title}} with {{company.unnamed}} in Ipoh");
+  });
+
   it("matches whole words only, so a value inside a longer word stays", () => {
     expect(valuesToFields("Alif and Ali; Khalid; Ali's", fields)).toBe("Alif and {{candidate.firstName}}; Khalid; {{candidate.firstName}}'s");
   });

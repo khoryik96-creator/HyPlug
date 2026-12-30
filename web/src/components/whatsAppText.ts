@@ -15,7 +15,7 @@ const written = "\\{\\{[^{}]*\\}\\}";
  * often the job's own, so those stay as written (unless the template the
  * message came from used them).
  */
-const reversible = ["job.title", "company.name", "candidate.fullName", "candidate.firstName", "candidate.lastName", "client.name", "sender.name", "agency.name"];
+const reversible = ["job.title", "company.name", "company.unnamed", "candidate.fullName", "candidate.firstName", "candidate.lastName", "client.name", "sender.name", "agency.name"];
 
 type Field = { key: string; value: string };
 

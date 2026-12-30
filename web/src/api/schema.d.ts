@@ -3922,7 +3922,7 @@ export interface paths {
         put?: never;
         /**
          * A WhatsApp message for a candidate or a contact, and their numbers to open the chat with
-         * @description Fills a template of your own (or starts blank) with the person's details, as email templates are filled; salary fields are never filled (the message is kept as a note, which may be read without salary access) and stay in brackets, listed in `missing`. `numbers` are the person's phone numbers, each with `chatNumber` (country code and number, digits only, for https://wa.me/) when it is a valid number; numbers without a country code are read as HP_DEFAULT_PHONE_REGION's. With `reachOut` it is a first message to a candidate about a job, which does not say whose job it is.
+         * @description Fills a template of your own (or starts blank) with the person's details, as email templates are filled; salary fields are never filled (the message is kept as a note, which may be read without salary access) and stay in brackets, listed in `missing`. `numbers` are the person's phone numbers, each with `chatNumber` (country code and number, digits only, for https://wa.me/) when it is a valid number; numbers without a country code are read as HP_DEFAULT_PHONE_REGION's. About a candidate's job, the client is named only where the template asks for its name (`company.name`): the job's title comes without it, and `company.unnamed` is what the job's ad says instead (1.306.1). With `reachOut` it is a first message to a candidate about a job, which does not say whose job it is.
          */
         post: operations["draftWhatsApp"];
         delete?: never;

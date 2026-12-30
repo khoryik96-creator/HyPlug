@@ -180,9 +180,9 @@ func (s *Service) WhatsAppDraft(ctx context.Context, p authz.Principal, r WhatsA
 			}
 			body = tpl.Body
 		}
-		var values map[string]string
-		var first string       // the message without a template
-		var phones [][2]string // label, number
+		var values, template map[string]string // the person's, and what a template is filled with (nil: the same)
+		var first string                       // the message without a template
+		var phones [][2]string                 // label, number
 		switch {
 		case r.CandidateID != nil:
 			dc, err := s.context(ctx, tx, p, *r.CandidateID, r.ApplicationID, nil)
@@ -191,13 +191,15 @@ func (s *Service) WhatsAppDraft(ctx context.Context, p authz.Principal, r WhatsA
 			}
 			dc.Location = loc
 			values = Values(dc)
-			if r.ReachOut {
+			if dc.Application != nil {
 				job, err := s.deps.Jobs.BlindBrief(ctx, tx, dc.Application.JobID)
 				if err != nil {
 					return err
 				}
-				values = withoutClient(values, job)
-				first = firstMessage(values, job)
+				values, template = aboutJob(values, job, r.ReachOut)
+				if r.ReachOut {
+					first = firstMessage(values, job)
+				}
 			}
 			phones = append(phones, [2]string{"Phone", deref(dc.Candidate.Phone)}, [2]string{"Alternate phone", deref(dc.Candidate.AltPhone)})
 		case r.ContactID != nil:
@@ -216,8 +218,11 @@ func (s *Service) WhatsAppDraft(ctx context.Context, p authz.Principal, r WhatsA
 			errs.Add("candidateId", "give candidateId or contactId")
 			return errs.Err()
 		}
+		if template == nil {
+			template = values
+		}
 		out.Fields = WhatsAppFields(values)
-		if text, missing := Fill(body, WithoutSalary(values)); missing != nil {
+		if text, missing := Fill(body, WithoutSalary(template)); missing != nil {
 			out.Text, out.Missing = text, missing
 		} else {
 			out.Text = cmp.Or(text, first)
