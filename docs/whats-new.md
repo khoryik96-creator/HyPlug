@@ -22,7 +22,7 @@ number is not the top one here.
 ## 1.301.0
 
 - Bola can look up anything in HyPlug you could open yourself: a client's contacts, a phone number, a candidate's expected salary, notes, offers, placements, fees, reports. Try "what is the highest rate we signed so far?" or "how many contacts do we have at" and a client.
-- It follows your role: no salaries or fees for who may not see them. When you may and you ask for one, the figures now go to your agency's AI provider; phone numbers and emails never do, and people go as "Candidate 1".
+- It follows your role: whoever may not see salaries or fees gets none. When you may and you ask for one, the figures now go to your agency's AI provider; phone numbers and emails never do, and people go as "Candidate 1".
 
 ## 1.300.0
 - Ask Bola for a client's benefits and you get a short summary: a line for each, days and amounts first. Press "See the full list" under it, or type "show me the full list", for every detail.
