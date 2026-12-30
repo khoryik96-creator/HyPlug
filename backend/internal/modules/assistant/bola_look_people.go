@@ -102,11 +102,27 @@ func lookUpCandidates(ctx context.Context, l *looker, ask lookUpAsk) (string, er
 	for i, c := range page.Items {
 		rows[i] = l.candidateRow(c)
 	}
-	out := fmt.Sprintf("Candidates that match: %d", len(rows))
-	if page.NextCursor.GetOrEmpty() != "" {
-		out = fmt.Sprintf("More candidates match than these %d", len(rows))
+	n, more, err := l.inAll(ctx, api.PermissionCandidatesRead, "/v1/candidates", q, len(rows), page.NextCursor.GetOrEmpty(), candidatesBy(q))
+	if err != nil {
+		return "", err
 	}
-	return out + "\n" + strings.Join(rows, "\n"), nil
+	return "Candidates that match: " + howMany(n, more) + "\n" + strings.Join(rows, "\n") + newestWords(len(rows), n), nil
+}
+
+// candidatesBy asks how many candidates a tag or an owner finds; nil when
+// words are searched for.
+func candidatesBy(q url.Values) map[string]any {
+	if q.Has("q") || q.Has("skill") {
+		return nil
+	}
+	by := map[string]any{}
+	if v := q.Get("tag"); v != "" {
+		by["tags"] = []string{v}
+	}
+	if v := q.Get("owner"); v != "" {
+		by["owners"] = []string{v}
+	}
+	return map[string]any{"searches": []any{by}}
 }
 
 // lookUpCandidate is one candidate in full: profile, pay, the jobs they are

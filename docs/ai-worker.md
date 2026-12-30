@@ -791,11 +791,17 @@ waits for one answer only.
   through. Where a number or an email is asked for the AI writes `[phone of
   Contact 3]`, and HyPlug puts it in when the answer is read, by the reader's
   own rights (`bola_people.go`).
+- **Two people of one name.** Only one label can stand in the place of a name
+  typed in a question. When more people have it, a section `People of the same
+  name` lists their labels and Go's first look takes them all, so that nobody's
+  pay is given as a namesake's (`AlikeSections`, `bola_named.go`).
 - **An answer is only for who may see what it was made from.** Its row keeps the
   permissions of what was looked up (`needs`): once the asker's role lacks one,
   the answer is not shown any more and its buttons do nothing.
 - **Limits.** 7,000 characters a look-up and 18,000 a round; a list gives its
-  first 25 rows and how many there are. The tokens of each round count towards
+  first 25 rows and how many there are in all: by HyPlug's own counting, or read
+  on for a search by words (`inAll`: up to 1,000 more, then "more than", and
+  without anyone's pay). The tokens of each round count towards
   the month's allowance. The audit log keeps which kinds were looked up
   (`assistant.looked_up`), never of whom or what was found; nor do the logs.
 - **A new look-up** goes into `lookUps` with the permissions it needs, takes

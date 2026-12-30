@@ -103,8 +103,9 @@ func (l *looker) contactsAnywhere(ctx context.Context, ask lookUpAsk) (string, e
 	if ask.args["search"] == "" {
 		return "", inWords("Say of which client (company: their name), or what to search for (search: a name, job title or role).")
 	}
+	q := url.Values{"q": {ask.args["search"]}, "limit": {strconv.Itoa(rowsShown)}}
 	var page api.ContactPage
-	if err := l.get(ctx, api.PermissionContactsRead, "/v1/contacts", url.Values{"q": {ask.args["search"]}, "limit": {strconv.Itoa(rowsShown)}}, &page); err != nil {
+	if err := l.get(ctx, api.PermissionContactsRead, "/v1/contacts", q, &page); err != nil {
 		return "", err
 	}
 	if len(page.Items) == 0 {
@@ -114,11 +115,11 @@ func (l *looker) contactsAnywhere(ctx context.Context, ask lookUpAsk) (string, e
 	for i, c := range page.Items {
 		rows[i] = l.contactRow(c, true)
 	}
-	out := fmt.Sprintf("Contacts that match: %d", len(rows))
-	if page.NextCursor.GetOrEmpty() != "" {
-		out = fmt.Sprintf("More contacts match than these %d", len(rows))
+	n, more, err := l.inAll(ctx, api.PermissionContactsRead, "/v1/contacts", q, len(rows), page.NextCursor.GetOrEmpty(), nil)
+	if err != nil {
+		return "", err
 	}
-	return out + "\n" + strings.Join(rows, "\n"), nil
+	return "Contacts that match: " + howMany(n, more) + "\n" + strings.Join(rows, "\n") + newestWords(len(rows), n), nil
 }
 
 // lookUpContact is one contact in full, but for how to reach them.

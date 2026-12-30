@@ -30,9 +30,11 @@ var wayAsked = regexp.MustCompile(`(?i)\[\s*((?:mobile |phone )?(?:phone|mobile|
 // candidate"), with the phone numbers and emails the answers ask for put in.
 func (s *Service) peopleNamed(ctx context.Context, tx pgx.Tx, p authz.Principal, answers ...*store.AssistantAnswer) (map[string]string, error) {
 	var ids, reach []string
+	seen := map[string]bool{} // 20 answers of up to 700 people each, read again every second while one waits
 	for _, a := range answers {
 		for _, id := range a.People {
-			if !slices.Contains(ids, id) {
+			if !seen[id] {
+				seen[id] = true
 				ids = append(ids, id)
 			}
 		}

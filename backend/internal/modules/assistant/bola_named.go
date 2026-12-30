@@ -7,6 +7,7 @@ package assistant
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -105,6 +106,7 @@ func (s *Service) calledIn(ctx context.Context, tx pgx.Tx, p authz.Principal, qu
 		return err
 	}
 	called = namesFor(p, called)
+	out.alike = alikeIn(called)
 	for _, id := range slices.Sorted(maps.Keys(called)) {
 		if desk.Names == nil {
 			desk.Names = map[string]string{}
@@ -115,6 +117,65 @@ func (s *Service) calledIn(ctx context.Context, tx pgx.Tx, p authz.Principal, qu
 		}
 	}
 	return nil
+}
+
+// alikeIn are the ids of those who share their whole name, in whichever
+// order it is written, for each name that more than one has.
+func alikeIn(called map[string]string) [][]string {
+	of := map[string][]string{}
+	for _, id := range slices.Sorted(maps.Keys(called)) {
+		name := words(called[id])
+		slices.Sort(name)
+		key := strings.Join(name, " ")
+		of[key] = append(of[key], id)
+	}
+	var out [][]string
+	for _, key := range slices.Sorted(maps.Keys(of)) {
+		if len(of[key]) > 1 {
+			out = append(out, of[key])
+		}
+	}
+	return out
+}
+
+// AlikeTitle is the section that says whom a name in the question may mean
+// (the AI is told how to go by it: assistant_ask.py, DESK).
+const AlikeTitle = "People of the same name"
+
+// AlikeSections say that a name typed in the question is more than one
+// person's: only the first one's label can stand in its place there, and
+// what is saved of one must never be given as another's.
+func AlikeSections(alike [][]string, labels Labels) []Section {
+	var lines []string
+	for _, ids := range alike {
+		var who []string
+		for _, id := range ids {
+			if slices.Contains(labels, id) {
+				who = append(who, labels.of(id))
+			}
+		}
+		if n := len(who); n > maxListed {
+			who = append(who[:maxListed], fmt.Sprintf("%d more", n-maxListed))
+		}
+		if len(who) > 1 {
+			lines = append(lines, "- "+joinAnd(who)+" have the same name, and the recruiter typed it: any of them may be meant")
+		}
+	}
+	if len(lines) == 0 {
+		return nil
+	}
+	return []Section{{Title: AlikeTitle, Text: strings.Join(lines, "\n")}}
+}
+
+// withAlike are the contacts a question names, with those who share a name
+// it calls someone by.
+func withAlike(contacts []string, alike [][]string) []string {
+	for _, id := range slices.Concat(alike...) {
+		if isKind(id, ScreenContact) && !slices.Contains(contacts, id) {
+			contacts = append(contacts, id)
+		}
+	}
+	return contacts
 }
 
 // clientsIn are the clients that texts may name, by HyPlug's list, for

@@ -80,6 +80,7 @@ func lookUpPerformance(ctx context.Context, l *looker, ask lookUpAsk) (string, e
 	if len(rows) == 0 {
 		b.WriteString(" nothing.")
 	}
+	b.WriteString(moreWords(2*rowsShown, len(rows)))
 	if sums.FeesHidden {
 		b.WriteString("\nFees are not shown to the recruiter's role.")
 	}

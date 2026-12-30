@@ -149,6 +149,14 @@ def test_what_did_not_come_with_the_question_is_looked_up_before_it_is_given_up(
     assert "when they ask for one, look up the notes if you are told how" in caught_up
 
 
+def test_one_persons_figures_are_never_given_as_a_namesakes() -> None:
+    title = "People of the same name"
+    desk = " ".join(assistant_ask.DESK.split())
+    assert f'When a "{title}" section comes with it' in desk
+    assert "Never give what is saved of one as the other's" in desk
+    assert f'AlikeTitle = "{title}"' in (GO / "bola_named.go").read_text()
+
+
 def test_a_sentence_that_only_says_it_will_look_is_not_shown() -> None:
     # Bola reads its first sentence aloud: it must be the answer's.
     for start in (

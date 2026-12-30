@@ -7,6 +7,7 @@ package assistant
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/url"
 	"slices"
 	"strconv"
@@ -203,6 +204,53 @@ func pay(currency api.CurrencyCode, lowest string, most *string, period api.PayP
 		out += " to " + money("", *most)
 	}
 	return out + " a " + string(period)
+}
+
+// inAll is how many a list finds that goes on after its first page: shown is
+// how many that had, next where it goes on. By HyPlug's own counting, as the
+// list's page has it, where that counts (by: what it is asked; nil for a
+// search by words, which it does not count), else by reading on, up to
+// pagesRead pages more; more is whether there are others still.
+func (l *looker) inAll(ctx context.Context, need api.Permission, path string, q url.Values, shown int, next string, by map[string]any) (n int, more bool, err error) {
+	if next == "" {
+		return shown, false, nil
+	}
+	if by != nil {
+		counts, err := l.door.Counts(ctx, l.p, path+"/counts", by)
+		if err != nil {
+			return 0, false, err
+		}
+		if len(counts) == 1 && counts[0] > shown { // else it was not counted
+			return counts[0], false, nil
+		}
+	}
+	q = maps.Clone(q)
+	q.Del("includeSalary") // nobody is shown these
+	q.Set("limit", pageSize)
+	n = shown
+	for range pagesRead {
+		if next == "" {
+			break
+		}
+		q.Set("cursor", next)
+		var page struct {
+			Items      []struct{} `json:"items"`
+			NextCursor string     `json:"nextCursor"`
+		}
+		if err := l.get(ctx, need, path, q, &page); err != nil {
+			return 0, false, err
+		}
+		n, next = n+len(page.Items), page.NextCursor
+	}
+	return n, next != "", nil
+}
+
+// newestWords says which of a longer list were written out.
+func newestWords(shown, total int) string {
+	if total <= shown {
+		return ""
+	}
+	return fmt.Sprintf("\n(these are the newest %d; narrow the look-up to see others)", shown)
 }
 
 // moreWords says how many of a list were left out, and how to see them.

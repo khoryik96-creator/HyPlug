@@ -172,12 +172,16 @@ func lookUpLeads(ctx context.Context, l *looker, ask lookUpAsk) (string, error) 
 	if err := l.meet(ctx, texts...); err != nil {
 		return "", err
 	}
+	n, more, err := l.inAll(ctx, api.PermissionLeadsRead, "/v1/job-leads", q, len(found.Items), found.NextCursor.GetOrEmpty(), nil)
+	if err != nil {
+		return "", err
+	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Leads: %s.", howMany(len(found.Items), found.NextCursor.GetOrEmpty() != ""))
+	fmt.Fprintf(&b, "Leads: %s.", howMany(n, more))
 	for _, d := range shown {
 		b.WriteString("\n- " + facts("", l.job(d.Title), "At", l.company(d.CompanyName), "", plain(d.Status), "Where", l.line(given(d.Location), 120), "First seen", l.day(d.FirstSeenAt), "Notes", l.line(given(d.Notes), 300)))
 	}
-	return b.String() + moreWords(rowsShown, len(found.Items)), nil
+	return b.String() + moreWords(rowsShown, n), nil
 }
 
 // lookUpClaims are expense claims: the recruiter's own, or the team's for

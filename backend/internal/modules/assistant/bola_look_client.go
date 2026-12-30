@@ -380,11 +380,30 @@ func lookUpClients(ctx context.Context, l *looker, ask lookUpAsk) (string, error
 		rows[i] = "- " + l.company(c.Name) + ": " + facts("", plain(c.Type), "Industry", l.line(given(c.Industry), 120), "Where", strings.Trim(l.line(given(c.City), 80)+", "+given(c.Country), ", "),
 			"Owner", given(c.OwnerName), "Last touched", l.day(c.TouchedAt))
 	}
-	out := fmt.Sprintf("Companies that match: %d", len(rows))
-	if page.NextCursor.GetOrEmpty() != "" {
-		out = fmt.Sprintf("More companies match than these %d (totals gives how many there are)", len(rows))
+	n, more, err := l.inAll(ctx, api.PermissionCompaniesRead, "/v1/companies", q, len(rows), page.NextCursor.GetOrEmpty(), companiesBy(q))
+	if err != nil {
+		return "", err
 	}
-	return out + "\n" + strings.Join(rows, "\n"), nil
+	return "Companies that match: " + howMany(n, more) + "\n" + strings.Join(rows, "\n") + newestWords(len(rows), n), nil
+}
+
+// companiesBy asks how many companies of a kind, an owner's or left alone
+// for some days there are; nil when words are searched for.
+func companiesBy(q url.Values) map[string]any {
+	if q.Has("q") {
+		return nil
+	}
+	by := map[string]any{}
+	if v := q.Get("type"); v != "" {
+		by["type"] = v
+	}
+	if v := q.Get("owner"); v != "" {
+		by["owners"] = []string{v}
+	}
+	if d, err := strconv.Atoi(q.Get("quietDays")); err == nil {
+		by["quietDays"] = d
+	}
+	return map[string]any{"filters": []any{by}}
 }
 
 // ownedBy narrows a list to one colleague's.

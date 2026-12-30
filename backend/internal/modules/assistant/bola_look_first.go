@@ -29,11 +29,19 @@ var (
 	noteAsk    = wordSet(`note notes discussed discuss called said spoke meeting meetings talked wrote`)
 	payAsk     = wordSet(`salary salaries pay paid earning earns compensation package expected expecting expectation expectations expects asking budget ctc`)
 	totalAsk   = wordSet(`candidate candidates contact contacts client clients company companies prospect prospects job jobs`)
+	totalPlain = wordSet(`how many do does we you have has got are is there in on the our us all total altogether overall of and hyplug ats system database now right currently today so far open active hi hey bola please tell me know number what whats s`)
 	herePoints = wordSet(`this they them their theirs here`)
 )
 
 func hasWord(said []string, of map[string]bool) bool {
 	return slices.ContainsFunc(said, func(w string) bool { return of[w] })
+}
+
+// asksTotals is whether a question asks how much HyPlug holds in all, and
+// nothing narrower: "how many finance candidates" is a search.
+func asksTotals(said []string) bool {
+	return containsWords(said, []string{"how", "many"}) && hasWord(said, totalAsk) &&
+		!slices.ContainsFunc(said, func(w string) bool { return !totalAsk[w] && !totalPlain[w] })
 }
 
 // enqueue has the question answered: by the AI at once, told what it can
@@ -115,15 +123,13 @@ func (s *Service) firstLook(ctx context.Context, tx pgx.Tx, p authz.Principal, q
 			add(kind, "who: "+id)
 		}
 	}
-	if len(lines) == 0 {
-		switch {
-		case len(c.about) > 0 && len(c.about) <= firstPeople && hasWord(said, payAsk):
-			for _, id := range c.about {
-				add("candidate", "who: "+id)
-			}
-		case containsWords(said, []string{"how", "many"}) && hasWord(said, totalAsk):
-			add("totals", "")
+	if len(c.about) <= firstPeople && hasWord(said, payAsk) { // "what does Dana Lim expect?", also when a contact has that name too
+		for _, id := range c.about {
+			add("candidate", "who: "+id)
 		}
+	}
+	if len(lines) == 0 && asksTotals(said) {
+		add("totals", "")
 	}
 	return lines[:min(len(lines), lookUpsAtOnce)], nil
 }

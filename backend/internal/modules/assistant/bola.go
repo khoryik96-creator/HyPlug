@@ -36,6 +36,7 @@ type chat struct {
 	offers     []api.AssistantAction // what HyPlug itself offers under the answer: whom to pitch the candidate to (1.283.0)
 	about      []string              // the candidates it asks about: the one meant alone, when one is (1.301.0)
 	contacts   []string              // the clients' contacts it names (1.301.0)
+	alike      [][]string            // those of one name that it calls by it (1.301.0)
 }
 
 // chatSections gathers a chat question's sections: the earlier turns, then
@@ -200,7 +201,8 @@ func (s *Service) chatSections(ctx context.Context, tx pgx.Tx, p authz.Principal
 	if clean := CleanChat(q.Question, person); clean != nil {
 		labelled := text.names(*clean)
 		out.question = &labelled
-		out.contacts = contactsIn(labelled, out.labels)
+		out.contacts = withAlike(contactsIn(labelled, out.labels), out.alike)
+		out.sections = append(out.sections, AlikeSections(out.alike, out.labels)...)
 		out.questionAI = clipPtr(labelled, 1200) // kept as the AI saw it: candidates as labels, never their names
 	}
 	out.focus = NextFocus(prev, fresh, q, desk.Read, on, desk.Screen, ref, q.Page != nil)

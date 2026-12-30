@@ -2,10 +2,12 @@ package assistant
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/url"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -115,6 +117,42 @@ func TestAListAsLongAsOneRequestGivesMayGoOn(t *testing.T) {
 		got := lookerFor(api.RoleOwner, door).read(t.Context(), line)
 		first, _, _ := strings.Cut(got, "\n")
 		assert.True(t, strings.HasPrefix(first, want), "%s: %s", line, first)
+	}
+}
+
+// endlessDoor is a list without an end, and what was asked of it.
+type endlessDoor struct{ asked []url.Values }
+
+func (d *endlessDoor) Get(_ context.Context, _ authz.Principal, _ string, q url.Values, into any) error {
+	d.asked = append(d.asked, q)
+	n, err := strconv.Atoi(q.Get("limit"))
+	if err != nil {
+		return err
+	}
+	raw, err := json.Marshal(map[string]any{"items": slices.Repeat([]map[string]string{{"id": siti, "fullName": "Siti Aisyah"}}, n), "nextCursor": "on"})
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(raw, into)
+}
+
+func (d *endlessDoor) Counts(context.Context, authz.Principal, string, any) ([]int, error) {
+	return []int{0}, nil // not counted
+}
+
+// A list is counted by reading on, but not for ever, and only those shown
+// are read with their pay: each is a line in the log of who was shown one.
+func TestALongListIsCountedWithoutAnyonesPay(t *testing.T) {
+	for _, line := range []string{"candidates | search: finance", "candidates | tag: Night shift"} {
+		door := &endlessDoor{}
+		got := lookerFor(api.RoleOwner, door).read(t.Context(), line)
+		assert.True(t, strings.HasPrefix(got, "Candidates that match: more than 1,025\n"), "%.80s", got)
+		require.Len(t, door.asked, 1+pagesRead)
+		assert.Equal(t, "true", door.asked[0].Get("includeSalary"))
+		for _, q := range door.asked[1:] {
+			assert.False(t, q.Has("includeSalary"))
+			assert.Equal(t, door.asked[0].Get("q")+door.asked[0].Get("tag"), q.Get("q")+q.Get("tag"))
+		}
 	}
 }
 
@@ -231,4 +269,22 @@ func TestTheAIIsToldWhatARoleMayLookUp(t *testing.T) {
 	require.NotNil(t, sourcer)
 	assert.NotContains(t, sourcer.Text, "\nforecast = ")
 	assert.Regexp(t, `Not shown to the recruiter's role \(say so if asked, HyPlug does have them\): .*forecast`, sourcer.Text)
+}
+
+// HyPlug looks its totals up by itself only for a question about them: what
+// asks for some of a kind is a search, which the AI picks.
+func TestTotalsAreLookedUpFirstOnlyWhenAskedFor(t *testing.T) {
+	for question, want := range map[string]bool{
+		"How many candidates do we have?":               true,
+		"how many open jobs are there in HyPlug now":    true,
+		"What's the total, how many clients?":           true,
+		"how many finance candidates do we have?":       false,
+		"how many clients do we have in Penang?":        false,
+		"how many candidates do I have?":                false,
+		"how many people did we place?":                 false,
+		"do we have candidates?":                        false,
+		"how many contacts do we have at Contoh Rimbun": false,
+	} {
+		assert.Equal(t, want, asksTotals(askWords(question)), question)
+	}
 }

@@ -150,6 +150,10 @@ describes, and say what the records do not show. "This candidate" or "the one on
 open on their screen. Who "him", "her", "them", "both", "which one" or "the one I dropped" means is said
 where those candidates' records start: follow it, and when it names two, answer about the first it names
 and say which one in a few words. When their CVs were not read, say so instead of guessing what is in them.
+When a "People of the same name" section comes with it, the recruiter typed a name that more than one
+person has. Never give what is saved of one as the other's: go by the chat or the record open on their
+screen when that shows who is meant, else answer for each, told apart by job title and company, or ask
+which one.
 The job, company or contact the recruiter has open on their screen may come with it as well: a job with
 its details and the candidates in its running, a client company with what it does and its jobs one by
 one, or a contact (by their label, "Contact 3") with their job title and company. "This job", "this
