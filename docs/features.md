@@ -1710,11 +1710,12 @@ other. Notes marked sensitive are read for those who may read them. An answer
 made with something a role no longer shows goes from the chat too.
 **What goes to the AI provider**: what the question needs, salaries, fees and
 notes among it (figures the recruiter types stay in the question too). Candidates
-and contacts are "Candidate 1" and "Contact 2" there, and phone numbers, emails
-and links are never sent: HyPlug puts the names back, and the number asked for in
-its place. Until then whole names in the Today list's reminders, in the notes
-**Catch me up** reads and in job descriptions went as written when the chat did
-not know the person; they are labels now. How it works, and its limits:
+and contacts are "Candidate 1" and "Contact 2" there, and their phone numbers,
+emails and links are never sent (a company's own main number and website are):
+HyPlug puts the names back, and the number asked for in its place. Until then
+whole names in the Today list's reminders, in the notes **Catch me up** reads and
+in job descriptions went as written when the chat did not know the person; they
+are labels now. How it works, and its limits:
 [ai-worker.md](ai-worker.md) ("Bola looks things up").
 Bola **finds candidates for a job** (1.217.0), its first skill: a chat question
 that asks to find, source or shortlist ("candidates for", "cari" too), or to

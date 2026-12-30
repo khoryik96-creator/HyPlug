@@ -159,7 +159,7 @@ const BOLA: HelpTopic = {
         "It compares the signed terms of all your clients too: \"what is the highest rate we signed so far?\", \"which clients have no rate saved?\", \"who has the longest guarantee?\", \"what did we sign this year?\"",
         "It follows your role. Whoever may not see salaries or fees gets none from Bola either, and is told their role does not show them; whoever manages roles can change that in Settings › Roles and access.",
         "Ask for a phone number or an email (\"what is Mei Tan's number?\") and HyPlug puts it into the answer.",
-        "What goes to the AI: what your question needs is sent to your agency's AI provider, salaries, client fees and notes too when you ask for them. Phone numbers, emails and links never are. Candidates and contacts go as \"Candidate 1\" or \"Contact 2\", and HyPlug puts the names back; a first name inside a note may still stand there as it was written.",
+        "What goes to the AI: what your question needs is sent to your agency's AI provider, salaries, client fees and notes too when you ask for them. People's phone numbers, emails and links never are; a company's own main number and website are. Candidates and contacts go as \"Candidate 1\" or \"Contact 2\", and HyPlug puts the names back; a first name inside a note may still stand there as it was written.",
         "A long list gives its first 25 and says how many there are, and an answer names at most 10 records: open the list for the rest. If your role later loses the right to see something, answers made with it leave your chat.",
       ],
     },
