@@ -2730,6 +2730,36 @@ type NoteMention struct {
 	TaggedByName *string
 }
 
+type NoteReply struct {
+	ID           string
+	TenantID     string
+	NoteID       string
+	Body         string
+	AuthorID     string
+	AuthorName   string
+	CreatedAt    time.Time
+	Version      int32
+	EditedAt     *time.Time
+	EditedBy     *string
+	EditedByName *string
+}
+
+type NoteReplyMention struct {
+	TenantID     string
+	ReplyID      string
+	UserID       string
+	TaggedBy     string
+	TaggedByName string
+	CreatedAt    time.Time
+}
+
+type NoteReplyTold struct {
+	TenantID  string
+	ReplyID   string
+	UserID    string
+	CreatedAt time.Time
+}
+
 type NotificationState struct {
 	TenantID     string
 	UserID       string

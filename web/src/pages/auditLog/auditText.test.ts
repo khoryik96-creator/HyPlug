@@ -43,6 +43,13 @@ describe("audit log sentences", () => {
     expect(said("candidate.update_call_removed", { callId: "scl_1" })).toBe("Removed an update call (its note was deleted): it no longer counts as a call");
   });
 
+  it("words a reply to a note without its words (1.305.0)", () => {
+    const reply = { noteId: "note_1", replyId: "nrep_1", kind: "general" };
+    expect(whatHappened({ action: "note.reply_created", changes: { ...reply, mentions: ["usr_1"] } })).toBe("Replied to a note");
+    expect(whatHappened({ action: "note.reply_updated", changes: { ...reply, changed: ["body"] } })).toBe("Edited a reply to a note");
+    expect(whatHappened({ action: "note.reply_deleted", changes: reply })).toBe("Deleted a reply to a note");
+  });
+
   it("words a full call's summary without its words (1.203.0)", () => {
     expect(said("note.summary_asked", { run: 1, kind: "transcript" })).toBe("Asked the AI to summarise a full call");
     expect(said("note.summarized", { run: 1, ok: true, headings: 3 })).toBe("The AI summarised a full call");

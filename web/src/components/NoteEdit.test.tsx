@@ -65,7 +65,7 @@ describe("editing a call", () => {
     expect(patch).toHaveBeenCalledWith("/v1/notes/{noteId}", expect.objectContaining({ params: { path: { noteId: call.id } } }));
     expect(sentBody(patch)).toEqual({ version: 1,
       body: "Interviews and offers elsewhere: Final round at a bank on Friday\nNext steps: Call back on Tuesday\n\nAsked about Penang" });
-    await waitFor(() => { expect(within(reader).queryByRole("form")).toBeNull(); });
+    await waitFor(() => { expect(within(reader).queryByRole("form", { name: /^Edit/ })).toBeNull(); });
     expect(readCallDraft("candidate.update_call", candidateId), "the new call's draft is as it was").toMatchObject(draft);
   });
 
@@ -208,7 +208,7 @@ describe("editing a note", () => {
     const reads = get.mock.calls.filter((c) => c[0] === "/v1/notes").length;
     fireEvent.click(within(alert).getByRole("button", { name: "Reload" }));
     await waitFor(() => { expect(get.mock.calls.filter((c) => c[0] === "/v1/notes").length).toBeGreaterThan(reads); });
-    await waitFor(() => { expect(within(reader).queryByRole("form")).toBeNull(); });
+    await waitFor(() => { expect(within(reader).queryByRole("form", { name: /^Edit/ })).toBeNull(); });
   });
 
   it("saves from the version it was opened at, though the notes were read again meanwhile", async () => {

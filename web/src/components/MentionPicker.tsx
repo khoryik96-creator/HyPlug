@@ -16,7 +16,7 @@ export function useMentionPicker({ subjectType, subjectId, value, onValue, sensi
   const listId = useId();
   const box = useRef<HTMLTextAreaElement | null>(null);
   const [caret, setCaret] = useState<number | null>(null); // null: the note is not being typed in
-  const [wanted, setWanted] = useState(false); // asked for once the note is first typed in
+  const [wanted, setWanted] = useState(() => value.includes("@")); // asked for once the note is first typed in, or opened with an @ in it
   const [at, setAt] = useState(0);
   // Closed for the @ at this place while what follows it starts the same (a name chosen, or Escape):
   // editing back into it opens the list again.
@@ -88,6 +88,8 @@ export function useMentionPicker({ subjectType, subjectId, value, onValue, sensi
     ),
     /** Who is tagged in the note as it is. */
     tagged,
+    /** An @ is in it and who it may mean is still being read: saved now, it would tag nobody. */
+    looking: team.isLoading && value.includes("@"),
     /** Those tagged who may not read a sensitive note (when it is one). */
     cannotReadIt: sensitive ? tagged.filter((t) => !t.seesSensitive) : [],
   };

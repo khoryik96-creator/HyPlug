@@ -26,6 +26,19 @@ it("shows the candidate's call notes beside the CV, newest first, one kind at a 
   expect(within(aside).getAllByRole("article")).toHaveLength(1);
 });
 
+it("shows what colleagues replied under a call's note, to read only (1.305.0)", async () => {
+  const reply = { id: "nrep_1", body: "She told me the same in October", authorId: "usr_2", authorName: "Ben Tan", createdAt: "2026-12-02T09:00:00Z", mentions: [], version: 1 };
+  vi.spyOn(api, "GET").mockResolvedValue(ok({ hiddenSensitive: 0, items: [
+    { ...note("note_2", "screening", "RFL: No growth since the merger", "2026-12-01T09:00:00Z"), replies: [reply] }, note("note_1", "screening", "RFL: Contract role", "2026-11-01T09:00:00Z")] }));
+  renderWithClient(<CallNotesAside candidateId="cand_1" cvId="doc_1" />);
+  const [first, second] = await screen.findAllByRole("article");
+  const said = within(first as HTMLElement).getByRole("list", { name: "Replies" });
+  expect(said.textContent).toContain("Ben Tan");
+  expect(said.textContent).toContain("She told me the same in October");
+  expect(within(said).queryAllByRole("button")).toEqual([]);
+  expect(within(second as HTMLElement).queryByRole("list", { name: "Replies" })).toBeNull();
+});
+
 it("shows an internal interview among the call notes, and on its own if asked (1.145.0)", async () => {
   vi.spyOn(api, "GET").mockResolvedValue(ok({ hiddenSensitive: 0, items: [
     note("note_2", "internal_interview", "Motivation: Wants a regional role", "2026-12-02T09:00:00Z"),

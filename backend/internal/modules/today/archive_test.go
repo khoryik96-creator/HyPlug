@@ -59,11 +59,12 @@ func TestTheArchiveCountsByTheAgencysDaysAndPages(t *testing.T) {
 func TestTheArchivesWordsComeFromTheRecordsAsTheyAreNow(t *testing.T) {
 	at := time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC) // 10:00 in Kuala Lumpur
 	r := Records{
-		Apps:        map[string]Application{"app_1": {CandidateID: "cand_1", CandidateName: "Dana Lim", JobTitle: "Accountant", Company: "Northwind Trading"}},
-		People:      map[string]Named{"cand_old": {ID: "cand_kept", Name: "Arif Rahman"}},
-		Jobs:        map[string]Job{"job_1": {ID: "job_1", Title: "Accountant", Company: "Northwind Trading"}},
-		Tasks:       map[string]Task{"task_1": {ID: "task_1", Title: "Call Dana back", ApplicationID: "app_1"}, "task_2": {ID: "task_2", Title: "Plan Q1"}},
-		Notes:       map[string]Mention{"note_1": {NoteID: "note_1", SubjectType: "candidate", SubjectID: "cand_1", SubjectName: "Dana Lim", AuthorName: "Mei Tan"}},
+		Apps:   map[string]Application{"app_1": {CandidateID: "cand_1", CandidateName: "Dana Lim", JobTitle: "Accountant", Company: "Northwind Trading"}},
+		People: map[string]Named{"cand_old": {ID: "cand_kept", Name: "Arif Rahman"}},
+		Jobs:   map[string]Job{"job_1": {ID: "job_1", Title: "Accountant", Company: "Northwind Trading"}},
+		Tasks:  map[string]Task{"task_1": {ID: "task_1", Title: "Call Dana back", ApplicationID: "app_1"}, "task_2": {ID: "task_2", Title: "Plan Q1"}},
+		Notes: map[string]Mention{"note_1": {NoteID: "note_1", SubjectType: "candidate", SubjectID: "cand_1", SubjectName: "Dana Lim", AuthorName: "Mei Tan"},
+			"note_2": {NoteID: "note_2", ReplyID: "nrep_1", SubjectType: "candidate", SubjectID: "cand_1", SubjectName: "Dana Lim", AuthorName: "Mei Tan"}},
 		Automations: map[string]string{"aut_1": "Interview reminder"},
 		Leads:       map[string]string{"lead_1": "Accountant · Contoh Logistik"},
 	}
@@ -87,6 +88,7 @@ func TestTheArchivesWordsComeFromTheRecordsAsTheyAreNow(t *testing.T) {
 		{Finished{Key: "call_again:job_1:1765500000", JobID: "job_1", Number: 2}, "Worth a call", "2 people worth a call again for Accountant · Northwind Trading", "#/jobs/job_1?show=call-again"},
 		{Finished{Key: "automation_approval:aut_1:job_1", JobID: "job_1", Number: 3}, "To approve", `3 emails from "Interview reminder" · Accountant · Northwind Trading`, "#/automations"},
 		{Finished{Key: "mention:note_1"}, "You were mentioned", "Mei Tan tagged you in a note on Dana Lim", "#/candidates/cand_1?tab=activity&note=note_1"},
+		{Finished{Key: "mention:note_2"}, "You were mentioned", "Mei Tan tagged you in a reply on Dana Lim", "#/candidates/cand_1?tab=activity&note=note_2&reply=nrep_1"},
 		{Finished{Key: "task:task_1"}, "Call back", "Call Dana back · Dana Lim", "#/candidates/cand_1"},
 		{Finished{Key: "task:task_2"}, "Task", "Plan Q1", ""},
 		{Finished{Key: "lead_follow_up:lead_1"}, "Follow up", "Follow-up on Accountant · Contoh Logistik", "#/leads?lead=lead_1"},

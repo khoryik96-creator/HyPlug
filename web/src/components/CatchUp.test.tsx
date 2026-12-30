@@ -16,7 +16,7 @@ const ALL = { notes: true, pipeline: true };
 const job = { candidateName: "Farid Hassan", jobTitle: "Finance Manager", companyName: "Maju Foods Bhd" };
 const plain = (over: Partial<Schemas["AssistantCatchUp"]> = {}): Schemas["AssistantCatchUp"] => ({
   since: "2026-09-14T02:00:00Z",
-  read: { notes: 1, calls: 1, interviews: 1, stageMoves: 2, clientComments: 0, tasks: 2 },
+  read: { notes: 1, calls: 1, replies: 0, interviews: 1, stageMoves: 2, clientComments: 0, tasks: 2 },
   readText: "1 note, 1 call, 1 interview, 2 stage moves, 2 open tasks",
   moves: [{ ...job, fromStage: "screening", toStage: "submitted", at: "2026-12-10T03:00:00Z" }],
   lastContact: { kind: "screening", at: "2026-12-11T03:00:00Z" },

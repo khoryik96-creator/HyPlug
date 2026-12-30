@@ -103,10 +103,12 @@ SELECT note_id, user_id FROM note_mention WHERE note_id = ANY(@note_ids::text[])
 -- The notes that tag a user since then, newest first, as they may see them:
 -- the start of each, to say what it is about. Since when they were tagged:
 -- someone tagged in an edit of an older note is told then (1.156.0), by whoever
--- tagged them (the note's writer for tags from before 00273).
+-- tagged them (the note's writer for tags from before 00273). answered: they
+-- replied under it since (1.305.0).
 -- name: MentionsOf :many
 SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive,
-  coalesce(m.tagged_by_name, n.author_name)::text AS tagged_by_name, coalesce(m.tagged_by, n.author_id)::text AS tagged_by, m.created_at
+  coalesce(m.tagged_by_name, n.author_name)::text AS tagged_by_name, coalesce(m.tagged_by, n.author_id)::text AS tagged_by, m.created_at,
+  EXISTS (SELECT 1 FROM note_reply r WHERE r.note_id = n.id AND r.author_id = m.user_id AND r.created_at > m.created_at)::boolean AS answered
 FROM note_mention m JOIN note n ON n.id = m.note_id
 WHERE m.user_id = @user_id AND m.created_at >= @since
 ORDER BY m.created_at DESC, n.id DESC LIMIT 100;
@@ -124,12 +126,22 @@ WHERE a.user_id = @user_id AND a.created_at >= @since AND a.added_by_name IS NOT
 ORDER BY a.created_at DESC, n.id DESC LIMIT 100;
 
 -- What some notes are on now (a merged record's notes are on the one kept),
--- and who tagged the user in each (none: no longer tagged), as the user may
--- see them: the Today list's Archive (1.259.0).
+-- and who tagged the user there last, in the note or in a reply under it
+-- (reply_id, 1.305.0; none: no longer tagged), as the user may see them: the
+-- Today list's Archive (1.259.0).
 -- name: NotesTagging :many
-SELECT n.id, n.subject_type, n.subject_id, coalesce(m.tagged_by_name, CASE WHEN m.note_id IS NOT NULL THEN n.author_name END, '')::text AS tagged_by_name,
-  coalesce(m.tagged_by, CASE WHEN m.note_id IS NOT NULL THEN n.author_id END, '')::text AS tagged_by
-FROM note n LEFT JOIN note_mention m ON m.note_id = n.id AND m.user_id = @user_id
+WITH tag AS (
+  SELECT m.note_id, coalesce(m.tagged_by_name, n.author_name) AS tagged_by_name, coalesce(m.tagged_by, n.author_id) AS tagged_by, ''::text AS reply_id, m.created_at
+  FROM note_mention m JOIN note n ON n.id = m.note_id WHERE m.user_id = @user_id AND m.note_id = ANY(@ids::text[])
+  UNION ALL
+  SELECT r.note_id, m.tagged_by_name, m.tagged_by, r.id, m.created_at
+  FROM note_reply_mention m JOIN note_reply r ON r.id = m.reply_id WHERE m.user_id = @user_id AND r.note_id = ANY(@ids::text[])
+), newest AS (
+  SELECT DISTINCT ON (note_id) note_id, tagged_by_name, tagged_by, reply_id FROM tag ORDER BY note_id, created_at DESC, reply_id DESC
+)
+SELECT n.id, n.subject_type, n.subject_id, coalesce(t.tagged_by_name, '')::text AS tagged_by_name, coalesce(t.tagged_by, '')::text AS tagged_by,
+  coalesce(t.reply_id, '')::text AS reply_id
+FROM note n LEFT JOIN newest t ON t.note_id = n.id
 WHERE n.id = ANY(@ids::text[]);
 
 -- Taken out of a note's tags in an edit (1.156.0).
@@ -259,3 +271,89 @@ ORDER BY subject_id, created_at DESC, id DESC;
 -- name: InTouchSince :many
 SELECT DISTINCT subject_id FROM note
 WHERE subject_type = @subject_type AND created_at >= @since AND kind IN ('general', 'screening', 'call', 'bd_call', 'update_call', 'whatsapp', 'interview', 'internal_interview', 'client_meeting');
+
+-- Replies under a note (note_reply, 00386, 1.305.0): each is seen, changed and
+-- told of only by those who may see its note (row-level security).
+-- name: InsertReply :one
+INSERT INTO note_reply (tenant_id, note_id, body, author_id, author_name)
+VALUES (app_current_tenant(), @note_id, @body, app_current_user(), @author_name) RETURNING *;
+
+-- name: CountReplies :one
+SELECT count(*)::integer AS replies FROM note_reply WHERE note_id = @note_id;
+
+-- Oldest first, as a conversation is read.
+-- name: NoteReplies :many
+SELECT * FROM note_reply WHERE note_id = ANY(@note_ids::text[]) ORDER BY note_id, created_at, id;
+
+-- name: GetReply :one
+SELECT * FROM note_reply WHERE id = @id AND note_id = @note_id;
+
+-- Only from the version read: none updated means someone else saved first.
+-- name: EditReply :one
+UPDATE note_reply SET body = @body, version = version + 1, edited_at = now(), edited_by = app_current_user(), edited_by_name = @edited_by_name::text
+WHERE id = @id AND version = @version
+RETURNING *;
+
+-- name: DeleteReply :execrows
+DELETE FROM note_reply WHERE id = @id;
+
+-- Teammates tagged with @ in a reply (note_reply_mention, 00386).
+-- name: InsertReplyMentions :exec
+INSERT INTO note_reply_mention (tenant_id, reply_id, user_id, tagged_by, tagged_by_name)
+SELECT app_current_tenant(), @reply_id::text, unnest(@user_ids::text[]), app_current_user(), @tagged_by_name::text;
+
+-- name: ReplyMentions :many
+SELECT reply_id, user_id FROM note_reply_mention WHERE reply_id = ANY(@reply_ids::text[]) ORDER BY reply_id, created_at, user_id;
+
+-- name: DeleteReplyMentions :exec
+DELETE FROM note_reply_mention WHERE reply_id = @reply_id AND user_id = ANY(@user_ids::text[]);
+
+-- The replies that tag a user since then, newest first, as MentionsOf has the
+-- notes that do.
+-- name: ReplyMentionsOf :many
+SELECT r.id AS reply_id, n.id AS note_id, n.subject_type, n.subject_id, n.kind, left(r.body, 400)::text AS excerpt, n.sensitive,
+  m.tagged_by_name, m.tagged_by, m.created_at,
+  EXISTS (SELECT 1 FROM note_reply mine WHERE mine.note_id = n.id AND mine.author_id = m.user_id AND mine.created_at > m.created_at)::boolean AS answered
+FROM note_reply_mention m JOIN note_reply r ON r.id = m.reply_id JOIN note n ON n.id = r.note_id
+WHERE m.user_id = @user_id AND m.created_at >= @since
+ORDER BY m.created_at DESC, r.id DESC LIMIT 100;
+
+-- One reply to a note at a time (the lock ends with the transaction): each
+-- sees those before it, so that whoever replied a moment earlier is told of it.
+-- name: LockReplies :exec
+SELECT pg_advisory_xact_lock(hashtextextended('note replies ' || app_current_tenant() || ' ' || @note_id::text, 0));
+
+-- Who is told of a reply: whoever is in its note's conversation as it comes.
+-- They wrote the note (not only brought it in from JobAdder), are tagged in
+-- it, joined its meeting, or replied or were tagged in a reply before.
+-- name: TellOfReply :exec
+INSERT INTO note_reply_told (tenant_id, reply_id, user_id)
+SELECT app_current_tenant(), @reply_id::text, p.user_id FROM (
+  SELECT n.author_id AS user_id FROM note n WHERE n.id = @note_id::text AND n.imported_from IS NULL
+  UNION SELECT t.user_id FROM note_mention t WHERE t.note_id = @note_id::text
+  UNION SELECT a.user_id FROM note_attendee a WHERE a.note_id = @note_id::text
+  UNION SELECT r.author_id FROM note_reply r WHERE r.note_id = @note_id::text
+  UNION SELECT m.user_id FROM note_reply_mention m JOIN note_reply e ON e.id = m.reply_id WHERE e.note_id = @note_id::text
+) p WHERE p.user_id <> app_current_user();
+
+-- The replies a user was told of since then, and those that tag them, newest
+-- first, as they may see them now. own_note: under a note they wrote;
+-- answered: they replied since.
+-- name: RepliesTo :many
+SELECT r.id AS reply_id, n.id AS note_id, n.subject_type, n.subject_id, left(r.body, 400)::text AS excerpt, n.sensitive, r.author_id, r.author_name, r.created_at,
+  (n.author_id = @user_id::text AND n.imported_from IS NULL)::boolean AS own_note,
+  EXISTS (SELECT 1 FROM note_reply mine WHERE mine.note_id = n.id AND mine.author_id = @user_id::text AND mine.created_at > r.created_at)::boolean AS answered
+FROM ((SELECT t.reply_id FROM note_reply_told t WHERE t.user_id = @user_id::text AND t.created_at >= @since ORDER BY t.created_at DESC LIMIT 200)
+  UNION (SELECT m.reply_id FROM note_reply_mention m WHERE m.user_id = @user_id::text AND m.created_at >= @since ORDER BY m.created_at DESC LIMIT 200)) x
+JOIN note_reply r ON r.id = x.reply_id JOIN note n ON n.id = r.note_id
+WHERE r.author_id <> @user_id::text
+ORDER BY r.created_at DESC, r.id DESC;
+
+-- What was replied since a moment under a record's notes that are not
+-- sensitive (a whole recorded call always is), newest first: for Catch me up,
+-- as RecentPlainNotes. Under one copied from JobAdder too: the reply is new.
+-- name: RecentPlainReplies :many
+SELECT r.id, n.kind, r.body, r.created_at FROM note_reply r JOIN note n ON n.id = r.note_id
+WHERE n.subject_type = @subject_type AND n.subject_id = @subject_id AND NOT n.sensitive AND r.created_at >= @since
+ORDER BY r.created_at DESC, r.id DESC
+LIMIT @max_rows::integer;

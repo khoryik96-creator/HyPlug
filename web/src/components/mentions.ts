@@ -59,6 +59,21 @@ export function taggedIn(text: string, team: readonly Teammate[]): Teammate[] {
   return team.filter((t) => names.has(t.name));
 }
 
+/**
+ * Who a text tags once edited, by id: those named in it, whoever was tagged before still among them (one who has left
+ * too). A tag is taken out only when its "@Name" was in the text opened and is no longer: one whose name is not there
+ * (renamed since, or tagged through the API) stays tagged however the words change.
+ */
+export function tagsAfterEdit(was: readonly { id: string; name: string }[], opened: string, now: string, tagged: readonly Teammate[]): string[] {
+  return [...new Set([
+    ...was.filter((m) => tagsIn(now, [m.name]).length > 0 || tagsIn(opened, [m.name]).length === 0).map((m) => m.id),
+    ...tagged.map((t) => t.id),
+  ])];
+}
+
+/** The same people tagged, in whatever order. */
+export const sameTags = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id) => b.includes(id));
+
 /** A note's text in pieces, the tags marked (to show them highlighted). */
 export function withTags(text: string, names: readonly string[]): { text: string; tag: boolean }[] {
   const out: { text: string; tag: boolean }[] = [];

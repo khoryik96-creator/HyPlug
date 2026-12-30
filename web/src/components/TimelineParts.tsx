@@ -1,10 +1,11 @@
 // The parts of Notes and activity (1.116.0): a list of notes on the left, each
 // one line of kind and time over two lines of its words, changes as quiet grey
 // lines between them; the chosen note read in full on the right.
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 
 import type { Permission, Schemas } from "../api/client";
 import { NOTE_KIND } from "../labels";
+import { IconButton, ReplyIcon } from "./ActionIcons";
 import { withNames } from "./AttendeePicker";
 import { CallQA, callHeld, FOLD_AT, Folded, has } from "./callLines";
 import { type CallParts, type CallTab, CallTabs } from "./CallTabs";
@@ -12,6 +13,7 @@ import { CallSummary } from "./CallSummary";
 import { OutcomeTag } from "./CallOutcome";
 import { NoteText } from "./MentionPicker";
 import { NoteFile } from "./NoteFile";
+import { NoteReplies, repliesUnder, replyCount } from "./NoteReplies";
 import { editedLine } from "./noteEditing";
 import { ScreeningSalarySnapshot } from "./ScreeningSalarySnapshot";
 import { fullDay, fullWhen, shortWhen } from "./when";
@@ -52,10 +54,13 @@ export function When({ at }: { at: string }) {
   return <time dateTime={at} title={fullWhen(at)}>{shortWhen(at)}</time>;
 }
 
-/** A note in the list: its kind, who wrote it (first name) and when, then the start of its words. */
-export function NoteRow({ note, chosen, linked, onChoose, withFullCall = false }: { note: Note; chosen: boolean; linked: boolean; onChoose: () => void;
-  /** Its full call is kept under it (a tab in the reader), not as a row of its own. */
-  withFullCall?: boolean }) {
+/** A note in the list: its kind, who wrote it (first name) and when, the start of its words, and how many replies it has. */
+export function NoteRow({ note, chosen, linked, onChoose, full, unsent = false }: { note: Note; chosen: boolean; linked: boolean; onChoose: () => void;
+  /** Its full call, kept under it (a tab in the reader), not as a row of its own. */
+  full?: Note;
+  /** A reply to it was begun and not sent. */
+  unsent?: boolean }) {
+  const replies = repliesUnder(note, full), last = replies.at(-1)?.reply;
   return (
     <li id={`note-${note.id}`} className={`activity-note${linked ? " linked" : ""}`}>
       <button type="button" className="activity-row" aria-pressed={chosen} onClick={onChoose}>
@@ -63,7 +68,7 @@ export function NoteRow({ note, chosen, linked, onChoose, withFullCall = false }
         <span className="activity-row-text">
           <span className="activity-row-top">
             <span><span className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}{note.sensitive && " 🔒"}</span><OutcomeTag outcome={note.outcome} /><ImportedTag note={note} />
-              {withFullCall && <span className="activity-with" title="Its full call is under it: Full call, when you open it"> + full call</span>}
+              {full && <span className="activity-with" title="Its full call is under it: Full call, when you open it"> + full call</span>}
               <span className="activity-who"> · {note.authorName.split(" ")[0]}
                 {note.attendees.length > 0 && <>
                   <span aria-hidden="true" title={withNames(note.attendees)}> +{note.attendees.length}</span>
@@ -73,6 +78,8 @@ export function NoteRow({ note, chosen, linked, onChoose, withFullCall = false }
             <span>{note.editedAt && <span className="activity-edited muted" title={editedLine(note) ?? undefined}>edited · </span>}<When at={note.createdAt} /></span>
           </span>
           <span className="activity-preview">{note.body.replace(/\s*\n+\s*/g, " · ")}</span>
+          {last && <span className="activity-replies"><ReplyIcon />{replyCount(replies.length)}<span className="muted"> · {last.authorName.split(" ")[0]}, <When at={last.createdAt} /></span></span>}
+          {unsent && <span className="activity-unsent">Reply not sent yet</span>}
         </span>
       </button>
     </li>
@@ -132,7 +139,7 @@ export function ChangeRow({ who, text, at, action }: { who: string; text: string
 }
 
 /** The chosen note in full: kind, who and the whole date, then all of it; a recorded call's parts as tabs. */
-export function NoteReader({ note, actions, joined, editor, filesOpen = false, found = "", permissions = [], call, tab = "summary", fullCallActions }: {
+export function NoteReader({ note, actions, joined, editor, filesOpen = false, found = "", permissions = [], call, tab = "summary", fullCallActions, replying }: {
   note?: Note; actions?: ReactNode;
   /** Who joined a meeting or interview, changeable (its writer, an owner or admin); else just said. */
   joined?: ReactNode;
@@ -145,12 +152,16 @@ export function NoteReader({ note, actions, joined, editor, filesOpen = false, f
   /** What the viewer may do: a full call's Summarize (notes:create), and setting up an AI provider. */
   permissions?: readonly Permission[];
   /** A recorded call's salary and full call: shown as tabs beside its notes (CallTabs). */
-  call?: CallParts; tab?: CallTab; fullCallActions?: ReactNode }) {
+  call?: CallParts; tab?: CallTab; fullCallActions?: ReactNode;
+  /** The replies under it, with the one being written and the one a link opened (NoteReplies). */
+  replying?: { draft: string; onDraft: (text: string) => void; linked?: string } }) {
+  const replyBox = useRef<HTMLTextAreaElement>(null);
   if (!note) return <article className="activity-reader" aria-label="Note"><p className="muted">Choose a note to read it here.</p></article>;
   // A call's questions and answers laid out; one that tags someone as written, so the tags show.
   const qa = isCall(note) && note.mentions.length === 0;
   // A call made by someone else, or logged on a later day: its caller and day, from the first line left out below.
   const held = qa ? callHeld(note.body) : null;
+  const canReply = !!replying && !editor && permissions.includes("notes:create");
   return (
     <article className="activity-reader" aria-label="Note">
       <header className="activity-reader-head">
@@ -160,7 +171,9 @@ export function NoteReader({ note, actions, joined, editor, filesOpen = false, f
         <ImportedTag note={note} />
         <span className="muted">{note.importedFrom ? `brought in by ${note.authorName}` : `by ${held?.by ?? note.authorName}`}</span>
         {note.sensitive && <span className="activity-sensitive">🔒 Sensitive</span>}
-        {actions && <span className="activity-reader-actions">{actions}</span>}
+        {(canReply || actions) && <span className="activity-reader-actions">
+          {canReply && <IconButton label="Reply" tip="Reply under this note" className="to-reply" icon={<ReplyIcon />} onClick={() => { replyBox.current?.focus(); }} />}{actions}
+        </span>}
       </header>
       {/* Too long for one line (the reader beside the list, a phone), it breaks between its parts, never inside a date. */}
       <p className="activity-reader-when muted">
@@ -177,6 +190,8 @@ export function NoteReader({ note, actions, joined, editor, filesOpen = false, f
           : <NoteBody note={note} qa={qa} found={found} permissions={permissions} />}
         <NoteFile note={note} canOpen={filesOpen} />
       </>}
+      {/* While the note itself is changed, one thing to write at a time: the line is back once that is done. */}
+      {replying && <NoteReplies key={`replies:${note.id}`} note={note} full={call?.transcript} permissions={permissions} canReply={canReply} box={replyBox} {...replying} />}
     </article>
   );
 }

@@ -161,7 +161,7 @@ func describe(f Finished, r Records, loc *time.Location) Entry {
 		e.Title, e.Href = jobWords(f, r)
 	case KindMention:
 		if n, ok := r.Notes[f.id(1)]; ok {
-			e.Title, e.Href = mentionWords(n), recordHref(n.SubjectType, n.SubjectID, n.NoteID)
+			e.Title, e.Href = mentionWords(n), n.href()
 		}
 	case KindTask:
 		if t, ok := r.Tasks[f.id(1)]; ok {
@@ -335,9 +335,9 @@ func pitchWords(f Finished, r Records, lead string) []Text {
 func mentionWords(n Mention) []Text {
 	switch {
 	case n.Yourself:
-		return []Text{plain("You tagged yourself in a note on "), strong(n.SubjectName)}
+		return []Text{plain("You tagged yourself in " + n.where()), strong(n.SubjectName)}
 	case n.AuthorName == "": // no longer tagged, or who did has left
-		return []Text{plain("You were tagged in a note on "), strong(n.SubjectName)}
+		return []Text{plain("You were tagged in " + n.where()), strong(n.SubjectName)}
 	}
-	return []Text{strong(n.AuthorName), plain(" tagged you in a note on "), strong(n.SubjectName)}
+	return []Text{strong(n.AuthorName), plain(" tagged you in " + n.where()), strong(n.SubjectName)}
 }

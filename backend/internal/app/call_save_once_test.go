@@ -68,14 +68,17 @@ func TestACallNoteSentAgainIsKeptOnce(t *testing.T) {
 		assert.Equal(t, api.ErrorCodeCALLSAVEDALREADY, res.Error().Error.Code, name)
 	}
 
-	// Edited since, it is still that call.
+	// Edited since, or replied to, it is still that call.
 	a.mustEdit(token, first, map[string]any{"body": "Call back Monday, after lunch"})
+	a.mustReply(tenant.Users[api.RoleAdmin].Token, first.Id, "I will ring her.")
 	res := send(call(nil))
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 	var again api.Note
 	res.JSON(&again)
 	assert.Equal(t, first.Id, again.Id)
 	assert.Equal(t, "Call back Monday, after lunch", again.Body)
+	require.NotNil(t, again.Replies)
+	assert.Equal(t, []string{"Test admin: I will ring her."}, saidIn(*again.Replies))
 	assert.Len(t, a.candidateNotes(token, dana.Id).Items, 2)
 
 	// Another call, one with no name, and another person's are their own.

@@ -26,6 +26,7 @@ const KindCatchUp = "catch_up"
 // but Tasks: soonest due first.
 type History struct {
 	Notes         []HistoryNote
+	Replies       []HistoryReply
 	Moves         []HistoryMove
 	Interviews    []HistoryInterview
 	ClientAnswers []HistoryClientAnswer
@@ -50,6 +51,14 @@ type HistoryNote struct {
 	Body    string
 	At      time.Time
 	Outcome string // how a call ended (interested, call_back...; 1.195.0); "" when none
+}
+
+// HistoryReply is what a colleague replied under a note that is not
+// sensitive (1.305.0): read apart from the notes, it is no contact with anyone.
+type HistoryReply struct {
+	NoteKind string // the kind of the note it is under
+	Body     string
+	At       time.Time
 }
 
 // OnJob is which candidate, on which job, an item is about.
@@ -100,6 +109,7 @@ type HistoryTask struct {
 // text, in characters.
 const (
 	maxCatchUpNotes      = 20
+	maxCatchUpReplies    = 20
 	maxCatchUpMoves      = 40
 	maxCatchUpInterviews = 20
 	maxCatchUpAnswers    = 20
@@ -118,6 +128,7 @@ func IsCall(kind string) bool { return slices.Contains(callKinds, kind) }
 // limit.
 func Capped(h History) History {
 	h.Notes = h.Notes[:min(len(h.Notes), maxCatchUpNotes)]
+	h.Replies = h.Replies[:min(len(h.Replies), maxCatchUpReplies)]
 	h.Moves = h.Moves[:min(len(h.Moves), maxCatchUpMoves)]
 	h.Interviews = h.Interviews[:min(len(h.Interviews), maxCatchUpInterviews)]
 	h.ClientAnswers = h.ClientAnswers[:min(len(h.ClientAnswers), maxCatchUpAnswers)]
@@ -127,12 +138,12 @@ func Capped(h History) History {
 
 // Counts is how much of each kind of history was read.
 type Counts struct {
-	Notes, Calls, Interviews, StageMoves, ClientComments, Tasks int
+	Notes, Calls, Replies, Interviews, StageMoves, ClientComments, Tasks int
 }
 
 // CountsOf counts what a history holds.
 func CountsOf(h History) Counts {
-	c := Counts{Interviews: len(h.Interviews), StageMoves: len(h.Moves), ClientComments: len(h.ClientAnswers), Tasks: len(h.Tasks)}
+	c := Counts{Replies: len(h.Replies), Interviews: len(h.Interviews), StageMoves: len(h.Moves), ClientComments: len(h.ClientAnswers), Tasks: len(h.Tasks)}
 	for _, n := range h.Notes {
 		if IsCall(n.Kind) {
 			c.Calls++
@@ -151,9 +162,9 @@ func ReadText(c Counts) string {
 		n           int
 		one, plural string
 	}{
-		{c.Notes, "note", "notes"}, {c.Calls, "call", "calls"}, {c.Interviews, "interview", "interviews"},
-		{c.StageMoves, "stage move", "stage moves"}, {c.ClientComments, "client comment", "client comments"},
-		{c.Tasks, "open task", "open tasks"},
+		{c.Notes, "note", "notes"}, {c.Calls, "call", "calls"}, {c.Replies, "reply", "replies"},
+		{c.Interviews, "interview", "interviews"}, {c.StageMoves, "stage move", "stage moves"},
+		{c.ClientComments, "client comment", "client comments"}, {c.Tasks, "open task", "open tasks"},
 	} {
 		switch {
 		case p.n == 1:

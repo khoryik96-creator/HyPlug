@@ -113,6 +113,7 @@ func toAPI(n Note) api.Note {
 		sum := summaryToAPI(*n.Summary)
 		out.Summary = &sum
 	}
+	out.Replies = repliesToAPI(n.Replies)
 	return out
 }
 

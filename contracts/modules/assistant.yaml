@@ -798,10 +798,11 @@ components:
     AssistantCatchUpRead:
       type: object
       description: How much of each kind of history was read (counts only).
-      required: [notes, calls, interviews, stageMoves, clientComments, tasks]
+      required: [notes, calls, replies, interviews, stageMoves, clientComments, tasks]
       properties:
         notes: { type: integer, minimum: 0 }
         calls: { type: integer, minimum: 0, description: "Notes of calls and meetings (call, screening, update, business development, reference, client meeting, internal interview)." }
+        replies: { type: integer, minimum: 0, description: Colleagues' replies under its notes. }
         interviews: { type: integer, minimum: 0 }
         stageMoves: { type: integer, minimum: 0 }
         clientComments: { type: integer, minimum: 0, description: The client's answers on shortlist links. }

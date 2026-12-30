@@ -5,6 +5,7 @@
 // (1.133.5) and update call (1.257.0).
 // A recorded call's AI summary among them (1.245.0), as on Notes and activity,
 // never the whole call: its salary was taken out before the AI read it.
+// What colleagues replied under a note is read there too (1.305.0).
 // Bola has a tab of its own there (1.268.0), to help with the CV being edited.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -17,6 +18,7 @@ import { BolaBeside } from "../bola/BolaBeside";
 import { CallQA, callHeld, callWhenWho } from "../callLines";
 import { CallSummary } from "../CallSummary";
 import { ErrorMessage } from "../ErrorMessage";
+import { repliesUnder, ReplyLines } from "../NoteReplies";
 import { ScreeningSalarySnapshot } from "../ScreeningSalarySnapshot";
 import { SalaryNow, useCallSalaries } from "./CallSalary";
 import { shortWhen } from "../when";
@@ -83,6 +85,7 @@ export function CallNotesAside({ candidateId, cvId }: { candidateId: string; cvI
               </header>
               {n.kind === "transcript" ? n.summary && <CallSummary noteId={n.id} summary={n.summary} permissions={permissions} inEditor />
                 : n.kind === "reference" ? <p className="pre">{n.body}</p> : <CallQA body={n.body} />}
+              {n.replies && n.replies.length > 0 && <ReplyLines replies={repliesUnder(n)} />}
               {salaries.get(n.id) && <ScreeningSalarySnapshot value={salaries.get(n.id) as Schemas["ScreeningSalarySnapshot"]} />}
             </article>
           );

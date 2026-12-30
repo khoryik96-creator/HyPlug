@@ -139,6 +139,17 @@ func (q *Queries) CallSummaries(ctx context.Context, noteIds []string) ([]CallSu
 	return items, nil
 }
 
+const countReplies = `-- name: CountReplies :one
+SELECT count(*)::integer AS replies FROM note_reply WHERE note_id = $1
+`
+
+func (q *Queries) CountReplies(ctx context.Context, noteID string) (int32, error) {
+	row := q.db.QueryRow(ctx, countReplies, noteID)
+	var replies int32
+	err := row.Scan(&replies)
+	return replies, err
+}
+
 const deleteAttendees = `-- name: DeleteAttendees :exec
 DELETE FROM note_attendee WHERE note_id = $1 AND user_id = ANY($2::text[])
 `
@@ -187,6 +198,32 @@ DELETE FROM call_outcome_suggestion WHERE created_at < now() - interval '1 hour'
 
 func (q *Queries) DeleteOldOutcomeSuggestions(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, deleteOldOutcomeSuggestions)
+	return err
+}
+
+const deleteReply = `-- name: DeleteReply :execrows
+DELETE FROM note_reply WHERE id = $1
+`
+
+func (q *Queries) DeleteReply(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteReply, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteReplyMentions = `-- name: DeleteReplyMentions :exec
+DELETE FROM note_reply_mention WHERE reply_id = $1 AND user_id = ANY($2::text[])
+`
+
+type DeleteReplyMentionsParams struct {
+	ReplyID string
+	UserIds []string
+}
+
+func (q *Queries) DeleteReplyMentions(ctx context.Context, arg DeleteReplyMentionsParams) error {
+	_, err := q.db.Exec(ctx, deleteReplyMentions, arg.ReplyID, arg.UserIds)
 	return err
 }
 
@@ -271,6 +308,44 @@ func (q *Queries) EditNote(ctx context.Context, arg EditNoteParams) (Note, error
 	return i, err
 }
 
+const editReply = `-- name: EditReply :one
+UPDATE note_reply SET body = $1, version = version + 1, edited_at = now(), edited_by = app_current_user(), edited_by_name = $2::text
+WHERE id = $3 AND version = $4
+RETURNING id, tenant_id, note_id, body, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name
+`
+
+type EditReplyParams struct {
+	Body         string
+	EditedByName string
+	ID           string
+	Version      int32
+}
+
+// Only from the version read: none updated means someone else saved first.
+func (q *Queries) EditReply(ctx context.Context, arg EditReplyParams) (NoteReply, error) {
+	row := q.db.QueryRow(ctx, editReply,
+		arg.Body,
+		arg.EditedByName,
+		arg.ID,
+		arg.Version,
+	)
+	var i NoteReply
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.NoteID,
+		&i.Body,
+		&i.AuthorID,
+		&i.AuthorName,
+		&i.CreatedAt,
+		&i.Version,
+		&i.EditedAt,
+		&i.EditedBy,
+		&i.EditedByName,
+	)
+	return i, err
+}
+
 const finishCallSummary = `-- name: FinishCallSummary :exec
 UPDATE call_summary SET status = $1, sections = $2, error = $3, model = $4, written_at = now()
 WHERE note_id = $5 AND run = $6 AND status = 'writing'
@@ -338,6 +413,34 @@ func (q *Queries) GetNote(ctx context.Context, id string) (Note, error) {
 		&i.ImportedFrom,
 		&i.SaveKey,
 		&i.SavePrint,
+	)
+	return i, err
+}
+
+const getReply = `-- name: GetReply :one
+SELECT id, tenant_id, note_id, body, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name FROM note_reply WHERE id = $1 AND note_id = $2
+`
+
+type GetReplyParams struct {
+	ID     string
+	NoteID string
+}
+
+func (q *Queries) GetReply(ctx context.Context, arg GetReplyParams) (NoteReply, error) {
+	row := q.db.QueryRow(ctx, getReply, arg.ID, arg.NoteID)
+	var i NoteReply
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.NoteID,
+		&i.Body,
+		&i.AuthorID,
+		&i.AuthorName,
+		&i.CreatedAt,
+		&i.Version,
+		&i.EditedAt,
+		&i.EditedBy,
+		&i.EditedByName,
 	)
 	return i, err
 }
@@ -556,6 +659,55 @@ func (q *Queries) InsertOutcomeSuggestion(ctx context.Context) (string, error) {
 	return id, err
 }
 
+const insertReply = `-- name: InsertReply :one
+INSERT INTO note_reply (tenant_id, note_id, body, author_id, author_name)
+VALUES (app_current_tenant(), $1, $2, app_current_user(), $3) RETURNING id, tenant_id, note_id, body, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name
+`
+
+type InsertReplyParams struct {
+	NoteID     string
+	Body       string
+	AuthorName string
+}
+
+// Replies under a note (note_reply, 00386, 1.305.0): each is seen, changed and
+// told of only by those who may see its note (row-level security).
+func (q *Queries) InsertReply(ctx context.Context, arg InsertReplyParams) (NoteReply, error) {
+	row := q.db.QueryRow(ctx, insertReply, arg.NoteID, arg.Body, arg.AuthorName)
+	var i NoteReply
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.NoteID,
+		&i.Body,
+		&i.AuthorID,
+		&i.AuthorName,
+		&i.CreatedAt,
+		&i.Version,
+		&i.EditedAt,
+		&i.EditedBy,
+		&i.EditedByName,
+	)
+	return i, err
+}
+
+const insertReplyMentions = `-- name: InsertReplyMentions :exec
+INSERT INTO note_reply_mention (tenant_id, reply_id, user_id, tagged_by, tagged_by_name)
+SELECT app_current_tenant(), $1::text, unnest($2::text[]), app_current_user(), $3::text
+`
+
+type InsertReplyMentionsParams struct {
+	ReplyID      string
+	UserIds      []string
+	TaggedByName string
+}
+
+// Teammates tagged with @ in a reply (note_reply_mention, 00386).
+func (q *Queries) InsertReplyMentions(ctx context.Context, arg InsertReplyMentionsParams) error {
+	_, err := q.db.Exec(ctx, insertReplyMentions, arg.ReplyID, arg.UserIds, arg.TaggedByName)
+	return err
+}
+
 const joinedSince = `-- name: JoinedSince :many
 SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive, a.added_by_name::text AS added_by_name, a.created_at
 FROM note_attendee a JOIN note n ON n.id = a.note_id
@@ -758,9 +910,21 @@ func (q *Queries) LockOutcomeSuggestion(ctx context.Context, id string) (CallOut
 	return i, err
 }
 
+const lockReplies = `-- name: LockReplies :exec
+SELECT pg_advisory_xact_lock(hashtextextended('note replies ' || app_current_tenant() || ' ' || $1::text, 0))
+`
+
+// One reply to a note at a time (the lock ends with the transaction): each
+// sees those before it, so that whoever replied a moment earlier is told of it.
+func (q *Queries) LockReplies(ctx context.Context, noteID string) error {
+	_, err := q.db.Exec(ctx, lockReplies, noteID)
+	return err
+}
+
 const mentionsOf = `-- name: MentionsOf :many
 SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive,
-  coalesce(m.tagged_by_name, n.author_name)::text AS tagged_by_name, coalesce(m.tagged_by, n.author_id)::text AS tagged_by, m.created_at
+  coalesce(m.tagged_by_name, n.author_name)::text AS tagged_by_name, coalesce(m.tagged_by, n.author_id)::text AS tagged_by, m.created_at,
+  EXISTS (SELECT 1 FROM note_reply r WHERE r.note_id = n.id AND r.author_id = m.user_id AND r.created_at > m.created_at)::boolean AS answered
 FROM note_mention m JOIN note n ON n.id = m.note_id
 WHERE m.user_id = $1 AND m.created_at >= $2
 ORDER BY m.created_at DESC, n.id DESC LIMIT 100
@@ -781,12 +945,14 @@ type MentionsOfRow struct {
 	TaggedByName string
 	TaggedBy     string
 	CreatedAt    time.Time
+	Answered     bool
 }
 
 // The notes that tag a user since then, newest first, as they may see them:
 // the start of each, to say what it is about. Since when they were tagged:
 // someone tagged in an edit of an older note is told then (1.156.0), by whoever
-// tagged them (the note's writer for tags from before 00273).
+// tagged them (the note's writer for tags from before 00273). answered: they
+// replied under it since (1.305.0).
 func (q *Queries) MentionsOf(ctx context.Context, arg MentionsOfParams) ([]MentionsOfRow, error) {
 	rows, err := q.db.Query(ctx, mentionsOf, arg.UserID, arg.Since)
 	if err != nil {
@@ -806,6 +972,7 @@ func (q *Queries) MentionsOf(ctx context.Context, arg MentionsOfParams) ([]Menti
 			&i.TaggedByName,
 			&i.TaggedBy,
 			&i.CreatedAt,
+			&i.Answered,
 		); err != nil {
 			return nil, err
 		}
@@ -978,6 +1145,43 @@ func (q *Queries) NoteMentions(ctx context.Context, noteIds []string) ([]NoteMen
 	return items, nil
 }
 
+const noteReplies = `-- name: NoteReplies :many
+SELECT id, tenant_id, note_id, body, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name FROM note_reply WHERE note_id = ANY($1::text[]) ORDER BY note_id, created_at, id
+`
+
+// Oldest first, as a conversation is read.
+func (q *Queries) NoteReplies(ctx context.Context, noteIds []string) ([]NoteReply, error) {
+	rows, err := q.db.Query(ctx, noteReplies, noteIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []NoteReply
+	for rows.Next() {
+		var i NoteReply
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.NoteID,
+			&i.Body,
+			&i.AuthorID,
+			&i.AuthorName,
+			&i.CreatedAt,
+			&i.Version,
+			&i.EditedAt,
+			&i.EditedBy,
+			&i.EditedByName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const noteSavedUnder = `-- name: NoteSavedUnder :one
 SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print FROM note WHERE save_key = $1::text AND author_id = app_current_user()
 `
@@ -1009,15 +1213,24 @@ func (q *Queries) NoteSavedUnder(ctx context.Context, saveKey string) (Note, err
 }
 
 const notesTagging = `-- name: NotesTagging :many
-SELECT n.id, n.subject_type, n.subject_id, coalesce(m.tagged_by_name, CASE WHEN m.note_id IS NOT NULL THEN n.author_name END, '')::text AS tagged_by_name,
-  coalesce(m.tagged_by, CASE WHEN m.note_id IS NOT NULL THEN n.author_id END, '')::text AS tagged_by
-FROM note n LEFT JOIN note_mention m ON m.note_id = n.id AND m.user_id = $1
-WHERE n.id = ANY($2::text[])
+WITH tag AS (
+  SELECT m.note_id, coalesce(m.tagged_by_name, n.author_name) AS tagged_by_name, coalesce(m.tagged_by, n.author_id) AS tagged_by, ''::text AS reply_id, m.created_at
+  FROM note_mention m JOIN note n ON n.id = m.note_id WHERE m.user_id = $2 AND m.note_id = ANY($1::text[])
+  UNION ALL
+  SELECT r.note_id, m.tagged_by_name, m.tagged_by, r.id, m.created_at
+  FROM note_reply_mention m JOIN note_reply r ON r.id = m.reply_id WHERE m.user_id = $2 AND r.note_id = ANY($1::text[])
+), newest AS (
+  SELECT DISTINCT ON (note_id) note_id, tagged_by_name, tagged_by, reply_id FROM tag ORDER BY note_id, created_at DESC, reply_id DESC
+)
+SELECT n.id, n.subject_type, n.subject_id, coalesce(t.tagged_by_name, '')::text AS tagged_by_name, coalesce(t.tagged_by, '')::text AS tagged_by,
+  coalesce(t.reply_id, '')::text AS reply_id
+FROM note n LEFT JOIN newest t ON t.note_id = n.id
+WHERE n.id = ANY($1::text[])
 `
 
 type NotesTaggingParams struct {
-	UserID string
 	Ids    []string
+	UserID string
 }
 
 type NotesTaggingRow struct {
@@ -1026,13 +1239,15 @@ type NotesTaggingRow struct {
 	SubjectID    string
 	TaggedByName string
 	TaggedBy     string
+	ReplyID      string
 }
 
 // What some notes are on now (a merged record's notes are on the one kept),
-// and who tagged the user in each (none: no longer tagged), as the user may
-// see them: the Today list's Archive (1.259.0).
+// and who tagged the user there last, in the note or in a reply under it
+// (reply_id, 1.305.0; none: no longer tagged), as the user may see them: the
+// Today list's Archive (1.259.0).
 func (q *Queries) NotesTagging(ctx context.Context, arg NotesTaggingParams) ([]NotesTaggingRow, error) {
-	rows, err := q.db.Query(ctx, notesTagging, arg.UserID, arg.Ids)
+	rows, err := q.db.Query(ctx, notesTagging, arg.Ids, arg.UserID)
 	if err != nil {
 		return nil, err
 	}
@@ -1046,6 +1261,7 @@ func (q *Queries) NotesTagging(ctx context.Context, arg NotesTaggingParams) ([]N
 			&i.SubjectID,
 			&i.TaggedByName,
 			&i.TaggedBy,
+			&i.ReplyID,
 		); err != nil {
 			return nil, err
 		}
@@ -1257,6 +1473,216 @@ func (q *Queries) RecentPlainNotes(ctx context.Context, arg RecentPlainNotesPara
 	return items, nil
 }
 
+const recentPlainReplies = `-- name: RecentPlainReplies :many
+SELECT r.id, n.kind, r.body, r.created_at FROM note_reply r JOIN note n ON n.id = r.note_id
+WHERE n.subject_type = $1 AND n.subject_id = $2 AND NOT n.sensitive AND r.created_at >= $3
+ORDER BY r.created_at DESC, r.id DESC
+LIMIT $4::integer
+`
+
+type RecentPlainRepliesParams struct {
+	SubjectType string
+	SubjectID   string
+	Since       time.Time
+	MaxRows     int32
+}
+
+type RecentPlainRepliesRow struct {
+	ID        string
+	Kind      string
+	Body      string
+	CreatedAt time.Time
+}
+
+// What was replied since a moment under a record's notes that are not
+// sensitive (a whole recorded call always is), newest first: for Catch me up,
+// as RecentPlainNotes. Under one copied from JobAdder too: the reply is new.
+func (q *Queries) RecentPlainReplies(ctx context.Context, arg RecentPlainRepliesParams) ([]RecentPlainRepliesRow, error) {
+	rows, err := q.db.Query(ctx, recentPlainReplies,
+		arg.SubjectType,
+		arg.SubjectID,
+		arg.Since,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecentPlainRepliesRow
+	for rows.Next() {
+		var i RecentPlainRepliesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Body,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const repliesTo = `-- name: RepliesTo :many
+SELECT r.id AS reply_id, n.id AS note_id, n.subject_type, n.subject_id, left(r.body, 400)::text AS excerpt, n.sensitive, r.author_id, r.author_name, r.created_at,
+  (n.author_id = $1::text AND n.imported_from IS NULL)::boolean AS own_note,
+  EXISTS (SELECT 1 FROM note_reply mine WHERE mine.note_id = n.id AND mine.author_id = $1::text AND mine.created_at > r.created_at)::boolean AS answered
+FROM ((SELECT t.reply_id FROM note_reply_told t WHERE t.user_id = $1::text AND t.created_at >= $2 ORDER BY t.created_at DESC LIMIT 200)
+  UNION (SELECT m.reply_id FROM note_reply_mention m WHERE m.user_id = $1::text AND m.created_at >= $2 ORDER BY m.created_at DESC LIMIT 200)) x
+JOIN note_reply r ON r.id = x.reply_id JOIN note n ON n.id = r.note_id
+WHERE r.author_id <> $1::text
+ORDER BY r.created_at DESC, r.id DESC
+`
+
+type RepliesToParams struct {
+	UserID string
+	Since  time.Time
+}
+
+type RepliesToRow struct {
+	ReplyID     string
+	NoteID      string
+	SubjectType string
+	SubjectID   string
+	Excerpt     string
+	Sensitive   bool
+	AuthorID    string
+	AuthorName  string
+	CreatedAt   time.Time
+	OwnNote     bool
+	Answered    bool
+}
+
+// The replies a user was told of since then, and those that tag them, newest
+// first, as they may see them now. own_note: under a note they wrote;
+// answered: they replied since.
+func (q *Queries) RepliesTo(ctx context.Context, arg RepliesToParams) ([]RepliesToRow, error) {
+	rows, err := q.db.Query(ctx, repliesTo, arg.UserID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RepliesToRow
+	for rows.Next() {
+		var i RepliesToRow
+		if err := rows.Scan(
+			&i.ReplyID,
+			&i.NoteID,
+			&i.SubjectType,
+			&i.SubjectID,
+			&i.Excerpt,
+			&i.Sensitive,
+			&i.AuthorID,
+			&i.AuthorName,
+			&i.CreatedAt,
+			&i.OwnNote,
+			&i.Answered,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const replyMentions = `-- name: ReplyMentions :many
+SELECT reply_id, user_id FROM note_reply_mention WHERE reply_id = ANY($1::text[]) ORDER BY reply_id, created_at, user_id
+`
+
+type ReplyMentionsRow struct {
+	ReplyID string
+	UserID  string
+}
+
+func (q *Queries) ReplyMentions(ctx context.Context, replyIds []string) ([]ReplyMentionsRow, error) {
+	rows, err := q.db.Query(ctx, replyMentions, replyIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReplyMentionsRow
+	for rows.Next() {
+		var i ReplyMentionsRow
+		if err := rows.Scan(&i.ReplyID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const replyMentionsOf = `-- name: ReplyMentionsOf :many
+SELECT r.id AS reply_id, n.id AS note_id, n.subject_type, n.subject_id, n.kind, left(r.body, 400)::text AS excerpt, n.sensitive,
+  m.tagged_by_name, m.tagged_by, m.created_at,
+  EXISTS (SELECT 1 FROM note_reply mine WHERE mine.note_id = n.id AND mine.author_id = m.user_id AND mine.created_at > m.created_at)::boolean AS answered
+FROM note_reply_mention m JOIN note_reply r ON r.id = m.reply_id JOIN note n ON n.id = r.note_id
+WHERE m.user_id = $1 AND m.created_at >= $2
+ORDER BY m.created_at DESC, r.id DESC LIMIT 100
+`
+
+type ReplyMentionsOfParams struct {
+	UserID string
+	Since  time.Time
+}
+
+type ReplyMentionsOfRow struct {
+	ReplyID      string
+	NoteID       string
+	SubjectType  string
+	SubjectID    string
+	Kind         string
+	Excerpt      string
+	Sensitive    bool
+	TaggedByName string
+	TaggedBy     string
+	CreatedAt    time.Time
+	Answered     bool
+}
+
+// The replies that tag a user since then, newest first, as MentionsOf has the
+// notes that do.
+func (q *Queries) ReplyMentionsOf(ctx context.Context, arg ReplyMentionsOfParams) ([]ReplyMentionsOfRow, error) {
+	rows, err := q.db.Query(ctx, replyMentionsOf, arg.UserID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReplyMentionsOfRow
+	for rows.Next() {
+		var i ReplyMentionsOfRow
+		if err := rows.Scan(
+			&i.ReplyID,
+			&i.NoteID,
+			&i.SubjectType,
+			&i.SubjectID,
+			&i.Kind,
+			&i.Excerpt,
+			&i.Sensitive,
+			&i.TaggedByName,
+			&i.TaggedBy,
+			&i.CreatedAt,
+			&i.Answered,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const saveOutcomeModel = `-- name: SaveOutcomeModel :exec
 SELECT call_outcome_model_save($1::text, $2::text[], $3::real[], $4::real[],
   $5::integer, $6::integer, $7::real, $8::real, $9::boolean)
@@ -1297,5 +1723,29 @@ SELECT pg_advisory_xact_lock(hashtextextended('note save ' || app_current_tenant
 // is kept once: saves under one name take turns, and the one kept is found.
 func (q *Queries) TakeNoteSaveKey(ctx context.Context, saveKey string) error {
 	_, err := q.db.Exec(ctx, takeNoteSaveKey, saveKey)
+	return err
+}
+
+const tellOfReply = `-- name: TellOfReply :exec
+INSERT INTO note_reply_told (tenant_id, reply_id, user_id)
+SELECT app_current_tenant(), $1::text, p.user_id FROM (
+  SELECT n.author_id AS user_id FROM note n WHERE n.id = $2::text AND n.imported_from IS NULL
+  UNION SELECT t.user_id FROM note_mention t WHERE t.note_id = $2::text
+  UNION SELECT a.user_id FROM note_attendee a WHERE a.note_id = $2::text
+  UNION SELECT r.author_id FROM note_reply r WHERE r.note_id = $2::text
+  UNION SELECT m.user_id FROM note_reply_mention m JOIN note_reply e ON e.id = m.reply_id WHERE e.note_id = $2::text
+) p WHERE p.user_id <> app_current_user()
+`
+
+type TellOfReplyParams struct {
+	ReplyID string
+	NoteID  string
+}
+
+// Who is told of a reply: whoever is in its note's conversation as it comes.
+// They wrote the note (not only brought it in from JobAdder), are tagged in
+// it, joined its meeting, or replied or were tagged in a reply before.
+func (q *Queries) TellOfReply(ctx context.Context, arg TellOfReplyParams) error {
+	_, err := q.db.Exec(ctx, tellOfReply, arg.ReplyID, arg.NoteID)
 	return err
 }

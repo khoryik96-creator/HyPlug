@@ -1,30 +1,31 @@
 # Module contract: notes (screening, interview, call and general notes on
-# candidates, jobs, companies and contacts) and the activity timeline of a
-# record (from the audit log). See contracts/README.md.
+# candidates, jobs, companies and contacts), colleagues' replies under them,
+# and the activity timeline of a record (from the audit log). See
+# contracts/README.md.
 x-module:
   name: notes
-  description: Notes on records, and what changed on them (activity).
+  description: Notes on records, colleagues' replies under them, and what changed on them (activity).
   permissions:
     # Each description starts with the permission's plain name, as Roles &
     # access shows it ("Edit notes: ..."). Editing and deleting are apart,
     # each for your own notes and, beside it, for anyone's.
     notes:read:
-      description: "Read notes: the notes and calls on the records you can see (sensitive ones need Read sensitive notes)."
+      description: "Read notes: the notes and calls on the records you can see, with their replies (sensitive ones need Read sensitive notes)."
       roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
     notes:create:
-      description: "Write notes: write notes and log calls on the records you can see."
+      description: "Write notes: write notes, log calls and reply to notes on the records you can see."
       roles: [owner, admin, recruiter, sourcer, hiring_manager]
     notes:update:
-      description: "Edit notes: change your own notes and calls after saving them (who joined a meeting or interview too)."
+      description: "Edit notes: change your own notes, calls and replies after saving them (who joined a meeting or interview too)."
       roles: [owner, admin, recruiter, sourcer, hiring_manager]
     notes:delete:
-      description: "Delete notes: delete your own notes and calls. It cannot be undone."
+      description: "Delete notes: delete your own notes, calls and replies. It cannot be undone."
       roles: [owner, admin, recruiter, sourcer, hiring_manager]
     notes.any:update:
-      description: "Edit anyone's notes: with Edit notes, also notes and calls others wrote."
+      description: "Edit anyone's notes: with Edit notes, also notes, calls and replies others wrote."
       roles: [owner, admin]
     notes.any:delete:
-      description: "Delete anyone's notes: with Delete notes, also notes and calls others wrote. It cannot be undone."
+      description: "Delete anyone's notes: with Delete notes, also notes, calls and replies others wrote. It cannot be undone."
       roles: [owner, admin]
     notes.sensitive:read:
       description: "Read sensitive notes: read notes marked sensitive (e.g. salary talks), and mark notes sensitive."
@@ -365,7 +366,91 @@ paths:
       description: >
         A reference check recorded from a file takes its file with it, off the
         candidate's CV and files, or out of the Bin if it was moved there (it
-        cannot be restored).
+        cannot be restored). The replies under it go with it.
+      x-permission: notes:delete
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/notes/{noteId}/replies:
+    parameters:
+      - name: noteId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/NoteId' }
+    post:
+      operationId: createNoteReply
+      tags: [notes]
+      summary: Reply to a note, under it
+      description: >
+        Under any note you can read, on a candidate, contact, company or job,
+        whatever its kind. A reply is what colleagues say to each other: it
+        never counts as a call, a meeting or being in touch (reports, Last
+        contact). Everyone in the note's conversation is told in their bell
+        (kind note_reply): its writer (not of a note copied from JobAdder),
+        who is tagged in it or joined that meeting, and who replied before.
+        Someone tagged with @ in the reply is told so (kind mention). Who may
+        not read the note sees nothing of its replies. A note takes at most
+        200 replies.
+      x-permission: notes:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NoteReplyCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NoteReply' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/notes/{noteId}/replies/{replyId}:
+    parameters:
+      - name: noteId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/NoteId' }
+      - name: replyId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/NoteReplyId' }
+    patch:
+      operationId: updateNoteReply
+      tags: [notes]
+      summary: Edit a reply (your own with notes:update; anyone's with notes.any:update too)
+      description: >
+        Changes its words and who it tags with @. Send the version you read:
+        a change saved by someone else meanwhile is refused
+        (CONFLICT_STALE_VERSION). Someone newly tagged is told; nobody is
+        told again that it was written.
+      x-permission: notes:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NoteReplyUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NoteReply' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      operationId: deleteNoteReply
+      tags: [notes]
+      summary: Delete a reply (your own with notes:delete; anyone's with notes.any:delete too)
       x-permission: notes:delete
       responses:
         '204': { description: Deleted }
@@ -581,6 +666,62 @@ components:
         summary:
           description: A full call's summary (kind transcript only; absent on other notes).
           allOf: [{ $ref: '#/components/schemas/CallSummary' }]
+        replies:
+          type: array
+          description: What colleagues replied under it, oldest first (absent when no one did).
+          items: { $ref: '#/components/schemas/NoteReply' }
+    NoteReplyId:
+      type: string
+      pattern: '^nrep_[0-9a-hjkmnp-tv-z]{26}$'
+      example: nrep_01jbz6w0m0k8q9x2r3s4t5v6w7
+    NoteReply:
+      type: object
+      required: [id, body, authorId, authorName, createdAt, mentions, version]
+      properties:
+        id: { $ref: '#/components/schemas/NoteReplyId' }
+        body: { type: string }
+        authorId: { $ref: '#/components/schemas/UserId' }
+        authorName: { type: string }
+        createdAt: { type: string, format: date-time }
+        mentions:
+          type: array
+          description: The teammates tagged with @ in it (each was told in their bell).
+          items: { $ref: '#/components/schemas/NoteMention' }
+        version:
+          type: integer
+          description: Send it back when editing the reply (updateNoteReply); it goes up with each edit.
+        editedAt:
+          type: string
+          format: date-time
+          description: When it was last edited (absent when never).
+        editedBy:
+          allOf: [{ $ref: '#/components/schemas/NoteMention' }]
+          description: Who last edited it (absent when never).
+    NoteReplyMentions:
+      type: array
+      maxItems: 20
+      uniqueItems: true
+      description: >
+        Everyone tagged with @ in it. Each must be an active teammate who may
+        read the note.
+      items: { $ref: '#/components/schemas/UserId' }
+    NoteReplyCreate:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 10000 }
+        mentions: { $ref: '#/components/schemas/NoteReplyMentions' }
+    NoteReplyUpdate:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { type: integer, description: The reply's version as read. }
+        body: { type: string, minLength: 1, maxLength: 10000, description: "What it says now. Absent: unchanged." }
+        mentions:
+          allOf: [{ $ref: '#/components/schemas/NoteReplyMentions' }]
+          description: "Everyone tagged with @ in it now, replacing the list before (absent: unchanged)."
     CallSummaryStatus:
       type: string
       description: >

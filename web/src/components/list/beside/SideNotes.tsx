@@ -19,6 +19,7 @@ export function SideNotes({ kind, id: subjectId, permissions, mayClose }: { kind
   const [me] = useState(myUserId);
   const [open, setOpen] = useState("");
   const [editing, setEditing] = useState(false);
+  const [reply, setReply] = useState(""); // being written, to the one open
   const notes = useNotesOf(kind, subjectId, permissions);
   const calls = useCandidateCalls(subjectId, kind === "candidate"); // the salary given on each, and its full call
   const all = notes.data?.items ?? [];
@@ -29,9 +30,10 @@ export function SideNotes({ kind, id: subjectId, permissions, mayClose }: { kind
   ].sort((x, y) => y.at.localeCompare(x.at));
   const list = useRef<HTMLUListElement>(null);
   const flip = (id: string) => {
-    if (!mayClose(list.current)) return; // another note, or this one folded, while it is being changed
+    if (!mayClose(list.current)) return; // another note, or this one folded, while it is being changed or replied to
     setOpen(open === id ? "" : id);
     setEditing(false);
+    setReply("");
   };
   const hidden = notes.data?.hiddenSensitive ?? 0;
   return (
@@ -42,12 +44,13 @@ export function SideNotes({ kind, id: subjectId, permissions, mayClose }: { kind
         <ul ref={list} className="cvs-notes activity" aria-label="Notes and calls">
           {rows.map(({ id, note, call }) => (
             <Fragment key={id}>
-              {note && <NoteRow note={note} chosen={id === open} linked={false} withFullCall={!!parts.get(id)?.transcript} onChoose={() => { flip(id); }} />}
+              {note && <NoteRow note={note} chosen={id === open} linked={false} full={parts.get(id)?.transcript} onChoose={() => { flip(id); }} />}
               {call && <CallRow call={call} chosen={id === open} onChoose={() => { flip(id); }} />}
               {id === open && (
                 <li className="cvs-note-open">
                   {call && <CallReader call={call} />}
                   {note && <NoteReader note={note} permissions={permissions} filesOpen={permissions.includes("documents:read")} call={parts.get(id)} tab={startTab(parts.get(id), note.body)}
+                    replying={{ draft: reply, onDraft: setReply }}
                     editor={editing ? <NoteEdit note={note} permissions={permissions} onDone={() => { setEditing(false); }} /> : undefined}
                     actions={noteActions({ note, me, permissions, editing, onEdit: () => { setEditing(true); }, onDeleted: () => { setOpen(""); setEditing(false); } })} />}
                 </li>

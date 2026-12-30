@@ -132,6 +132,14 @@ group("what a CV changed in the timeline", () => {
   });
 });
 
+group("replies to a note in the timeline (1.305.0)", () => {
+  it("leaves one written to its note, and says when one was edited or deleted, never its words", () => {
+    expect(describe(entry("note.reply_created", { noteId: "note_1", replyId: "nrep_1", kind: "general" }))).toBeNull();
+    expect(describe(entry("note.reply_updated", { noteId: "note_1", replyId: "nrep_1", kind: "general", changed: ["body"] }))).toBe("edited a reply to a note");
+    expect(describe(entry("note.reply_deleted", { noteId: "note_1", replyId: "nrep_1", kind: "general" }))).toBe("deleted a reply to a note");
+  });
+});
+
 group("what happened with a contact or a company, in words", () => {
   it("says what a check of an email address found, never its codes", () => {
     expect(describe(entry("contact.mailbox_checked", { status: "invalid", outcome: "no_domain" }))).toBe("checked their email address: emails to it bounce");

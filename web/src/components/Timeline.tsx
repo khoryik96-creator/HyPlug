@@ -14,6 +14,8 @@ import { noteActions } from "./noteActions";
 import { lacks, mayDelete } from "./noteEditing";
 import { NoteForm } from "./NoteForm";
 import { callPartsOf } from "./callParts";
+import { useHoldPage } from "./keptPages";
+import { repliesUnder } from "./NoteReplies";
 import { startTab } from "./CallTabs";
 import { CallReader, CallRow, ChangeRow, isCall, NoteReader, NoteRow } from "./TimelineParts";
 import { mergeAction, useUndoableMerges } from "./UndoMerge";
@@ -62,6 +64,7 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
   const [search, setSearch] = useState("");
   // A note a link opens (the bell's "mentioned you"): shown unfolded, brought into view and marked.
   const [linked] = useState(() => hashParam("note"));
+  const [linkedReply] = useState(() => hashParam("reply")); // and, for "replied to your note", the reply under it
   const [chosenId, setChosenId] = useState(linked);
   // The note being edited in the reader (1.156.0): its writer, or an owner or admin.
   const [editing, setEditing] = useState<string | null>(null);
@@ -87,9 +90,18 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
   const merges = useUndoableMerges(subjectId, subjectType === "candidate" && permissions.includes("candidates:merge"));
 
   const allNotes = notes.data?.items ?? [];
+  // Replies being written, by their note: kept while another note is read, and the page with them until they are sent.
+  const [replies, setReplies] = useState<Record<string, string>>({});
+  const unsent = (id: string) => !!replies[id]?.trim();
+  const letGo = useHoldPage(allNotes.some((n) => unsent(n.id)) ? "A reply is not sent yet" : null);
+  const writeReply = (id: string, text: string) => {
+    setReplies((was) => ({ ...was, [id]: text }));
+    if (!text && !allNotes.some((n) => n.id !== id && unsent(n.id))) letGo(); // sent: nothing to come back for
+  };
   const { parts, under, alone } = callPartsOf(calls.data, allNotes, permissions.includes("candidates.compensation:read"));
   const linkedThere = linked !== "" && allNotes.some((n) => n.id === linked);
   const linkedRow = under.get(linked) ?? linked; // a linked full call: the call it is under
+  const replyThere = allNotes.some((n) => n.replies?.some((r) => r.id === linkedReply)); // it may come in after its note
   // A linked note is read at once: with the reader beside the list its row is brought into view;
   // with the reader under the list, the reader is.
   useEffect(() => {
@@ -97,12 +109,15 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
     const below = stacked(list.current, reader.current);
     const el = below ? reader.current : document.getElementById(`note-${linkedRow}`);
     if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: below ? "start" : "center" });
-  }, [linkedRow, linkedThere]);
+    const reply = replyThere ? document.getElementById(`reply-${linkedReply}`) : null; // under a long call it is far down
+    if (reply && typeof reply.scrollIntoView === "function") reply.scrollIntoView({ block: "center" });
+  }, [linkedRow, linkedThere, linkedReply, replyThere]);
 
   // A full call kept under its call is no row of its own (searching finds the call by its words).
   const items = [
     ...allNotes.filter((n) => !under.has(n.id)).map((n) => ({ key: n.id, at: n.createdAt, note: n, call: null as Call | null, text: null as string | null,
-      who: n.authorName, kind: filterOf(n), action: null as ReactNode, also: parts.get(n.id)?.transcript?.body ?? "" })),
+      who: n.authorName, kind: filterOf(n), action: null as ReactNode,
+      also: [parts.get(n.id)?.transcript?.body, ...repliesUnder(n, parts.get(n.id)?.transcript).map(({ reply }) => `${reply.authorName} ${reply.body}`)].join(" ") })),
     // A call with only a salary given on it (no note, no full call): a row of its own, among the calls.
     ...alone.map((c) => ({ key: c.id, at: c.createdAt, note: null, call: c, text: null, who: c.calledByName ?? "", kind: "calls", action: null,
       also: "salary" })),
@@ -164,13 +179,14 @@ export function Timeline({ subjectType, subjectId, permissions }: { subjectType:
           <ul ref={list} className="activity-list" aria-label="Notes and changes">
             {shown.map((i) => i.note
               ? <NoteRow key={i.key} note={i.note} chosen={i.note.id === chosen?.id} linked={i.key === linkedRow} onChoose={() => { choose(i.key); }}
-                withFullCall={!!parts.get(i.key)?.transcript} />
+                full={parts.get(i.key)?.transcript} unsent={unsent(i.key) && i.key !== chosen?.id} />
               : i.call ? <CallRow key={i.key} call={i.call} chosen={i.call.id === readsCall?.id} onChoose={() => { choose(i.key); }} />
               : <ChangeRow key={i.key} who={i.who} text={i.text} at={i.at} action={i.action} />)}
             {shown.length === 0 && <li className="activity-empty muted">Nothing matches{q ? ` “${search.trim()}”` : ""}.</li>}
           </ul>
           {readsCall && <div ref={reader} className="activity-reader-wrap"><CallReader call={readsCall} /></div>}
           {!readsCall && shownNotes.length > 0 && <div ref={reader} className="activity-reader-wrap"><NoteReader note={chosen} filesOpen={permissions.includes("documents:read")} found={q} permissions={permissions}
+            replying={chosen && { draft: replies[chosen.id] ?? "", onDraft: (text) => { writeReply(chosen.id, text); }, linked: linkedReply }}
             call={chosenParts} tab={tab} fullCallActions={full && mayDelete(full, meId, permissions) ? <DeleteNote key={full.id} note={full} label="Delete the full call" tip="Delete the full call (the call's notes stay)" onDeleted={() => { setChosenId(chosen?.id ?? ""); }} /> : undefined}
             joined={chosen && mayChangeJoined(chosen) ? <NoteAttendees key={chosen.id} note={chosen} /> : undefined}
             editor={chosen && editing === chosen.id ? <NoteEdit key={chosen.id} note={chosen} onDone={doneEditing} permissions={permissions} /> : undefined}

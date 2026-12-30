@@ -15,7 +15,7 @@ import (
 )
 
 // Stale records: contacts and companies nobody touched for a year are listed
-// apart (?stale=true); a note, an edit or a job touches them again, and a
+// apart (?stale=true); a note, a reply, an edit or a job touches them again, and a
 // contact touched touches their company; automatic work does not.
 func TestRecordsNobodyTouchedForAYearAreListedApart(t *testing.T) {
 	t.Parallel()
@@ -69,9 +69,14 @@ func TestRecordsNobodyTouchedForAYearAreListedApart(t *testing.T) {
 	assert.WithinDuration(t, aged, all.Items[0].TouchedAt, time.Millisecond, "the aged value, not when it was updated")
 
 	// A note on the contact: they and their company are touched.
-	require.Equal(t, http.StatusCreated, a.request(http.MethodPost, "/v1/notes", token, map[string]any{
-		"subjectType": "contact", "subjectId": aisyah.Id, "body": "Called; hiring again in Q1.",
-	}).Status)
+	note := a.mustNote(token, map[string]any{"subjectType": "contact", "subjectId": aisyah.Id, "body": "Called; hiring again in Q1."})
+	assert.Empty(t, staleContacts())
+	assert.Empty(t, staleCompanies())
+
+	// A reply under it (1.305.0): someone is at work on them again.
+	age()
+	require.NotEmpty(t, staleContacts())
+	a.mustReply(token, note.Id, "I will send her two CVs.")
 	assert.Empty(t, staleContacts())
 	assert.Empty(t, staleCompanies())
 

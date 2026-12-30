@@ -127,7 +127,7 @@ func droppedToAPI(id *string) *api.AssistantDropped {
 func catchUpToAPI(c Plain) api.AssistantCatchUp {
 	out := api.AssistantCatchUp{
 		Since: c.Since, ReadText: c.ReadText,
-		Read: api.AssistantCatchUpRead{Notes: c.Read.Notes, Calls: c.Read.Calls, Interviews: c.Read.Interviews,
+		Read: api.AssistantCatchUpRead{Notes: c.Read.Notes, Calls: c.Read.Calls, Replies: c.Read.Replies, Interviews: c.Read.Interviews,
 			StageMoves: c.Read.StageMoves, ClientComments: c.Read.ClientComments, Tasks: c.Read.Tasks},
 		Moves: []api.AssistantCatchUpMove{}, ClientAnswers: []api.AssistantCatchUpClientAnswer{}, Tasks: []api.AssistantCatchUpTask{},
 		LastContact: nullable.NewNullNullable[api.AssistantCatchUpContact](), NextInterview: nullable.NewNullNullable[api.AssistantCatchUpInterview](),

@@ -7,6 +7,7 @@ import { CV_LIST_HELP, TABLE_HELP } from "./topicsCvList";
 import { CALL_HELP } from "./topicsCalls";
 import { CLIENT_LINK_HELP } from "./topicsClientLink";
 import { INTERVIEW_HELP } from "./topicsInterviews";
+import { NOTES_TOPIC } from "./topicsNotes";
 import { PROFILE_HELP } from "./topicsProfile";
 
 export const RECRUITING_TOPICS: HelpTopic[] = [
@@ -173,6 +174,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
       },
     ],
   },
+  NOTES_TOPIC,
   {
     id: "jobs-pipeline",
     title: "Jobs and the pipeline",

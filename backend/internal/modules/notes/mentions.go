@@ -49,6 +49,23 @@ func (s *Service) Mentionable(ctx context.Context, p authz.Principal, subjectTyp
 // written in tx).
 func (s *Service) tag(ctx context.Context, tx pgx.Tx, p authz.Principal, d Draft, noteID string) ([]Mention, error) {
 	ids := Tagged(d.Mentions)
+	out, err := s.taggable(ctx, tx, ids, d)
+	if err != nil || len(ids) == 0 {
+		return out, err
+	}
+	// Who tagged them: the writer, or an owner or admin editing someone
+	// else's note (their bell names who did).
+	var by, byName *string
+	if p.UserID != "" {
+		name := called(p)
+		by, byName = &p.UserID, &name
+	}
+	return out, store.New(tx).InsertMentions(ctx, store.InsertMentionsParams{NoteID: noteID, UserIds: ids, TaggedBy: by, TaggedByName: byName})
+}
+
+// taggable names the teammates tagged in a note like d, or in a reply under
+// it, each checked: one who may not read it cannot be (a 400 on mentions).
+func (s *Service) taggable(ctx context.Context, tx pgx.Tx, ids []string, d Draft) ([]Mention, error) {
 	if len(ids) == 0 {
 		return []Mention{}, nil
 	}
@@ -69,17 +86,7 @@ func (s *Service) tag(ctx context.Context, tx pgx.Tx, p authz.Principal, d Draft
 		}
 		out = append(out, Mention{UserID: id, Name: names[id]})
 	}
-	if err := errs.Err(); err != nil {
-		return nil, err
-	}
-	// Who tagged them: the writer, or an owner or admin editing someone
-	// else's note (their bell names who did).
-	var by, byName *string
-	if p.UserID != "" {
-		name := called(p)
-		by, byName = &p.UserID, &name
-	}
-	return out, store.New(tx).InsertMentions(ctx, store.InsertMentionsParams{NoteID: noteID, UserIds: ids, TaggedBy: by, TaggedByName: byName})
+	return out, errs.Err()
 }
 
 // called is how someone else's bell names p: their name, or their email
@@ -147,34 +154,49 @@ func (s *Service) mentionsOf(ctx context.Context, tx pgx.Tx, notes []Note) error
 	return nil
 }
 
-// Mentioned is a note that tags a user, or a client meeting or internal
-// interview they were listed on as having joined (Joined): the start of it,
-// for the bell. AuthorName is who tagged or listed them (the writer, or
-// whoever did in an edit).
+// Mentioned is a note, or a reply under one (ReplyID), that tags a user, or a
+// client meeting or internal interview they were listed on as having joined
+// (Joined): the start of it, for the bell. AuthorName is who tagged or listed
+// them (the writer, or whoever did in an edit).
 type Mentioned struct {
 	NoteID, SubjectType, SubjectID, Kind, Excerpt, AuthorName string
-	Joined                                                    bool // listed as having joined it (JoinedSince), not tagged with @
-	Yourself                                                  bool // the user tagged themselves (a reminder)
+	ReplyID                                                   string // the reply that tags them; "": the note itself does
+	Joined                                                    bool   // listed as having joined it (JoinedSince), not tagged with @
+	Yourself                                                  bool   // the user tagged themselves (a reminder)
+	Answered                                                  bool   // the user replied under the note since they were tagged
 	Sensitive                                                 bool
 	At                                                        time.Time
 }
 
-// MentionsOf returns the notes that tag a user, written since then, newest
-// first, as the user in tx may see them.
+// MentionsOf returns the notes that tag a user, and the replies that do,
+// since then, as the user in tx may see them, in no order of their own: the
+// bell and the Today list each put them in theirs.
 func (m *Module) MentionsOf(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]Mentioned, error) {
-	rows, err := store.New(tx).MentionsOf(ctx, store.MentionsOfParams{UserID: userID, Since: since})
-	out := make([]Mentioned, len(rows))
-	for i, r := range rows {
-		out[i] = Mentioned{NoteID: r.ID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, Kind: r.Kind, Excerpt: r.Excerpt,
-			AuthorName: r.TaggedByName, Yourself: r.TaggedBy == userID, Sensitive: r.Sensitive, At: r.CreatedAt}
+	q := store.New(tx)
+	rows, err := q.MentionsOf(ctx, store.MentionsOfParams{UserID: userID, Since: since})
+	if err != nil {
+		return nil, err
 	}
-	return out, err
+	replies, err := q.ReplyMentionsOf(ctx, store.ReplyMentionsOfParams{UserID: userID, Since: since})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Mentioned, 0, len(rows)+len(replies))
+	for _, r := range rows {
+		out = append(out, Mentioned{NoteID: r.ID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, Kind: r.Kind, Excerpt: r.Excerpt,
+			AuthorName: r.TaggedByName, Yourself: r.TaggedBy == userID, Answered: r.Answered, Sensitive: r.Sensitive, At: r.CreatedAt})
+	}
+	for _, r := range replies {
+		out = append(out, Mentioned{NoteID: r.NoteID, ReplyID: r.ReplyID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, Kind: r.Kind, Excerpt: r.Excerpt,
+			AuthorName: r.TaggedByName, Yourself: r.TaggedBy == userID, Answered: r.Answered, Sensitive: r.Sensitive, At: r.CreatedAt})
+	}
+	return out, nil
 }
 
 // Tagging returns some notes with what each is on now and who tagged the
-// user there (Yourself: they did; AuthorName "": no longer tagged), as the
-// user in tx may see them; those deleted or hidden are left out. Never a
-// note's words.
+// user there last, in the note or in a reply under it (ReplyID; Yourself:
+// they did; AuthorName "": no longer tagged), as the user in tx may see them;
+// those deleted or hidden are left out. Never a note's words.
 func (m *Module) Tagging(ctx context.Context, tx pgx.Tx, userID string, ids []string) ([]Mentioned, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -182,7 +204,7 @@ func (m *Module) Tagging(ctx context.Context, tx pgx.Tx, userID string, ids []st
 	rows, err := store.New(tx).NotesTagging(ctx, store.NotesTaggingParams{UserID: userID, Ids: ids})
 	out := make([]Mentioned, len(rows))
 	for i, r := range rows {
-		out[i] = Mentioned{NoteID: r.ID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, AuthorName: r.TaggedByName, Yourself: r.TaggedBy == userID}
+		out[i] = Mentioned{NoteID: r.ID, ReplyID: r.ReplyID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, AuthorName: r.TaggedByName, Yourself: r.TaggedBy == userID}
 	}
 	return out, err
 }

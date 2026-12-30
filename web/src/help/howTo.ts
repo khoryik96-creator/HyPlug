@@ -33,13 +33,13 @@ const SYNONYMS: Record<string, string[]> = {
   bubble: ["icon", "ball"], badge: ["badge"], marker: ["icon", "badge"], handle: ["handle", "icon"], grip: ["handle", "icon"],
   band: ["band"], stripe: ["band"], colour: ["colours", "band"], color: ["colours", "band"],
   create: ["add"], new: ["add"], make: ["add"], post: ["add"], open: ["add"],
-  opening: ["job"], openings: ["job"], vacancy: ["job"], find: ["search"],
+  opening: ["job"], openings: ["job"], vacancy: ["job"], find: ["search"], respond: ["reply"],
   turn: ["switch"], disable: ["switch", "off"], enable: ["switch"], hide: ["switch", "off"],
   // Malay
   calon: ["candidate"], tambah: ["add"], tukar: ["change"], padam: ["delete"], eksport: ["export"], laporan: ["reports"],
   laluan: ["password"], jemput: ["invite"], gabung: ["merge"], pendua: ["duplicates"], tandatangan: ["signature"],
   tetapan: ["settings"], kerja: ["job"], jawatan: ["job"], tengok: ["see"], lihat: ["see"], rakan: ["team"], sepasukan: ["team"],
-  syarikat: ["company"], emel: ["email"],
+  syarikat: ["company"], emel: ["email"], nota: ["note"], balas: ["reply"], jawab: ["reply"],
 };
 const APP_NAMES = new Set(["bola", "owl"]);
 // Words most of the Help has: alone, they say nothing of what is asked ("what does the Finance Manager role do?").

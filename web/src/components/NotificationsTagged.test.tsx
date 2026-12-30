@@ -1,5 +1,6 @@
-// Notes that tag you with @, and client meetings and internal interviews a
-// colleague tagged you on: in the bell, and their switch in Settings.
+// Notes that tag you with @, client meetings and internal interviews a
+// colleague tagged you on, and replies to your notes: in the bell, and their
+// switches in Settings.
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -51,6 +52,37 @@ describe("being tagged", () => {
     renderWithClient(<NotificationSettings permissions={["notes:read"]} />);
     fireEvent.click(await screen.findByRole("switch", { name }));
     await waitFor(() => { expect(sentBody(put)).toEqual({ morningEmail: false, mutedKinds: ["mention"] }); });
+    cleanup();
+    renderWithClient(<NotificationSettings permissions={["pipeline:read"]} />);
+    await screen.findByRole("switch", { name: "New applicants on jobs you own" });
+    expect(screen.queryByRole("switch", { name })).toBeNull();
+  });
+});
+
+describe("replies to a note (1.305.0)", () => {
+  it("says who replied and what, opening the note at that reply", async () => {
+    const href = "#/contacts/con_1?tab=activity&note=note_1&reply=nrep_2";
+    vi.spyOn(api, "GET").mockResolvedValue(ok(list({ items: [
+      { id: "note_reply:note_1", kind: "note_reply", title: "Ben Tan and Hana Aziz replied to your note on Mei Tan", detail: "Shift allowance on top?", href, at: "2026-11-22T01:30:00Z", new: true },
+    ] })));
+    vi.spyOn(api, "POST").mockResolvedValue(noContent());
+    renderWithClient(<NotificationBell />);
+    fireEvent.click(await screen.findByLabelText("Notifications: 1 new"));
+    const item = within(await screen.findByRole("dialog", { name: "Notifications" })).getByText("Ben Tan and Hana Aziz replied to your note on Mei Tan").closest("li");
+    expect(item?.className).toContain("kind-note_reply");
+    expect(within(item as HTMLElement).getByText("Reply")).toBeTruthy();
+    expect(item?.textContent).toContain("Shift allowance on top?");
+    expect(item?.querySelector("a")?.getAttribute("href")).toBe(href);
+  });
+
+  it("has a switch of its own, beside the one for tags, for those who may read notes", async () => {
+    const name = "Replies to your notes, and to notes you replied to or are tagged in";
+    vi.spyOn(api, "GET").mockResolvedValue(ok(list({ mutedKinds: ["mention"] })));
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ morningEmail: false, mutedKinds: ["mention", "note_reply"] }));
+    renderWithClient(<NotificationSettings permissions={["notes:read"]} />);
+    expect((await screen.findByRole<HTMLInputElement>("switch", { name })).checked).toBe(true);
+    fireEvent.click(screen.getByRole("switch", { name }));
+    await waitFor(() => { expect(sentBody(put)).toEqual({ morningEmail: false, mutedKinds: ["mention", "note_reply"] }); });
     cleanup();
     renderWithClient(<NotificationSettings permissions={["pipeline:read"]} />);
     await screen.findByRole("switch", { name: "New applicants on jobs you own" });

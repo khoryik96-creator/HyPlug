@@ -188,10 +188,13 @@ type Link struct {
 	Waiting      int
 }
 
-// Mention is a note that tags the user (its words are never in the list).
+// Mention is a note that tags the user, or a reply under it that does
+// (ReplyID); their words are never in the list.
 type Mention struct {
 	NoteID, SubjectType, SubjectID, SubjectName, AuthorName string
+	ReplyID                                                 string
 	Yourself                                                bool
+	Answered                                                bool // they replied under the note since
 	At                                                      time.Time
 }
 
