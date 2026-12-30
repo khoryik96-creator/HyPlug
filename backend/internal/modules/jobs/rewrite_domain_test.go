@@ -41,3 +41,8 @@ func TestARewriteTheAINeverAnsweredIsShownAsFailed(t *testing.T) {
 	assert.Equal(t, "done", runs[2].Status)
 	assert.Nil(t, runs[2].Error)
 }
+
+func TestTheAIIsToldWhatTheClientGoesBy(t *testing.T) {
+	assert.Equal(t, "XLO, https://xlo.example, Mei Tan", RemoveAlso(nil, Client{Name: "XLO Express (M) Sdn Bhd", Website: "https://xlo.example", Contacts: []string{"Mei Tan", "Mei", "Tan"}}))
+	assert.Equal(t, "Project Falcon", RemoveAlso(ptr(" Project Falcon "), Client{Name: "Global Contoh Berhad"}), "a common first word is not its name")
+}

@@ -52,6 +52,14 @@ describe("the Help sent with a how-to question", () => {
     for (const q of ["how do I reply to an email?", "how do I reply to a candidate?"]) expect(howToFor(q)?.map((t) => t.id), q).toContain("emails");
   });
 
+  it("finds how to write to a candidate about a job without naming the client (1.306.0)", () => {
+    for (const q of ["how do I whatsapp a candidate about a job?", "how do I reach out to a candidate for a job?", "how do I message a candidate about a job without naming the client?", "how do I introduce a role to a candidate?"]) {
+      expect(headings(q)[0]?.[0], q).toBe("WhatsApp a candidate about a job");
+    }
+    expect(headings("how do I send the jd by whatsapp?")[0]?.[0]).toBe("Send a WhatsApp message");
+    for (const [q, id] of [["how do I publish a job?", "jobs-pipeline"], ["how do I change someone's role?", "team-roles"]] as const) expect(howToFor(q)?.map((t) => t.id), q).toEqual([id]);
+  });
+
   it("finds things on the screen by any of the words people use for them", () => {
     for (const word of ["icon", "indicator", "dot", "orb", "ball", "bubble", "marker", "handle"]) {
       expect(headings(`what is the bola ${word} beside the name?`)[0], word).toContain("The Bola icon beside a name or file");

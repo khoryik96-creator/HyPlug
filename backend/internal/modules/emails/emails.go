@@ -118,6 +118,11 @@ type Deps struct {
 	Applications interface {
 		Briefs(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Application, error)
 	}
+	// Jobs is a job as a message may tell it without naming the client (jobs
+	// module); NOT_FOUND when missing.
+	Jobs interface {
+		BlindBrief(ctx context.Context, tx pgx.Tx, jobID string) (JobBrief, error)
+	}
 	Interviews interface {
 		Brief(ctx context.Context, tx pgx.Tx, id string) (Interview, error) // NOT_FOUND when missing
 	}

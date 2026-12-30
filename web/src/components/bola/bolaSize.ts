@@ -7,7 +7,7 @@ export const SMALLEST = 24; // the ball of before, the size of the bar's icons
 export const LARGEST = 56; // as large as fits in the top bar
 export const SIZE_STEP = 4;
 /** Everyone's until they pick one. */
-export const START_SIZE = 48; // 1.5 times the 32 of 1.282.0
+export const START_SIZE = 40; // the owner: slightly smaller than the 48 of 1.285.1
 
 let shown = START_SIZE;
 const listeners = new Set<() => void>();

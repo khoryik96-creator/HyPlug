@@ -191,6 +191,14 @@ func (a emailApplications) Briefs(ctx context.Context, tx pgx.Tx, ids []string) 
 	return out, nil
 }
 
+// emailJobs gives the emails module a job without its client.
+type emailJobs struct{ jobs *jobs.Module }
+
+func (a emailJobs) BlindBrief(ctx context.Context, tx pgx.Tx, id string) (emails.JobBrief, error) {
+	b, err := a.jobs.BlindBrief(ctx, tx, id)
+	return emails.JobBrief(b), err
+}
+
 // emailInterviews reads the interviews module when called: the two modules
 // use each other (drafts read interviews; reminders send email), so it is
 // built after this one.

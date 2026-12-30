@@ -160,7 +160,7 @@ func NewModules(d Deps) *Modules {
 	m.Emails = emails.New(d.Pool, emails.Deps{
 		PhoneRegion: d.Config.DefaultPhoneArea,
 		Candidates:  emailCandidates{m.Candidates, m.Industries, m.Settings}, Applications: emailApplications{m.Pipeline, m.Jobs, m.Contacts},
-		Interviews: emailInterviews{m}, Tenants: m.Identity, Consent: m.Privacy, Users: m.Identity,
+		Interviews: emailInterviews{m}, Jobs: emailJobs{m.Jobs}, Tenants: m.Identity, Consent: m.Privacy, Users: m.Identity,
 		Documents: emailDocuments{m.Documents}, Policy: m.Settings, Contacts: emailContacts{m.Contacts, m.Companies},
 		Undeliverable: emailUndeliverable{m.Contacts}, Bounces: m.Contacts, InterviewReminders: calendarReminderMail{m}, Invoices: invoiceDelivery{m},
 		SignIn: m.Identity, // the Microsoft app signs people in too: owners only, then

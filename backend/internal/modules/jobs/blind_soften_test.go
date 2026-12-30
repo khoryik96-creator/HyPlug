@@ -9,6 +9,17 @@ import (
 // The blind ad without the AI kept everything but the client's name: "A
 // regional investment bank is a leading Malaysian investment bank with 2,000
 // staff across 5 countries" still points to one bank.
+func TestSoftenKeepsTheAdsOwnArticles(t *testing.T) {
+	for text, want := range map[string]string{
+		"An HR team needs an MBA, a university degree and an hour a week.": "An HR team needs an MBA, a university degree and an hour a week.",
+		"Join a leading bank.":              "Join an established bank.",
+		"An SGX-listed firm in KL.":         "A publicly listed firm in KL.",
+		"It is a company listed on Bursa. ": "It is a company publicly listed. ",
+	} {
+		assert.Equal(t, want, Soften(text))
+	}
+}
+
 func TestSoftenTakesOutWhatPointsToTheClient(t *testing.T) {
 	ad := AdDetails{Title: "Risk Analyst", Description: ptr("Contoh Capital is a leading Malaysian investment bank with 2,000 staff across 5 countries.\n- Report to Contoh Capital's Head of Risk"),
 		ClientDescription: ptr("a regional investment bank")}

@@ -39,8 +39,9 @@ var softenings = []softening{
 	{regexp.MustCompile(`(?i)\b(?:the\s+)?(?:largest|biggest|leading|market-leading|foremost|premier|most established)\b`), "established"},
 }
 
-// a and an before what follows ("a established" -> "an established").
-var article = regexp.MustCompile(`(?i)\b(a|an)\s+([a-z]+)`)
+// a and an before words put in here ("a established" -> "an established");
+// others stay as the ad has them ("an HR team", "a university").
+var article = regexp.MustCompile(`(?i)\b(a|an)\s+(established|publicly)\b`)
 
 func fixArticle(m string) string {
 	parts := article.FindStringSubmatch(m)

@@ -106,7 +106,7 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
       <TheirJobAdderRecord candidateId={c.id} />
     </> }] : []),
     ...(permissions.includes("pipeline:read") ? [{ id: "jobs" as const, label: "Jobs", content: <>
-      <CandidateApplications candidateId={c.id} candidateName={[c.firstName, c.lastName].filter(Boolean).join(" ")} canUpdate={permissions.includes("pipeline:update")} permissions={permissions} />
+      <CandidateApplications candidateId={c.id} candidateName={[c.firstName, c.lastName].filter(Boolean).join(" ")} hasNumber={!!(c.phone ?? c.altPhone)} canUpdate={permissions.includes("pipeline:update")} permissions={permissions} />
       <StageMoves candidateId={c.id} title="Stage history" limit={50} />
     </> }] : []),
     { id: "activity", label: "Activity", content: <Timeline subjectType="candidate" subjectId={c.id} permissions={permissions} /> },

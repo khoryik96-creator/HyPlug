@@ -3922,7 +3922,7 @@ export interface paths {
         put?: never;
         /**
          * A WhatsApp message for a candidate or a contact, and their numbers to open the chat with
-         * @description Fills a template of your own (or starts blank) with the person's details, as email templates are filled; salary fields are never filled (the message is kept as a note, which may be read without salary access) and stay in brackets, listed in `missing`. `numbers` are the person's phone numbers, each with `chatNumber` (country code and number, digits only, for https://wa.me/) when it is a valid number; numbers without a country code are read as HP_DEFAULT_PHONE_REGION's.
+         * @description Fills a template of your own (or starts blank) with the person's details, as email templates are filled; salary fields are never filled (the message is kept as a note, which may be read without salary access) and stay in brackets, listed in `missing`. `numbers` are the person's phone numbers, each with `chatNumber` (country code and number, digits only, for https://wa.me/) when it is a valid number; numbers without a country code are read as HP_DEFAULT_PHONE_REGION's. With `reachOut` it is a first message to a candidate about a job, which does not say whose job it is.
          */
         post: operations["draftWhatsApp"];
         delete?: never;
@@ -14624,6 +14624,8 @@ export interface components {
             candidateId?: components["schemas"]["CandidateId"];
             contactId?: components["schemas"]["ContactId"];
             applicationId?: components["schemas"]["ApplicationId"];
+            /** @description A first message to a candidate about the job of applicationId (both needed), without its client (1.306.0). With no templateId HyPlug writes it: who you are, the job's title, place and type, and whether they are open to a call. In a template of your own the client is what the job's ad says instead of its name, or "our client"; its hiring contact is left in brackets, and so is a job title with nothing but the client's name. */
+            reachOut?: boolean;
             /** @example Asia/Kuala_Lumpur */
             timeZone: string;
         };
@@ -15086,7 +15088,7 @@ export interface components {
             whatsNewSeen?: string;
             cvFormat?: components["schemas"]["CvFormatChoices"];
             bolaLook?: components["schemas"]["BolaLook"];
-            /** @description How large Bola's ball is for you, and only for you, in pixels across. Left out until you choose one in Settings › Bola: it is 48 then. */
+            /** @description How large Bola's ball is for you, and only for you, in pixels across. Left out until you choose one in Settings › Bola: it is 40 then. */
             bolaSize?: number;
         };
         /**

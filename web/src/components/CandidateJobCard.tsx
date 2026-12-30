@@ -10,14 +10,17 @@ import { ApplicationInterviews } from "./Interviews";
 import { ApplicationOffers, useApplicationOffers } from "./Offers";
 import { type Column, stageLabel } from "./stages/columns";
 import type { MoveRequest } from "./useMoveApplication";
+import { NO_NUMBER_TIP, WhatsAppIcon } from "./WhatsApp";
 
 /**
  * One job a candidate is on. All its lone buttons stand in the first row, in the order of the places
  * there, whichever part loads first; under it only what a part has to tell, its forms and its errors.
  */
-export function CandidateJobCard({ app: a, columns, cats, candidateName, canUpdate, permissions, moving, onMove, onEmail, children }: {
+export function CandidateJobCard({ app: a, columns, cats, candidateName, hasNumber = false, canUpdate, permissions, moving, onMove, onEmail, onWhatsApp, children }: {
   app: Application; columns?: Column[]; cats?: Schemas["StageCategory"][]; candidateName?: string; canUpdate: boolean; permissions: Permission[];
-  moving: boolean; onMove: (m: MoveRequest) => void; onEmail: () => void;
+  /** A phone number is saved for them. */
+  hasNumber?: boolean;
+  moving: boolean; onMove: (m: MoveRequest) => void; onEmail: () => void; onWhatsApp: () => void;
   /** What a move asks first, right under the first row. */
   children?: ReactNode;
 }) {
@@ -50,6 +53,10 @@ export function CandidateJobCard({ app: a, columns, cats, candidateName, canUpda
         <div className="app-card-actions">
           {canUpdate && <MoveMenu app={a} busy={moving} onMove={onMove} columns={columns} />}
           {permissions.includes("emails:send") && <IconButton label="Email client" icon={<MailIcon />} onClick={onEmail} />}
+          {permissions.includes("emails:send") && permissions.includes("notes:create") && (
+            <IconButton label="WhatsApp about this job" tip={hasNumber ? `WhatsApp ${a.candidateName} about this job, without naming the client` : NO_NUMBER_TIP}
+              icon={<WhatsAppIcon />} className="icon-whatsapp" disabled={!hasNumber} onClick={onWhatsApp} />
+          )}
           <div className="part-place" ref={setScoreAt} />
           <div className="part-place" ref={setOfferAt} />
           <div className="part-place" ref={setScheduleAt} />

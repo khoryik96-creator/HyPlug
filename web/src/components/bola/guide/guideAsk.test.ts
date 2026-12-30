@@ -30,6 +30,7 @@ describe("what a question asks to be shown", () => {
     ["how do I make bola bigger?", "bola-size"], ["how to adjust bola size", "bola-size"], ["how do I make the ball smaller", "bola-size"], ["how do I change how bola looks", "bola-look"], ["how do I change bola's colour", "bola-look"],
     ["how to edit a company", "edit-company"], ["how to edit contact", "edit-contact"], ["how to edit job", "edit-job"], ["how do I close a job", "job-status"],
     ["how do I email the client a cv", "email-client"], ["how do I download the formatted cv", "download-cv"], ["how to edit cv template", "place #/cv-templates"],
+    ["how do I whatsapp a candidate", "whatsapp"], ["how do I whatsapp a candidate about a job without naming the client", "whatsapp-job"], ["how do I whatsapp someone about a role", "whatsapp-job"], ["how do I reach out to a candidate for a job", "whatsapp-job"], ["how do I whatsapp a client about a job", "whatsapp-contact"],
     ["how do I make a claim", "claim"], ["how do I add a new team member", "invite"], ["how to schedule interview", "interview"], ["how do I post a job on linkedin", "job-ad"],
     ["how do I remove a candidate from a job", "move-candidate"], ["how to delete a candidate", "delete-candidate"], ["how do I change pipeline stages", "place #/settings/stages"],
     ["how do I log a bd call", "contact-call"], ["how do I find the hr of a company", "find-hr"], ["how do I export jobs", "export-jobs"], ["how do I sign out", "sign-out"], ["how to add a placement", "placement"], ["how do I send an invoice", "invoice"],

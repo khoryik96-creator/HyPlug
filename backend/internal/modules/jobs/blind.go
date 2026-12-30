@@ -65,16 +65,21 @@ var genericWords = map[string]bool{
 }
 
 // ShortName is the first word of a longer client name, as a JD often calls
-// the client ("Maju's HR Director" for Maju Foods Berhad); "" when that word
-// is too short or too common to stand for the company alone. It is matched
-// only as written with a capital, so the Malay word "maju" stays.
+// the client ("Maju's HR Director" for Maju Foods Berhad, "XLO" for XLO
+// Express, "EQ" for EQ Berhad); "" when that word is too short or too common
+// to stand for the company alone. It is matched only as written with a
+// capital, so the Malay word "maju" stays.
 func ShortName(c Client) string {
 	words := strings.Fields(strings.Trim(coreName(c.Name), " ,"))
-	if len(words) < 2 {
+	if len(words) == 0 {
 		return ""
 	}
 	w := strings.Trim(words[0], ".,'&-()")
-	if len([]rune(w)) < 4 || genericWords[strings.ToLower(w)] || !unicode.IsUpper([]rune(w)[0]) {
+	n := len([]rune(w))
+	switch {
+	case genericWords[strings.ToLower(w)], len(words) == 1 && n > 2: // a longer name alone is matched whole
+		return ""
+	case n < 4 && !isLetters(w), n >= 4 && !unicode.IsUpper([]rune(w)[0]):
 		return ""
 	}
 	return w
@@ -117,7 +122,7 @@ func ClientNames(c Client) []string {
 }
 
 func namesPattern(names []string, short string) *regexp.Regexp {
-	if len(names) == 0 {
+	if len(names) == 0 && short == "" {
 		return nil
 	}
 	quoted := make([]string, len(names), len(names)+1)
@@ -125,8 +130,10 @@ func namesPattern(names []string, short string) *regexp.Regexp {
 		quoted[i] = regexp.QuoteMeta(n)
 	}
 	if short != "" { // as written with a capital: "Maju" or "MAJU", never "maju"
-		r := []rune(strings.ToLower(short))
-		title := string(unicode.ToUpper(r[0])) + string(r[1:])
+		title := short // letters: "XLO", never "Xlo"
+		if r := []rune(strings.ToLower(short)); len(r) >= 4 {
+			title = string(unicode.ToUpper(r[0])) + string(r[1:])
+		}
 		quoted = append(quoted, `(?-i:`+regexp.QuoteMeta(title)+`|`+regexp.QuoteMeta(strings.ToUpper(short))+`)`)
 	}
 	// After the name, the rest of the company's name as the text writes it,

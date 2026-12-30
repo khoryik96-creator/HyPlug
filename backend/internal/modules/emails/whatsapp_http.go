@@ -58,7 +58,8 @@ func (h *HTTP) DeleteWhatsAppTemplate(ctx context.Context, req api.DeleteWhatsAp
 func (h *HTTP) DraftWhatsApp(ctx context.Context, req api.DraftWhatsAppRequestObject) (api.DraftWhatsAppResponseObject, error) {
 	b := req.Body
 	d, err := h.svc.WhatsAppDraft(ctx, authz.MustFromContext(ctx), WhatsAppDraftRequest{
-		TemplateID: b.TemplateId, CandidateID: b.CandidateId, ContactID: b.ContactId, ApplicationID: b.ApplicationId, TimeZone: b.TimeZone,
+		TemplateID: b.TemplateId, CandidateID: b.CandidateId, ContactID: b.ContactId, ApplicationID: b.ApplicationId,
+		ReachOut: b.ReachOut != nil && *b.ReachOut, TimeZone: b.TimeZone,
 	})
 	if err != nil {
 		return nil, err

@@ -40,8 +40,8 @@ export function canDraw(): boolean {
   return studio !== null;
 }
 
-/** How much a ball of this width needs broader light to read: 1 for an icon, 0 for a large one. */
-export const smallness = (px: number) => Math.min(1, Math.max(0, px <= 40 ? 1 : 0.35 * (1 - (px - 48) / 72)));
+/** How much a ball of this width needs broader light to read: 1 for an icon, a little from the size everyone starts with (40), 0 for a large one. */
+export const smallness = (px: number) => Math.min(1, Math.max(0, px < 40 ? 1 : 0.35 * (1 - (px - 48) / 72)));
 
 /** Paints a ball over all of a canvas; false while its look is still being made ready. Throws when the browser cannot. */
 export function paintBall(target: HTMLCanvasElement, look: DrawnLook, { time, voice, px }: Mood): boolean {

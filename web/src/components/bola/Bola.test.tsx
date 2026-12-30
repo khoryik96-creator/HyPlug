@@ -5,6 +5,7 @@ import { api, type Permission } from "../../api/client";
 import { ok, renderWithClient, sentBody } from "../../test-utils";
 import { owlFind } from "../owl/owlAsks";
 import { Bola } from "./Bola";
+import { START_SIZE } from "./bolaSize";
 
 // The mic: what Whisper wrote out is handed over as said (the recording itself is the dictation's own tests).
 let said = "";
@@ -271,10 +272,10 @@ describe("Bola", () => {
 
   it("is as large as the person chose for themselves, and forgets it with them (1.282.0)", async () => {
     const across = () => document.documentElement.style.getPropertyValue("--bola-size");
-    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/me/preferences" ? { bolaSize: 40 } : path === "/v1/assistant" ? { enabled: true, usedPercent: 0 } : { items: [] }))) as never);
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/me/preferences" ? { bolaSize: 52 } : path === "/v1/assistant" ? { enabled: true, usedPercent: 0 } : { items: [] }))) as never);
     renderWithClient(<Bola permissions={ALLOWED} />);
-    await waitFor(() => { expect(across()).toBe("40px"); });
+    await waitFor(() => { expect(across()).toBe("52px"); });
     cleanup();
-    expect(across(), "the next one to sign in here has their own").toBe("48px");
+    expect(across(), "the next one to sign in here has their own").toBe(`${String(START_SIZE)}px`);
   });
 });

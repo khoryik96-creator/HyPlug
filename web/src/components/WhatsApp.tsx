@@ -35,6 +35,9 @@ export function WhatsAppIcon() {
   );
 }
 
+/** What a WhatsApp button needs when there is no number: it is shown all the same, so it can be found. */
+export const NO_NUMBER_TIP = "Add their phone number, with the country code (+60...), to WhatsApp them";
+
 /** A WhatsApp button for a candidate or contact: opens the message dialog. */
 export function WhatsAppButton({ subject, hasNumber, className }: { subject: Subject; hasNumber: boolean;
   /** Its word beside its icon, in this look (over a CV); else the icon alone. */
@@ -44,8 +47,7 @@ export function WhatsAppButton({ subject, hasNumber, className }: { subject: Sub
   const canNote = useCan("notes:create");
   const [open, setOpen] = useState(false);
   if (!canSend || !canNote) return null;
-  // Always there, so it can be found: with no number it says what it needs.
-  const tip = hasNumber ? `WhatsApp ${subject.name}` : "Add their phone number, with the country code (+60...), to WhatsApp them";
+  const tip = hasNumber ? `WhatsApp ${subject.name}` : NO_NUMBER_TIP;
   return (
     <>
       {className
@@ -76,9 +78,12 @@ function Dialog({ title, onClose, onEscape = onClose, children }: { title: strin
   );
 }
 
-/** start: a message to begin with instead of a blank one (the bell's Tell, 1.184.0), for the job of applicationId. */
-export function WhatsAppDialog({ subject, start, applicationId: forApplication, onClose }: {
-  subject: Subject; start?: string; applicationId?: string; onClose: () => void;
+/**
+ * start: a message to begin with instead of a blank one (the bell's Tell, 1.184.0), for the job of applicationId.
+ * reachOut: a first message to a candidate about that job. Nothing HyPlug puts in it says whose job it is (1.306.0).
+ */
+export function WhatsAppDialog({ subject, start, applicationId: forApplication, reachOut = false, onClose }: {
+  subject: Subject; start?: string; applicationId?: string; reachOut?: boolean; onClose: () => void;
 }) {
   const cache = useQueryClient();
   const canPipeline = useCan("pipeline:read");
@@ -100,12 +105,12 @@ export function WhatsAppDialog({ subject, start, applicationId: forApplication, 
     queryFn: ({ signal }) => loadApplications("candidate", subject.id, signal),
   });
   const draft = useQuery({
-    queryKey: [...whatsAppDraftsKey, subject.kind, subject.id, templateId, applicationId],
+    queryKey: [...whatsAppDraftsKey, subject.kind, subject.id, templateId, applicationId, reachOut],
     staleTime: Infinity, gcTime: 0,
     queryFn: async () => unwrap(await api.POST("/v1/whatsapp-drafts", { body: {
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kuala_Lumpur",
       ...(subject.kind === "candidate" ? { candidateId: subject.id } : { contactId: subject.id }),
-      ...(templateId && { templateId }), ...(applicationId && { applicationId }),
+      ...(templateId && { templateId }), ...(applicationId && { applicationId }), ...(reachOut && { reachOut }),
     } })),
   });
   const text = edited ?? draft.data?.text ?? "";
@@ -186,14 +191,14 @@ export function WhatsAppDialog({ subject, start, applicationId: forApplication, 
       <form className="form-grid" onSubmit={(e) => { e.preventDefault(); send(); }}>
         <label className="field">Template
           <select value={templateId} onChange={(e) => { choose(() => { setTemplateId(e.target.value); }); }}>
-            <option value="">Blank message</option>
+            <option value="">{reachOut ? "First message about the job" : "Blank message"}</option>
             {templates.data?.items.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </label>
         {subject.kind === "candidate" && (jobs.data?.items.length ?? 0) > 0 && (
           <label className="field">Job
             <select value={applicationId} onChange={(e) => { choose(() => { setApplicationId(e.target.value); }); }}>
-              <option value="">No job</option>
+              {!reachOut && <option value="">No job</option>}
               {jobs.data?.items.map((a) => <option key={a.id} value={a.id}>{a.jobTitle} · {a.companyName}</option>)}
             </select>
           </label>
@@ -207,7 +212,7 @@ export function WhatsAppDialog({ subject, start, applicationId: forApplication, 
         )}
         {numbers.length === 1 && chosen && <p className="field muted small">To {chosen.label.toLowerCase()} {chosen.number}</p>}
         <label className="field full">Message
-          <textarea ref={box} rows={7} value={text} disabled={draft.isPending} onChange={(e) => { setEdited(e.target.value); }} />
+          <textarea ref={box} className="whatsapp-text" rows={7} value={text} disabled={draft.isPending} onChange={(e) => { setEdited(e.target.value); }} />
         </label>
         <div className="row full whatsapp-tools">
           <WhatsAppInsertField fields={fields} disabled={draft.isPending} onInsert={insert} />
@@ -215,7 +220,7 @@ export function WhatsAppDialog({ subject, start, applicationId: forApplication, 
           {canEditTemplates && <button ref={templatesButton} type="button" className="doc-btn" onClick={() => { open("templates"); }}><TextIcon /> Templates</button>}
           <button type="button" className="doc-btn" aria-expanded={pickingJd} disabled={draft.isPending} onClick={() => { setPickingJd(!pickingJd); }}><LinkIcon /> JD link</button>
         </div>
-        {pickingJd && <div className="full"><JobFilePicker jobId={appJob} action="Link to" busy={jdLink.isPending} error={jdLink.error}
+        {pickingJd && <div className="full"><JobFilePicker jobId={appJob} action="Link to" blind={reachOut} busy={jdLink.isPending} error={jdLink.error}
           onPick={(choice) => {
             if (choice.kind === "original") { jdLink.mutate(choice); return; }
             setPickingJd(false);

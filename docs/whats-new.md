@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.306.0
+
+- WhatsApp about a job: on a candidate's Jobs tab, the green WhatsApp icon beside Email client types a first message about that job for you, without naming the client. Your own templates work there too. Read it, change what you like, then open it in WhatsApp.
+- Blind job ads also hide the letters a client goes by, such as "XLO" for XLO Express. And Bola's ball starts slightly smaller; if you picked a size yourself in Settings › Bola, yours stays.
+
 ## 1.305.0
 
 - Reply to a note: every note, call or meeting on a candidate, contact, company or job has a Reply line under it, and you can tag a colleague in it with @. Replies stay under the note they answer, and never count as a call or a contact.

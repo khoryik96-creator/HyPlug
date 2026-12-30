@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ballSize, LARGEST, onSize, showSize, SMALLEST, START_SIZE } from "./bolaSize";
+import { smallness } from "./look/painter";
 import { clearOf } from "./bolaClear";
 import { clampTo, EDGE, sideOf } from "./bolaThrow";
 import { guideBall } from "./guide/flight";
@@ -10,13 +12,19 @@ afterEach(() => { showSize(undefined); });
 describe("how large Bola's ball is", () => {
   it("starts a bit larger than the bar's icons, and never leaves its limits", () => {
     expect(ballSize()).toBe(START_SIZE);
-    expect(START_SIZE).toBe(48); // the owner: 1.5 times the 32 it was
+    expect(START_SIZE).toBe(40); // the owner: slightly smaller than the 48 it was
     showSize(500);
     expect(ballSize()).toBe(LARGEST);
     showSize(3);
     expect(ballSize()).toBe(SMALLEST);
     showSize(undefined);
     expect(ballSize()).toBe(START_SIZE);
+  });
+
+  it("starts as large in the page's CSS, and drawn like the larger ones: only smaller, not as an icon", () => {
+    expect(readFileSync("src/components/bola/bolaLook.css", "utf8")).toContain(`--bola-size: ${String(START_SIZE)}px;`);
+    expect(smallness(START_SIZE), "as at 48, its lines clear").toBeLessThan(0.4);
+    expect([smallness(SMALLEST), smallness(36)]).toEqual([1, 1]);
   });
 
   it("tells the page's CSS and who asked, once for each change", () => {

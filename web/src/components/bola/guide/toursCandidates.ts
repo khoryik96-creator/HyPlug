@@ -42,6 +42,15 @@ export const CANDIDATE_TOURS: readonly WrittenTour[] = [
     steps: [{ at: { role: "button", name: "WhatsApp" }, say: "WhatsApp opens a chat with them, with one of your messages ready to send.", missing: "I can't see WhatsApp here: they need a phone number first." }],
   },
   {
+    id: "whatsapp-job", title: "WhatsApp a candidate about a job", on: "candidate", needs: ["emails:send", "notes:create"],
+    words: [["whatsapp", "wa", "wassap", "whats app", "reach out"], ["job", "jobs", "role", "opening", "position", "vacancy", "jawatan", "kerja"], ["candidate", "candidates", "calon", "someone", "them", "him", "her"]],
+    not: ["template", "templates", "import", "contact", "contacts", "hr", "hiring manager", "linkedin", "email"],
+    steps: [
+      { at: { role: "tab", name: "Jobs" }, press: true, say: "Start from the job it is about: it is under Jobs." },
+      { at: { role: "button", name: "WhatsApp about this job" }, say: "The green WhatsApp icon types a first message about that job. It never names the client. Read it, then open it in WhatsApp.",
+        missing: "They are not on a job yet. Put them on one with Add to a job, then the WhatsApp icon shows beside Email client." }],
+  },
+  {
     id: "screening-call", title: "Do a screening call", on: "candidate", needs: ["notes:create"],
     words: [["screening", "screenings", "screen", "screening call", "screening calls"], ["do", "make", "start", "log", "record", "candidate", "candidates", "calon", "someone", "screening", "screenings", "screen"]], not: ["contact", "client", "company", "bd", "business development", "template", "question", "questions", "delete", "sound", "microphone", "target", "report", "update call", "reference", "internal", "many", "my calls", "reminder", "remind", "edit", "change", "summary", "transcript", "transcribe", "stage"],
     steps: [
