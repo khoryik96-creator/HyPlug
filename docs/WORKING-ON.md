@@ -28,3 +28,12 @@ How to write an entry (newest at the top, one per task):
 - Started: 2026-12-30. Last update: 2026-12-30.
 - State: in progress.
 - Next: build, review, merge; then a WhatsApp button on a candidate's job row (never naming the client), then a code review of everything merged since 1.299.1.
+
+### Cancel in the file picker no longer closes an email window
+
+- Who: Claude (JobAdder migration session)
+- Branch: `claude/outlook-attach-cancel`
+- Touches: only how the email windows close (`web/src/components/outlook/OutlookDialog.tsx`, `today/TodayCompose.tsx`, `shortlists/TellCandidate.tsx`, `LeadPitch.tsx`, `QuickAddDialog.tsx`), their tests, What's new. No contract, no migration.
+- Started: 2026-12-30. Last update: 2026-12-30.
+- State: in progress (1.304.1).
+- Next: tests, a look in the browser, review; then the owner says when to merge.
