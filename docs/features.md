@@ -826,12 +826,13 @@ marked by itself: a formatted CV or a referee's file. A mark HyPlug set itself
 profile (the companion's Add to HyPlug begins with it), a file tagged Other
 and an own CV tagged formatted since give way to the first CV the candidate
 sent; and on a full profile it does not keep a newer CV from JobAdder out. The
-CV uploaded in place of the main one is the main CV, and so is the only one of
-their own that is left when the main one goes to the Bin, is deleted or is no
-CV of theirs after all; with several left a person chooses, and the newest is
+CV uploaded in place of the main one is the main CV. Whenever one of their own
+goes (to the Bin, replaced, or tagged formatted) and only one is left with no
+main CV, that one is it; with several left a person chooses, and the newest is
 opened until then. In a merge the kept profile's stays, or the duplicate's
 comes along where the kept one has no CV they sent; undone, each has theirs
-again. The mark changes only what is shown first (their page, the
+again. Each time HyPlug marks a CV that is there already, the audit log says
+why. The mark changes only what is shown first (their page, the
 lists' CV, beside calls, the first of the uploaded ones on a client link): job
 matching, search by meaning, formatting and profile updates go by the newest
 CV as before.

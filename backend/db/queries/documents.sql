@@ -650,11 +650,12 @@ WHERE d.candidate_id = @candidate_id AND d.is_main AND d.main_auto AND d.source 
   AND EXISTS (SELECT 1 FROM document o WHERE o.candidate_id = @candidate_id AND o.binned_at IS NULL AND o.source NOT IN ('formatted', 'reference'));
 
 -- With no main CV, the only CV of their own is it by itself.
--- name: OnlyCVIsMain :exec
+-- name: OnlyCVIsMain :many
 UPDATE document d SET is_main = true, main_auto = true
 WHERE d.candidate_id = @candidate_id AND NOT d.is_main AND d.binned_at IS NULL AND d.source NOT IN ('formatted', 'reference')
   AND NOT EXISTS (SELECT 1 FROM document o WHERE o.candidate_id = @candidate_id AND o.id <> d.id AND o.binned_at IS NULL
-                  AND (o.is_main OR o.source NOT IN ('formatted', 'reference')));
+                  AND (o.is_main OR o.source NOT IN ('formatted', 'reference')))
+RETURNING d.id, d.file_name;
 
 -- An undone merge: the main CV someone had before it is theirs again, unless one is main now.
 -- name: GiveMainBack :exec

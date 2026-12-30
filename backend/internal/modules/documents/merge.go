@@ -158,18 +158,17 @@ func (m *Module) MoveCVs(ctx context.Context, tx pgx.Tx, fromID, toID string, id
 	if err != nil {
 		return err
 	}
-	goes, comes := slices.Contains(ids, main), false
-	if goes {
+	comes := false
+	if slices.Contains(ids, main) {
 		if _, _, comes, err = mainOfMerged(ctx, tx, fromID, toID); err != nil {
 			return err
 		}
 	}
-	err = withBinnedDocuments(ctx, tx, func() error {
+	if err := withBinnedDocuments(ctx, tx, func() error {
 		_, err := store.New(tx).MoveDocumentsBack(ctx, store.MoveDocumentsBackParams{FromID: fromID, ToID: toID, Ids: ids, KeepMain: comes})
 		return err
-	})
-	if err != nil || !goes {
+	}); err != nil {
 		return err
 	}
-	return leftMain(ctx, tx, fromID)
+	return settleMain(ctx, tx, fromID)
 }

@@ -1927,17 +1927,38 @@ func (q *Queries) OldestArchivedCV(ctx context.Context, arg OldestArchivedCVPara
 	return i, err
 }
 
-const onlyCVIsMain = `-- name: OnlyCVIsMain :exec
+const onlyCVIsMain = `-- name: OnlyCVIsMain :many
 UPDATE document d SET is_main = true, main_auto = true
 WHERE d.candidate_id = $1 AND NOT d.is_main AND d.binned_at IS NULL AND d.source NOT IN ('formatted', 'reference')
   AND NOT EXISTS (SELECT 1 FROM document o WHERE o.candidate_id = $1 AND o.id <> d.id AND o.binned_at IS NULL
                   AND (o.is_main OR o.source NOT IN ('formatted', 'reference')))
+RETURNING d.id, d.file_name
 `
 
+type OnlyCVIsMainRow struct {
+	ID       string
+	FileName string
+}
+
 // With no main CV, the only CV of their own is it by itself.
-func (q *Queries) OnlyCVIsMain(ctx context.Context, candidateID string) error {
-	_, err := q.db.Exec(ctx, onlyCVIsMain, candidateID)
-	return err
+func (q *Queries) OnlyCVIsMain(ctx context.Context, candidateID string) ([]OnlyCVIsMainRow, error) {
+	rows, err := q.db.Query(ctx, onlyCVIsMain, candidateID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OnlyCVIsMainRow
+	for rows.Next() {
+		var i OnlyCVIsMainRow
+		if err := rows.Scan(&i.ID, &i.FileName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const ownCVIDs = `-- name: OwnCVIDs :many

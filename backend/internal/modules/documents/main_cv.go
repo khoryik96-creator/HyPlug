@@ -4,7 +4,7 @@ package documents
 // and opened by default, however it came in (uploaded, imported, from the
 // careers page, an email or JobAdder's archive). One that comes later beside
 // it changes nothing: which is the main CV is then a person's choice (Tag).
-// When the main one goes and one of their own is left, that is it (leftMain).
+// Of several, the only one left in the end is it too (leftMain).
 //
 // A mark HyPlug set by itself (main_auto) is no such choice, and gives way
 // where a chosen one stays: to the first CV the candidate sent, when it was
@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
@@ -42,16 +43,36 @@ func becomesMain(ctx context.Context, tx pgx.Tx, candidateID, source string, lea
 	})
 }
 
-// leftMain settles the main CV once one of a candidate's CVs is gone or is
-// tagged as something else: with none now, the only CV of their own left is it
-// by itself (the wrong file was uploaded first, say). With several left a
-// person chooses, and the newest is shown until then.
-func leftMain(ctx context.Context, tx pgx.Tx, candidateID string) error {
+// leftMain settles the main CV once one of a candidate's CVs is gone (as it
+// was): with none now, the only CV of their own left is it by itself (the
+// wrong file was uploaded first, say). With several left a person chooses, and
+// the newest is shown until then.
+func leftMain(ctx context.Context, tx pgx.Tx, gone store.Document) error {
+	if !gone.IsMain && (gone.Source == "formatted" || !IsCV(gone.Source)) {
+		return nil // nothing of theirs is less
+	}
+	return settleMain(ctx, tx, gone.CandidateID)
+}
+
+func settleMain(ctx context.Context, tx pgx.Tx, candidateID string) error {
 	q := store.New(tx)
 	if err := q.FormattedGivesWay(ctx, candidateID); err != nil {
 		return err
 	}
-	return q.OnlyCVIsMain(ctx, candidateID)
+	only, err := q.OnlyCVIsMain(ctx, candidateID)
+	for _, cv := range only {
+		if err := recordMain(ctx, tx, candidateID, cv.ID, cv.FileName, "the only CV left"); err != nil {
+			return err
+		}
+	}
+	return err
+}
+
+// recordMain notes in the audit log that a CV here already is the main CV
+// now by itself, and why.
+func recordMain(ctx context.Context, tx pgx.Tx, candidateID, id, fileName, why string) error {
+	return audit.Record(ctx, tx, audit.Entry{Action: "document.tagged", EntityType: "document", EntityID: id,
+		Changes: map[string]any{"candidateId": candidateID, "fileName": fileName, "main": true, "why": why}})
 }
 
 // restoredMain makes a CV back from the Bin the main CV when it is the only
@@ -65,8 +86,10 @@ func restoredMain(ctx context.Context, tx pgx.Tx, row store.Document) error {
 	if err := q.ClearMainDocument(ctx, row.CandidateID); err != nil {
 		return err
 	}
-	_, err = q.SetMainDocument(ctx, store.SetMainDocumentParams{ID: row.ID, Auto: true})
-	return err
+	if _, err = q.SetMainDocument(ctx, store.SetMainDocumentParams{ID: row.ID, Auto: true}); err != nil {
+		return err
+	}
+	return recordMain(ctx, tx, row.CandidateID, row.ID, row.FileName, "back from the Bin")
 }
 
 // mainOf is a candidate's main CV ("" when they have none) and its source.

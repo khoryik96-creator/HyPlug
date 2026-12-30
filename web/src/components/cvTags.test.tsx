@@ -47,7 +47,7 @@ describe("tagging CVs (1.228.0)", () => {
     const items = [main];
     setup(items);
     expect(await screen.findByText("text of doc_main")).toBeTruthy();
-    vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [] }) as never); // no CV like it yet
+    vi.spyOn(api, "POST").mockResolvedValue(ok({ items: [] })); // no CV like it yet
     vi.spyOn(globalThis, "fetch").mockImplementation(() => { items.push(added); return Promise.resolve(Response.json(added, { status: 201 })); });
     fireEvent.click(screen.getByRole("button", { name: "Upload" }));
     fireEvent.change(screen.getByLabelText("Drop the file here"), { target: { files: [new File(["Siti"], "Siti CV 2026.txt")] } });

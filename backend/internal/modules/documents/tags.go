@@ -129,7 +129,7 @@ func (s *Service) retag(ctx context.Context, tx pgx.Tx, tenantID string, row sto
 	if err != nil || wasFormatted == toFormatted {
 		return tagged, err
 	}
-	if err := leftMain(ctx, tx, row.CandidateID); err != nil {
+	if err := settleMain(ctx, tx, row.CandidateID); err != nil {
 		return tagged, err
 	}
 	if tagged, err = q.GetDocument(ctx, row.ID); err != nil { // the main CV now, or no more
