@@ -6940,7 +6940,7 @@ paths:
       tags: [emails]
       summary: A WhatsApp message for a candidate or a contact, and their numbers to open the chat with
       description: >
-        Fills a template of your own (or starts blank) with the person's details, as email templates are filled; salary fields are never filled (the message is kept as a note, which may be read without salary access) and stay in brackets, listed in `missing`. `numbers` are the person's phone numbers, each with `chatNumber` (country code and number, digits only, for https://wa.me/) when it is a valid number; numbers without a country code are read as HP_DEFAULT_PHONE_REGION's.
+        Fills a template of your own (or starts blank) with the person's details, as email templates are filled; salary fields are never filled (the message is kept as a note, which may be read without salary access) and stay in brackets, listed in `missing`. `numbers` are the person's phone numbers, each with `chatNumber` (country code and number, digits only, for https://wa.me/) when it is a valid number; numbers without a country code are read as HP_DEFAULT_PHONE_REGION's. With `reachOut` it is a first message to a candidate about a job, which does not say whose job it is.
 
       x-permission: emails:send
       requestBody:
@@ -22489,6 +22489,11 @@ components:
         candidateId: {$ref: '#/components/schemas/CandidateId'}
         contactId: {$ref: '#/components/schemas/ContactId'}
         applicationId: {$ref: '#/components/schemas/ApplicationId'}
+        reachOut:
+          type: boolean
+          description: >
+            A first message to a candidate about the job of applicationId (both needed), without its client (1.306.0). With no templateId HyPlug writes it: who you are, the job's title, place and type, and whether they are open to a call. In a template of your own the client is what the job's ad says instead of its name, or "our client"; its hiring contact is left in brackets, and so is a job title with nothing but the client's name.
+
         timeZone: {type: string, minLength: 1, maxLength: 64, example: Asia/Kuala_Lumpur}
     WhatsAppNumber:
       type: object

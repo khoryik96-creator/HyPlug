@@ -15743,6 +15743,12 @@ class WhatsAppDraftRequest(BaseModel):
     candidateId: CandidateId | None = None
     contactId: ContactId | None = None
     applicationId: ApplicationId | None = None
+    reachOut: Annotated[
+        bool | None,
+        Field(
+            description="A first message to a candidate about the job of applicationId (both needed), without its client (1.306.0). With no templateId HyPlug writes it: who you are, the job's title, place and type, and whether they are open to a call. In a template of your own the client is what the job's ad says instead of its name, or \"our client\"; its hiring contact is left in brackets, and so is a job title with nothing but the client's name.\n"
+        ),
+    ] = None
     timeZone: Annotated[str, Field(examples=["Asia/Kuala_Lumpur"], max_length=64, min_length=1)]
 
 

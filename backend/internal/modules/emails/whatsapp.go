@@ -11,6 +11,7 @@ package emails
 // changed or deleted, never its name or words: others read that log.
 
 import (
+	"cmp"
 	"context"
 	"time"
 
@@ -135,6 +136,7 @@ type WhatsAppDraftRequest struct {
 	TemplateID             *string // one of their own
 	CandidateID, ContactID *string // one of them
 	ApplicationID          *string
+	ReachOut               bool // a first message about the application's job, without its client
 	TimeZone               string
 }
 
@@ -151,13 +153,19 @@ type WhatsAppDraft struct {
 }
 
 // WhatsAppDraft fills a template (or starts blank) for a candidate or a
-// contact, salary aside.
+// contact, salary aside. A first message about a job never names the client,
+// and with no template it is written here (whatsapp_reach_out.go).
 func (s *Service) WhatsAppDraft(ctx context.Context, p authz.Principal, r WhatsAppDraftRequest) (WhatsAppDraft, error) {
 	loc, err := time.LoadLocation(r.TimeZone)
 	if err != nil || r.TimeZone == "Local" {
 		var errs apperr.FieldErrors
 		errs.Add("timeZone", "is not a time zone, e.g. Asia/Kuala_Lumpur")
 		return WhatsAppDraft{}, errs.Err()
+	}
+	if r.ReachOut {
+		if err := checkReachOut(r); err != nil {
+			return WhatsAppDraft{}, err
+		}
 	}
 	out := WhatsAppDraft{Missing: []string{}, Numbers: []WhatsAppNumber{}}
 	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
@@ -173,6 +181,7 @@ func (s *Service) WhatsAppDraft(ctx context.Context, p authz.Principal, r WhatsA
 			body = tpl.Body
 		}
 		var values map[string]string
+		var first string       // the message without a template
 		var phones [][2]string // label, number
 		switch {
 		case r.CandidateID != nil:
@@ -182,6 +191,14 @@ func (s *Service) WhatsAppDraft(ctx context.Context, p authz.Principal, r WhatsA
 			}
 			dc.Location = loc
 			values = Values(dc)
+			if r.ReachOut {
+				job, err := s.deps.Jobs.BlindBrief(ctx, tx, dc.Application.JobID)
+				if err != nil {
+					return err
+				}
+				values = withoutClient(values, job)
+				first = firstMessage(values, job)
+			}
 			phones = append(phones, [2]string{"Phone", deref(dc.Candidate.Phone)}, [2]string{"Alternate phone", deref(dc.Candidate.AltPhone)})
 		case r.ContactID != nil:
 			ct, err := s.deps.Contacts.Contact(ctx, tx, *r.ContactID)
@@ -203,7 +220,7 @@ func (s *Service) WhatsAppDraft(ctx context.Context, p authz.Principal, r WhatsA
 		if text, missing := Fill(body, WithoutSalary(values)); missing != nil {
 			out.Text, out.Missing = text, missing
 		} else {
-			out.Text = text
+			out.Text = cmp.Or(text, first)
 		}
 		for _, ph := range phones {
 			if ph[1] == "" {
