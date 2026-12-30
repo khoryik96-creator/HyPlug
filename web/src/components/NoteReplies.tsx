@@ -95,12 +95,21 @@ export function NoteReplies({ note, full, permissions, canReply, linked, draft, 
   );
 }
 
+/** Brings the teammates to choose from into view: they open under a line that is often the last thing on the screen. */
+function useListInView(box: RefObject<HTMLElement | null>, open: boolean) {
+  useEffect(() => {
+    const list = open ? box.current?.parentElement?.querySelector("[role=listbox]") : null;
+    if (list && typeof list.scrollIntoView === "function") list.scrollIntoView({ block: "nearest" }); // jsdom has none
+  }, [box, open]);
+}
+
 /** One line that grows as it is typed in; @ tags a teammate, as in a note. */
 function WriteReply({ note, text, onText, box }: { note: Note; text: string; onText: (text: string) => void; box: RefObject<HTMLTextAreaElement | null> }) {
   const client = useQueryClient();
   const readAgain = useReadAgain(note);
   const form = useRef<HTMLFormElement>(null);
   const tags = useMentionPicker({ subjectType: note.subjectType, subjectId: note.subjectId, value: text, onValue: onText, sensitive: note.sensitive });
+  useListInView(box, tags.list !== false);
   const send = useMutation({
     mutationFn: async () => {
       const mentions = tags.tagged.map((t) => t.id);
@@ -161,12 +170,14 @@ function EditReply({ note, reply, onDone }: Under & { onDone: () => void }) {
   });
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { box.current?.focus(); }, []); // the button pressed is gone
-  const waits = save.isPending || !text.trim() || tags.looking || tags.cannotReadIt.length > 0;
+  useListInView(box, tags.list !== false);
+  const changed = Object.keys(change).length > 0;
+  const waits = save.isPending || !text.trim() || (changed && (tags.looking || tags.cannotReadIt.length > 0));
   return (
     <form className="reply-write" aria-label="Edit the reply" onSubmit={(e) => {
       e.preventDefault();
       if (waits) return;
-      if (Object.keys(change).length === 0) onDone(); else save.mutate();
+      if (changed) save.mutate(); else onDone();
     }}>
       <div className="mention-box">
         <textarea ref={box} rows={2} aria-label="Reply" value={text} onChange={(e) => { setText(e.target.value); }} {...tags.boxProps} />

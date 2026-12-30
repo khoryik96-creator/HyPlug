@@ -1867,7 +1867,7 @@ a.dupe-same { align-self: flex-start; }
 .bell-item.kind-cv_formatted a { border-left-color: #16a34a; }
 .bell-item.kind-client_answer a { border-left-color: #0e7490; }
 .bell-item.kind-ai_limit a { border-left-color: #ea580c; }
-.bell-item.kind-mention a { border-left-color: #2563eb; }
+.bell-item.kind-mention a, .bell-item.kind-note_reply a { border-left-color: #2563eb; }
 .bell-item.kind-security a { border-left-color: #b91c1c; }
 /* A CV formatted since last looked: the bell lights green, its count too. */
 .bell-button.cv-ready { color: #15803d; background: #dcfce7; box-shadow: inset 0 0 0 1px #86efac; }

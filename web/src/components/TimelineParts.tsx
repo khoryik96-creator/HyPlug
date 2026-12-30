@@ -172,7 +172,7 @@ export function NoteReader({ note, actions, joined, editor, filesOpen = false, f
         <span className="muted">{note.importedFrom ? `brought in by ${note.authorName}` : `by ${held?.by ?? note.authorName}`}</span>
         {note.sensitive && <span className="activity-sensitive">🔒 Sensitive</span>}
         {(canReply || actions) && <span className="activity-reader-actions">
-          {canReply && <IconButton label="Reply" tip="Reply under this note" icon={<ReplyIcon />} onClick={() => { replyBox.current?.focus(); }} />}{actions}
+          {canReply && <IconButton label="Reply" tip="Reply under this note" className="to-reply" icon={<ReplyIcon />} onClick={() => { replyBox.current?.focus(); }} />}{actions}
         </span>}
       </header>
       {/* Too long for one line (the reader beside the list, a phone), it breaks between its parts, never inside a date. */}

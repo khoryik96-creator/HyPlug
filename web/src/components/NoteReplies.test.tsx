@@ -4,46 +4,32 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api, type Note, type Permission, type Schemas } from "../api/client";
+import { api, type Note } from "../api/client";
 import { setToken } from "../auth";
 import { invalidField, ok, renderWithClient, sentBody } from "../test-utils";
 import { forgetPages, PageContext, useKeptPages } from "./keptPages";
+import { NoteReplies } from "./NoteReplies";
+import { BEN, COMPANY, FARAH, MAY, ME, noteOf, replyOf, said, serveNotes, tokenOf, typeIn } from "./repliesTestApi";
 import { Timeline } from "./Timeline";
 
-type Reply = Schemas["NoteReply"];
-const ME = "usr_01aina0000000000000000000a", BEN = "usr_01team00000000000000000001", FARAH = "usr_01team00000000000000000004";
-const tokenOf = (sub: string) => `h.${btoa(JSON.stringify({ tid: "tnt_1", sub, jti: `sess_${sub}`, exp: 4_000_000_000 })).replace(/=+$/, "")}.s`;
-const TEAM = [{ id: ME, name: "Aina Yusof", seesSensitive: true }, { id: BEN, name: "Ben Tan", seesSensitive: true }, { id: FARAH, name: "Farah Aziz", seesSensitive: false }];
-const COMPANY = "comp_01jbz6w0m0k8q9x2r3s4t5v6w7";
-const MAY: Permission[] = ["notes:read", "notes:create", "notes:update", "notes:delete"]; // a recruiter by default
-
-const noteOf = (id: string, body: string, over: Partial<Note> = {}): Note => ({
-  id, subjectType: "company", subjectId: COMPANY, kind: "general", body, sensitive: false, authorId: BEN, authorName: "Ben Tan",
-  createdAt: "2026-12-02T09:00:00Z", mentions: [], attendees: [], version: 1, ...over });
-const replyOf = (id: string, body: string, over: Partial<Reply> = {}): Reply => ({
-  id, body, authorId: BEN, authorName: "Ben Tan", createdAt: "2026-12-02T10:00:00Z", mentions: [], version: 1, ...over });
-
-let notes: Note[], calls: unknown[];
+let held: { notes: Note[]; calls: unknown[] };
 const reads = () => (vi.mocked(api.GET).mock.calls as unknown[][]).map(([path]) => String(path));
 const open = (permissions = MAY, subjectType: "company" | "candidate" = "company") =>
   renderWithClient(<Timeline subjectType={subjectType} subjectId={COMPANY} permissions={permissions} />);
 const reader = () => screen.findByRole("article", { name: "Note" });
 const box = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Reply" });
-const type = (value: string) => { fireEvent.focus(box()); fireEvent.change(box(), { target: { value } }); box().setSelectionRange(value.length, value.length); fireEvent.select(box()); };
-const said = () => screen.getAllByRole("listitem").filter((li) => li.classList.contains("reply")).map((li) => li.querySelector(".reply-body")?.textContent);
+const type = (value: string) => { typeIn(box(), value); };
 
 beforeEach(() => {
   setToken(tokenOf(ME));
-  notes = [noteOf("note_1", "Their HR is back on Monday")]; calls = [];
-  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
-    path === "/v1/notes" ? { items: [...notes], hiddenSensitive: 0 } : path === "/v1/notes/mentionable" ? { items: TEAM } : path === "/v1/me" ? { user: { id: ME } }
-      : path === "/v1/candidates/{candidateId}/screening-calls" ? { items: calls } : { items: [] }))) as never);
+  held = { notes: [noteOf("note_1", "Their HR is back on Monday")], calls: [] };
+  serveNotes(held);
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); sessionStorage.clear(); forgetPages(); window.location.hash = ""; });
 
 describe("reading replies", () => {
   it("shows them under their note, oldest first, with who wrote each and when, and counts them on its row", async () => {
-    notes = [noteOf("note_1", "Their HR is back on Monday", { replies: [replyOf("nrep_1", "I'll call them"),
+    held.notes = [noteOf("note_1", "Their HR is back on Monday", { replies: [replyOf("nrep_1", "I'll call them"),
       replyOf("nrep_2", "@Ben Tan thanks", { authorId: FARAH, authorName: "Farah Aziz", createdAt: "2026-12-03T10:00:00Z", mentions: [{ id: BEN, name: "Ben Tan" }], editedAt: "2026-12-04T10:00:00Z", editedBy: { id: FARAH, name: "Farah Aziz" } })] }),
     noteOf("note_2", "A note nobody answered")];
     open();
@@ -59,16 +45,16 @@ describe("reading replies", () => {
   });
 
   it("lists a reply to the full call kept under a call's note there too, on its row as well", async () => {
-    notes = [noteOf("note_call", "Asks for more", { subjectType: "candidate", kind: "screening", replies: [replyOf("nrep_2", "Later", { createdAt: "2026-12-05T10:00:00Z" })] }),
+    held.notes = [noteOf("note_call", "Asks for more", { subjectType: "candidate", kind: "screening", replies: [replyOf("nrep_2", "Later", { createdAt: "2026-12-05T10:00:00Z" })] }),
       noteOf("note_full", "Hello, is this a good time?", { subjectType: "candidate", kind: "transcript", sensitive: true, replies: [replyOf("nrep_1", "Listen from the middle")] })];
-    calls = [{ id: "scl_1", kind: "screening", noteId: "note_call", transcriptNoteId: "note_full", createdAt: "2026-12-02T09:00:00Z", calledOn: "2026-12-02", salaryRecorded: false }];
+    held.calls = [{ id: "scl_1", kind: "screening", noteId: "note_call", transcriptNoteId: "note_full", createdAt: "2026-12-02T09:00:00Z", calledOn: "2026-12-02", salaryRecorded: false }];
     open([...MAY, "candidates:read", "candidates.compensation:read"], "candidate");
     await waitFor(() => { expect(said()).toEqual(["Listen from the middle", "Later"]); });
     expect(document.querySelector("#note-note_call .activity-replies")?.textContent).toMatch(/^2 replies · Ben, /);
   });
 
   it("finds a note by what was replied under it, and by who replied", async () => {
-    notes = [noteOf("note_1", "Their HR is back on Monday", { replies: [replyOf("nrep_1", "Ask about parking", { authorId: FARAH, authorName: "Farah Aziz" })] }), noteOf("note_2", "Another note")];
+    held.notes = [noteOf("note_1", "Their HR is back on Monday", { replies: [replyOf("nrep_1", "Ask about parking", { authorId: FARAH, authorName: "Farah Aziz" })] }), noteOf("note_2", "Another note")];
     open();
     await reader();
     for (const words of ["PARKING", "farah"]) {
@@ -79,7 +65,7 @@ describe("reading replies", () => {
   });
 
   it("only reads them for a role that writes no notes: no line, no Reply, and nothing where no one replied", async () => {
-    notes = [noteOf("note_1", "Their HR is back on Monday", { replies: [replyOf("nrep_1", "I'll call them")] }), noteOf("note_2", "A note nobody answered", { createdAt: "2026-12-01T09:00:00Z" })];
+    held.notes = [noteOf("note_1", "Their HR is back on Monday", { replies: [replyOf("nrep_1", "I'll call them")] }), noteOf("note_2", "A note nobody answered", { createdAt: "2026-12-01T09:00:00Z" })];
     open(["notes:read"]);
     await reader();
     expect(said()).toEqual(["I'll call them"]);
@@ -98,11 +84,11 @@ describe("the reply a link opens", () => {
   it("is marked and brought into view, also when it comes in after its note", async () => {
     window.location.hash = `#/companies/${COMPANY}?tab=activity&note=note_1&reply=nrep_2`;
     const first = replyOf("nrep_1", "I'll call them"), old = noteOf("note_1", "Their HR is back on Monday", { createdAt: "2026-11-02T09:00:00Z", replies: [first] });
-    notes = [noteOf("note_2", "A newer note"), old];
+    held.notes = [noteOf("note_2", "A newer note"), old];
     const { client } = open();
     expect((await reader()).textContent).toContain("Their HR is back on Monday");
     expect(document.querySelector(".reply.linked")).toBeNull();
-    notes = [noteOf("note_2", "A newer note"), { ...old, replies: [first, replyOf("nrep_2", "Call me first", { createdAt: "2026-12-05T10:00:00Z" })] }];
+    held.notes = [noteOf("note_2", "A newer note"), { ...old, replies: [first, replyOf("nrep_2", "Call me first", { createdAt: "2026-12-05T10:00:00Z" })] }];
     await client.invalidateQueries({ queryKey: ["notes"] });
     await waitFor(() => { expect(document.querySelector(".reply.linked .reply-body")?.textContent).toBe("Call me first"); });
     expect(scrolled.mock.results.at(-1)?.value).toBe("reply-nrep_2");
@@ -112,7 +98,7 @@ describe("the reply a link opens", () => {
 describe("writing a reply", () => {
   it("sends it, shows it under the note at once and is ready for the next", async () => {
     const sent = replyOf("nrep_1", "I'll call them", { authorId: ME, authorName: "Aina Yusof" });
-    const post = vi.spyOn(api, "POST").mockImplementation((() => { notes = [noteOf("note_1", "Their HR is back on Monday", { replies: [sent] })]; return Promise.resolve(ok(sent)); }) as never);
+    const post = vi.spyOn(api, "POST").mockImplementation((() => { held.notes = [noteOf("note_1", "Their HR is back on Monday", { replies: [sent] })]; return Promise.resolve(ok(sent)); }) as never);
     open();
     fireEvent.click(within(await reader()).getByRole("button", { name: "Reply" }));
     expect(document.activeElement, "Reply at the top of the note goes to the line").toBe(box());
@@ -131,8 +117,24 @@ describe("writing a reply", () => {
     expect(said()).toEqual(["I'll call them"]);
   });
 
+  it("shows it before the notes are read again, and leaves the cursor where they went on typing meanwhile", async () => {
+    open();
+    await reader();
+    vi.mocked(api.GET).mockReturnValue(new Promise(() => undefined) as never); // read again: no answer yet
+    let answer: (v: never) => void = () => undefined;
+    vi.spyOn(api, "POST").mockReturnValue(new Promise((done) => { answer = done; }) as never);
+    type("I'll call them");
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    const note = screen.getByRole("textbox", { name: "Note" });
+    note.focus();
+    answer(ok(replyOf("nrep_1", "I'll call them")));
+    await waitFor(() => { expect(said()).toEqual(["I'll call them"]); });
+    expect(box().value).toBe("");
+    expect(document.activeElement).toBe(note);
+  });
+
   it("tags a teammate with @, and offers only who may read a sensitive note", async () => {
-    notes = [noteOf("note_1", "Their budget", { sensitive: true })];
+    held.notes = [noteOf("note_1", "Their budget", { sensitive: true })];
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(replyOf("nrep_1", "@Ben Tan see this")));
     open([...MAY, "notes.sensitive:read"]);
     await reader();
@@ -147,6 +149,30 @@ describe("writing a reply", () => {
     await waitFor(() => { expect(sentBody(post)).toEqual({ body: "@Ben Tan see this", mentions: [BEN] }); });
   });
 
+  it("tags who a reply begun earlier names, sent without a word more: who that is, is read first", async () => {
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(replyOf("nrep_1", "@Ben Tan see this")));
+    const line = { current: null };
+    renderWithClient(<NoteReplies note={noteOf("note_1", "Their budget")} permissions={MAY} canReply draft="@Ben Tan see this" onDraft={vi.fn()} box={line} />);
+    const send = screen.getByRole<HTMLButtonElement>("button", { name: "Send" });
+    expect(send.disabled).toBe(true);
+    await waitFor(() => { expect(send.disabled).toBe(false); });
+    fireEvent.click(send);
+    await waitFor(() => { expect(sentBody(post)).toEqual({ body: "@Ben Tan see this", mentions: [BEN] }); });
+  });
+
+  it("brings the teammates to choose from into view: the line is often the last thing on the screen", async () => {
+    const seen = vi.fn(function (this: Element, how: unknown) { return [this.getAttribute("aria-label"), how]; });
+    Element.prototype.scrollIntoView = seen as never;
+    open();
+    await reader();
+    type("Hello");
+    expect(seen).not.toHaveBeenCalled();
+    type("Hello @");
+    await screen.findByRole("listbox", { name: "Teammates to tag" });
+    expect(seen.mock.results.map((r) => r.value as unknown)).toEqual([["Teammates to tag", { block: "nearest" }]]);
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
   it("keeps what was typed when it is refused, and says why", async () => {
     vi.spyOn(api, "POST").mockResolvedValue(invalidField("body", "this note has 200 replies already: write a new note"));
     open();
@@ -158,7 +184,7 @@ describe("writing a reply", () => {
   });
 
   it("keeps a reply not sent yet while another note is read, says so on its row, and keeps the page", async () => {
-    notes = [noteOf("note_1", "Their HR is back on Monday"), noteOf("note_2", "Asked for two more", { createdAt: "2026-12-01T09:00:00Z" })];
+    held.notes = [noteOf("note_1", "Their HR is back on Monday"), noteOf("note_2", "Asked for two more", { createdAt: "2026-12-01T09:00:00Z" })];
     function Kept() { return <output data-testid="kept">{useKeptPages().map((k) => k.why).join()}</output>; }
     renderWithClient(<><PageContext.Provider value={{ key: "#/companies/x", hidden: false }}><Timeline subjectType="company" subjectId={COMPANY} permissions={MAY} /></PageContext.Provider><Kept /></>);
     await reader();

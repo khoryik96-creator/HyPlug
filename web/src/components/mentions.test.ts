@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { matching, mentionAt, putMention, taggedIn, tagsIn, withTags, type Teammate } from "./mentions";
+import { matching, mentionAt, putMention, sameTags, taggedIn, tagsAfterEdit, tagsIn, withTags, type Teammate } from "./mentions";
 
 const team: Teammate[] = [
   { id: "usr_a", name: "Aida Rahman", seesSensitive: true },
@@ -57,5 +57,23 @@ describe("tags", () => {
       { text: "Call her, ", tag: false }, { text: "@Ben Tan", tag: true }, { text: ".", tag: false },
     ]);
     expect(withTags("No tags", [])).toEqual([{ text: "No tags", tag: false }]);
+  });
+});
+
+describe("who a text tags once it is edited", () => {
+  const ben = { id: "usr_ben", name: "Ben Tan" }, aida = { id: "usr_aida", name: "Aida" }, team = [{ ...ben, seesSensitive: true }];
+  it("adds who is named now, and takes out only whose name was there and is gone", () => {
+    expect(tagsAfterEdit([aida], "@Aida call", "@Aida @Ben Tan call", team)).toEqual(["usr_aida", "usr_ben"]);
+    expect(tagsAfterEdit([aida], "@Aida call", "call", []), "taken out").toEqual([]);
+    expect(tagsAfterEdit([aida], "@Aida call", "@Aida call at 3", []), "one who left stays tagged").toEqual(["usr_aida"]);
+    expect(tagsAfterEdit([aida], "call", "call at 3", []), "renamed since: the words never named them").toEqual(["usr_aida"]);
+    expect(tagsAfterEdit([ben], "@Ben Tan call", "@Ben Tan call at 3", team), "once").toEqual(["usr_ben"]);
+  });
+
+  it("knows the same people in another order", () => {
+    expect(sameTags(["a", "b"], ["b", "a"])).toBe(true);
+    expect(sameTags(["a"], ["a", "b"])).toBe(false);
+    expect(sameTags(["a", "c"], ["a", "b"])).toBe(false);
+    expect(sameTags([], [])).toBe(true);
   });
 });
