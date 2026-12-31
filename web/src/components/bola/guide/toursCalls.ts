@@ -12,7 +12,7 @@ export const CALL_TOURS: readonly WrittenTour[] = [
     id: "calls", title: "Make a call and log it", on: "candidate", needs: ["notes:create"],
     words: [CALL, ["make", "making", "do", "doing", "start", "log", "logging", "candidate", "candidates", "calon", "someone", "save", "saving", "call", "calls", "calling", "kinds"]],
     not: [...OTHERS, "screening", "template", "templates", "question", "questions", "delete", "remove", "sound", "microphone", "target", "targets", "report", "update call", "update calls", "reference", "internal", "many", "my calls", "reminder", "remind",
-      "summary", "summarise", "summarize", "transcript", "transcribe", "record", "recording", "edit", "change", "note", "notes", "past", "see", "colleague"],
+      "summary", "summarise", "summarize", "transcript", "transcribe", "record", "recording", "edit", "change", "note", "notes", "past", "see", "colleague", "brief", "briefs"],
     steps: [
       { at: { role: "link", name: "Screening call" }, say: "There are four kinds. The phone is a screening call, the full first talk, with their CV beside your notes." },
       { at: { role: "link", name: "Update call" }, say: "This is an update call, a quick catch-up. Their notice period and salary are filled in, to correct as you talk." },
@@ -29,6 +29,22 @@ export const CALL_TOURS: readonly WrittenTour[] = [
       { at: { role: "button", name: "How to share the call" }, maybe: true, say: "For Teams, Zoom or Meet, this shows what to share, so that both sides are heard." },
       { at: { role: "button", name: "Sort into the boxes" }, maybe: true, say: "Afterwards, this puts what was said into the right boxes." },
       { at: { role: "button", name: "Save the call" }, say: "Save the call ends the recording too, and keeps it all under Activity." }],
+  },
+  {
+    id: "job-brief", title: "Choose the brief of a job", on: "job", needs: ["notes:read", "contacts:read"],
+    words: [["brief", "briefs"]], not: ["ad", "ads", "cv", "email"],
+    steps: [
+      { at: { role: "tab", name: "Job brief" }, press: true, say: "Calls with this client that are tagged Job brief are under this tab." },
+      { at: { role: "button", name: "Use for this job*" }, maybe: true, say: "Press the ones about this job. Possible candidates and the scores then go by what the client asked for." },
+      { say: "To tag a call, open it on the contact's page and press Job brief: a business development call, an update call or a client meeting." }],
+  },
+  {
+    id: "tag-brief", title: "Tag a call with a client as a job brief", on: "contact", needs: ["notes:create"],
+    words: [["brief", "briefs"], ["tag", "tags", "tagged", "tagging", "mark", "call", "calls", "meeting", "meetings"]], not: ["ad", "ads", "cv", "email"],
+    steps: [
+      { at: { role: "tab", name: "Activity" }, press: true, say: "Calls and meetings with them are under Activity. Press the one in which they say what a job asks for." },
+      { at: { role: "button", name: "Job brief" }, maybe: true, say: "This tags the call that is open. Press it again to take the tag off." },
+      { say: "A new call has it too, on its own page. Then open the job: its Job brief tab lists the call, and Use for this job puts it to work." }],
   },
   {
     id: "call-summary", title: "Read the summary of a past call", on: "candidate", needs: ["notes:read"],

@@ -23,7 +23,7 @@ export function callHeld(body: string): { on: string; by: string } | null {
  * A call note's day and who made it, short, with the whole of it on pointing: the day it was held and its caller
  * when its first line says so (logged later, or by someone else), else when it was written and by whom.
  */
-export function callWhenWho(note: Note): { text: string; title: string } {
+export function callWhenWho(note: Pick<Note, "body" | "createdAt" | "authorName">): { text: string; title: string } {
   const held = callHeld(note.body);
   if (!held) return { text: `${shortWhen(note.createdAt)} · ${note.authorName}`, title: fullWhen(note.createdAt) };
   return { text: `${formatDay(held.on)} · ${held.by}`, title: `Call on ${fullDay(held.on)} by ${held.by}; logged by ${note.authorName}, ${fullWhen(note.createdAt)}` };

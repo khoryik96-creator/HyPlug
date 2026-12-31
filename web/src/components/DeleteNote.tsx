@@ -12,6 +12,7 @@ import { activityKey, lastContactsKey, notesKey, screeningCallsKey } from "../ap
 import { NOTE_KIND } from "../labels";
 import { IconButton, TrashIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
+import { refreshBriefs } from "./jobbrief/briefsRead";
 import { notificationsKey } from "./Notifications";
 
 /** The kind of note, as the question says it ("this update call note"). */
@@ -22,6 +23,9 @@ const withFile = ({ file }: Schemas["Note"]) => {
   if (!file) return "";
   return file.available ? ` Its file, ${file.fileName}, is deleted from CV and files too.` : ` Its file, ${file.fileName}, is deleted from the Bin too if it is there.`;
 };
+
+/** A call tagged Job brief: the jobs that use it do without it. */
+const withBrief = ({ jobBrief }: Schemas["Note"]) => (jobBrief ? " It is tagged Job brief: the jobs that use it as their brief stop using it." : "");
 
 /** The replies under it go with it. */
 const withReplies = ({ replies = [] }: Schemas["Note"]) => {
@@ -42,6 +46,7 @@ export function DeleteNote({ note, onDeleted, label = "Delete note", tip = "Dele
         client.invalidateQueries({ queryKey: activityKey(note.subjectType, note.subjectId) }),
         client.invalidateQueries({ queryKey: lastContactsKey() }), // it may have been the last contact a list shows
         ...(note.subjectType === "candidate" ? [client.invalidateQueries({ queryKey: screeningCallsKey(note.subjectId) })] : []),
+        ...(note.jobBrief ? [refreshBriefs(client)] : []),
         client.invalidateQueries({ queryKey: ["reports"] }), // the dashboard's and reports' call counts
         // Its /date reminders go with it: out of your tasks, and today's out of the bell.
         client.invalidateQueries({ queryKey: ["tasks"] }),
@@ -55,7 +60,7 @@ export function DeleteNote({ note, onDeleted, label = "Delete note", tip = "Dele
   return (
     <>
       <IconButton label={label} tip={tip} icon={<TrashIcon />} danger disabled={remove.isPending}
-        onClick={() => { if (window.confirm(`Delete ${what(note)} by ${note.authorName}?${withFile(note)}${withReplies(note)} It cannot be undone.`)) remove.mutate(); }} />
+        onClick={() => { if (window.confirm(`Delete ${what(note)} by ${note.authorName}?${withFile(note)}${withBrief(note)}${withReplies(note)} It cannot be undone.`)) remove.mutate(); }} />
       <ErrorMessage error={remove.error} />
     </>
   );

@@ -183,14 +183,14 @@ func (s *Service) ScoreJob(ctx context.Context, p authz.Principal, jobID string,
 		if err != nil {
 			return err
 		}
-		current := Hash(job) // a score made from another job text is outdated: scored again
+		// A score made from another job text is outdated: scored again.
 		skip := make(map[string]bool, len(latest))
 		for _, m := range latest {
 			switch m.Status {
 			case "queued":
 				skip[m.ApplicationID] = true
 			case "done":
-				skip[m.ApplicationID] = !rescore && !Outdated(m.Status, m.JobHash, current)
+				skip[m.ApplicationID] = !rescore && !Outdated(m.Status, m.JobHash, job.hash)
 			}
 		}
 		for _, a := range apps {
@@ -264,20 +264,20 @@ func (s *Service) application(ctx context.Context, tx pgx.Tx, p authz.Principal,
 	return s.deps.Applications.ForMatching(ctx, tx, id)
 }
 
-func (s *Service) jobText(ctx context.Context, tx pgx.Tx, p authz.Principal, id string) (string, error) {
+func (s *Service) jobText(ctx context.Context, tx pgx.Tx, p authz.Principal, id string) (sentJob, error) {
 	if !p.Can(api.PermissionJobsRead) {
-		return "", apperr.NotFound("job")
+		return sentJob{}, apperr.NotFound("job")
 	}
 	j, err := s.deps.Jobs.ForMatching(ctx, tx, p, id)
 	if err != nil {
-		return "", err
+		return sentJob{}, err
 	}
-	text, ok := JobText(j)
+	job, ok := sentOf(j)
 	if !ok {
-		return "", apperr.New(api.ErrorCodeMATCHNEEDSTEXT,
-			"This job has no description or ad text to compare CVs with yet: add one first.")
+		return job, apperr.New(api.ErrorCodeMATCHNEEDSTEXT,
+			"This job has no description, ad text or job brief to compare CVs with yet: add one first.")
 	}
-	return text, nil
+	return job, nil
 }
 
 func (s *Service) cvText(ctx context.Context, tx pgx.Tx, p authz.Principal, candidateID string) (string, error) {
@@ -294,13 +294,13 @@ func (s *Service) cvText(ctx context.Context, tx pgx.Tx, p authz.Principal, cand
 
 // queue saves a match waiting for the AI, with what it is sent, and queues
 // the question for the AI worker.
-func (s *Service) queue(ctx context.Context, tx pgx.Tx, p authz.Principal, ai *api.AiAccess, a Application, job, cv string) (Match, error) {
-	hash, cvHash := Hash(job), Hash(cv)
-	row, err := store.New(tx).InsertMatch(ctx, store.InsertMatchParams{ApplicationID: a.ID, JobID: a.JobID, SentJob: &job, SentCv: &cv, JobHash: &hash, CvHash: &cvHash})
+func (s *Service) queue(ctx context.Context, tx pgx.Tx, p authz.Principal, ai *api.AiAccess, a Application, job sentJob, cv string) (Match, error) {
+	cvHash := Hash(cv)
+	row, err := store.New(tx).InsertMatch(ctx, store.InsertMatchParams{ApplicationID: a.ID, JobID: a.JobID, SentJob: &job.text, SentCv: &cv, JobHash: &job.hash, CvHash: &cvHash})
 	if err != nil {
 		return Match{}, err
 	}
-	if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindMatchScore, api.MatchScoreJob{MatchId: row.ID, Job: job, Cv: cv, Ai: ai}); err != nil {
+	if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindMatchScore, api.MatchScoreJob{MatchId: row.ID, Job: job.text, Cv: cv, Ai: ai}); err != nil {
 		return Match{}, err
 	}
 	if err := audit.Record(ctx, tx, audit.Entry{

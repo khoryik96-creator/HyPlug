@@ -402,6 +402,27 @@ SELECT id, title, company_id FROM job_order
 WHERE company_id = ANY(@company_ids::text[]) AND status IN ('open', 'on_hold')
 ORDER BY updated_at DESC, id DESC;
 
+-- The calls a job uses as its brief (1.308.0), those the reader may see, in
+-- the order they were chosen.
+-- name: JobBriefNotes :many
+SELECT note_id FROM job_brief WHERE job_id = @job_id ORDER BY added_at, note_id;
+
+-- A job while its brief is being changed: one change after another, so it
+-- never has more calls than it may.
+-- name: LockJobOrder :one
+SELECT * FROM job_order WHERE id = @id FOR NO KEY UPDATE;
+
+-- name: AddJobBrief :execrows
+INSERT INTO job_brief (tenant_id, job_id, note_id, added_by) VALUES (app_current_tenant(), @job_id, @note_id, app_current_user())
+ON CONFLICT (job_id, note_id) DO NOTHING;
+
+-- name: RemoveJobBrief :execrows
+DELETE FROM job_brief WHERE job_id = @job_id AND note_id = @note_id;
+
+-- A call no longer a job brief is off every job that used it.
+-- name: ForgetJobBrief :many
+DELETE FROM job_brief WHERE note_id = @note_id RETURNING job_id;
+
 -- The jobs that are open or on hold, with their company (the lists' filters, 1.288.0).
 -- name: LiveJobs :many
 SELECT id, company_id FROM job_order WHERE status IN ('open', 'on_hold');

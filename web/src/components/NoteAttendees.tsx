@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
-import { activityKey, notesKey } from "../api/keys";
+import { activityKey, jobBriefsKey, notesKey } from "../api/keys";
 import { AttendeePicker, withNames } from "./AttendeePicker";
 import { ErrorMessage } from "./ErrorMessage";
 
@@ -23,6 +23,7 @@ export function NoteAttendees({ note }: { note: Schemas["Note"] }) {
         client.invalidateQueries({ queryKey: notesKey(note.subjectType, note.subjectId) }),
         client.invalidateQueries({ queryKey: activityKey(note.subjectType, note.subjectId) }),
         client.invalidateQueries({ queryKey: ["reports"] }), // the credit moves on the dashboards
+        ...(note.jobBrief ? [client.invalidateQueries({ queryKey: jobBriefsKey() })] : []), // said on the jobs' Job brief tabs too
       ]);
     },
   });

@@ -62,6 +62,7 @@ func (h *HTTP) SuggestCandidates(ctx context.Context, req api.SuggestCandidatesR
 	if len(got.Key) > 0 {
 		out.KeyRequirements = &got.Key
 	}
+	out.JobBrief = trueOrNone(got.Brief)
 	for i, s := range got.Items {
 		out.Items[i] = suggestionToAPI(s)
 	}
@@ -94,7 +95,7 @@ func suggestionToAPI(s Suggestion) api.MatchSuggestion {
 	if r := s.Scope; r != nil {
 		item.Scope = apiconv.OrNull(&api.ScopeResult{
 			Fit: r.Fit, Verdict: api.TalentVerdict(r.Verdict), Reasons: orNone(r.Reasons), Gaps: orNone(r.Gaps), CheckedAt: r.CheckedAt,
-			Line: apiconv.OrNull(nonBlank(r.Line)),
+			Line: apiconv.OrNull(nonBlank(r.Line)), Outdated: trueOrNone(r.Outdated),
 		})
 	}
 	var expected *int
@@ -119,6 +120,14 @@ func suggestionToAPI(s Suggestion) api.MatchSuggestion {
 		})
 	}
 	return item
+}
+
+// trueOrNone leaves out what is not so.
+func trueOrNone(b bool) *bool {
+	if !b {
+		return nil
+	}
+	return &b
 }
 
 // CheckPossibleCandidatesScope handles POST /v1/matches/scope-checks.

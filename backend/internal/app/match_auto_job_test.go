@@ -26,8 +26,11 @@ func answerScope(t *testing.T, a *testApp, tenantID, jobID string, fits map[stri
 	claimed := claimAIJobWhere(t, aiConn, "searchId", id)
 	var results []api.TalentRanked
 	for i, c := range sent {
-		fit := fits[c]
-		results = append(results, api.TalentRanked{Ref: "C" + string(rune('1'+i)), Fit: fit, Verdict: api.TalentVerdictWeak,
+		fit, verdict := fits[c], api.TalentVerdictWeak
+		if fit >= 50 {
+			verdict = api.TalentVerdictPossible
+		}
+		results = append(results, api.TalentRanked{Ref: "C" + string(rune('1'+i)), Fit: fit, Verdict: verdict,
 			Line: nullable.NewNullableWithValue("Right level and function"), Reasons: []string{}, Gaps: []string{}})
 	}
 	answerAIJob(t, a, aiConn, claimed, api.JobKindTalentRanked, api.TalentRankedJob{

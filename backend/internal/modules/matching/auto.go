@@ -131,13 +131,13 @@ func (s *Service) autoScore(ctx context.Context, tx pgx.Tx, tenantID string, app
 
 // scoredFrom: the application's latest score was made from this very job
 // text and CV text (their fingerprints).
-func scoredFrom(ctx context.Context, q *store.Queries, applicationID, job, cv string) (bool, error) {
+func scoredFrom(ctx context.Context, q *store.Queries, applicationID string, job sentJob, cv string) (bool, error) {
 	latest, err := q.LatestFingerprints(ctx, applicationID)
 	if err != nil || len(latest) == 0 {
 		return false, err
 	}
 	l := latest[0]
-	return l.Status == "done" && l.JobHash != nil && *l.JobHash == Hash(job) && l.CvHash != nil && *l.CvHash == Hash(cv), nil
+	return l.Status == "done" && l.JobHash != nil && *l.JobHash == job.hash && l.CvHash != nil && *l.CvHash == Hash(cv), nil
 }
 
 // skipIfExpected turns the reasons not to score (an apperr: limit, no text,
@@ -164,6 +164,5 @@ func (s *Service) currentHash(ctx context.Context, tx pgx.Tx, tenantID, jobID st
 	if err != nil {
 		return "", skipIfExpected(err)
 	}
-	text, _ := JobText(j)
-	return Hash(text), nil
+	return JobHash(j), nil
 }

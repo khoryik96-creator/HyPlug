@@ -36,6 +36,7 @@ type ClientRejection struct {
 type ScopeResult struct {
 	TalentResult
 	CheckedAt time.Time
+	Outdated  bool // the job's brief is another one since: a check may read them again
 }
 
 // Dismissed is someone marked not for a job.
@@ -54,6 +55,7 @@ type ScopeProgress struct{ Checked, Waiting, Failed int }
 type Possible struct {
 	Items     []Suggestion
 	NeedsText bool
+	Brief     bool // the job's brief was read with it
 	Meaning   *api.MeaningOutcome
 	Dismissed []Dismissed
 	Scope     ScopeProgress
@@ -70,7 +72,8 @@ type scopeState struct {
 	waiting, failed map[string]bool
 }
 
-func (s *Service) scopeOf(ctx context.Context, tx pgx.Tx, jobID string) (scopeState, error) {
+// scopeOf reads it for a job whose brief is now this one (Brief.key).
+func (s *Service) scopeOf(ctx context.Context, tx pgx.Tx, jobID, brief string) (scopeState, error) {
 	st := scopeState{results: map[string]ScopeResult{}, waiting: map[string]bool{}, failed: map[string]bool{}}
 	rows, err := store.New(tx).JobScopeBatches(ctx, &jobID)
 	if err != nil {
@@ -92,7 +95,7 @@ func (s *Service) scopeOf(ctx context.Context, tx pgx.Tx, jobID string) (scopeSt
 				at = *r.FinishedAt
 			}
 			for _, g := range got {
-				st.results[g.CandidateID] = ScopeResult{TalentResult: g, CheckedAt: at}
+				st.results[g.CandidateID] = ScopeResult{TalentResult: g, CheckedAt: at, Outdated: trimmed(r.BriefHash) != brief}
 			}
 		default: // failed, or waited too long
 			for _, id := range r.Sent {
@@ -106,6 +109,24 @@ func (s *Service) scopeOf(ctx context.Context, tx pgx.Tx, jobID string) (scopeSt
 		delete(st.failed, id) // a later batch answered for them
 	}
 	return st, nil
+}
+
+// read are those of the people the AI read for the job this is true of, the best fit first.
+func (st scopeState) read(is func(id string, r ScopeResult) bool) []string {
+	var ids []string
+	for id, r := range st.results {
+		if is(id, r) {
+			ids = append(ids, id)
+		}
+	}
+	sort.Slice(ids, func(a, b int) bool {
+		ra, rb := st.results[ids[a]], st.results[ids[b]]
+		if ra.Fit != rb.Fit {
+			return ra.Fit > rb.Fit
+		}
+		return ids[a] < ids[b]
+	})
+	return ids
 }
 
 func (s *Service) mayFind(p authz.Principal) error {
@@ -156,7 +177,7 @@ func (s *Service) suggestIn(ctx context.Context, tx pgx.Tx, p authz.Principal, j
 	if out.Dismissed, err = s.dismissedList(ctx, tx, dismissed); err != nil {
 		return out, err
 	}
-	st, err := s.scopeOf(ctx, tx, jobID)
+	st, err := s.scopeOf(ctx, tx, jobID, j.Brief.key)
 	if err != nil {
 		return out, err
 	}
@@ -165,6 +186,7 @@ func (s *Service) suggestIn(ctx context.Context, tx pgx.Tx, p authz.Principal, j
 		out.NeedsText = true
 		return out, nil
 	}
+	out.Brief = j.Brief.text != ""
 	exclude := append(append([]string{}, onJob...), dismissedIDs(dismissed)...)
 	// The checked are listed from their readings: the ranking finds the
 	// best of the rest, however many were checked.
@@ -205,19 +227,7 @@ func (s *Service) possibleItems(ctx context.Context, tx pgx.Tx, j Job, exclude [
 	for _, id := range exclude {
 		skip[id] = true
 	}
-	checked := make([]string, 0, len(st.results))
-	for id := range st.results {
-		if !skip[id] {
-			checked = append(checked, id)
-		}
-	}
-	sort.Slice(checked, func(a, b int) bool {
-		ra, rb := st.results[checked[a]], st.results[checked[b]]
-		if ra.Fit != rb.Fit {
-			return ra.Fit > rb.Fit
-		}
-		return checked[a] < checked[b]
-	})
+	checked := st.read(func(id string, _ ScopeResult) bool { return !skip[id] })
 	checked = checked[:min(len(checked), maxChecked)]
 	more, err := s.deps.Candidates.Briefs(ctx, tx, checked)
 	if err != nil {

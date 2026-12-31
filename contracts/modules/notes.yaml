@@ -329,7 +329,8 @@ paths:
       description: >
         Changes what was written (the body: a call's sections and other
         notes), who is tagged with @, who joined a client meeting or
-        internal interview, and how a call ended (its outcome). Its kind, its date, its writer, its record and
+        internal interview, how a call ended (its outcome), and whether it is
+        tagged Job brief. Its kind, its date, its writer, its record and
         whether it is sensitive stay as logged, so the dashboard's and
         reports' counts never move. Send the version you read: a change
         saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION).
@@ -663,6 +664,13 @@ components:
         outcome:
           description: How the call ended, as its writer tapped it (absent when none was chosen).
           allOf: [{ $ref: '#/components/schemas/CallOutcome' }]
+        jobBrief:
+          type: boolean
+          description: >
+            Tagged Job brief: on this business development call, update call or
+            client meeting the client said what a job asks for, so the jobs of
+            their company can use it (PUT /v1/jobs/{jobId}/briefs/{noteId}).
+            Absent when it is not tagged.
         summary:
           description: A full call's summary (kind transcript only; absent on other notes).
           allOf: [{ $ref: '#/components/schemas/CallSummary' }]
@@ -865,6 +873,12 @@ components:
             else 400 on outcome); null takes it off; absent: unchanged. The
             record's Activity says it changed, from what to what (the outcome
             only, never the note's words).
+        jobBrief:
+          type: boolean
+          description: >
+            Tagged Job brief now (only a business development call, update call
+            or client meeting with a contact, else 400 on jobBrief). false takes
+            the tag off, and the call off the jobs that used it; absent: unchanged.
         reminders:
           type: array
           maxItems: 5
@@ -965,6 +979,12 @@ components:
             call, an update call or a business development call (else 400 on
             outcome). The record's Activity holds the outcome, never the
             note's words.
+        jobBrief:
+          type: boolean
+          description: >
+            Tag it Job brief: the client said in it what a job asks for. Only a
+            business development call, update call or client meeting with a
+            contact takes it (else 400 on jobBrief). Defaults to false.
 
     CallOutcomeSuggestionId:
       type: string

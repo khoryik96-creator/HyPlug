@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -172,10 +173,13 @@ func (a matchingCandidates) ForMatching(ctx context.Context, tx pgx.Tx, p authz.
 		AltEmail: deref(pr.AltEmail), AltPhone: deref(pr.AltPhone)}, nil
 }
 
-type matchingJobs struct{ jobs *jobs.Module }
+type matchingJobs struct {
+	m    *Modules
+	zone *time.Location // a call's day is the agency's
+}
 
 func (a matchingJobs) ForMatching(ctx context.Context, tx pgx.Tx, p authz.Principal, id string) (matching.Job, error) {
-	v, err := a.jobs.ViewIn(ctx, tx, p, id)
+	v, err := a.m.Jobs.ViewIn(ctx, tx, p, id)
 	if err != nil {
 		return matching.Job{}, err
 	}
@@ -184,12 +188,16 @@ func (a matchingJobs) ForMatching(ctx context.Context, tx pgx.Tx, p authz.Princi
 		ID: v.ID, Title: d.Title, CompanyName: v.CompanyName, CompanyID: d.CompanyID, Location: d.Location, WorkType: d.WorkType,
 		WorkArrangement: d.WorkArrangement, Description: d.Description,
 	} // v.Salary is never passed on
-	ad, err := a.jobs.BestAd(ctx, tx, id)
-	if err != nil || ad == nil {
+	ad, err := a.m.Jobs.BestAd(ctx, tx, id)
+	if err != nil {
 		return j, err
 	}
-	j.AdTitle, j.AdText = &ad.Details.Title, ad.Details.Description // the ad's salary line is left out too
-	return j, nil
+	if ad != nil {
+		j.AdTitle, j.AdText = &ad.Details.Title, ad.Details.Description // the ad's salary line is left out too
+	}
+	calls, err := a.brief(ctx, tx, id)
+	j.Brief = matching.ReadBrief(j, calls)
+	return j, err
 }
 
 // matchingClients says when a job's client last turned candidates down: the

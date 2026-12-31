@@ -79,7 +79,7 @@ describe("possible candidates", () => {
   it("ask for the job's text when there is none", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [], needsText: true })); // an answer, not an error the browser logs
     renderWithClient(<PossibleCandidates jobId="jo_1" permissions={SEE} />);
-    expect(await screen.findByText(/Add a description or an ad/)).toBeTruthy();
+    expect(await screen.findByText("Add a description, an ad or a job brief to find matches.")).toBeTruthy();
     expect(screen.queryByText("No one matches yet.")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(document.querySelector(".count-chip")).toBeNull();

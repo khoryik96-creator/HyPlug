@@ -61,11 +61,11 @@ func (s *Service) autoCheckJob(ctx context.Context, tx pgx.Tx, d dueJob) error {
 	if err != nil {
 		return err
 	}
-	text, ok := JobText(j)
+	job, ok := sentOf(j)
 	if !ok {
 		return nil
 	}
-	hash := JobVersion(j)
+	hash := job.version
 	noted, err := q.AutoJobHash(ctx, d.id)
 	if err != nil {
 		return err
@@ -128,7 +128,7 @@ func (s *Service) autoCheckJob(ctx context.Context, tx pgx.Tx, d dueJob) error {
 		batch = append(batch, c)
 	}
 	if len(batch) > 0 {
-		if err := s.sendScope(ctx, tx, d.as.TenantID, ai, d.id, text, hash, batch, len(list.ids), true); err != nil {
+		if err := s.sendScope(ctx, tx, d.as.TenantID, ai, job, batch, len(list.ids), true); err != nil {
 			return err
 		}
 	}

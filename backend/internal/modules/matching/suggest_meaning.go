@@ -47,6 +47,8 @@ type MeaningFound struct {
 // JobMeaningText is what a job is read by meaning from, besides its title:
 // its description and its ad (not its employer or place: those say nothing
 // about who fits), without salary figures (never sent to be read, or kept).
+// What its brief asks for comes first, a line each, under a heading of its
+// own (the AI worker reads the two apart: meaning/passages.py).
 func JobMeaningText(j Job) string {
 	var parts []string
 	for _, s := range []*string{j.Description, j.AdText} {
@@ -54,7 +56,15 @@ func JobMeaningText(j Job) string {
 			parts = append(parts, t)
 		}
 	}
-	return strings.Join(parts, "\n\n")
+	text := strings.Join(parts, "\n\n")
+	if len(j.Brief.needs) == 0 {
+		return text
+	}
+	brief := BriefHeading + ":\n- " + strings.Join(j.Brief.needs, "\n- ")
+	if text == "" {
+		return brief
+	}
+	return brief + "\n\nJob description:\n" + text
 }
 
 // suggestionOrder is who to suggest, in order: by meaning first, then

@@ -32,6 +32,7 @@ from ..contracts import (
 )
 from ..cvstudio import answer_json
 from ..cvstudio import without_pay as cv_without_pay
+from ..job_brief import read_it
 from ..providers import ProviderError
 from ..queue import FollowUp
 from .jd_ai import requirements_without_pay
@@ -109,7 +110,8 @@ def prompt(payload: TalentRankJob) -> str:
             strict=STRICT if payload.strict else "",
             key=KEY if payload.listKeyRequirements else "",
             notes="" if payload.lean else NOTES,
-        ),
+        )
+        + read_it(payload.requirements),
         "\nWHAT THE JOB NEEDS:\n---\n" + requirements_without_pay(payload.requirements).strip() + "\n---",
     ]
     for c in payload.candidates:

@@ -27,6 +27,7 @@ from ..contracts import (
     MatchVerdict,
     Strength,
 )
+from ..job_brief import read_it
 from ..providers import ProviderError
 from ..providers.answers import UnreadableAnswerError, read_object
 from ..queue import FollowUp
@@ -72,7 +73,7 @@ Reply in exactly this form:
 def prompt(payload: MatchScoreJob) -> str:
     """The user message: the task, then the two texts."""
     return (
-        f"{TASK}\n\n<<< Job text >>>\n{payload.job}\n<<< end of job text >>>\n\n"
+        f"{TASK}{read_it(payload.job)}\n\n<<< Job text >>>\n{payload.job}\n<<< end of job text >>>\n\n"
         f"<<< CV text >>>\n{payload.cv}\n<<< end of CV text >>>"
     )
 

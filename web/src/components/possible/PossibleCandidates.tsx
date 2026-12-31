@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Permission, type Schemas, unwrap } from "../../api/client";
 import { applicationsKey, jobSuggestionsKey } from "../../api/keys";
 import { ErrorMessage } from "../ErrorMessage";
+import { BriefTag } from "../jobbrief/JobBriefTag";
 import { READING_POLLS, readingInterval } from "../search/MeaningSearch";
 import { AddAllFits } from "./AddAllFits";
 import { useCallAgainAsked } from "./callAgain";
@@ -41,9 +42,12 @@ const SCOPE_POLL_MS = 5000;
  * CVs share the most words with the job's text. The AI scope check reads the
  * closest CVs against the job and sorts them by what it judged (those it
  * scored under 40 fold away as not a fit, with its reason); those it has not
- * read come in the order learned from its scores (1.272.0); someone marked
- * not for this job leaves the list until put back; a past rejection by this
- * job's client shows. Added to the job, they are scored like everyone else.
+ * read come in the order learned from its scores (1.272.0). The calls chosen
+ * as the job's brief count with its description in all of it (1.308.0): a CV
+ * read before they changed says so, and the next check reads the fits again first.
+ * Someone marked not for this job leaves the list until put back; a past
+ * rejection by this job's client shows. Added to the job, they are scored
+ * like everyone else.
  * Those of them worth a call again, and more of them further down the job's
  * best matches, have a tab of their own (1.278.0), which Today opens it at.
  * Folded under the pipeline.
@@ -139,8 +143,9 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
       <summary>
         <span className="fold-title">Possible candidates</span>
         {found && !noText && <span className="count-chip">{String(found.length)}</span>}
+        <BriefTag on={data?.jobBrief && !noText} title="Looked for with the calls on this job's Job brief tab" />
       </summary>
-      {noText && <p className="muted">Add a description or an ad to find matches.</p>}
+      {noText && <p className="muted">Add a description, an ad or a job brief to find matches.</p>}
       {meaning?.status === "reading" && (
         <p className="meaning-banner" role="status">
           <span className="spinner" aria-hidden="true" /> Reading the job the way a recruiter would… meanwhile, CVs with its words.
@@ -200,7 +205,7 @@ export function PossibleCandidates({ jobId, permissions }: { jobId: string; perm
               </details>
             )}
           </div>
-          {canMark && <ScopeCheckCard jobId={jobId} progress={data.scopeCheck} />}
+          {canMark && <ScopeCheckCard jobId={jobId} progress={data.scopeCheck} brief={data.jobBrief === true} old={(found ?? []).filter((s) => s.scope?.outdated).length} />}
         </div>
       )}
     </details>

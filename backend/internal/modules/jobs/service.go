@@ -29,6 +29,7 @@ type Service struct {
 	zone      *time.Location // the agency's time zone: what day it is (UseTimeZone)
 	publicURL string         // this HyPlug's address, for private links to a JD (UsePublicURL)
 	leads     Leads          // a job made from a job lead links it (LinkLeadsWith)
+	calls     BriefCalls     // the calls a job can use as its brief (UseBriefCalls)
 }
 
 // Create adds a job, with what its details came from (Origin): the job

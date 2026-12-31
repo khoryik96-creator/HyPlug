@@ -56,7 +56,11 @@ export const privacyKey = ["privacy"] as const;
 export const candidatePrivacyKey = (candidateId: string) => ["privacy", "candidate", candidateId] as const;
 export const accessKey = ["access"] as const;
 export const teamsKey = ["teams"] as const;
+/** Every job's possible candidates (all of them start with this). */
+export const suggestionsKey = ["suggestions"] as const;
 export const jobSuggestionsKey = (jobId: string) => ["suggestions", jobId] as const;
+/** The client's calls tagged Job brief and which of them the job uses (1.308.0); without a job, every job's. */
+export const jobBriefsKey = (jobId?: string) => (jobId ? ["job-briefs", jobId] as const : ["job-briefs"] as const);
 export const fieldSettingsKey = ["settings", "fields"] as const;
 export const foldersKey = ["folders"] as const;
 export const cvImportsKey = ["cv-imports"] as const;

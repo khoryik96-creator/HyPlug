@@ -11,6 +11,7 @@ import { CallQA, callHeld, FOLD_AT, Folded, has } from "./callLines";
 import { type CallParts, type CallTab, CallTabs } from "./CallTabs";
 import { CallSummary } from "./CallSummary";
 import { OutcomeTag } from "./CallOutcome";
+import { BriefTag, NoteBrief } from "./jobbrief/JobBriefTag";
 import { NoteText } from "./MentionPicker";
 import { NoteFile } from "./NoteFile";
 import { NoteReplies, repliesUnder, replyCount } from "./NoteReplies";
@@ -55,7 +56,7 @@ export function When({ at }: { at: string }) {
 }
 
 /** The start of a note's words on one line, its points without the marks they were written with. */
-const preview = (body: string) => body.replace(/(^|\n|: )\s*[-–—*•]\s+/g, "$1").replace(/\s*\n+\s*/g, " · ");
+export const preview = (body: string) => body.replace(/(^|\n|: )\s*[-–—*•]\s+/g, "$1").replace(/\s*\n+\s*/g, " · ");
 
 /** A note in the list: its kind, who wrote it (first name) and when, the start of its words, and how many replies it has. */
 export function NoteRow({ note, chosen, linked, onChoose, full, unsent = false }: { note: Note; chosen: boolean; linked: boolean; onChoose: () => void;
@@ -70,7 +71,7 @@ export function NoteRow({ note, chosen, linked, onChoose, full, unsent = false }
         <KindIcon kind={note.kind} />
         <span className="activity-row-text">
           <span className="activity-row-top">
-            <span><span className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}{note.sensitive && " 🔒"}</span><OutcomeTag outcome={note.outcome} /><ImportedTag note={note} />
+            <span><span className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}{note.sensitive && " 🔒"}</span><OutcomeTag outcome={note.outcome} />{note.jobBrief && <>{" "}<BriefTag on /></>}<ImportedTag note={note} />
               {full && <span className="activity-with" title="Its full call is under it: Full call, when you open it"> + full call</span>}
               <span className="activity-who"> · {note.authorName.split(" ")[0]}
                 {note.attendees.length > 0 && <>
@@ -171,6 +172,7 @@ export function NoteReader({ note, actions, joined, editor, filesOpen = false, f
         <KindIcon kind={note.kind} />
         <strong className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}</strong>
         <OutcomeTag outcome={note.outcome} />
+        <NoteBrief key={note.id} note={note} permissions={permissions} still={editor !== undefined} />
         <ImportedTag note={note} />
         <span className="muted">{note.importedFrom ? `brought in by ${note.authorName}` : `by ${held?.by ?? note.authorName}`}</span>
         {note.sensitive && <span className="activity-sensitive">🔒 Sensitive</span>}

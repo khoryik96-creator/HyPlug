@@ -266,7 +266,7 @@ func TestMatchingNeedsACVAndAJobToCompare(t *testing.T) {
 	res := a.request(http.MethodPost, "/v1/matches", token, map[string]any{"applicationId": a.addToJob(token, bare.Id, withText.Id).Id})
 	require.Equal(t, http.StatusConflict, res.Status, "%s", res.Body)
 	assert.Equal(t, api.ErrorCodeMATCHNEEDSTEXT, res.Error().Error.Code)
-	assert.Contains(t, res.Error().Error.Message, "no description or ad text")
+	assert.Contains(t, res.Error().Error.Message, "no description, ad text or job brief")
 	res = a.request(http.MethodPost, "/v1/matches/for-job", token, map[string]any{"jobId": bare.Id})
 	assert.Equal(t, api.ErrorCodeMATCHNEEDSTEXT, res.Error().Error.Code)
 

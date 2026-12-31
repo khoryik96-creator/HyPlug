@@ -4,6 +4,7 @@
 .activity-filters button { font: inherit; font-size: 0.85rem; font-weight: 500; border: 0; background: none; color: #5b5775; padding: 0.3rem 0.7rem; border-radius: 9px; cursor: pointer; }
 .activity-filters button[aria-pressed="true"] { background: #fff; color: var(--ink, #1b1830); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
 .activity-filters .n { margin-left: 0.35rem; color: #8a87a0; font-variant-numeric: tabular-nums; }
+@media (max-width: 400px) { .activity-filters { gap: 2px; } .activity-filters button { padding-inline: 0.5rem; } } /* calls, notes, changes and all in one row */
 
 .activity-split { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
 @container (min-width: 760px) {

@@ -47,8 +47,8 @@ func (fullDoor) Counts(context.Context, authz.Principal, string, any) ([]int, er
 // text holds what the door says, so a new one that a look-up writes out
 // without looking for names in it (looker.meet) makes this test fail.
 func known(of, field string) (string, bool) {
-	kind := map[string]string{"Candidate": siti, "Contact": meiTan, "Company": contoh, "JobOrder": manager}
-	named := map[string]string{"Candidate": "Siti Aisyah", "Contact": "Mei Tan", "Company": "Contoh Berhad", "CompanyNamedLike": "Contoh Berhad", "User": "Farah Aziz", "Interviewer": "Farah Aziz", "Feedback": "Farah Aziz", "TeamGroup": "North"}
+	kind := map[string]string{"Candidate": siti, "Contact": meiTan, "JobBriefContact": meiTan, "Company": contoh, "JobOrder": manager}
+	named := map[string]string{"Candidate": "Siti Aisyah", "Contact": "Mei Tan", "JobBriefContact": "Mei Tan", "Company": "Contoh Berhad", "CompanyNamedLike": "Contoh Berhad", "User": "Farah Aziz", "Interviewer": "Farah Aziz", "Feedback": "Farah Aziz", "TeamGroup": "North"}
 	of = strings.TrimSuffix(of, "Summary")
 	switch {
 	case field == "Id" && kind[of] != "":

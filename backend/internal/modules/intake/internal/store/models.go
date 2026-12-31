@@ -1791,6 +1791,14 @@ type JobAdBlindRewrite struct {
 	PublishProblem *string
 }
 
+type JobBrief struct {
+	TenantID string
+	JobID    string
+	NoteID   string
+	AddedBy  string
+	AddedAt  time.Time
+}
+
 type JobChainStopped struct {
 	TenantID   string
 	Kind       string
@@ -2703,6 +2711,7 @@ type Note struct {
 	ImportedFrom *string
 	SaveKey      *string
 	SavePrint    *string
+	JobBrief     bool
 }
 
 type NoteAttendee struct {
@@ -3169,6 +3178,7 @@ type TalentSearch struct {
 	FirstID          *string
 	JobHash          *string
 	KeyRequirements  []string
+	BriefHash        *string
 }
 
 type TalentSearchWriting struct {

@@ -10,6 +10,8 @@ import { Timeline } from "../components/Timeline";
 import { InterviewPrepPanel } from "../components/interviewprep/InterviewPrepPanel";
 import { InterviewQuestions } from "../components/interviewprep/InterviewQuestions";
 import { JobAds } from "../components/JobAds";
+import { useJobBriefs } from "../components/jobbrief/briefsRead";
+import { JobBriefs } from "../components/jobbrief/JobBriefs";
 import { MarketMap } from "../components/MarketMap";
 import { JdFiles } from "../components/JdFiles";
 import { RecordFiles } from "../components/RecordFiles";
@@ -30,11 +32,11 @@ import { useFieldSettings } from "../components/useFieldSettings";
 import { hashParam } from "../hashQuery";
 import { useRememberedSection } from "../components/rememberedSection";
 
-type JobTab = "activity" | "details" | "ads" | "market" | "money" | "interview" | "links";
+type JobTab = "activity" | "details" | "brief" | "ads" | "market" | "money" | "interview" | "links";
 
 // Tabs a link may open (?tab=): the bell's "Blind ad ready" and "Ad published" open the ads, a client's answer the client
-// links, a note's mention or reminder the activity (over the section last open there, 1.204.1).
-const LINKED: JobTab[] = ["activity", "ads", "links"];
+// links, a note's mention or reminder the activity (over the section last open there, 1.204.1), Bola the job brief.
+const LINKED: JobTab[] = ["activity", "brief", "ads", "links"];
 
 /** One job: the pipeline on top, the rest in tabs. Render it with key={id} so edit state never carries over. */
 export function JobDetail({ id, permissions }: { id: string; permissions: Permission[] }) {
@@ -44,6 +46,8 @@ export function JobDetail({ id, permissions }: { id: string; permissions: Permis
   const [linkFor, setLinkFor] = useState<LinkCandidate[] | null>(null);
   const canShare = permissions.includes("shortlists:share");
   const links = useClientShortlists(id, canShare); // their count on the tab
+  const canReadCalls = permissions.includes("notes:read") && permissions.includes("contacts:read"); // calls with the client's contacts
+  const briefs = useJobBriefs(id, canReadCalls); // how many the job uses, on the tab
   const fs = useFieldSettings();
   const queryClient = useQueryClient();
   const job = useQuery({
@@ -72,6 +76,8 @@ export function JobDetail({ id, permissions }: { id: string; permissions: Permis
         <RecordFiles of="job" id={j.id} permissions={permissions} title="Other files" />
       </section>
     ) },
+    ...(canReadCalls ? [{ id: "brief" as const, label: "Job brief", count: briefs.data?.filter((c) => c.used).length || undefined,
+      content: <JobBriefs job={j} permissions={permissions} /> }] : []),
     { id: "ads", label: "Job ads", content: <JobAds job={j} canEdit={permissions.includes("jobs:update")} /> },
     { id: "market", label: "Market map", content: <MarketMap jobId={j.id} permissions={permissions} /> },
     { id: "money", label: "Budget & retainer", content: <>

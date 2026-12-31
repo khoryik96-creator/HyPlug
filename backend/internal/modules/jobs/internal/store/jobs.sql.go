@@ -12,6 +12,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addJobBrief = `-- name: AddJobBrief :execrows
+INSERT INTO job_brief (tenant_id, job_id, note_id, added_by) VALUES (app_current_tenant(), $1, $2, app_current_user())
+ON CONFLICT (job_id, note_id) DO NOTHING
+`
+
+type AddJobBriefParams struct {
+	JobID  string
+	NoteID string
+}
+
+func (q *Queries) AddJobBrief(ctx context.Context, arg AddJobBriefParams) (int64, error) {
+	result, err := q.db.Exec(ctx, addJobBrief, arg.JobID, arg.NoteID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const adsPublishedFor = `-- name: AdsPublishedFor :many
 SELECT a.id, a.job_order_id, a.title, a.publish_blind, a.published_by, a.published_at::timestamptz AS published_at
 FROM job_ad a JOIN job_order j ON j.id = a.job_order_id
@@ -317,6 +335,31 @@ func (q *Queries) FinishBlindRewrite(ctx context.Context, arg FinishBlindRewrite
 		&i.PublishProblem,
 	)
 	return i, err
+}
+
+const forgetJobBrief = `-- name: ForgetJobBrief :many
+DELETE FROM job_brief WHERE note_id = $1 RETURNING job_id
+`
+
+// A call no longer a job brief is off every job that used it.
+func (q *Queries) ForgetJobBrief(ctx context.Context, noteID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, forgetJobBrief, noteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var job_id string
+		if err := rows.Scan(&job_id); err != nil {
+			return nil, err
+		}
+		items = append(items, job_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getBlindRewrite = `-- name: GetBlindRewrite :one
@@ -925,6 +968,32 @@ func (q *Queries) JdPdfKey(ctx context.Context, id string) (*string, error) {
 	return pdf_key, err
 }
 
+const jobBriefNotes = `-- name: JobBriefNotes :many
+SELECT note_id FROM job_brief WHERE job_id = $1 ORDER BY added_at, note_id
+`
+
+// The calls a job uses as its brief (1.308.0), those the reader may see, in
+// the order they were chosen.
+func (q *Queries) JobBriefNotes(ctx context.Context, jobID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, jobBriefNotes, jobID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var note_id string
+		if err := rows.Scan(&note_id); err != nil {
+			return nil, err
+		}
+		items = append(items, note_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jobHistory = `-- name: JobHistory :many
 SELECT id, title, company_id, status, openings, created_at FROM job_order ORDER BY created_at DESC, id DESC LIMIT $1
 `
@@ -1490,6 +1559,42 @@ func (q *Queries) LiveJobs(ctx context.Context) ([]LiveJobsRow, error) {
 	return items, nil
 }
 
+const lockJobOrder = `-- name: LockJobOrder :one
+SELECT id, tenant_id, version, company_id, contact_id, title, status, location, work_type, work_arrangement, openings, description, search_text, created_by, created_at, updated_at, owner_id, country, intake_date, binned_at, imported_from, source_status FROM job_order WHERE id = $1 FOR NO KEY UPDATE
+`
+
+// A job while its brief is being changed: one change after another, so it
+// never has more calls than it may.
+func (q *Queries) LockJobOrder(ctx context.Context, id string) (JobOrder, error) {
+	row := q.db.QueryRow(ctx, lockJobOrder, id)
+	var i JobOrder
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Version,
+		&i.CompanyID,
+		&i.ContactID,
+		&i.Title,
+		&i.Status,
+		&i.Location,
+		&i.WorkType,
+		&i.WorkArrangement,
+		&i.Openings,
+		&i.Description,
+		&i.SearchText,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.OwnerID,
+		&i.Country,
+		&i.IntakeDate,
+		&i.BinnedAt,
+		&i.ImportedFrom,
+		&i.SourceStatus,
+	)
+	return i, err
+}
+
 const madeFromJdSince = `-- name: MadeFromJdSince :many
 SELECT j.id, j.title, j.created_at, f.file_name
   FROM job_order j
@@ -1796,6 +1901,23 @@ func (q *Queries) QueueJdPdfIfNone(ctx context.Context, id string) (string, erro
 	var storage_key string
 	err := row.Scan(&storage_key)
 	return storage_key, err
+}
+
+const removeJobBrief = `-- name: RemoveJobBrief :execrows
+DELETE FROM job_brief WHERE job_id = $1 AND note_id = $2
+`
+
+type RemoveJobBriefParams struct {
+	JobID  string
+	NoteID string
+}
+
+func (q *Queries) RemoveJobBrief(ctx context.Context, arg RemoveJobBriefParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeJobBrief, arg.JobID, arg.NoteID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const restoreJobs = `-- name: RestoreJobs :exec

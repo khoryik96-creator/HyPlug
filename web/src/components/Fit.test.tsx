@@ -203,7 +203,8 @@ describe("fit on a job's board", () => {
 describe("an outdated score", () => {
   it("says the job changed since", () => {
     renderWithClient(<><FitBadge match={match({ outdated: true })} /><FitReasons match={match({ outdated: true })} open /></>);
-    expect(screen.getByText("Fit 50% · outdated").getAttribute("title")).toContain("score it again");
+    expect(screen.getByText("Fit 50% · outdated").getAttribute("title")).toBe("The job's description, ad or brief changed since: score it again");
+    expect(screen.getByText("The job's description, ad or brief changed after this score: score it again.")).toBeTruthy();
     expect(screen.getByText(/changed after this score/)).toBeTruthy();
   });
 

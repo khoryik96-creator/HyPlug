@@ -8,6 +8,19 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 )
 
+// Go hands a map out in any order: ten times over, it is the best fit first.
+func TestThoseTheAIReadComeBestFirst(t *testing.T) {
+	st := scopeState{results: map[string]ScopeResult{}}
+	for id, fit := range map[string]int{"cand_a": 40, "cand_b": 90, "cand_c": 60, "cand_d": 60, "cand_e": 75} {
+		st.results[id] = ScopeResult{TalentResult: TalentResult{CandidateID: id, Fit: fit}}
+	}
+	for range 10 {
+		assert.Equal(t, []string{"cand_b", "cand_e", "cand_c", "cand_d", "cand_a"}, st.read(func(string, ScopeResult) bool { return true }))
+		assert.Equal(t, []string{"cand_e", "cand_d", "cand_a"}, st.read(func(id string, r ScopeResult) bool { return id != "cand_c" && r.Fit < 90 }))
+	}
+	assert.Empty(t, st.read(func(string, ScopeResult) bool { return false }))
+}
+
 func TestTheAIsRankingIsCheckedAgainstWhoItWasSent(t *testing.T) {
 	sent := []string{"cand_a", "cand_b", "cand_c"}
 	got := TalentResults(sent, []api.TalentRanked{

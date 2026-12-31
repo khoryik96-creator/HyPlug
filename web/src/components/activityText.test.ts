@@ -162,3 +162,17 @@ group("what happened with a contact or a company, in words", () => {
     expect(briefly(entry("company.terms_saved", { rates: { from: [], to: ["20%"] }, salaryCurrency: { from: "", to: "MYR" } }))).toBe("changed the terms");
   });
 });
+
+group("the job brief in the timeline (1.308.0)", () => {
+  const edited = (changed: string[], to = true, kind = "client_meeting") => describe(entry("note.updated", { noteId: "note_1", kind, changed, jobBrief: { from: !to, to } }));
+  it("says that a call was tagged, or no longer, and beside what else was changed", () => {
+    expect(edited(["jobBrief"])).toBe("tagged a client meeting Job brief");
+    expect(edited(["jobBrief"], false, "bd_call")).toBe("took the tag Job brief off a business development call");
+    expect(edited(["body", "jobBrief"])).toBe("edited a client meeting (what was written, tagged Job brief)");
+    expect(edited(["body", "jobBrief"], false)).toBe("edited a client meeting (what was written, the tag Job brief taken off)");
+  });
+  it("says on the job that a call was chosen as its brief, or taken off, never which words", () => {
+    expect(describe(entry("job.brief_chosen", { noteId: "note_1" }))).toBe("chose a call with the client as this job's brief");
+    expect(describe(entry("job.brief_removed", { noteId: "note_1" }))).toBe("took a call with the client off this job's brief");
+  });
+});

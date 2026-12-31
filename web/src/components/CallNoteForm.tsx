@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
-import { activityKey, notesKey } from "../api/keys";
+import { activityKey, jobBriefsKey, notesKey } from "../api/keys";
 import { AttendeePicker, JOINABLE } from "./AttendeePicker";
 import { callNames } from "./dictation/callNames";
 import { CallTranscript } from "./dictation/CallTranscript";
@@ -25,6 +25,8 @@ import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { fieldErrors } from "./forms";
 import { goneWords, withoutGone } from "./goneSections";
+import { mayBeBrief } from "./jobbrief/briefsRead";
+import { BriefToggle } from "./jobbrief/JobBriefTag";
 import { useHoldPage } from "./keptPages";
 import { TYPED } from "./typedHold";
 import { newSaveKey } from "./saveKey";
@@ -80,11 +82,13 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
   const dictate = permissions.includes("dictations:create");
   // A client meeting or internal interview: who else joined, credited with it too (1.155.0).
   const joinable = JOINABLE.has(kind);
+  // A call with a client's contact: tagged Job brief, the client's jobs can use it (1.308.0).
+  const briefable = mayBeBrief(subjectType, kind);
   const [start] = useState(() => {
     const d = readCallDraft(page, subjectId);
     const parts = d && callPartsOf(d, { keep: canKeep, dictate, sensitive: permissions.includes("notes.sensitive:read") });
     const joined = d && joinable ? attendeesOf(d) : [];
-    return parts && (!noCallParts(parts) || joined.length > 0 || asks?.typed) ? { ...parts, attendees: joined } : null;
+    return parts && (!noCallParts(parts) || joined.length > 0 || asks?.typed) ? { ...parts, attendees: joined, jobBrief: briefable && d.jobBrief === true } : null;
   });
   const restored = start !== null;
   const [saveKey] = useState(() => start?.saveKey ?? newSaveKey()); // this call, for every try at saving it
@@ -99,6 +103,7 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
   const soon = bySection(coming);
   const [sensitive, setSensitive] = useState(start?.sensitive ?? false);
   const [attendees, setAttendees] = useState<string[]>(start?.attendees ?? []);
+  const [jobBrief, setJobBrief] = useState(start?.jobBrief ?? false); // the tag alone is no call to save, nor to keep
   // Words brought back in a section HyPlug no longer asks for go to Other notes, once the company's sections are known.
   const gone = goneWords(list, answers, items);
   if (gone && (loaded || failed)) {
@@ -116,7 +121,7 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
   const empty = noCallParts(parts) && nothingElse; // a call's words waiting to be sorted are in the call notes (spoken)
   const forget = useCallDraft(page, subjectId, () => {
     const now = { ...parts, waits: waits.current }; // as the call notes told it, just before
-    return noCallParts(now) && nothingElse ? null : { ...now, ...(attendees.length > 0 ? { attendees } : {}), ...asks?.asked };
+    return noCallParts(now) && nothingElse ? null : { ...now, ...(attendees.length > 0 ? { attendees } : {}), ...(jobBrief ? { jobBrief } : {}), ...asks?.asked };
   });
   // Brought back and not saved: the page is kept going elsewhere, as typing is (typedHold.ts).
   const letGoTyped = useHoldPage(restored && !empty ? TYPED : null);
@@ -138,11 +143,11 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
         ...(ended.outcome ? { outcome: ended.outcome } : {}), ...(ended.reminders.length > 0 ? { reminders: ended.reminders } : {}),
       },
       // Saved with what it asks, the server names what was updated, or that the whole call is kept, when nothing was written.
-      body: asks ? notes || ended.label : body, asked: asks?.asked, attendees: joinable ? attendees : [], lost: call?.lost,
+      body: asks ? notes || ended.label : body, asked: asks?.asked, attendees: joinable ? attendees : [], jobBrief, lost: call?.lost,
     } : null),
-    send: async ({ call: sent, body: said, asked, attendees: joined }) => {
+    send: async ({ call: sent, body: said, asked, attendees: joined, jobBrief: tagged }) => {
       if (asks && asked) return asks.send({ ...sent, notes: said }, asked);
-      unwrap(await api.POST("/v1/notes", { body: { ...sent, subjectType, subjectId, kind, body: said, ...(joined.length > 0 ? { attendees: joined } : {}) } }));
+      unwrap(await api.POST("/v1/notes", { body: { ...sent, subjectType, subjectId, kind, body: said, ...(joined.length > 0 ? { attendees: joined } : {}), ...(tagged ? { jobBrief: true } : {}) } }));
       return { line: "" };
     },
     refresh: () => {
@@ -150,13 +155,14 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
       void queryClient.invalidateQueries({ queryKey: notesKey(subjectType, subjectId) });
       void queryClient.invalidateQueries({ queryKey: activityKey(subjectType, subjectId) });
       if (joinable) void queryClient.invalidateQueries({ queryKey: ["reports"] }); // the dashboards of who joined
+      if (briefable) void queryClient.invalidateQueries({ queryKey: jobBriefsKey() }); // a job of the client may be open
     },
-    saved: ({ line, query = "" }, { call: sent, lost }) => {
+    saved: ({ line, query = "" }, { call: sent, lost, jobBrief: tagged }) => {
       forget(); letGoCall(); letGoTyped(); // saved: not brought back, nor kept for
       if (sent.reminders?.length) void queryClient.invalidateQueries({ queryKey: ["tasks"] }); // Call back's reminder
       return {
         record: `#/${subjectType === "candidate" ? "candidates" : "contacts"}/${subjectId}`,
-        line: `${label} saved${sent.transcript ? ", with the full call (a sensitive note)" : ""}. It is under Activity.${line}`, query, lost,
+        line: `${label} saved${sent.transcript ? ", with the full call (a sensitive note)" : ""}. It is under Activity${tagged ? ", tagged Job brief" : ""}.${line}`, query, lost,
       };
     },
   });
@@ -167,7 +173,9 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
   const saveOff = save.off || (nothing && !callGoesOn(busy));
   return (
     <form ref={form} className="panel form-grid" aria-label={label} {...save.form}>
-      <CallSaveTop label={saveLabel} tip={save.tip} disabled={saveOff} doing={save.doing} />
+      <CallSaveTop label={saveLabel} tip={save.tip} disabled={saveOff} doing={save.doing}>
+        {briefable && <BriefToggle on={jobBrief} onChange={setJobBrief} />}
+      </CallSaveTop>
       {restored && !empty && <p className="muted small full" role="status">{RESTORED}</p>}
       {joinable && <AttendeePicker subjectType={subjectType} subjectId={subjectId} value={attendees} onChange={setAttendees} sensitive={sensitive} />}
       {dictate && (

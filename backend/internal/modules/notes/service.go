@@ -25,6 +25,7 @@ type Service struct {
 	users    Users
 	touch    map[string]Touch
 	deleted  []Deleted
+	unbrief  Deleted // a call no longer tagged Job brief (WhenNoLongerBrief)
 	remind   Remind
 	reminded Reminded
 	retitle  Retitle
@@ -110,7 +111,7 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 	}
 	row, err := store.New(tx).InsertNote(ctx, store.InsertNoteParams{
 		SubjectType: d.SubjectType, SubjectID: d.SubjectID, Kind: d.Kind, Body: d.Body, Sensitive: d.Sensitive, AuthorID: authorID, AuthorName: author,
-		Outcome: optional(d.Outcome), ImportedFrom: optional(d.ImportedFrom), WrittenAt: d.WrittenAt,
+		Outcome: optional(d.Outcome), JobBrief: d.JobBrief, ImportedFrom: optional(d.ImportedFrom), WrittenAt: d.WrittenAt,
 		SaveKey: optional(d.SaveKey), SavePrint: optional(d.savePrint),
 	})
 	if err != nil {
@@ -146,6 +147,9 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 	}
 	if d.Outcome != "" { // how the call ended: the outcome only
 		changes["outcome"] = d.Outcome
+	}
+	if d.JobBrief {
+		changes["jobBrief"] = true
 	}
 	if len(reminded) > 0 {
 		changes["reminders"] = reminded
@@ -233,6 +237,11 @@ func (s *Service) Delete(ctx context.Context, p authz.Principal, id string) erro
 		if err != nil {
 			return err
 		}
+		if n.JobBrief { // while the jobs that use it still name it
+			if err := s.noLongerBrief(ctx, tx, id); err != nil {
+				return err
+			}
+		}
 		if _, err := q.DeleteNote(ctx, id); err != nil {
 			return err
 		}
@@ -304,7 +313,7 @@ func fromRow(r store.Note) Note {
 	n := Note{
 		ID: r.ID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, Kind: r.Kind, Body: r.Body,
 		Sensitive: r.Sensitive, AuthorID: r.AuthorID, AuthorName: r.AuthorName, CreatedAt: r.CreatedAt,
-		Version: r.Version, EditedAt: r.EditedAt, Outcome: deref(r.Outcome), ImportedFrom: deref(r.ImportedFrom),
+		Version: r.Version, EditedAt: r.EditedAt, Outcome: deref(r.Outcome), JobBrief: r.JobBrief, ImportedFrom: deref(r.ImportedFrom),
 	}
 	if r.EditedBy != nil && r.EditedByName != nil {
 		n.EditedBy = &Mention{UserID: *r.EditedBy, Name: *r.EditedByName}

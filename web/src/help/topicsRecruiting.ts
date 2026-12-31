@@ -8,6 +8,7 @@ import { CALL_HELP } from "./topicsCalls";
 import { CLIENT_LINK_HELP } from "./topicsClientLink";
 import { INTERVIEW_HELP } from "./topicsInterviews";
 import { JOB_ADS_HELP, JOBS_LIST_HELP } from "./topicsJobAds";
+import { JOB_BRIEF_HELP } from "./topicsJobBrief";
 import { NOTES_TOPIC } from "./topicsNotes";
 import { PROFILE_HELP } from "./topicsProfile";
 
@@ -180,7 +181,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
     id: "jobs-pipeline",
     title: "Jobs and the pipeline",
     summary: "Add a job (from the client's JD), move candidates through the stages, and advertise it.",
-    words: "job order vacancy requisition jd job description stage stages board steps move submit shortlist reject withdraw careers page job board ad ads advert edit publish publishing client link send share cv blind hide name call again old past previous ready to move revive reconnect",
+    words: "job order vacancy requisition jd job description stage stages board steps move submit shortlist reject withdraw careers page job board ad ads advert edit publish publishing client link send share cv blind hide name call again old past previous ready to move revive reconnect brief",
     needs: ["jobs:read"],
     links: [{ label: "Jobs", href: "#/jobs" }, { label: "Pipeline stages", href: "#/settings/stages" }],
     sections: [
@@ -213,6 +214,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
       JOB_ADS_HELP,
       CALL_AGAIN_HELP, // the later ones last, so the parts before keep their numbers
       JOBS_LIST_HELP,
+      JOB_BRIEF_HELP,
     ],
   },
   {
