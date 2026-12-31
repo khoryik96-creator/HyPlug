@@ -73,7 +73,7 @@ SELECT * FROM talent_search WHERE first_id = @first_id ORDER BY created_at, id;
 
 -- A job's AI scope check: every batch, whoever asked (newest last).
 -- name: JobScopeBatches :many
-SELECT id, status, sent, results, error, created_at, finished_at FROM talent_search
+SELECT id, status, sent, results, error, created_at, finished_at, job_hash FROM talent_search
  WHERE job_id = @job_id ORDER BY created_at, id;
 
 -- What the AI listed this version of a job asks for (none: not yet): the

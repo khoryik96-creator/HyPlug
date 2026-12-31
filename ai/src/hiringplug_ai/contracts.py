@@ -232,6 +232,7 @@ class ErrorCode(StrEnum):
     JOB_AD_BLIND_AI_OFF = "JOB_AD_BLIND_AI_OFF"
     JOB_AD_BLIND_TOO_SHORT = "JOB_AD_BLIND_TOO_SHORT"
     JOB_AD_NOT_PUBLISHABLE = "JOB_AD_NOT_PUBLISHABLE"
+    JOB_BRIEF_NOT_USABLE = "JOB_BRIEF_NOT_USABLE"
     JOB_LEAD_EXISTS = "JOB_LEAD_EXISTS"
     JOB_LEAD_HAS_JOB = "JOB_LEAD_HAS_JOB"
     JOB_LEAD_PITCH_OFF = "JOB_LEAD_PITCH_OFF"
@@ -8592,6 +8593,12 @@ class JobadderWaitingChange(BaseModel):
     ]
 
 
+class JobBriefContact(BaseModel):
+    id: ContactId
+    name: str
+    title: Annotated[str | None, Field(description="Their job title (absent when none is saved).")] = None
+
+
 class BlindRewriteId(RootModel[str]):
     root: Annotated[
         str, Field(examples=["jbr_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^jbr_[0-9a-hjkmnp-tv-z]{26}$")
@@ -9956,7 +9963,7 @@ class TalentRankJob(BaseModel):
     requirements: Annotated[
         str,
         Field(
-            description="The JD (without salary), or the boolean and filters when there is none.",
+            description="The JD (without salary; a job's own with its brief, as in MatchScoreJob), or the boolean and filters when there is none.",
             max_length=24000,
         ),
     ]
@@ -10149,6 +10156,12 @@ class ScopeResult(BaseModel):
         ),
     ] = None
     checkedAt: AwareDatetime
+    outdated: Annotated[
+        bool | None,
+        Field(
+            description="The job's text or brief changed after it: the next check may read them again (left out when it did not)."
+        ),
+    ] = None
 
 
 class ClientTurnedDown(BaseModel):
@@ -10270,7 +10283,12 @@ class MatchScoreJob(BaseModel):
         extra="forbid",
     )
     matchId: MatchId
-    job: Annotated[str, Field(description="The job's title, details, description and ad, without salary.")]
+    job: Annotated[
+        str,
+        Field(
+            description="The job's title, details, brief (what the client said on the calls chosen for it, without names, contact details, pay and fees), description and ad, without salary."
+        ),
+    ]
     cv: Annotated[str, Field(description="The CV's text, without names, contact details or salary.")]
     ai: Annotated[
         AiAccess | None,
@@ -10809,6 +10827,12 @@ class NoteUpdate(BaseModel):
             description="How the call ended now (only on the kinds of call that take one, else 400 on outcome); null takes it off; absent: unchanged. The record's Activity says it changed, from what to what (the outcome only, never the note's words).\n"
         ),
     ] = None
+    jobBrief: Annotated[
+        bool | None,
+        Field(
+            description="Tagged Job brief now (only a business development call, update call or client meeting with a contact, else 400 on jobBrief). false takes the tag off, and the call off the jobs that used it; absent: unchanged.\n"
+        ),
+    ] = None
     reminders: Annotated[
         list[date_aliased] | None,
         Field(
@@ -10888,6 +10912,12 @@ class NoteCreate(BaseModel):
         CallOutcome | None,
         Field(
             description="How the call ended (optional; one tap): only on a screening call, a call, an update call or a business development call (else 400 on outcome). The record's Activity holds the outcome, never the note's words.\n"
+        ),
+    ] = None
+    jobBrief: Annotated[
+        bool | None,
+        Field(
+            description="Tag it Job brief: the client said in it what a job asks for. Only a business development call, update call or client meeting with a contact takes it (else 400 on jobBrief). Defaults to false.\n"
         ),
     ] = None
 
@@ -16408,6 +16438,29 @@ class JobadderMakeLiveChosen(BaseModel):
     ] = None
 
 
+class JobBriefCall(BaseModel):
+    noteId: NoteId
+    kind: NoteKind
+    body: str
+    sensitive: Annotated[
+        bool,
+        Field(description="Only readable with notes.sensitive:read; never read for matching or by the AI."),
+    ]
+    authorName: str
+    createdAt: AwareDatetime
+    editedAt: Annotated[
+        AwareDatetime | None, Field(description="When it was last edited (absent when never).")
+    ] = None
+    mentions: Annotated[list[NoteMention], Field(description="The teammates tagged with @ in it.")]
+    attendees: Annotated[list[NoteMention], Field(description="Who else joined (a client meeting).")]
+    contact: JobBriefContact
+    used: Annotated[bool, Field(description="This job uses it.")]
+
+
+class JobBriefList(BaseModel):
+    items: list[JobBriefCall]
+
+
 class BlindRewrite(BaseModel):
     id: BlindRewriteId
     adId: JobAdId
@@ -18731,9 +18784,15 @@ class MatchSuggestionList(BaseModel):
     needsText: Annotated[
         bool,
         Field(
-            description="The job has no description or ad text to search with yet, so there are no suggestions (items is empty)."
+            description="The job has no description, ad text or job brief to search with yet, so there are no suggestions (items is empty)."
         ),
     ]
+    jobBrief: Annotated[
+        bool | None,
+        Field(
+            description="The job's brief (calls with the client chosen on its Job brief tab) was read with it (left out when it has none)."
+        ),
+    ] = None
 
 
 class Note(BaseModel):
@@ -18788,6 +18847,12 @@ class Note(BaseModel):
     outcome: Annotated[
         CallOutcome | None,
         Field(description="How the call ended, as its writer tapped it (absent when none was chosen)."),
+    ] = None
+    jobBrief: Annotated[
+        bool | None,
+        Field(
+            description="Tagged Job brief: on this business development call, update call or client meeting the client said what a job asks for, so the jobs of their company can use it (PUT /v1/jobs/{jobId}/briefs/{noteId}). Absent when it is not tagged.\n"
+        ),
     ] = None
     summary: Annotated[
         CallSummary | None,

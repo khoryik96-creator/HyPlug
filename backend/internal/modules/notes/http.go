@@ -47,6 +47,9 @@ func (h *HTTP) CreateNote(ctx context.Context, req api.CreateNoteRequestObject) 
 	if b.Outcome != nil {
 		d.Outcome = string(*b.Outcome)
 	}
+	if b.JobBrief != nil {
+		d.JobBrief = *b.JobBrief
+	}
 	if b.Reminders != nil {
 		for _, day := range *b.Reminders {
 			d.Reminders = append(d.Reminders, day.Time)
@@ -105,6 +108,9 @@ func toAPI(n Note) api.Note {
 		o := api.CallOutcome(n.Outcome)
 		out.Outcome = &o
 	}
+	if n.JobBrief {
+		out.JobBrief = &n.JobBrief
+	}
 	if n.ImportedFrom != "" {
 		from := api.NoteImportedFrom(n.ImportedFrom)
 		out.ImportedFrom = &from
@@ -152,7 +158,7 @@ func (h *HTTP) UpdateNote(ctx context.Context, req api.UpdateNoteRequestObject) 
 	if b.Version < 0 || b.Version > math.MaxInt32 { // no note has such a version
 		return nil, apperr.StaleVersion("note")
 	}
-	e := Edit{Version: int32(b.Version), Body: b.Body, Mentions: b.Mentions}
+	e := Edit{Version: int32(b.Version), Body: b.Body, Mentions: b.Mentions, JobBrief: b.JobBrief}
 	if b.Attendees != nil {
 		ids := *b.Attendees
 		e.Attendees = &ids

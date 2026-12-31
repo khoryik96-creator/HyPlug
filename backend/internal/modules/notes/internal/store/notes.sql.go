@@ -259,14 +259,15 @@ func (q *Queries) DeleteSubjectNotes(ctx context.Context, arg DeleteSubjectNotes
 }
 
 const editNote = `-- name: EditNote :one
-UPDATE note SET body = $1, outcome = $2, version = version + 1, edited_at = now(), edited_by = app_current_user(), edited_by_name = $3
-WHERE id = $4 AND version = $5
-RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print
+UPDATE note SET body = $1, outcome = $2, job_brief = $3, version = version + 1, edited_at = now(), edited_by = app_current_user(), edited_by_name = $4
+WHERE id = $5 AND version = $6
+RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print, job_brief
 `
 
 type EditNoteParams struct {
 	Body         string
 	Outcome      *string
+	JobBrief     bool
 	EditedByName *string
 	ID           string
 	Version      int32
@@ -280,6 +281,7 @@ func (q *Queries) EditNote(ctx context.Context, arg EditNoteParams) (Note, error
 	row := q.db.QueryRow(ctx, editNote,
 		arg.Body,
 		arg.Outcome,
+		arg.JobBrief,
 		arg.EditedByName,
 		arg.ID,
 		arg.Version,
@@ -304,6 +306,7 @@ func (q *Queries) EditNote(ctx context.Context, arg EditNoteParams) (Note, error
 		&i.ImportedFrom,
 		&i.SaveKey,
 		&i.SavePrint,
+		&i.JobBrief,
 	)
 	return i, err
 }
@@ -388,7 +391,7 @@ func (q *Queries) FinishOutcomeSuggestion(ctx context.Context, arg FinishOutcome
 }
 
 const getNote = `-- name: GetNote :one
-SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print FROM note WHERE id = $1
+SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print, job_brief FROM note WHERE id = $1
 `
 
 func (q *Queries) GetNote(ctx context.Context, id string) (Note, error) {
@@ -413,6 +416,7 @@ func (q *Queries) GetNote(ctx context.Context, id string) (Note, error) {
 		&i.ImportedFrom,
 		&i.SaveKey,
 		&i.SavePrint,
+		&i.JobBrief,
 	)
 	return i, err
 }
@@ -561,11 +565,11 @@ func (q *Queries) InsertMentions(ctx context.Context, arg InsertMentionsParams) 
 
 const insertNote = `-- name: InsertNote :one
 
-INSERT INTO note (id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, outcome, imported_from, save_key, save_print, created_at)
+INSERT INTO note (id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, outcome, job_brief, imported_from, save_key, save_print, created_at)
 VALUES (CASE WHEN $1::timestamptz IS NULL THEN new_id('note') ELSE new_id_at('note', least($1::timestamptz, now())) END,
   app_current_tenant(), $2, $3, $4, $5, $6, coalesce($7::text, app_current_user()), $8, $9,
-  $10, $11, $12, least($1::timestamptz, now()))
-RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print
+  $10, $11, $12, $13, least($1::timestamptz, now()))
+RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print, job_brief
 `
 
 type InsertNoteParams struct {
@@ -578,6 +582,7 @@ type InsertNoteParams struct {
 	AuthorID     *string
 	AuthorName   string
 	Outcome      *string
+	JobBrief     bool
 	ImportedFrom *string
 	SaveKey      *string
 	SavePrint    *string
@@ -600,6 +605,7 @@ func (q *Queries) InsertNote(ctx context.Context, arg InsertNoteParams) (Note, e
 		arg.AuthorID,
 		arg.AuthorName,
 		arg.Outcome,
+		arg.JobBrief,
 		arg.ImportedFrom,
 		arg.SaveKey,
 		arg.SavePrint,
@@ -624,6 +630,7 @@ func (q *Queries) InsertNote(ctx context.Context, arg InsertNoteParams) (Note, e
 		&i.ImportedFrom,
 		&i.SaveKey,
 		&i.SavePrint,
+		&i.JobBrief,
 	)
 	return i, err
 }
@@ -709,6 +716,60 @@ type InsertReplyMentionsParams struct {
 func (q *Queries) InsertReplyMentions(ctx context.Context, arg InsertReplyMentionsParams) error {
 	_, err := q.db.Exec(ctx, insertReplyMentions, arg.ReplyID, arg.UserIds, arg.TaggedByName)
 	return err
+}
+
+const jobBriefCalls = `-- name: JobBriefCalls :many
+SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print, job_brief FROM note
+ WHERE job_brief AND (subject_id = ANY($1::text[]) OR id = ANY($2::text[]))
+ ORDER BY (id = ANY($2::text[])) DESC, id DESC LIMIT 200
+`
+
+type JobBriefCallsParams struct {
+	ContactIds []string
+	NoteIds    []string
+}
+
+// The calls tagged Job brief (1.308.0) on these contacts, and of these notes
+// those still tagged, whichever contact they are on: a job's own are never
+// cut off by the limit.
+func (q *Queries) JobBriefCalls(ctx context.Context, arg JobBriefCallsParams) ([]Note, error) {
+	rows, err := q.db.Query(ctx, jobBriefCalls, arg.ContactIds, arg.NoteIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Note
+	for rows.Next() {
+		var i Note
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.SubjectType,
+			&i.SubjectID,
+			&i.Kind,
+			&i.Body,
+			&i.Sensitive,
+			&i.AuthorID,
+			&i.AuthorName,
+			&i.CreatedAt,
+			&i.Version,
+			&i.EditedAt,
+			&i.EditedBy,
+			&i.EditedByName,
+			&i.Outcome,
+			&i.ImportedFrom,
+			&i.SaveKey,
+			&i.SavePrint,
+			&i.JobBrief,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const joinedSince = `-- name: JoinedSince :many
@@ -811,7 +872,7 @@ func (q *Queries) LastContactNotes(ctx context.Context, arg LastContactNotesPara
 }
 
 const listNotes = `-- name: ListNotes :many
-SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print FROM note WHERE subject_type = $1 AND subject_id = $2 ORDER BY id DESC LIMIT 500
+SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print, job_brief FROM note WHERE subject_type = $1 AND subject_id = $2 ORDER BY id DESC LIMIT 500
 `
 
 type ListNotesParams struct {
@@ -847,6 +908,7 @@ func (q *Queries) ListNotes(ctx context.Context, arg ListNotesParams) ([]Note, e
 			&i.ImportedFrom,
 			&i.SaveKey,
 			&i.SavePrint,
+			&i.JobBrief,
 		); err != nil {
 			return nil, err
 		}
@@ -1186,7 +1248,7 @@ func (q *Queries) NoteReplies(ctx context.Context, noteIds []string) ([]NoteRepl
 }
 
 const noteSavedUnder = `-- name: NoteSavedUnder :one
-SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print FROM note WHERE save_key = $1::text AND author_id = app_current_user()
+SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print, job_brief FROM note WHERE save_key = $1::text AND author_id = app_current_user()
 `
 
 func (q *Queries) NoteSavedUnder(ctx context.Context, saveKey string) (Note, error) {
@@ -1211,6 +1273,7 @@ func (q *Queries) NoteSavedUnder(ctx context.Context, saveKey string) (Note, err
 		&i.ImportedFrom,
 		&i.SaveKey,
 		&i.SavePrint,
+		&i.JobBrief,
 	)
 	return i, err
 }

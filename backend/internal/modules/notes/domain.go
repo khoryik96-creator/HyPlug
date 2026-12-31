@@ -30,6 +30,7 @@ type Note struct {
 	EditedAt    *time.Time // when it was last edited; nil when never
 	EditedBy    *Mention   // who last edited it; nil when never
 	Outcome     string     // how a call ended (Outcomes); "" when none was chosen
+	JobBrief    bool       // tagged Job brief (MayBeJobBrief; 1.308.0)
 	// ImportedFrom is where a copied note came from ("jobadder"); "" for one written here.
 	ImportedFrom string
 	// Summary is a full call's summary (1.203.0); nil for other notes.
@@ -49,6 +50,7 @@ type Draft struct {
 	Reminders   []time.Time // days its author is reminded of it (/date: CheckReminders)
 	Attendees   []string    // who else joined a client meeting or internal interview (CheckAttendees)
 	Outcome     string      // how a call ended (CheckOutcome); "" for none
+	JobBrief    bool        // tagged Job brief (CheckJobBrief)
 	// SaveKey names the call for every try at saving it ("" for none), and
 	// savePrint says what was sent (save_once.go; 1.253.18).
 	SaveKey, savePrint string
@@ -116,6 +118,7 @@ func Normalize(d Draft, canSensitive bool) (Draft, apperr.FieldErrors) {
 	}
 	errs = append(errs, CheckAttendees(d.Kind, d.Attendees)...)
 	errs = append(errs, CheckOutcome(d.Kind, d.Outcome)...)
+	errs = append(errs, CheckJobBrief(d.SubjectType, d.Kind, d.JobBrief)...)
 	return d, errs
 }
 

@@ -192,7 +192,7 @@ func (s *Service) orderAsLearned(ctx context.Context, tx pgx.Tx, p authz.Princip
 	learned.Learned = learned.forJob(len(out.key) > 0)
 	var st scopeState
 	if j.ID != "" { // else a lead's ad: the AI scored nobody for it
-		if st, err = s.scopeOf(ctx, tx, j.ID); err != nil {
+		if st, err = s.scopeOf(ctx, tx, j.ID, JobVersion(j)); err != nil {
 			return err
 		}
 	}

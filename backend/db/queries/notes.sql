@@ -6,10 +6,10 @@
 -- JobAdder) keeps the date it was written there, if it had one and it is not
 -- still to come, with an id made from that date (new_id_at) so it sorts there.
 -- name: InsertNote :one
-INSERT INTO note (id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, outcome, imported_from, save_key, save_print, created_at)
+INSERT INTO note (id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, outcome, job_brief, imported_from, save_key, save_print, created_at)
 VALUES (CASE WHEN sqlc.narg(written_at)::timestamptz IS NULL THEN new_id('note') ELSE new_id_at('note', least(sqlc.narg(written_at)::timestamptz, now())) END,
   app_current_tenant(), @subject_type, @subject_id, @kind, @body, @sensitive, coalesce(sqlc.narg(author_id)::text, app_current_user()), @author_name, sqlc.narg(outcome),
-  sqlc.narg(imported_from), sqlc.narg(save_key), sqlc.narg(save_print), least(sqlc.narg(written_at)::timestamptz, now()))
+  @job_brief, sqlc.narg(imported_from), sqlc.narg(save_key), sqlc.narg(save_print), least(sqlc.narg(written_at)::timestamptz, now()))
 RETURNING *;
 
 -- A call's form names each call it saves (save_key, 00337), so one sent again
@@ -39,6 +39,14 @@ SELECT app_hidden_sensitive_notes(@subject_type::text, @subject_id::text)::integ
 -- name: GetNote :one
 SELECT * FROM note WHERE id = @id;
 
+-- The calls tagged Job brief (1.308.0) on these contacts, and of these notes
+-- those still tagged, whichever contact they are on: a job's own are never
+-- cut off by the limit.
+-- name: JobBriefCalls :many
+SELECT * FROM note
+ WHERE job_brief AND (subject_id = ANY(@contact_ids::text[]) OR id = ANY(@note_ids::text[]))
+ ORDER BY (id = ANY(@note_ids::text[])) DESC, id DESC LIMIT 200;
+
 -- Edits adding reminders (/date, 1.184.1) take turns on the note, so a day
 -- is set once and a note never reminds of more than 5, however many save it
 -- at the same moment; none when it was deleted meanwhile.
@@ -50,7 +58,7 @@ SELECT id FROM note WHERE id = @id FOR UPDATE;
 -- dashboard's counts stay). Only from the version read: none updated means
 -- someone else saved first.
 -- name: EditNote :one
-UPDATE note SET body = @body, outcome = sqlc.narg(outcome), version = version + 1, edited_at = now(), edited_by = app_current_user(), edited_by_name = @edited_by_name
+UPDATE note SET body = @body, outcome = sqlc.narg(outcome), job_brief = @job_brief, version = version + 1, edited_at = now(), edited_by = app_current_user(), edited_by_name = @edited_by_name
 WHERE id = @id AND version = @version
 RETURNING *;
 

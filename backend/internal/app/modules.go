@@ -148,7 +148,9 @@ func NewModules(d Deps) *Modules {
 	}, noteUsers{m.Identity})
 	m.Notes.TouchWith(map[string]notes.Touch{"company": m.Companies.Touch, "contact": m.Contacts.Touch}) // stale records (00206)
 	m.Notes.WhenDeleted(m.Candidates.ForgetCallOf)                                                       // a deleted screening note's call stops counting (1.127.0)
-	m.Notes.KeepReferenceFilesWith(m.Documents)                                                          // a reference check from a file (1.158.0)
+	m.Notes.WhenNoLongerBrief(m.Jobs.ForgetJobBrief)                                                     // no job uses it any more (1.308.0)
+	m.Jobs.UseBriefCalls(jobBriefCalls{m})
+	m.Notes.KeepReferenceFilesWith(m.Documents) // a reference check from a file (1.158.0)
 	// Before careers and emails, which record and check consent with it.
 	m.Privacy = privacy.New(d.Pool, privacy.Deps{
 		Candidates: privacyCandidates{m.Candidates}, Users: m.Identity, Tenants: m.Identity, Data: privacyData{m},
@@ -229,7 +231,7 @@ func NewModules(d Deps) *Modules {
 	m.Candidates.SearchByMeaningWith(candidatesMeaning{m.Meaning})
 	m.Matching = matching.New(d.Pool, matching.Deps{
 		Applications: matchingApplications{m.Pipeline}, Candidates: matchingCandidates{m.Candidates}, CVs: matchingCVs{m.Documents},
-		Jobs: matchingJobs{m.Jobs}, Consent: m.Privacy, AI: m.AIProviders, Meaning: matchingMeaning{m.Meaning},
+		Jobs: matchingJobs{m, d.Config.TimeZone}, Consent: m.Privacy, AI: m.AIProviders, Meaning: matchingMeaning{m.Meaning},
 		Usage: aiLedger{m.AIUsage}, Clients: matchingClients{m.Jobs, m.Pipeline}, Users: m.Identity, Zone: d.Config.TimeZone, Past: matchingPast{m},
 	})
 	m.Candidates.RankRolesWith(candidatesRoles{m.Matching}) // a search for a role ranks as possible candidates do (1.254.8)

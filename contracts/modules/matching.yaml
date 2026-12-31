@@ -39,7 +39,7 @@ x-module:
       description: The candidate withdrew consent to their data being used, so it is not sent to the AI.
     MATCH_NEEDS_TEXT:
       status: 409
-      description: There is nothing to compare yet - the candidate has no CV with readable text, or the job has no description or ad text. The message says which.
+      description: There is nothing to compare yet - the candidate has no CV with readable text, or the job has no description, ad text or job brief. The message says which.
   jobs:
     match.score:
       queue: ai
@@ -626,7 +626,7 @@ components:
       required: [searchId, requirements, strict, candidates]
       properties:
         searchId: { $ref: '#/components/schemas/TalentSearchId' }
-        requirements: { type: string, maxLength: 24000, description: "The JD (without salary), or the boolean and filters when there is none." }
+        requirements: { type: string, maxLength: 24000, description: "The JD (without salary; a job's own with its brief, as in MatchScoreJob), or the boolean and filters when there is none." }
         strict: { type: boolean }
         lean: { type: boolean, default: false, description: "Only each candidate's rating (an automatic check): no sourcing notes, must-haves or boolean." }
         listKeyRequirements:
@@ -853,6 +853,7 @@ components:
         gaps: { type: array, items: { type: string } }
         line: { type: string, nullable: true, description: "The AI's one line on their level and job function against the job's (null from checks before 1.252.0)." }
         checkedAt: { type: string, format: date-time }
+        outdated: { type: boolean, description: "The job's text or brief changed after it: the next check may read them again (left out when it did not)." }
     ClientTurnedDown:
       type: object
       required: [jobTitle, at, note]
@@ -972,7 +973,10 @@ components:
           nullable: true
         needsText:
           type: boolean
-          description: The job has no description or ad text to search with yet, so there are no suggestions (items is empty).
+          description: The job has no description, ad text or job brief to search with yet, so there are no suggestions (items is empty).
+        jobBrief:
+          type: boolean
+          description: The job's brief (calls with the client chosen on its Job brief tab) was read with it (left out when it has none).
 
     # --- Job payloads (messages on the job queue, not HTTP bodies) ---
     MatchScoreJob:
@@ -981,7 +985,7 @@ components:
       required: [matchId, job, cv]
       properties:
         matchId: { $ref: '#/components/schemas/MatchId' }
-        job: { type: string, description: "The job's title, details, description and ad, without salary." }
+        job: { type: string, description: "The job's title, details, brief (what the client said on the calls chosen for it, without names, contact details, pay and fees), description and ad, without salary." }
         cv: { type: string, description: "The CV's text, without names, contact details or salary." }
         ai:
           allOf: [{ $ref: '#/components/schemas/AiAccess' }]

@@ -36,6 +36,7 @@ type ClientRejection struct {
 type ScopeResult struct {
 	TalentResult
 	CheckedAt time.Time
+	Outdated  bool // the job's text or its brief changed since: a check may read them again
 }
 
 // Dismissed is someone marked not for a job.
@@ -54,6 +55,7 @@ type ScopeProgress struct{ Checked, Waiting, Failed int }
 type Possible struct {
 	Items     []Suggestion
 	NeedsText bool
+	Brief     bool // the job's brief was read with it
 	Meaning   *api.MeaningOutcome
 	Dismissed []Dismissed
 	Scope     ScopeProgress
@@ -70,7 +72,8 @@ type scopeState struct {
 	waiting, failed map[string]bool
 }
 
-func (s *Service) scopeOf(ctx context.Context, tx pgx.Tx, jobID string) (scopeState, error) {
+// scopeOf reads it for a job whose text is now of this version (JobVersion).
+func (s *Service) scopeOf(ctx context.Context, tx pgx.Tx, jobID, version string) (scopeState, error) {
 	st := scopeState{results: map[string]ScopeResult{}, waiting: map[string]bool{}, failed: map[string]bool{}}
 	rows, err := store.New(tx).JobScopeBatches(ctx, &jobID)
 	if err != nil {
@@ -92,7 +95,7 @@ func (s *Service) scopeOf(ctx context.Context, tx pgx.Tx, jobID string) (scopeSt
 				at = *r.FinishedAt
 			}
 			for _, g := range got {
-				st.results[g.CandidateID] = ScopeResult{TalentResult: g, CheckedAt: at}
+				st.results[g.CandidateID] = ScopeResult{TalentResult: g, CheckedAt: at, Outdated: Outdated(r.Status, r.JobHash, version)}
 			}
 		default: // failed, or waited too long
 			for _, id := range r.Sent {
@@ -156,7 +159,7 @@ func (s *Service) suggestIn(ctx context.Context, tx pgx.Tx, p authz.Principal, j
 	if out.Dismissed, err = s.dismissedList(ctx, tx, dismissed); err != nil {
 		return out, err
 	}
-	st, err := s.scopeOf(ctx, tx, jobID)
+	st, err := s.scopeOf(ctx, tx, jobID, JobVersion(j))
 	if err != nil {
 		return out, err
 	}
@@ -165,6 +168,7 @@ func (s *Service) suggestIn(ctx context.Context, tx pgx.Tx, p authz.Principal, j
 		out.NeedsText = true
 		return out, nil
 	}
+	out.Brief = j.Brief.text != ""
 	exclude := append(append([]string{}, onJob...), dismissedIDs(dismissed)...)
 	// The checked are listed from their readings: the ranking finds the
 	// best of the rest, however many were checked.

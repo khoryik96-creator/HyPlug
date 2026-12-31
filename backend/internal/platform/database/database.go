@@ -112,6 +112,16 @@ func PlanAfresh(ctx context.Context, tx pgx.Tx) error {
 	return nil
 }
 
+// TenantOf is the company tx is scoped to, for work in it that has no
+// principal at hand to ask ("" outside any company).
+func TenantOf(ctx context.Context, tx pgx.Tx) (string, error) {
+	var id string
+	if err := tx.QueryRow(ctx, `SELECT coalesce(app_current_tenant(), '')`).Scan(&id); err != nil {
+		return "", fmt.Errorf("database: reading the company: %w", err)
+	}
+	return id, nil
+}
+
 // AsSystem runs fn in tx scoped to the whole company (the system principal),
 // then puts the caller's scope back. It is for checks a caller's own limits
 // must not narrow: whether an interview still exists is not the same as

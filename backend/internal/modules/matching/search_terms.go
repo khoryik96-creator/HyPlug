@@ -171,7 +171,7 @@ func titleWordWeight(t token, w float32) float32 {
 
 // SearchTerms is what a job's possible candidates are looked for with: at
 // most 30 terms, the heaviest first (title words, phrases, acronyms, then the
-// description's words by how often it uses them).
+// words of its description, its ad and its brief by how often they use them).
 func SearchTerms(j Job) []SearchTerm {
 	weights := map[string]float32{}
 	add := func(term string, w float32) {
@@ -198,8 +198,8 @@ func SearchTerms(j Job) []SearchTerm {
 
 	counts := map[string]int{}
 	phrases := map[string]int{}
-	for _, s := range []*string{j.Description, j.AdText} {
-		ts := tokens(redact.WithoutSalary(trimmed(s)))
+	for _, s := range []string{trimmed(j.Description), trimmed(j.AdText), strings.Join(j.Brief.needs, "\n")} {
+		ts := tokens(redact.WithoutSalary(s))
 		for i, t := range ts {
 			if !useful(t) {
 				continue

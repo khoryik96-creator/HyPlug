@@ -28,6 +28,7 @@ type Job struct {
 	Location, WorkType, WorkArrangement *string
 	Description                         *string
 	AdTitle, AdText                     *string // the job's ad, if it has one
+	Brief                               Brief   // what the client said on the calls chosen as its brief
 }
 
 // Application is a candidate on a job.
@@ -95,9 +96,9 @@ const (
 	noteBadEvidence = "Counted as not shown: the AI's quote from the CV is not in the CV."
 )
 
-// JobText is what the AI reads of a job: its title and details, its
-// description and its ad, without salary. ok is false when there is neither
-// a description nor an ad text to compare with.
+// JobText is what the AI reads of a job: its title and details, its brief,
+// its description and its ad, without salary. ok is false when there is
+// neither of the three to compare with.
 func JobText(j Job) (text string, ok bool) {
 	var b strings.Builder
 	b.WriteString("Job title: " + j.Title)
@@ -112,6 +113,11 @@ func JobText(j Job) (text string, ok bool) {
 			b.WriteString("\n" + f.label + ": " + s)
 		}
 	}
+	brief := ""
+	if j.Brief.text != "" {
+		brief, ok = "\n\n"+j.Brief.text, true
+		b.WriteString(brief)
+	}
 	if s := trimmed(j.Description); s != "" {
 		b.WriteString("\n\nJob description:\n" + redact.WithoutSalary(s))
 		ok = true
@@ -124,15 +130,41 @@ func JobText(j Job) (text string, ok bool) {
 		b.WriteString(":\n" + redact.WithoutSalary(s))
 		ok = true
 	}
-	return clip(b.String(), maxJobText), ok
+	return clip(b.String(), maxJobText+utf8.RuneCountInString(brief)), ok // the brief takes no room from the rest
 }
 
 // JobVersion identifies what a job asks for, for the AI's automatic check
-// (1.252.0): its title, description and ad, without salary. The client's
-// name, the place or the work type changing is not a new job to check.
+// (1.252.0): its title, description and ad, without salary, and its brief.
+// The client's name, the place or the work type changing is not a new job
+// to check.
 func JobVersion(j Job) string {
 	parts := []string{j.Title, redact.WithoutSalary(trimmed(j.Description)), trimmed(j.AdTitle), redact.WithoutSalary(trimmed(j.AdText))}
+	if j.Brief.key != "" { // one without a brief is told as it was before there were any
+		parts = append(parts, j.Brief.key)
+	}
 	return Hash(strings.Join(parts, "\x00"))
+}
+
+// JobHash identifies a job's text as a score is made from it: all the AI
+// reads of it (JobText), its brief by the calls' own words (ReadBrief).
+func JobHash(j Job) string {
+	key := j.Brief.key
+	j.Brief = Brief{}
+	text, _ := JobText(j)
+	return Hash(text + key)
+}
+
+// sentJob is a job as the AI is sent it.
+type sentJob struct {
+	id, text      string
+	hash, version string // what a score (JobHash), and a check of possible candidates (JobVersion), is made from
+	lean          int    // characters of the text an automatic check sends
+}
+
+// sentOf is a job as the AI is sent it; false when it has no text yet.
+func sentOf(j Job) (sentJob, bool) {
+	text, ok := JobText(j)
+	return sentJob{id: j.ID, text: text, hash: JobHash(j), version: JobVersion(j), lean: autoJobText + utf8.RuneCountInString(j.Brief.text)}, ok
 }
 
 // Hash identifies a job text, to tell when a score's job has changed since.

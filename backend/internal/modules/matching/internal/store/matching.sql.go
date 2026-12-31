@@ -771,7 +771,7 @@ func (q *Queries) JobMemories(ctx context.Context) ([]JobMemoriesRow, error) {
 }
 
 const jobScopeBatches = `-- name: JobScopeBatches :many
-SELECT id, status, sent, results, error, created_at, finished_at FROM talent_search
+SELECT id, status, sent, results, error, created_at, finished_at, job_hash FROM talent_search
  WHERE job_id = $1 ORDER BY created_at, id
 `
 
@@ -783,6 +783,7 @@ type JobScopeBatchesRow struct {
 	Error      *string
 	CreatedAt  time.Time
 	FinishedAt *time.Time
+	JobHash    *string
 }
 
 // A job's AI scope check: every batch, whoever asked (newest last).
@@ -803,6 +804,7 @@ func (q *Queries) JobScopeBatches(ctx context.Context, jobID *string) ([]JobScop
 			&i.Error,
 			&i.CreatedAt,
 			&i.FinishedAt,
+			&i.JobHash,
 		); err != nil {
 			return nil, err
 		}

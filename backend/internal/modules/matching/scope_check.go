@@ -52,17 +52,19 @@ func (s *Service) CheckScope(ctx context.Context, p authz.Principal, jobID strin
 		if err != nil {
 			return err
 		}
-		text, ok := JobText(j)
+		job, ok := sentOf(j)
 		if !ok {
-			return apperr.Validation(apperr.FieldErrors{{Field: "jobId", Message: "add the job's description or ad first: the AI checks candidates against it"}})
+			return apperr.Validation(apperr.FieldErrors{{Field: "jobId", Message: "add the job's description, an ad or a job brief first: the AI checks candidates against it"}})
 		}
-		st, err := s.scopeOf(ctx, tx, jobID)
+		st, err := s.scopeOf(ctx, tx, jobID, job.version)
 		if err != nil {
 			return err
 		}
 		exclude := append(append([]string{}, onJob...), dismissedIDs(dismissed)...)
-		for id := range st.results {
-			exclude = append(exclude, id)
+		for id, r := range st.results {
+			if !r.Outdated { // else read again, with what the job asks for now
+				exclude = append(exclude, id)
+			}
 		}
 		for id := range st.waiting {
 			exclude = append(exclude, id)
@@ -77,7 +79,7 @@ func (s *Service) CheckScope(ctx context.Context, p authz.Principal, jobID strin
 			if len(batch) == 0 {
 				return nil
 			}
-			if err := s.sendScope(ctx, tx, p.TenantID, ai, jobID, text, JobVersion(j), batch, len(ids), false); err != nil {
+			if err := s.sendScope(ctx, tx, p.TenantID, ai, job, batch, len(ids), false); err != nil {
 				return err
 			}
 			sent, batches, batch = sent+len(batch), batches+1, nil
@@ -141,19 +143,19 @@ func (s *Service) scopeCandidate(ctx context.Context, tx pgx.Tx, p authz.Princip
 // asks only for the ratings. Until an answer about this version of the job's
 // text has brought its key requirements (key_requirements.go), every batch
 // asks for them too, with the whole text: one may fail, and they are kept.
-func (s *Service) sendScope(ctx context.Context, tx pgx.Tx, tenantID string, ai *api.AiAccess, jobID, text, version string,
+func (s *Service) sendScope(ctx context.Context, tx pgx.Tx, tenantID string, ai *api.AiAccess, job sentJob,
 	batch []scopeCandidate, considered int, automatic bool,
 ) error {
 	q := store.New(tx)
-	listed, err := q.JobKeyRequirements(ctx, store.JobKeyRequirementsParams{JobID: &jobID, JobHash: &version})
+	listed, err := q.JobKeyRequirements(ctx, store.JobKeyRequirementsParams{JobID: &job.id, JobHash: &job.version})
 	if err != nil {
 		return err
 	}
 	list, asked := len(listed) == 0, 24000
 	if automatic && !list {
-		asked = autoJobText
+		asked = job.lean
 	}
-	requirements := clip(redact.WithoutSalary(TalentRequirements(text, api.CandidateSearch{})), asked)
+	requirements := clip(redact.WithoutSalary(TalentRequirements(job.text, api.CandidateSearch{})), asked)
 	ids := make([]string, len(batch))
 	cands := make([]api.TalentCandidate, len(batch))
 	for i, c := range batch {
@@ -161,8 +163,8 @@ func (s *Service) sendScope(ctx context.Context, tx pgx.Tx, tenantID string, ai 
 		cands[i] = api.TalentCandidate{Ref: Ref(i), Profile: c.profile, Cv: c.cv}
 	}
 	row, err := q.InsertTalentSearch(ctx, store.InsertTalentSearchParams{
-		Status: "queued", Jd: nonBlank(clip(text, 20000)), Filters: []byte("{}"), Considered: int32(min(considered, 1<<30)), //nolint:gosec // capped
-		Sent: ids, JobID: &jobID, JobHash: &version,
+		Status: "queued", Jd: nonBlank(clip(job.text, 20000)), Filters: []byte("{}"), Considered: int32(min(considered, 1<<30)), //nolint:gosec // capped
+		Sent: ids, JobID: &job.id, JobHash: &job.version,
 	})
 	if err != nil {
 		return err
@@ -174,7 +176,7 @@ func (s *Service) sendScope(ctx context.Context, tx pgx.Tx, tenantID string, ai 
 	}
 	for _, c := range batch {
 		if err := q.AddPairCheck(ctx, store.AddPairCheckParams{
-			JobID: jobID, CandidateID: c.id, JobHash: version, CvHash: c.cvHash, Automatic: automatic, SearchID: row.ID,
+			JobID: job.id, CandidateID: c.id, JobHash: job.version, CvHash: c.cvHash, Automatic: automatic, SearchID: row.ID,
 		}); err != nil {
 			return err
 		}

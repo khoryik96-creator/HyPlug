@@ -8,6 +8,7 @@ package notes
 
 import (
 	"context"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -21,6 +22,9 @@ import (
 func printOf(d Draft, also ...string) string {
 	if d.SaveKey == "" {
 		return ""
+	}
+	if d.JobBrief { // said only then: what was sent before 1.308.0 prints as it did
+		also = append(slices.Clone(also), "job brief")
 	}
 	return saveonce.Print(d.SubjectType, d.SubjectID, d.Kind, d.Body, d.Sensitive, d.Mentions, d.Reminders, d.Attendees, d.Outcome, also)
 }
