@@ -7,7 +7,7 @@ export const NOTES_TOPIC: HelpTopic = {
   id: "notes",
   title: "Notes and replies",
   summary: "Write a note on a record, answer a colleague's, and who is told.",
-  words: "note notes answer comment remark conversation thread discuss private sensitive",
+  words: "note notes answer comment remark conversation thread discuss private sensitive find search",
   needs: ["notes:read"],
   links: [{ label: "Your account", href: "#/account" }],
   sections: [
@@ -31,6 +31,14 @@ export const NOTES_TOPIC: HelpTopic = {
         "A reply you began is kept while you read other notes: that note's row says Reply not sent yet.",
         "The pencil and the bin beside a reply change or delete your own; owners and admins may do it to anyone's.",
         "A reply counts as no call, meeting or contact in the dashboard and the reports.",
+      ],
+    },
+    {
+      heading: "Find a note or a call",
+      points: [
+        "Notes and activity opens on Calls, the newest first. After it come Reference checks, Notes and Changes (what was edited on the record), as far as there are any, and All at the end has everything together.",
+        "The search beside them looks through everything. Press a tab first, and it looks through that one.",
+        "A note you are editing stays open while you look at another tab. Pick another note and HyPlug asks before it drops what you changed.",
       ],
     },
     {

@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.307.0
+
+- Job ads show the ad as candidates see it, with its steps on top. Edit and Publish are menus now: the blind ad or the original. A new ad's blind version goes on your careers page by itself once the AI has written it; choose Keep it as a draft in the form to read it first.
+- Jobs opens on Mine, and notes and activity on Calls, with All at the end. On a contact, Employment check finds them on LinkedIn by name: pick the right one, their link is kept, and HyPlug looks at once whether they still work there.
+
 ## 1.306.1
 
 - WhatsApp templates have a new field, "Client, not named": it says what the job's ad says, such as "a leading Malaysian bank". A template you save from a message about a job uses it, so it never names the client. Job titles in WhatsApp messages leave the client's name out too.

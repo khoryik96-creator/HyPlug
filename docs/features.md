@@ -2912,8 +2912,8 @@ for each of their jobs, with **Score fit** / **Score again**.
   is not copied: one is guessed from their new colleagues' and verified) and a
   lead note is written on the company; the old record is marked as having
   left, so nothing is sent there any more. The same **Add at ...** follows the
-  current job read from a LinkedIn profile PDF (Employment check). The old
-  company's open jobs that had them as contact are listed as needing a new
+  current job read from a LinkedIn profile PDF (dropped before 1.307.0;
+  Employment check). The old company's open jobs that had them as contact are listed as needing a new
   contact.
 - **The companion beside the page** ✅ (1.149.0, companion 1.14.0, as Kano's
   DOCK): the companion's icon › **Dock** (until companion 1.16.1, *Open beside the page*) docks it in Chrome's
@@ -3172,11 +3172,22 @@ for each of their jobs, with **Score fit** / **Score again**.
   contact's mailbox is marked as gone (and stays so through monthly
   re-checks). Notices are not kept. Gmail (connected to send only: reading
   needs Google's restricted scope and review) and SMTP mailboxes are not read.
-- **Employment check** ✅: whether a contact still works at their company.
-  LinkedIn cannot be read automatically (it refuses automated access), so a
-  person drops the contact's LinkedIn profile saved as PDF (More > Save to PDF)
-  on the contact's page. The AI worker reads its text and jobs with the CV
-  rules (no AI, `contact.read_linkedin`); the jobs are kept, the PDF deleted.
+- **Employment check** ✅ (a tab on a contact's page): whether a contact still
+  works at their company. Since 1.307.0 (the owner: "remove the drop LinkedIn
+  profile, change it to a search bar to search for them on LinkedIn, then
+  extract their LinkedIn URL onto contacts") it is **On LinkedIn**: a contact
+  without a LinkedIn page gets the same search as Add contact, with their name
+  typed in: **Search** lists the people LinkedIn finds at their company, the one
+  picked (or a profile's link pasted into the box) is kept on the contact at
+  once, and the companion checks at once whether they still work there (the
+  check above). Only the link is taken over, not the name or title. *Not them?
+  Search again* picks another. A company without its LinkedIn page is pointed
+  out, with the way there. A check counts only for the profile and the company
+  it was made with: once either is changed, the lists and the contact's page no
+  longer go by it. **From their LinkedIn PDF** shows what was read from a profile's
+  PDF dropped there before 1.307.0 (More > Save to PDF). The AI worker read its
+  text and jobs with the CV
+  rules (no AI, `contact.read_linkedin`); the jobs were kept, the PDF deleted.
   The current job is compared with the contact's company, ignoring "Sdn Bhd",
   "Berhad", "(M)" and the like: **still at** the company, **no longer at** it
   (with where they are now and since when), or **no current job**. A profile
@@ -3519,10 +3530,11 @@ the ad you are viewing, and AI-suggested titles.
   under it, like a candidate's: **Notes & activity**, **Job details** (and its
   JDs), **Job ads**, **Market map**, **Budget & retainer**, **Interview
   insights** and **Client links** (with its number of links; 1.202.0).
-  The ads panel folds away, and each ad is a card (title, status, facts and
-  its buttons) that opens to its versions, side by side or one at a time; the
-  newest is open, older ones folded.
-- **Blind ads** ✅: every ad is shown in two columns, as written and blind.
+  Job ads shows an ad as candidates see it, with its steps to the careers page
+  on top (1.307.0); with several ads, small tabs over it name each and where it
+  stands, the newest shown first.
+- **Blind ads** ✅: every ad has two versions, the original as written and a
+  blind one, shown one at a time or together.
   The blind version is made from the ad when it is read: the client's name
   (also without "Sdn Bhd", "Berhad" and the like, and however the JD writes
   its ending: "MAJU FOODS BHD", "Maju Foods (M) Sdn. Bhd." for Maju Foods
@@ -3545,15 +3557,17 @@ the ad you are viewing, and AI-suggested titles.
   "established"). Requirements, team sizes and the salary line stay as
   written. A person may write their own blind title and text; it may not name
   the client, changes to the ad then no longer remake it, and the ad shows when
-  it was written for an older version ("Make again from the ad" goes back).
-  Each ad chooses what the careers page and job feed show: new ads the blind
-  version, ads published before keep showing the ad as written. Either version
+  it was written for an older version (*Make it again from the original* goes
+  back).
+  Each ad chooses what the careers page and job feed show, in **Publish ▾** or,
+  once it is up, in the green *On your careers page ▾* (1.307.0): new ads the
+  blind version, ads published before keep showing the ad as written. Either version
   downloads as **Word or PDF** (title, a line of facts, the text with its bullet
   points; the PDF uses a standard font, so characters beyond Western European
   ones, such as Chinese, print as "?").
 - **Blind ads rewritten by the AI, CV Studio's way** ✅ (on its own when an ad
   is added and the company has the AI, as CV Studio blinds a JD on upload;
-  again with "Rewrite again" at the top of the blind version, choosing tone
+  again with *Write the blind ad again with AI* under the dots, choosing tone
   and rewording; until the AI answers, and without the AI, the blind version
   is the one made by the rules): a pattern can take out names, but
   not "40 hubs across 12 countries", which finds the client just as well. CV
@@ -3579,15 +3593,31 @@ the ad you are viewing, and AI-suggested titles.
   was made from the earlier text); one with no answer after 30 minutes (the
   AI worker stopped) shows as failed so the ad can be rewritten again.
   Its tokens count in the monthly AI allowance.
-- **An ad that just changed is shown, and the bell says so** (1.121.0): while
-  the AI writes an ad's blind version its card says *AI writing the blind
-  ad…* and the Blind tab has an amber dashed outline; once written, the Blind
-  tab (✓ Blind) and the card turn green with an outline, with *✓ Blind ad
-  ready*, for five minutes (followed even with the card folded); an ad just
-  published shows *✓ Just published* the same way. The bell tells whoever
-  asked for the blind version (*Blind ad ready: …*, or *Blind ad not written*
-  with why) and, for an ad published, whoever published it and the job's
-  owner (*Ad published: …*, as written or blind); each opens the job on Job
+- **A finished blind ad goes on the careers page by itself** (1.307.0, the
+  owner: "once done blinding it should automatically publish the ads on career
+  page"): a new ad is blinded by the AI as before and, once the text is
+  written, put up blind in the same change. The form of a new ad asks *Once the
+  AI has written the blind ad*: **Put it on your careers page** (chosen) or
+  **Keep it as a draft**; so does *Write the blind ad again with AI* on a draft
+  (`publishWhenBlind` on `POST /v1/jobs/{jobId}/ads`, `publish` on
+  `POST /v1/job-ads/{adId}/blind-rewrites`, kept with the rewrite). Only a
+  draft whose careers page version is the blind one goes up so: never an ad set
+  to show the original, never one closed, taken down or published by a person
+  meanwhile, and never one whose rewrite failed or still names the client. It
+  stays a draft, with the reason on the ad and in the bell, when the job is not
+  open, the closing date has passed, the original's text was changed while the
+  AI wrote, or the AI took over 30 minutes. Without the AI, or with too little
+  text for it (80 characters), an ad is made blind by HyPlug's own rules and
+  waits for **Publish**; drafts from before are not touched.
+- **An ad that just changed is shown, and the bell says so** (1.121.0): the
+  ad's steps say *AI writing the blind ad…* and *Goes live by itself*, then
+  *Blinded by the AI, just now* and *Now on your careers page* for five
+  minutes, changing as it happens. The bell tells whoever
+  asked for the blind version (*Blind ad on your careers page: …*; *Blind ad
+  ready: …*, with why it is not up when it was to go up; or *Blind ad not
+  written* with why) and, for an ad a person published, whoever published it
+  and the job's owner (*Ad published: …*, as written or blind; the owner also
+  for one that went up by itself); each opens the job on Job
   ads with that ad open, and each can be turned off (`blind_ad`,
   `ad_published`, in the bell only). Who published an ad is kept from then on
   (`job_ad.published_by`).
@@ -3602,28 +3632,30 @@ the ad you are viewing, and AI-suggested titles.
   fills it in from the newest one read, with no upload again; another kept JD can
   be picked (1.101.0). The one **New ad** menu (1.104.0) also starts a **Blank
   ad** from the job's details, or reads **another file**; a JD dropped anywhere
-  on the Job ads panel does the same. The panel's top row (1.209.0) is
-  **Download ▾** (Word or PDF of the version on screen; side by side, either;
-  the ad's name on its first line)
-  and **Edit** for the open ad (the one opened last, if several are open;
-  1.209.1), then
-  **Links ▾** (this ad on the careers page, the careers page, the job feed and
-  LinkedIn's job feed) and **New ad ▾**. Each ad is a card with its title, its
-  status and a line of facts; for editors the status is a menu of its changes
-  (a draft: Publish, Close ad; published: Unpublish, Close ad; closed:
-  Publish), and an ad not on the careers page also has a **Publish on careers
-  page** button at the right of its name (1.253.8). It opens on its blind version with **Blind · Original · Both** at
-  the right of the AI's line, which folds the AI's notes on its blind rewrite
-  and ends in **Rewrite again**. Status: draft, published or closed. Publishing needs an open job, the ad's text and
+  on the Job ads panel does the same. **The ad stands as candidates see it**
+  (1.307.0, the owner's pick of three designs: "make the interface seamless and
+  nicer"): the careers page's coloured band with its title and facts, then its
+  text split as that page splits it. On top are its steps to the careers page:
+  *Written*, *Blinded by the AI* (with *2 to check*, which opens the AI's
+  notes), and the last step is the button: **Publish ▾** asks which version
+  (*Publish the blind ad*, client not named, or *Publish the original ad*) and
+  can close the ad; once it is up it is a green **On your careers page ▾**, to
+  change the version shown, *Take it down* (back to a draft) or *Close the ad*.
+  Under the band, on one line: **Blind ad | Original ad**, then **Edit ▾** (*Edit
+  the blind ad* or *Edit the original ad*), **Share ▾** (the ad's link, its link
+  for each job board, the careers page and the two job feeds) and the dots
+  (*Show both*, *Write the blind ad again with AI*, *Make it again from the
+  original*, and Word or PDF of each version). Forms open in the ad's place, and
+  someone who may not edit jobs sees the ad, Share and the downloads.
+  Status: draft, published or closed. Publishing needs an open job, the ad's text and
   a closing date that has not passed, and says which is missing. A published
   ad stays up while its job is on hold; a job that is filled or closed takes
   its published ads down in the same change. The careers page (3.2) shows
   published ads.
 - **Careers page** ✅: every company has a public page (`/#/careers/<address>`,
-  linked from each job's ads panel and, since 1.152.0, from a **Careers page**
-  button beside All open / Mine / Needs attention on Jobs; a job's Job ads
-  header also links that job's own ad there, the newest one shown, beside a
-  globe link to the whole page) listing its published ads that have not
+  linked from **Share ▾** on each ad, beside the link to that ad on it, and,
+  since 1.152.0, from a **Careers page** button beside Mine / All open / Needs
+  attention on Jobs) listing its published ads that have not
   passed their closing date, each with its text and an apply form: name,
   email, phone, CV (PDF, Word, text or a photo) and a consent tick box ("I agree that
   <company> keeps my details to handle my application"). Applying adds the
@@ -3645,7 +3677,7 @@ the ad you are viewing, and AI-suggested titles.
   chips. The apply form comes last, and an "Apply now" button stays at hand
   until it is on screen.
 - **Job boards** ✅ (without partner accounts): each published ad has a link
-  per board (JobStreet, LinkedIn, Indeed, Facebook; "Links for job boards" on
+  per board (JobStreet, LinkedIn, Indeed, Facebook; **Share ▾** on
   the ad). Post the ad on the board with its link; applicants who come
   through it are recorded on the application ("Applied via LinkedIn" on the
   pipeline card) and, for new candidates, as their source. The careers page
@@ -3654,8 +3686,8 @@ the ad you are viewing, and AI-suggested titles.
   Google for Jobs (schema.org JobPosting), and publishes an XML job feed of
   its open ads (`/v1/public/careers/<company>/jobs.xml`, the source/job
   format Indeed and aggregators read). LinkedIn job wrapping reads a feed in
-  LinkedIn's own format (`/v1/public/careers/<company>/linkedin.xml`, the "in"
-  button beside the job feed on a job's ads): each open ad with its title,
+  LinkedIn's own format (`/v1/public/careers/<company>/linkedin.xml`,
+  *LinkedIn job feed* under **Share ▾** on an ad): each open ad with its title,
   description, location, job type and workplace, and an apply link that counts
   the applicant as coming from LinkedIn. LinkedIn sets the wrapping up for
   companies with job slots, given this address. Posting through the boards'
@@ -3836,8 +3868,9 @@ the ad you are viewing, and AI-suggested titles.
 - **Job details** show the latest uploaded job description as it looks (a PDF
   or picture in a preview; a Word, RTF or ODT file as its PDF copy, made by
   the AI worker with LibreOffice, also for files uploaded earlier, on first
-  view), else the description pasted. On **Job ads**, the "Original" side
-  shows that file too (Original file), with the ad's own text a click away.
+  view), else the description pasted. On **Job ads**, *Original ad*
+  shows that file too (*Client's JD file*), with the ad's own text a click
+  away (*Ad text*, which comes first when candidates read the original).
   A PDF opens showing a page's whole width but never above its actual size
   (1.105.1: told to fit the width, the browser's viewer blew a page up to
   168% in a wide pane); the same holds in the file viewer (kept JDs,
@@ -3847,7 +3880,7 @@ the ad you are viewing, and AI-suggested titles.
   (the page's security rules let it fetch nothing but the app's own
   server), page sizes packed in compressed object streams included; a PDF
   whose size cannot be read is taken for a Letter page. When the pane
-  changes width (Side by side, a window resized) it opens again at the zoom
+  changes width (both ads shown, a window resized) it opens again at the zoom
   the new width needs.
 - **Candidate filters** keep the boolean tips; booleans are typed in the
   search box above the list.
@@ -3993,8 +4026,13 @@ the ad you are viewing, and AI-suggested titles.
   counts), how many days it has been open and its owner's initials
   (`GET /v1/pipeline/jobs`). An open job needs attention (amber edge, and
   why) when it has had no candidates for 2 weeks, someone has waited over 7
-  days in one stage, or nothing has moved for 7 days. **All open / Mine /
-  Needs attention** pick which jobs show.
+  days in one stage, or nothing has moved for 7 days. **Mine** and **All open**
+  pick whose jobs show: the list opens on Mine every time (1.307.0, the owner:
+  "default is always on Mine"), whichever was looked at last, and a job is its
+  owner's, whoever added it until that is changed. **Needs attention** is a
+  switch over whichever of the two is on, with the number of theirs. With no
+  open job of one's own, the empty list leads to everyone's. A search handed
+  over from the search box at the top looks at all jobs.
 - **A job's board** ✅: each card shows initials (in the colours of the
   candidate's status, Looking out, Passive, Placed or Not looking, as on their
   page; grey when not set), the candidate's current
@@ -4521,12 +4559,17 @@ designs): *Notes and activity* lists everything newest first, each note one
 row (its kind's coloured icon and name, a short time, the first two lines of
 its words), and shows the chosen note in full beside the list (under it on a
 phone): kind, who, the whole date and every word, a call's questions and
-answers laid out. It opens on the latest call, or for a candidate whose latest
-screening call is already open on top, the newest other note. Changes to the
-record are one grey line each in the list. Times are short and plain: *2:05
+answers laid out. Its tabs are **Calls**, **Reference checks**, **Notes**, **Changes**
+and, last, **All** (those with something in them; 1.307.0, the owner: "move the
+All tab to last so default is always Calls tab"): it opens on Calls, with the
+latest call read, or on the next tab with something where there is no call.
+Changes to the record are one grey line each in the list. Times are short and plain: *2:05
 pm* today, *Yesterday, 2:05 pm*, *Mon, 2:05 pm* this week, *24 Nov* this
-year, *24 Nov 2025* before; pointing at one shows the whole date. The kind
-filters, the search and a note opened from the bell work as before.
+year, *24 Nov 2025* before; pointing at one shows the whole date. The search
+looks through everything until a tab is pressed, a note opened from the bell
+shows on its own tab, and so does one just written. A note being edited stays
+open whatever tab is looked at; choosing another one asks first whether to drop
+what was changed (1.307.0).
 
 ✅ **Tag a teammate with @** (1.114.0): typing **@** in *Add a note* (on a
 candidate, contact, company or job) lists the teammates who can read the

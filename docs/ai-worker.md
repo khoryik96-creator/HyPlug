@@ -583,7 +583,9 @@ scrubbed. An answer that is not JSON fails (CV Studio would show plain text;
 a blind ad needs its structure). `test_the_prompt_is_cv_studios_own` checks
 the prompt against CV Studio's own example, byte for byte, and its offline
 checks (`check_jd.cjs`) run in the tests. Go (`jd.blinded`) makes the result
-the ad's blind version and refuses one that still names the client.
+the ad's blind version and refuses one that still names the client. A draft
+asked to go live once it is written is published in the same change, by the
+rules of the Publish button (1.307.0, `publishBlind` in `jobs/ads_rewrite.go`).
 
 ## AI candidate search (built)
 

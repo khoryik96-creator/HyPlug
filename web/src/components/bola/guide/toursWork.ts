@@ -74,8 +74,9 @@ export const WORK_TOURS: readonly WrittenTour[] = [
     words: [["ad", "ads", "advert", "advertise", "advertisement", "careers page", "linkedin", "jobstreet"], ["job", "write", "make", "create", "post", "new", "add", "publish"]], not: ["lead", "leads", "find", "every day", "come in", "message", "companion", "profile", "candidate", "cv"],
     steps: [
       { at: { role: "tab", name: "Job ads" }, press: true, say: "The ads of a job are under Job ads." },
-      { at: { role: "fold", name: "New ad" }, maybe: true, say: "New ad writes one, for LinkedIn, JobStreet or your careers page." },
-      { at: { role: "button", name: "New ad" }, maybe: true, say: "New ad writes one, for LinkedIn, JobStreet or your careers page." }],
+      { at: { role: "button", name: "New ad" }, maybe: true, say: "New ad writes one. The AI makes a blind version of it, which goes on your careers page by itself." },
+      { at: { role: "button", name: ["Publish", "Publish again", "On your careers page", "Now on your careers page"] }, maybe: true,
+        say: "Here you choose what candidates see, the blind ad or the original one, or take it down." }],
   },
   {
     id: "client-link", title: "Send a client a shortlist link", on: "job", needs: ["shortlists:share"],

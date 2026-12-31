@@ -7,6 +7,7 @@ import { CV_LIST_HELP, TABLE_HELP } from "./topicsCvList";
 import { CALL_HELP } from "./topicsCalls";
 import { CLIENT_LINK_HELP } from "./topicsClientLink";
 import { INTERVIEW_HELP } from "./topicsInterviews";
+import { JOB_ADS_HELP, JOBS_LIST_HELP } from "./topicsJobAds";
 import { NOTES_TOPIC } from "./topicsNotes";
 import { PROFILE_HELP } from "./topicsProfile";
 
@@ -179,7 +180,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
     id: "jobs-pipeline",
     title: "Jobs and the pipeline",
     summary: "Add a job (from the client's JD), move candidates through the stages, and advertise it.",
-    words: "job order vacancy requisition jd job description stage stages board steps move submit shortlist reject withdraw careers page job board ad advert client link send share cv blind hide name call again old past previous ready to move revive reconnect",
+    words: "job order vacancy requisition jd job description stage stages board steps move submit shortlist reject withdraw careers page job board ad ads advert edit publish publishing client link send share cv blind hide name call again old past previous ready to move revive reconnect",
     needs: ["jobs:read"],
     links: [{ label: "Jobs", href: "#/jobs" }, { label: "Pipeline stages", href: "#/settings/stages" }],
     sections: [
@@ -209,15 +210,9 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "Each stage falls under a category (1st, 2nd or Final Interview...), which reports count by and a candidate's stage shows. Owners, and roles given the right, rename, add and order the categories there.",
         ],
       },
-      {
-        heading: "Advertise it", needs: ["jobs:update"],
-        points: [
-          "Write the job ad on the job's page; every ad is also shown blind (without the client's name).",
-          "Publish on careers page, on the ad, puts it up (its status takes it down). Each published ad has a link to post on job boards; applicants come straight into the job.",
-          "On the job's Job ads, one link opens the job's own ad on your careers page and the globe opens the whole page; Jobs has a Careers page button too.",
-        ],
-      },
-      CALL_AGAIN_HELP, // last, so the parts before keep their numbers
+      JOB_ADS_HELP,
+      CALL_AGAIN_HELP, // the later ones last, so the parts before keep their numbers
+      JOBS_LIST_HELP,
     ],
   },
   {
