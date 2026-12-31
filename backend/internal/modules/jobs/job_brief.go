@@ -141,11 +141,11 @@ func (s *Service) UseJobBrief(ctx context.Context, p authz.Principal, jobID, not
 		if err != nil || slices.Contains(used, noteID) {
 			return err
 		}
-		calls, err := s.calls.Tagged(ctx, tx, row.CompanyID, []string{noteID})
+		calls, err := s.calls.Tagged(ctx, tx, "", append(used, noteID))
 		if err != nil {
 			return err
 		}
-		if problem := briefProblem(calls, noteID, row.CompanyID, len(used)); problem != "" {
+		if problem := briefProblem(calls, noteID, row.CompanyID); problem != "" {
 			return apperr.New(api.ErrorCodeJOBBRIEFNOTUSABLE, problem)
 		}
 		if _, err := q.AddJobBrief(ctx, store.AddJobBriefParams{JobID: jobID, NoteID: noteID}); err != nil {
@@ -159,16 +159,17 @@ func (s *Service) UseJobBrief(ctx context.Context, p authz.Principal, jobID, not
 	})
 }
 
-// briefProblem says why a job of this company, using so many calls already,
-// cannot use a call as its brief ("" when it can).
-func briefProblem(tagged []BriefCall, noteID, companyID string, used int) string {
+// briefProblem says why a job of this company cannot use a call as its brief
+// ("" when it can). tagged are the call, while it is tagged, and those the
+// job uses already, as its page shows them.
+func briefProblem(tagged []BriefCall, noteID, companyID string) string {
 	at := slices.IndexFunc(tagged, func(c BriefCall) bool { return c.NoteID == noteID })
 	switch {
 	case at < 0:
 		return "This call is not tagged Job brief any more, or it is gone. Open the tab again to see the calls there are."
 	case tagged[at].CompanyID != companyID:
 		return "This call was with a contact of another company than the job's."
-	case used >= maxJobBriefs:
+	case len(tagged) > maxJobBriefs:
 		return fmt.Sprintf("A job uses at most %d calls as its brief: take one off first.", maxJobBriefs)
 	}
 	return ""
