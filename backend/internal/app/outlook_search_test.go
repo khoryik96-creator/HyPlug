@@ -6,11 +6,14 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+	"unicode"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -20,15 +23,16 @@ import (
 )
 
 // outlookSearchMail is the Outlook fixture whose mailbox Microsoft searches
-// ($search): a sent email older than HyPlug's copy, which only its text and
-// its recipient's name find, and one in a folder HyPlug does not sync. It
-// gives one hit a page, so each search pages on.
+// ($search), in pages of 50. Its mail is corpus's, or what a test gives it.
 type outlookSearchMail struct {
 	outlookMailFixture
 	lock     sync.Mutex
-	status   int // the search's answer when not 200
+	status   int               // the search's answer when not 200
+	refuses  func(string) bool // the searches answered with 400
+	held     chan struct{}     // a search is answered once it is closed
 	searches []string
 	paths    []string
+	mail     []searchableMail
 }
 
 type searchableMail struct {
@@ -36,14 +40,47 @@ type searchableMail struct {
 	text string // what $search looks in: the text, subject, names and addresses
 }
 
+// searchTerm is a term of Microsoft's search language: a phrase in quotes or a
+// word, in one property or anywhere.
+var searchTerm = regexp.MustCompile(`(?:(\w+):)?(?:"([^"]*)"|(\S+))`)
+
+// finds is whether Microsoft's $search finds a mail: each of its terms is a
+// word (or words together) of its text, or of the property named.
+func (m searchableMail) finds(search string) bool {
+	plain := func(s string) string {
+		return " " + strings.Join(strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) }), " ") + " "
+	}
+	people, _ := json.Marshal([]any{m.item["from"], m.item["toRecipients"], m.item["ccRecipients"]})
+	search = strings.ReplaceAll(strings.TrimSuffix(strings.TrimPrefix(search, `"`), `"`), `\"`, `"`)
+	for _, term := range searchTerm.FindAllStringSubmatch(search, -1) {
+		in := m.text
+		switch term[1] {
+		case "subject":
+			in, _ = m.item["subject"].(string)
+		case "participants":
+			in = string(people)
+		}
+		if term[3] != "AND" && !strings.Contains(plain(in), plain(term[2]+term[3])) {
+			return false
+		}
+	}
+	return true
+}
+
+func mailPerson(name, address string) map[string]any {
+	return map[string]any{"emailAddress": map[string]string{"name": name, "address": address}}
+}
+
 // corpus is the mail Microsoft searches, newest first as it lists hits: the
 // synced message, then 110 newer hits in a folder HyPlug does not sync (two
-// full pages and more), then the old sent email.
+// full pages and more), then the old sent email: it is older than HyPlug's
+// copy, and only its text and its recipient's name find it.
 func (f *outlookSearchMail) corpus(now time.Time) []searchableMail {
-	sentAt := now.AddDate(0, 0, -200) // before the 90 days HyPlug's copy holds
-	person := func(name, address string) map[string]any {
-		return map[string]any{"emailAddress": map[string]string{"name": name, "address": address}}
+	if f.mail != nil {
+		return f.mail
 	}
+	sentAt := now.AddDate(0, 0, -200) // before the 90 days HyPlug's copy holds
+	person := mailPerson
 	var elsewhere []searchableMail
 	for i := range 110 {
 		at := now.AddDate(0, 0, -100).Add(-time.Duration(i) * time.Minute)
@@ -84,7 +121,17 @@ func (f *outlookSearchMail) serve(w http.ResponseWriter, r *http.Request) {
 	f.searches = append(f.searches, search)
 	f.paths = append(f.paths, r.URL.Path)
 	status := f.status
+	if status == 0 && f.refuses != nil && f.refuses(search) {
+		status = http.StatusBadRequest
+	}
 	f.lock.Unlock()
+	if f.held != nil {
+		select {
+		case <-f.held:
+		case <-r.Context().Done():
+			return
+		}
+	}
 	if status != 0 {
 		w.Header().Set("Retry-After", "120")
 		w.WriteHeader(status)
@@ -98,14 +145,13 @@ func (f *outlookSearchMail) serve(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest) // as Microsoft: $search takes no $orderby
 		return
 	}
-	term := strings.ToLower(strings.Trim(search, `"`))
 	folder := ""
 	if parts := strings.Split(r.URL.Path, "/"); len(parts) == 5 && parts[2] == "mailFolders" {
 		folder = parts[3]
 	}
 	var hits []any
 	for _, m := range f.corpus(time.Now().UTC().Truncate(time.Millisecond)) {
-		if strings.Contains(strings.ToLower(m.text), term) && (folder == "" || m.item["parentFolderId"] == folder) {
+		if m.finds(search) && (folder == "" || m.item["parentFolderId"] == folder) {
 			if folder != "" {
 				// Asked of one folder, Microsoft may leave out the folder each hit is in.
 				m.item = maps.Clone(m.item)
@@ -132,6 +178,13 @@ func (f *outlookSearchMail) asked() (searches, paths []string) {
 	f.lock.Lock()
 	defer f.lock.Unlock()
 	return append([]string(nil), f.searches...), append([]string(nil), f.paths...)
+}
+
+// forget starts what asked says anew.
+func (f *outlookSearchMail) forget() {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.searches, f.paths = nil, nil
 }
 
 func (f *outlookSearchMail) answer(status int) {
@@ -185,9 +238,12 @@ func TestOutlookSearchFindsWhatOutlookFinds(t *testing.T) {
 	assert.Equal(t, folders["sentitems"], hit.FolderId)
 	assert.Equal(t, []string{"recruiter@example.test", "daniel.tan@example.com"}, hit.Participants)
 	searches, paths := f.asked()
-	assert.Equal(t, []string{`"onboarding checklist"`, `"onboarding checklist"`, `"onboarding checklist"`}, searches,
-		"Outlook's pages are read on while the hits HyPlug can show are fewer than a page of the list")
-	assert.Equal(t, []string{"/me/messages", "/me/messages", "/me/messages"}, paths, "every folder")
+	phrase, words := `"\"onboarding checklist\""`, `"onboarding checklist"`
+	assert.ElementsMatch(t, []string{
+		`"subject:onboarding AND subject:checklist"`, `"participants:onboarding AND participants:checklist"`,
+		phrase, phrase, phrase, words, words, words,
+	}, searches, "Outlook's pages are read on while the hits HyPlug can show are fewer than a page of the list")
+	assert.Equal(t, []string{"/me/messages"}, slices.Compact(paths), "every folder")
 	r := a.request("GET", "/v1/outlook/messages/"+hit.Id, token, nil)
 	require.Equal(t, 200, r.Status, "%s", r.Body)
 	var body api.OutlookMessageBody
@@ -221,13 +277,15 @@ func TestOutlookSearchFindsWhatOutlookFinds(t *testing.T) {
 	assert.Empty(t, list(coworker, url.Values{"search": {"Daniel Tan"}}).Items, "only your own mailbox")
 
 	// Within one folder, Outlook is asked about that folder alone; quotes typed are escaped.
+	f.forget()
 	inbox := list(token, url.Values{"search": {"tuesday"}, "folder": {folders["inbox"]}})
 	assert.Equal(t, []string{"Availability for the interview"}, subjects(inbox))
 	assert.Empty(t, list(token, url.Values{"search": {"onboarding"}, "folder": {folders["inbox"]}}).Items)
+	_, paths = f.asked()
+	assert.Equal(t, []string{"/me/mailFolders/inbox/messages"}, slices.Compact(paths))
 	list(token, url.Values{"search": {`"Offer" letter`}})
-	searches, paths = f.asked()
-	assert.Equal(t, "/me/mailFolders/inbox/messages", paths[len(paths)-3])
-	assert.Equal(t, `"\"Offer\" letter"`, searches[len(searches)-1])
+	searches, _ = f.asked()
+	assert.Contains(t, searches, `"\"offer\" letter"`)
 
 	// Outlook not answering: HyPlug's copy alone, part of an address found
 	// there, and a note says so.

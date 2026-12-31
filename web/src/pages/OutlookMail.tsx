@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type CSSProperties, Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { ClockIcon, DockRightIcon, FileIcon, IconActions, IconButton, IconLink, PowerIcon, RefreshIcon, StepsIcon } from "../components/ActionIcons";
@@ -9,7 +9,7 @@ import { Splitter, useStoredWidth } from "../components/Splitter";
 import { WithPreviewBeside } from "../components/outlook/AttachmentPreview";
 import { OutlookATSComposer } from "../components/outlook/OutlookATSComposer";
 import { OutlookCommandBar, useOutlookChange } from "../components/outlook/OutlookCommandBar";
-import { OutlookFolderPane, OutlookMessageRow } from "../components/outlook/OutlookMessageList";
+import { OutlookFolderPane, OutlookGroup, OutlookMessageRow } from "../components/outlook/OutlookMessageList";
 import { OutlookFolderRail } from "../components/outlook/OutlookFolderRail";
 import type { OutlookProfile } from "../components/outlook/OutlookProfileMail";
 import { OutlookDraftEditor } from "../components/outlook/OutlookDraftEditor";
@@ -20,6 +20,7 @@ import { OutlookRules } from "../components/outlook/OutlookRules";
 import { messageState, useCvImports, useGreenClock } from "../components/outlook/outlookCvImports";
 import { loadPlace, savePlace } from "../components/outlook/outlookPlace";
 import { localMail } from "../components/outlook/localMail";
+import { useMailList } from "../components/outlook/mailList";
 import { mailChecking, showInboxChecking, useInboxRefreshAsked } from "../components/outlook/inboxRefresh";
 import { usePageHidden } from "../components/keptPages";
 import "./outlook-workspace.css";
@@ -76,6 +77,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
   const [offset, setOffset] = useState(0);
   const [previewing, setPreviewing] = useState(false); // an attachment beside the message: the folders and list make room
   const [selected, setSelected] = useState<string | undefined>(last?.selected || undefined);
+  const [opened, setOpened] = useState<Schemas["OutlookMessage"]>(); // as it was listed: a search's fuller answer may leave it to a later page
   // The draft that was open: opened again once the mail shows it is still there.
   const [draftToReopen, setDraftToReopen] = useState(last?.draft ?? "");
   const [scheduled, setScheduled] = useState(false);
@@ -86,20 +88,12 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
   const [draft, setDraft] = useState<{ id: string | null; focusMessage: boolean; fresh: boolean }>();
   const openDraft = (id: string | null, focusMessage = false, fresh = id === null || focusMessage) => { setDraft({ id, focusMessage, fresh }); };
 
-  const queryParams = {
+  const result = useMailList({
     ...(linked ? profile : {}),
     folder: folder || undefined,
     search: search || undefined,
     conversation: thread || undefined,
     offset,
-  };
-  const result = useQuery({
-    queryKey: ["outlook", "list", queryParams],
-    queryFn: async () => unwrap(await api.GET("/v1/outlook/mail", { params: { query: queryParams } })),
-    // Every 2 seconds while new mail asked for is checked, then every 10 (Outlook's Inbox is checked every 20 or so).
-    // A search is asked of Outlook itself, so it is asked again only once a minute, even while new mail is checked.
-    refetchInterval: (q) => !q.state.data?.enabled ? false
-      : search ? 60_000 : mailChecking(q.state.data) ? 2000 : q.state.data.syncing ? 5000 : 10_000,
   });
   const sync = useMutation({
     mutationFn: async (disable: boolean) => {
@@ -142,7 +136,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
     savePlace(userId, { folder, thread, selected: selected ?? "", draft: draft?.id ?? "" });
   }, [profile, search, userId, folder, thread, selected, draft?.id]);
   const folders = data?.folders ?? [];
-  const active = data?.items.find((item) => item.id === selected);
+  const active = data?.items.find((item) => item.id === selected) ?? (search && opened?.id === selected ? opened : undefined);
   // Loaded ahead of a click, as Outlook does: the message below the open one,
   // and one the pointer rests on (a moment, not every row it passes over).
   const below = active && data ? data.items[data.items.indexOf(active) + 1] : undefined;
@@ -197,6 +191,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
   function open(id: string) {
     setSelected(id);
     const item = items.find((m) => m.id === id);
+    setOpened(item && { ...item, isRead: true });
     if (item && !item.isRead && !item.isDraft) change.mutate({ id, change: { isRead: true } });
   }
   /** Moves a message (Delete is a move to Deleted Items), then shows the next one, as Outlook does. */
@@ -273,12 +268,16 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
           <div className="outlook-columns">
             <div className="outlook-messages" aria-label="Messages">
               {search && data.searchNote && <p className="muted outlook-search-note" role="status">{data.searchNote}</p>}
-              {data.items.length === 0 && <p className="muted">No messages to display.</p>}
-              {data.items.map((item) => <OutlookMessageRow key={item.id} item={item} selected={item.id === selected} folders={folders}
-                cvImport={messageState(imports, item.id, greenNow)}
-                onOpen={() => { if (item.isDraft) openDraft(item.id); else open(item.id); }} onAboutToOpen={() => { aboutToOpen(item); }}
-                onMove={(folderId) => { move(item.id, folderId); }}
-                onFlag={() => { change.mutate({ id: item.id, change: { flagged: !item.flagged } }); }} />)}
+              {!result.waiting && data.items.length === 0 && <p className="muted">No messages to display.</p>}
+              {data.items.map((item, i) => <Fragment key={item.id}>
+                <OutlookGroup item={item} before={data.items[i - 1]} />
+                <OutlookMessageRow item={item} selected={item.id === selected} folders={folders} search={search}
+                  cvImport={messageState(imports, item.id, greenNow)}
+                  onOpen={() => { if (item.isDraft) openDraft(item.id); else open(item.id); }} onAboutToOpen={() => { aboutToOpen(item); }}
+                  onMove={(folderId) => { move(item.id, folderId); }}
+                  onFlag={() => { change.mutate({ id: item.id, change: { flagged: !item.flagged } }); }} />
+              </Fragment>)}
+              {result.waiting && <p className="muted outlook-waiting" role="status">{search ? "Searching Outlook…" : "Loading…"}</p>}
               {(offset > 0 || data.nextOffset != null) && <div className="row outlook-actions">
                 <button type="button" disabled={!offset} onClick={() => { setOffset(Math.max(0, offset - 50)); }}>Previous</button>
                 <button type="button" disabled={data.nextOffset == null} onClick={() => { setOffset(data.nextOffset ?? offset); }}>Next</button>

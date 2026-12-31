@@ -257,13 +257,35 @@ Microsoft account; the calendar then refreshes. The audit keeps the answer
 alone (no note, subject or names). Invitations are never kept in the browser's
 copy of mail, as their answer changes.
 
-**Search (1.208.0).** A search is asked of Microsoft itself (Graph `$search`
-on `/me/messages`, or on the chosen folder's messages): it finds words in the
-text, the subject, the names and addresses of who sent it and who it went to,
-and attachments' names, as Outlook does. HyPlug's copy is searched too (part
-of the subject, the sender's name or any address). A hit HyPlug did not have
-yet (older than the 90 days it syncs) is added to its copy with the same
-details a sync keeps, never its text, so it opens like any other. Marked as
+**Search (1.208.0; the best answers first, 1.307.3).** A search is asked of
+Microsoft itself (Graph `$search` on `/me/messages`, or on the chosen folder's
+messages): it finds words in the text, the subject, the names and addresses of
+who sent it and who it went to, and attachments' names, as Outlook does.
+Microsoft lists what it finds by date alone, so an email with those very words
+in its subject would stand below every newer one that merely has them
+somewhere. HyPlug therefore asks up to four ways side by side
+(`emails/mail_search.go`): the words in the subject, among the names and
+addresses, together as a phrase, and anywhere; and lists **Best matches** (in
+the subject, a name or an address: the words together and in order first),
+then **In the text** (together), then **Other mentions**, the newest first in
+each (`match`: best, text, apart). A way Microsoft refuses changes nothing
+else; without the last one the list says "Outlook did not answer in full: some
+emails may be missing." Where Outlook has over a page (50) of best answers they
+are listed by date alone, so the list's own pages neither repeat nor miss an
+email. What is typed is read as words: capitals, signs and a leading RE: or FW:
+are left out (to Microsoft a plus, a minus and AND, OR, NOT are orders), words
+in double quotes belong together, and Outlook's own search words
+(`from:nadia`, `subject:offer`) go to it as typed, listed as it lists them.
+
+HyPlug's copy is searched too: every word typed, or part of one, in the
+subject, the sender's name or an address. The page asks for that alone as well
+(`quick=true`), and shows it while Outlook searches (0.2 seconds with 40,000
+emails in the copy). A search typed over another takes its turn at once: the
+page lets the old one go, and nothing more is asked of Outlook for it.
+
+A hit HyPlug did not have yet (older than the 90 days it syncs) is added to its
+copy with the same details a sync keeps, never its text, so it opens like any
+other. Marked as
 a search's (`search_hit_at`, 00314), it shows in searches, its thread and a
 profile's mail, never in its folder's list or unread count (the sync does not
 follow mail that old, so it could go stale there), and is let go a week after
@@ -271,8 +293,9 @@ a search last found it. Mail the sync keeps is left to the sync, so a search
 never waits on (or holds) the rows a sync is saving. When Microsoft does not answer (or asked HyPlug to wait),
 only HyPlug's copy is searched and the list says "Searched HyPlug's copy only:
 Outlook did not answer." The words searched are never logged nor audited
-(only counts, status and reason). A search on screen is asked again once a
-minute, not every 10 seconds.
+(only counts, the way asked, status and reason). A search on screen is asked
+again once a minute, not every 10 seconds, and after a found email is opened,
+flagged or moved only when that failed.
 
 **New mail and Refresh (1.211.1).** The sync runs about every 20 seconds:
 each run checks the Inbox, asks Microsoft for the mailbox's mail of the last

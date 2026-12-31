@@ -522,12 +522,11 @@ WHERE m.mailbox_id= $1
  -- Mail kept only from searches shows in searches, threads and profiles,
  -- never in a folder's list.
  AND (m.search_hit_at IS NULL OR $6::text<>'' OR $3::text<>'' OR $4::text<>'' OR $5::text<>'')
- -- A search: what Outlook found (hits: its ids, asked of Microsoft), and what
- -- HyPlug's copy shows: part of the subject, the sender's name or any address
- -- (addresses are kept in lower case).
- AND ($6::text='' OR m.remote_id=ANY($7::text[]) OR strpos(lower(m.subject),lower($6))>0
+ -- Within a thread or a profile's mail, a search looks for part of the
+ -- subject, the sender's name or any address (kept in lower case).
+ AND ($6::text='' OR strpos(lower(m.subject),lower($6))>0
    OR strpos(lower(m.sender_name),lower($6))>0 OR EXISTS(SELECT 1 FROM unnest(m.participants) AS a(address) WHERE strpos(a.address,lower($6))>0))
-ORDER BY m.received_at DESC,m.id DESC LIMIT 51 OFFSET $8::integer
+ORDER BY m.received_at DESC,m.id DESC LIMIT 51 OFFSET $7::integer
 `
 
 type ListOutlookMessagesParams struct {
@@ -537,7 +536,6 @@ type ListOutlookMessagesParams struct {
 	Candidate string
 	Contact   string
 	Search    string
-	Hits      []string
 	Skip      int32
 }
 
@@ -549,7 +547,6 @@ func (q *Queries) ListOutlookMessages(ctx context.Context, arg ListOutlookMessag
 		arg.Candidate,
 		arg.Contact,
 		arg.Search,
-		arg.Hits,
 		arg.Skip,
 	)
 	if err != nil {
@@ -1552,6 +1549,75 @@ func (q *Queries) SaveOutlookPreview(ctx context.Context, arg SaveOutlookPreview
 	var waited_key *string
 	err := row.Scan(&waited_key)
 	return waited_key, err
+}
+
+const searchOutlookMessages = `-- name: SearchOutlookMessages :many
+SELECT m.id, m.mailbox_id, m.tenant_id, m.user_id, m.folder_id, m.remote_id, m.conversation, m.subject, m.sender, m.participants, m.received_at, m.changed_at, m.is_read, m.is_draft, m.has_attachments, m.web_url, m.sender_name, m.flagged, m.message_key, m.search_hit_at FROM email_outlook_message m
+WHERE m.mailbox_id= $1
+ AND ($2::text='' OR m.folder_id= $2)
+ AND (m.remote_id=ANY($3::text[]) OR (cardinality($4::text[])>0
+   AND lower(m.subject||' '||m.sender_name||' '||array_to_string(m.participants,' ')) LIKE ALL($4::text[])))
+ORDER BY (m.remote_id=ANY($3::text[])) DESC,m.received_at DESC,m.id DESC LIMIT $5::integer
+`
+
+type SearchOutlookMessagesParams struct {
+	MailboxID string
+	Folder    string
+	Hits      []string
+	Patterns  []string
+	Most      int32
+}
+
+// A search's mail: what Outlook found (hits: its ids, asked of Microsoft), and
+// the newest of HyPlug's copy with every word typed (patterns, of lower case)
+// in the subject, the sender's name or an address, at most as many rows as most.
+// How well each answers the search, and so its place in the list, is settled
+// in mail_search.go.
+func (q *Queries) SearchOutlookMessages(ctx context.Context, arg SearchOutlookMessagesParams) ([]EmailOutlookMessage, error) {
+	rows, err := q.db.Query(ctx, searchOutlookMessages,
+		arg.MailboxID,
+		arg.Folder,
+		arg.Hits,
+		arg.Patterns,
+		arg.Most,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EmailOutlookMessage
+	for rows.Next() {
+		var i EmailOutlookMessage
+		if err := rows.Scan(
+			&i.ID,
+			&i.MailboxID,
+			&i.TenantID,
+			&i.UserID,
+			&i.FolderID,
+			&i.RemoteID,
+			&i.Conversation,
+			&i.Subject,
+			&i.Sender,
+			&i.Participants,
+			&i.ReceivedAt,
+			&i.ChangedAt,
+			&i.IsRead,
+			&i.IsDraft,
+			&i.HasAttachments,
+			&i.WebUrl,
+			&i.SenderName,
+			&i.Flagged,
+			&i.MessageKey,
+			&i.SearchHitAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setOutlookFlag = `-- name: SetOutlookFlag :exec

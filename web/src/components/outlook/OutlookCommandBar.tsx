@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { ArchiveIcon, ComposeIcon, IconButton, IconSeparator, MailCheckIcon, MailIcon, TrashIcon } from "../ActionIcons";
+import { refreshMailLists } from "./mailList";
 
 type Message = Schemas["OutlookMessage"];
 type Folder = Schemas["OutlookMailFolder"];
@@ -25,7 +26,7 @@ export function useOutlookChange() {
           .map((m) => (m.id === id ? { ...m, ...(change.isRead === undefined ? {} : { isRead: change.isRead }), ...(change.flagged === undefined ? {} : { flagged: change.flagged }) } : m)),
       });
     },
-    onSettled: () => client.invalidateQueries({ queryKey: ["outlook", "list"] }),
+    onSettled: (_done, error) => refreshMailLists(client, !!error),
   });
 }
 
