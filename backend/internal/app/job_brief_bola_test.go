@@ -78,8 +78,10 @@ func TestBolaReadsAJobsBrief(t *testing.T) {
 	assert.Contains(t, told, "what the client asked for on calls: 3\n", "nor that there is one more")
 	assert.Contains(t, told, "closed a group's books")
 	assert.NotContains(t, told, "calm the team")
-	role(1, api.PermissionNotesRead)
-	told = of(d.token)
-	assert.Contains(t, told, "Description: Lead the month-end close.")
-	assert.NotContains(t, told, "Job brief")
+	for i, need := range []api.Permission{api.PermissionNotesRead, api.PermissionContactsRead} {
+		role(i+1, need)
+		told = of(d.token)
+		assert.Contains(t, told, "Description: Lead the month-end close.", need)
+		assert.NotContains(t, told, "Job brief", need)
+	}
 }

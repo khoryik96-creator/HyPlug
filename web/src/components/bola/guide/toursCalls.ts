@@ -31,7 +31,7 @@ export const CALL_TOURS: readonly WrittenTour[] = [
       { at: { role: "button", name: "Save the call" }, say: "Save the call ends the recording too, and keeps it all under Activity." }],
   },
   {
-    id: "job-brief", title: "Choose the brief of a job", on: "job", needs: ["notes:read"],
+    id: "job-brief", title: "Choose the brief of a job", on: "job", needs: ["notes:read", "contacts:read"],
     words: [["brief", "briefs"]], not: ["ad", "ads", "cv", "email"],
     steps: [
       { at: { role: "tab", name: "Job brief" }, press: true, say: "Calls with this client that are tagged Job brief are under this tab." },

@@ -122,13 +122,10 @@ func briefNeeds(j Job, calls [][]briefPart) []string {
 	}
 	for _, p := range slices.Concat(calls...) {
 		use := p.use()
-		if use < briefMaybeNeed || roles.another(p.heading) {
+		if use < briefMaybeNeed {
 			continue
 		}
-		for _, line := range p.lines {
-			if roles.another(roleOf(line)) {
-				continue
-			}
+		for _, line := range roles.ours(p) {
 			for _, s := range briefSentences(line) {
 				if use == briefNeed || !briefArrangement.MatchString(s) {
 					add(withoutMarks(s))

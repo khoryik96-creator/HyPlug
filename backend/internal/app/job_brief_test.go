@@ -223,11 +223,13 @@ func TestAJobUsesTheClientsCallsTaggedJobBrief(t *testing.T) {
 		assert.Equal(t, may, b.use(token, b.job.Id, second.Id).Status, role)
 		assert.Equal(t, may, drop(token, second.Id), role)
 	}
-	b.setRole(b.users[api.RoleOwner].Token, "recruiter", map[string]any{"version": 0, "candidateScope": "all", "jobCandidates": false,
-		"permissions": without(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionNotesRead)}, http.StatusOK)
-	assert.Equal(t, http.StatusForbidden, b.request(http.MethodGet, "/v1/jobs/"+b.job.Id+"/briefs", b.rec, nil).Status, "calls are notes")
-	assert.Equal(t, http.StatusForbidden, b.use(b.rec, b.job.Id, first.Id).Status)
-	assert.Equal(t, http.StatusForbidden, drop(b.rec, first.Id))
+	for i, need := range []api.Permission{api.PermissionNotesRead, api.PermissionContactsRead} { // they are calls, with contacts
+		b.setRole(b.users[api.RoleOwner].Token, "recruiter", map[string]any{"version": i, "candidateScope": "all", "jobCandidates": false,
+			"permissions": without(authz.PermissionsForRole(api.RoleRecruiter), need)}, http.StatusOK)
+		assert.Equal(t, http.StatusForbidden, b.request(http.MethodGet, "/v1/jobs/"+b.job.Id+"/briefs", b.rec, nil).Status, need)
+		assert.Equal(t, http.StatusForbidden, b.use(b.rec, b.job.Id, first.Id).Status, need)
+		assert.Equal(t, http.StatusForbidden, drop(b.rec, first.Id), need)
+	}
 
 	outsider := testutil.Current.NewTenant(t, api.RoleOwner).Users[api.RoleOwner].Token
 	assert.Equal(t, http.StatusNotFound, b.request(http.MethodGet, "/v1/jobs/"+b.job.Id+"/briefs", outsider, nil).Status)

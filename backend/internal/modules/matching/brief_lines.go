@@ -8,6 +8,7 @@ package matching
 // the job asks for is looked for by meaning and by words as well.
 
 import (
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -15,7 +16,6 @@ import (
 
 const (
 	briefHeadWords = 7 // a heading with no colon, its points below it, is no longer
-	briefRoleWords = 5 // nor is a line that only names a role ("2 x HR Executive")
 	briefFewWords  = 3 // fewer: a tool or a qualification ("SAP"); those in a row are one line,
 	briefListWords = 8 // ... of about this many words
 	briefEdges     = " \t.,;:!?-–—"
@@ -71,11 +71,39 @@ var (
 	briefName     = regexp.MustCompile(`\[name removed\](?:['’]s?)?`)
 	briefPercent  = regexp.MustCompile(`(?i)\b\d+(?:[.,]\d+)?\s*(?:%|per\s?cent\b)`)
 	briefSentence = regexp.MustCompile(`[\p{L}\p{N})\]]{3}[.!?]\s+|;\s+`)
+
+	// briefCount is how many of a role they look for ("2 x HR Executive", "Clerk x3"),
+	// briefMore where its name ends and more is said ("HR Executive - night shift"),
+	// briefSlash what makes one word of two ("Manager/Accountant", not "A/P").
+	briefCount = regexp.MustCompile(`(?i)^(?:an?|the|one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s*(?:x|nos?\.?|pax)?\s+|` +
+		`\s+(?:x\s*\d+|\d+\s*(?:x|nos?\.?|pax)?)$`)
+	briefMore  = regexp.MustCompile(`\s*[,(]\s*|\s+[-–—]\s+|\s+(?:for|in|at|based)\s+`)
+	briefSlash = regexp.MustCompile(`(\p{L}{3,})\s*/\s*`)
 )
 
-// morePosts are posts roleWords leaves to a title's own words.
-var morePosts = setOf(`accountant auditor architect buyer cashier chef controller designer driver editor nurse operator planner
-programmer receptionist recruiter scientist secretary teacher technician trader writer`)
+var (
+	// besidePost says how senior a post is, or that it is one.
+	besidePost = setOf(`senior junior sr jr ii iii iv role roles position positions vacancy vacancies opening openings post posts job jobs`)
+	// noTitle are words that say something of a post, or of whoever has it:
+	// "chartered accountant", "reports to the HR manager".
+	noTitle = setOf(`a an the to with from by as or not no too very who someone is are was be been has have had can could will would
+must should able used former ex our their your other current existing previous every each qualified chartered certified licensed
+registered experienced experience exp year years yr yrs month months strong good great solid proven natural mature hands-on ideally
+preferably preferred professional big big4 people partners acca cpa mia micpa cima mba phd leads heads manage manages managed runs
+works working supports assists supervise supervises oversee oversees train trains coach coaches mentor mentors guide guides helps
+handle handles replace replaces replacing`)
+	// noField are a title's words that say nothing of its field.
+	noField = together(littleWords, rankWords, anyJob, traineeWords, ofWhat, besidePost, setOf("clerk"))
+	// alsoNames are posts people are called by too ("Adam Cook"), departments
+	// what a contact is saved as whose name nobody knows ("HR Dept").
+	alsoNames = setOf(`cook driver chef nurse master partner writer buyer planner owner doctor broker teacher tutor trainer editor cashier
+clerk counsel surveyor head chief president founder leader associate`)
+	departments = setOf(`hr human resource resources people culture finance account accounts accounting payroll audit tax legal sales
+marketing administration recruitment recruiting hiring talent acquisition procurement purchasing operation operations it ict information
+technology engineering production logistics warehouse customer service general office reception enquiry enquiries info contact person
+department dept team unit division unknown na n/a tba tbc and & the`)
+	headOf = regexp.MustCompile(`(?i)^(?:head|director|vp|chief) of\b`)
+)
 
 // briefParts are a call's notes by heading: "Heading: text", a heading alone,
 // or a short line with points right below it; with the lines under it, up to
@@ -97,7 +125,7 @@ func briefParts(notes string) []briefPart {
 			if m := briefLabel.FindStringSubmatch(line); m != nil {
 				out, open, rest = append(out, briefPart{heading: strings.TrimSpace(m[1])}), true, strings.TrimSpace(briefBullet.ReplaceAllString(m[2], ""))
 			} else if i+1 < len(lines) && briefBullet.MatchString(lines[i+1]) && len(strings.Fields(line)) <= briefHeadWords {
-				if !open || out[len(out)-1].use() != briefForNobody || NamesARole(line) || briefAsks.MatchString(line) {
+				if !open || out[len(out)-1].use() != briefForNobody || namesRole(line) || briefAsks.MatchString(line) {
 					out, open, rest = append(out, briefPart{heading: line}), true, ""
 				}
 			}
@@ -122,7 +150,7 @@ func (p briefPart) use() briefUse {
 		return briefMaybeNeed
 	case briefWhoRuns.MatchString(p.heading):
 		return briefForTheAI
-	case NamesARole(p.heading), asks && !noUse:
+	case namesRole(p.heading), asks && !noUse:
 		return briefNeed
 	case noUse && !asks:
 		return briefForNobody
@@ -132,24 +160,69 @@ func (p briefPart) use() briefUse {
 	return briefMaybeNeed
 }
 
-// NamesARole reports whether words name a post ("HR Executive", "accountants").
-func NamesARole(words string) bool {
-	return slices.ContainsFunc(tokens(words), func(t token) bool {
-		one := strings.TrimSuffix(t.lower, "s")
-		return roleWords[t.lower] || roleWords[one] || morePosts[one]
-	})
+// NotAPerson reports whether what stands for a person's name is a post or a
+// department ("HR Manager", "Finance Dept"), or holds a post ("Finance Manager
+// SAP", of a CV read badly).
+func NotAPerson(name string) bool {
+	department := true
+	for _, w := range strings.Fields(strings.ToLower(name)) {
+		w = singleJob(strings.Trim(w, briefEdges))
+		if endsJob(w) && !alsoNames[w] {
+			return true
+		}
+		department = department && departments[w]
+	}
+	return department || headOf.MatchString(name)
+}
+
+// titled reports whether words are the name of a role: "2 x HR Executives",
+// "Head of Marketing". Words that say more of a post, or of a person, are
+// none: "Leads six people", "Chartered accountant", "Works with HR managers".
+func titled(name string) bool {
+	words := strings.Fields(briefSlash.ReplaceAllString(briefCount.ReplaceAllString(strings.Trim(name, briefEdges), ""), "$1 "))
+	for len(words) > 0 && besidePost[strings.ToLower(words[len(words)-1])] { // "Engineer II", "HR Executive role"
+		words = words[:len(words)-1]
+	}
+	if slices.ContainsFunc(words, func(w string) bool { return noTitle[strings.ToLower(w)] }) {
+		return false
+	}
+	typed := strings.ToLower(strings.Join(words, " "))
+	words = bare(typed)
+	if of := slices.Index(words, "of"); of > 0 { // "Regional Head of Marketing", never "team of engineers"
+		return leaders[words[of-1]]
+	}
+	last := len(words) - 1
+	if last < 1 || namesJob(words[last]) {
+		return isTitle(words) && (words[0] != "lead" || strings.HasSuffix(typed, words[last])) // "lead accountants" is what they do
+	}
+	return words[last] == "lead" || words[0] == "vp" || words[0] == "director" // "Team Lead", "VP Sales", never "head count"
 }
 
 // roleOf is the role a line of a call is about ("" when it names none so): its
-// label ("HR Executive: two years of payroll"), or the whole of a short one.
-func roleOf(line string) string {
-	if m := briefLabel.FindStringSubmatch(line); m != nil && NamesARole(m[1]) {
-		return m[1]
+// label ("HR Executive: two years of payroll"), or what it begins with ("HR
+// Executive - two years of payroll"). It stands alone when the line says no
+// more of it, so that those below do.
+func roleOf(line string) (role string, alone bool) {
+	alone = true
+	if m := briefLabel.FindStringSubmatch(line); m != nil {
+		line, alone = m[1], m[2] == ""
 	}
-	if len(strings.Fields(line)) <= briefRoleWords && NamesARole(line) {
-		return line
+	more := ""
+	if at := briefMore.FindStringIndex(line); at != nil {
+		line, more = line[:at[0]], strings.Trim(line[at[1]:], briefEdges+")")
 	}
-	return ""
+	if w := inOneWord(strings.ToLower(briefCount.ReplaceAllString(line, ""))); more != "" && anyJob[w] { // "Manager, Internal Audit"
+		line, more = more+" "+w, ""
+	}
+	if !titled(line) {
+		return "", false
+	}
+	return line, alone && len(strings.Fields(more)) < briefFewWords
+}
+
+func namesRole(line string) bool {
+	role, _ := roleOf(line)
+	return role != ""
 }
 
 // briefRoles tells this job's role from the others a client spoke of.
@@ -159,10 +232,16 @@ type briefRoles struct {
 }
 
 func rolesIn(j Job, calls [][]briefPart) briefRoles {
-	r := briefRoles{own: fieldWords(j.Title + " " + trimmed(j.AdTitle))}
+	r := briefRoles{own: map[string]bool{}}
+	for _, title := range []string{j.Title, trimmed(j.AdTitle)} {
+		if role, _ := roleOf(title); role != "" { // without what stands beside it: "Finance Manager - Shah Alam"
+			title = role
+		}
+		maps.Copy(r.own, fieldsOf(title))
+	}
 	for _, p := range slices.Concat(calls...) {
 		for _, words := range append([]string{p.heading}, p.lines...) {
-			if role := roleOf(words); role != "" && r.shares(role) {
+			if role, _ := roleOf(words); r.shares(role) {
 				r.named = true
 			}
 		}
@@ -170,14 +249,36 @@ func rolesIn(j Job, calls [][]briefPart) briefRoles {
 	return r
 }
 
-// another reports whether words name a role that is not this job's, in a
-// brief that speaks of this job's too.
-func (r briefRoles) another(words string) bool {
-	return r.named && NamesARole(words) && len(fieldWords(words)) > 0 && !r.shares(words)
+// another reports whether a role is not this job's, in a brief that speaks of
+// this job's too.
+func (r briefRoles) another(role string) bool {
+	return r.named && len(fieldsOf(role)) > 0 && !r.shares(role)
+}
+
+// ours are the lines of a part that may be about this job: not one about
+// another role, nor those below one that stands alone, up to the next role.
+// What comes after a list of roles is about them all.
+func (r briefRoles) ours(p briefPart) []string {
+	if role, _ := roleOf(p.heading); r.another(role) {
+		return nil
+	}
+	var out []string
+	theirs, listed := false, false
+	for _, line := range p.lines {
+		role, alone := roleOf(line)
+		if role != "" {
+			theirs = alone && !listed && r.another(role)
+		}
+		listed = role != ""
+		if !theirs && !r.another(role) {
+			out = append(out, line)
+		}
+	}
+	return out
 }
 
 func (r briefRoles) shares(words string) bool {
-	for w := range fieldWords(words) {
+	for w := range fieldsOf(words) {
 		if r.own[w] {
 			return true
 		}
@@ -185,13 +286,12 @@ func (r briefRoles) shares(words string) bool {
 	return false
 }
 
-// fieldWords are the words of a role that say its field, not its rank, by
-// their first five letters: accounts, accounting and accountant are alike.
-func fieldWords(role string) map[string]bool {
+// fieldsOf are the words of a role that say its field, not its rank, by their
+// first five letters: accounts, accounting and accountant are alike.
+func fieldsOf(role string) map[string]bool {
 	out := map[string]bool{}
-	for _, t := range tokens(role) {
-		if useful(t) && !roleWords[t.lower] && !roleWords[strings.TrimSuffix(t.lower, "s")] {
-			r := []rune(t.lower)
+	for _, w := range titleWords(briefCount.ReplaceAllString(role, "")) {
+		if r := []rune(w); !noField[w] {
 			out[string(r[:min(len(r), 5)])] = true
 		}
 	}

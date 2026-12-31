@@ -10289,7 +10289,7 @@ paths:
       tags: [jobs]
       summary: The client's calls tagged Job brief, newest first, and which of them the job uses
       description: >
-        The business development calls, update calls and client meetings with the company's contacts that are tagged Job brief, and those the job uses already, wherever their contact works now. Needs notes:read too; a sensitive call is left out without notes.sensitive:read, as on its contact's page.
+        The business development calls, update calls and client meetings with the company's contacts that are tagged Job brief, and those the job uses already, wherever their contact works now. Needs notes:read and contacts:read too; a sensitive call is left out without notes.sensitive:read, as on its contact's page.
 
       x-permission: jobs:read
       responses:
@@ -10313,7 +10313,7 @@ paths:
       tags: [jobs]
       summary: Use a call tagged Job brief as this job's brief
       description: >
-        From then on it counts with the job's description: possible candidates are looked for with it, and the AI reads it when it scores a CV for the job (without names, contact details, pay and fees; a sensitive call is never read). Scores made before say they are from an older text. Needs notes:read too. Used already: nothing changes.
+        From then on it counts with the job's description: possible candidates are looked for with it, and the AI reads it when it scores a CV for the job (without contact details, pay, fees and the names of people HyPlug knows; never a sensitive call). Scores made before say they are from an older text. Needs notes:read and contacts:read too. Used already: nothing changes.
 
       x-permission: jobs:update
       responses:
@@ -10326,7 +10326,7 @@ paths:
       operationId: dropJobBrief
       tags: [jobs]
       summary: Stop using a call as this job's brief
-      description: The call itself, and its tag, stay. Not used, nothing changes. Needs notes:read too.
+      description: The call itself, and its tag, stay. Not used, nothing changes. Needs notes:read and contacts:read too.
       x-permission: jobs:update
       responses:
         '204': {description: The job no longer uses it}
@@ -25353,7 +25353,7 @@ components:
         noteId: {$ref: '#/components/schemas/NoteId'}
         kind: {$ref: '#/components/schemas/NoteKind'}
         body: {type: string}
-        sensitive: {type: boolean, description: 'Only readable with notes.sensitive:read; never read for matching or by the AI.'}
+        sensitive: {type: boolean, description: 'Only readable with notes.sensitive:read; matching and the fit scores never go by it.'}
         authorName: {type: string}
         createdAt: {type: string, format: date-time}
         editedAt: {type: string, format: date-time, description: When it was last edited (absent when never).}
@@ -27305,7 +27305,7 @@ components:
       required: [matchId, job, cv]
       properties:
         matchId: {$ref: '#/components/schemas/MatchId'}
-        job: {type: string, description: "The job's title, details, brief (what the client said on the calls chosen for it, without names, contact details, pay and fees), description and ad, without salary."}
+        job: {type: string, description: "The job's title, details, brief (what the client said on the calls chosen for it, without contact details, pay, fees and the names of people HyPlug knows), description and ad, without salary."}
         cv: {type: string, description: "The CV's text, without names, contact details or salary."}
         ai:
           allOf: [{$ref: '#/components/schemas/AiAccess'}]

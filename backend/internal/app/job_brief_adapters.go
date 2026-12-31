@@ -101,14 +101,18 @@ func (a matchingJobs) brief(ctx context.Context, tx pgx.Tx, jobID string) (out [
 // nameRemoved stands where a name was, as "[phone removed]" where a number was.
 const nameRemoved = "[name removed]"
 
-// withoutPeople takes out of a call who was on it and who wrote it up.
+// withoutPeople takes out of a call who was on it and who wrote it up. A
+// contact saved as "HR Manager", for want of a name, is no person's name: its
+// words are what the client asks for.
 func withoutPeople(said string, c jobs.BriefCall) string {
 	names := []string{c.ContactName, c.AuthorName}
 	for _, p := range append(slices.Clone(c.Attendees), c.Mentions...) {
 		names = append(names, p.Name)
 	}
 	for _, name := range names {
-		said = redact.IdentityOf(name, "", "").ReplaceNames(said, nameRemoved, true)
+		if !matching.NotAPerson(name) {
+			said = redact.IdentityOf(name, "", "").ReplaceNames(said, nameRemoved, true)
+		}
 	}
 	return said
 }
@@ -128,7 +132,7 @@ func (a matchingJobs) withoutTheirNames(ctx context.Context, tx pgx.Tx, calls []
 	}
 	names := make([]string, 0, len(known))
 	for _, name := range known {
-		if !matching.NamesARole(name) {
+		if !matching.NotAPerson(name) {
 			names = append(names, name)
 		}
 	}

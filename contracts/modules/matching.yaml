@@ -985,7 +985,7 @@ components:
       required: [matchId, job, cv]
       properties:
         matchId: { $ref: '#/components/schemas/MatchId' }
-        job: { type: string, description: "The job's title, details, brief (what the client said on the calls chosen for it, without names, contact details, pay and fees), description and ad, without salary." }
+        job: { type: string, description: "The job's title, details, brief (what the client said on the calls chosen for it, without contact details, pay, fees and the names of people HyPlug knows), description and ad, without salary." }
         cv: { type: string, description: "The CV's text, without names, contact details or salary." }
         ai:
           allOf: [{ $ref: '#/components/schemas/AiAccess' }]

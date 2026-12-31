@@ -10303,7 +10303,7 @@ class MatchScoreJob(BaseModel):
     job: Annotated[
         str,
         Field(
-            description="The job's title, details, brief (what the client said on the calls chosen for it, without names, contact details, pay and fees), description and ad, without salary."
+            description="The job's title, details, brief (what the client said on the calls chosen for it, without contact details, pay, fees and the names of people HyPlug knows), description and ad, without salary."
         ),
     ]
     cv: Annotated[str, Field(description="The CV's text, without names, contact details or salary.")]
@@ -16467,7 +16467,9 @@ class JobBriefCall(BaseModel):
     body: str
     sensitive: Annotated[
         bool,
-        Field(description="Only readable with notes.sensitive:read; never read for matching or by the AI."),
+        Field(
+            description="Only readable with notes.sensitive:read; matching and the fit scores never go by it."
+        ),
     ]
     authorName: str
     createdAt: AwareDatetime

@@ -46,7 +46,7 @@ export function JobDetail({ id, permissions }: { id: string; permissions: Permis
   const [linkFor, setLinkFor] = useState<LinkCandidate[] | null>(null);
   const canShare = permissions.includes("shortlists:share");
   const links = useClientShortlists(id, canShare); // their count on the tab
-  const canReadCalls = permissions.includes("notes:read");
+  const canReadCalls = permissions.includes("notes:read") && permissions.includes("contacts:read"); // calls with the client's contacts
   const briefs = useJobBriefs(id, canReadCalls); // how many the job uses, on the tab
   const fs = useFieldSettings();
   const queryClient = useQueryClient();

@@ -619,7 +619,9 @@ as much as the description and is the newer word where they differ
 (`hiringplug_ai/job_brief.py`, whose heading a test on each side keeps the same).
 It is cleaned as a call's summary is (no contact details, pay, fees or amounts)
 and of the names of whoever HyPlug knows; a call marked sensitive is never in
-it. A name HyPlug does not know is sent as written. `jobs/match_score.py` asks for at most 10 requirements as JSON, each
+it. A name HyPlug does not know is sent as written.
+
+`jobs/match_score.py` asks for at most 10 requirements as JSON, each
 copied word for word from the job text with a verdict (met / partly / missing)
 and evidence copied from the CV, plus a one-line summary, and, as CV Studio's
 CV scoring does, a 0-100 rating with a note on each of six dimensions (skills,

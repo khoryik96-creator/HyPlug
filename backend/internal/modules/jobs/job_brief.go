@@ -85,13 +85,16 @@ func briefChanged(ctx context.Context, tx pgx.Tx, action, jobID, noteID string) 
 	return audit.Record(ctx, tx, audit.Entry{Action: action, EntityType: "job", EntityID: jobID, Changes: map[string]any{"noteId": noteID}})
 }
 
-// mayReadCalls refuses someone whose role reads no notes: a call is one.
+// mayReadCalls refuses someone whose role reads no notes, or no contacts: a
+// brief is calls with the client's people.
 func mayReadCalls(p authz.Principal) error {
-	if p.Can(api.PermissionNotesRead) {
-		return nil
+	for _, need := range []api.Permission{api.PermissionNotesRead, api.PermissionContactsRead} {
+		if !p.Can(need) {
+			return apperr.New(api.ErrorCodeFORBIDDEN, "A job's brief is calls with the client's contacts, and your role may not read them.").
+				WithDetail("permission", need)
+		}
 	}
-	return apperr.New(api.ErrorCodeFORBIDDEN, "A job's brief is calls with the client, and your role may not read notes and calls.").
-		WithDetail("permission", api.PermissionNotesRead)
+	return nil
 }
 
 // JobBriefs lists the client's calls tagged Job brief, newest first, and

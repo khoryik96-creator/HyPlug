@@ -5544,7 +5544,8 @@ consideration"):
   at the top when the tab opens. A used call stays when its contact moves to
   another company, and through merges. Someone who may not change the job sees
   the used ones alone; a call marked sensitive shows only to those who may read
-  it. `GET /v1/jobs/{id}/briefs`, `PUT` and `DELETE …/briefs/{noteId}`
+  it, and the tab only to roles that may read notes and contacts.
+  `GET /v1/jobs/{id}/briefs`, `PUT` and `DELETE …/briefs/{noteId}`
   (`JOB_BRIEF_NOT_USABLE` when the call lost its tag, is of another company, or
   is the eleventh).
 - **Matching reads it beside the description and the ad** (`matching/brief.go`):
@@ -5555,10 +5556,14 @@ consideration"):
   sort them by their headings (`brief_lines.go`): who attended, the agenda,
   fees, terms, budget, interviews, decision makers and next steps are read by
   nobody; timing, challenges, the team and feedback by the AI alone; and what was
-  said of another role beside this one is not looked for.
+  said of another role beside this one (on its line, or on those below its name)
+  is not looked for. What is a role's name is told by the words the candidate
+  search knows titles by (`title_forms.go`).
 - **What matching never reads**: a sensitive call; contact details, links, pay,
   fees, amounts and percentages; and the names of the contact, of colleagues and
-  of anyone HyPlug knows by the whole name written there.
+  of anyone HyPlug knows by the whole name written there. (A contact saved as
+  "HR Manager" or "Finance Dept", for want of a name, keeps those words: they
+  may be the role itself.)
 - **When it changes** the job's scores say outdated, whoever the AI read for the
   job before is marked (*Read before the job brief changed*) and is read again by
   the next AI check, pressed or automatic. A job without a brief reads as before.

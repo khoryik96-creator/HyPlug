@@ -42,6 +42,7 @@ const tabNames = () => screen.getAllByRole("tab").map((t) => t.textContent);
 const BASE: Permission[] = ["jobs:read", "pipeline:read", "assistant:use"];
 
 describe("a job's Job brief tab (1.308.0)", () => {
+  const CALLS: Permission[] = ["notes:read", "contacts:read"]; // they are calls with the client's contacts
   const used = { noteId: "note_1", kind: "bd_call", body: "Hiring needs: SAP S/4HANA", sensitive: false, authorName: "Aina", createdAt: "2026-12-02T09:00:00Z", mentions: [],
     attendees: [], contact: { id: "cont_1", name: "Mei Tan", title: null }, used: true };
   const withBriefs = (...calls: object[]) => {
@@ -51,7 +52,7 @@ describe("a job's Job brief tab (1.308.0)", () => {
 
   it("sits beside Notes & activity and Job details, with how many calls the job uses", async () => {
     withBriefs(used, { ...used, noteId: "note_2", used: false });
-    renderWithClient(<JobDetail id={JOB} permissions={[...BASE, "notes:read"]} />);
+    renderWithClient(<JobDetail id={JOB} permissions={[...BASE, ...CALLS]} />);
     await waitFor(() => { expect(tabNames().slice(0, 4)).toEqual(["Notes & activity", "Job details", "Job brief 1", "Job ads"]); });
     fireEvent.click(screen.getByRole("tab", { name: "Job brief 1" }));
     expect(await within(await screen.findByRole("region", { name: "Job brief" })).findByText("SAP S/4HANA")).toBeTruthy();
@@ -60,14 +61,14 @@ describe("a job's Job brief tab (1.308.0)", () => {
   it("has no number while the job uses none, and opens from a link to it", async () => {
     withBriefs({ ...used, used: false });
     window.location.hash = `#/jobs/${JOB}?tab=brief`;
-    renderWithClient(<JobDetail id={JOB} permissions={[...BASE, "notes:read", "jobs:update"]} />);
+    renderWithClient(<JobDetail id={JOB} permissions={[...BASE, ...CALLS, "jobs:update"]} />);
     expect(await screen.findByRole("button", { name: /^Use for this job: Business development call with Mei Tan/ })).toBeTruthy();
     expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Job brief");
   });
 
-  it("is not there, nor asked for, without permission to read notes", async () => {
+  it.each(CALLS)("is not there, nor asked for, without the permission %s", async (need) => {
     const get = withBriefs(used);
-    renderWithClient(<JobDetail id={JOB} permissions={BASE} />);
+    renderWithClient(<JobDetail id={JOB} permissions={[...BASE, ...CALLS.filter((p) => p !== need)]} />);
     expect(await screen.findByRole("tab", { name: "Job ads" })).toBeTruthy();
     expect(screen.queryByRole("tab", { name: /Job brief/ })).toBeNull();
     expect(get.mock.calls.some((call) => (call as unknown[])[0] === "/v1/jobs/{jobId}/briefs")).toBe(false);

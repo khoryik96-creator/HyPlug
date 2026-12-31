@@ -18,11 +18,12 @@ const (
 
 // jobBrief says what the client asked for on the calls the job uses as its
 // brief; without any, whether there are some to choose from. Nothing for a
-// role that reads no notes.
+// role that reads no notes, or no contacts: they are calls with them.
 func (l *looker) jobBrief(ctx context.Context, id string) (string, error) {
-	if !l.p.Can(api.PermissionNotesRead) {
+	if !l.p.Can(api.PermissionNotesRead) || !l.p.Can(api.PermissionContactsRead) {
 		return "", nil
 	}
+	l.needs[api.PermissionContactsRead] = true
 	var tagged api.JobBriefList
 	if err := l.get(ctx, api.PermissionNotesRead, "/v1/jobs/"+id+"/briefs", nil, &tagged); err != nil {
 		return "", err
@@ -47,11 +48,8 @@ func (l *looker) jobBrief(ctx context.Context, id string) (string, error) {
 		if c.Sensitive {
 			l.needs[api.PermissionNotesSensitiveRead] = true
 		}
-		with := ""
-		if l.p.Can(api.PermissionContactsRead) {
-			with = l.person(c.Contact.Id, c.Contact.Name)
-		}
-		out += "\n- " + facts("", l.day(c.CreatedAt), "", noteWords[string(c.Kind)], "With", with, "By", c.AuthorName) + ": " + l.line(texts[i], briefText)
+		out += "\n- " + facts("", l.day(c.CreatedAt), "", noteWords[string(c.Kind)], "With", l.person(c.Contact.Id, c.Contact.Name), "By", c.AuthorName) +
+			": " + l.line(texts[i], briefText)
 	}
 	return out + onlyWords("newest", briefsRead, len(used)), nil
 }

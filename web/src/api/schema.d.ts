@@ -6341,7 +6341,7 @@ export interface paths {
         };
         /**
          * The client's calls tagged Job brief, newest first, and which of them the job uses
-         * @description The business development calls, update calls and client meetings with the company's contacts that are tagged Job brief, and those the job uses already, wherever their contact works now. Needs notes:read too; a sensitive call is left out without notes.sensitive:read, as on its contact's page.
+         * @description The business development calls, update calls and client meetings with the company's contacts that are tagged Job brief, and those the job uses already, wherever their contact works now. Needs notes:read and contacts:read too; a sensitive call is left out without notes.sensitive:read, as on its contact's page.
          */
         get: operations["listJobBriefs"];
         put?: never;
@@ -6365,13 +6365,13 @@ export interface paths {
         get?: never;
         /**
          * Use a call tagged Job brief as this job's brief
-         * @description From then on it counts with the job's description: possible candidates are looked for with it, and the AI reads it when it scores a CV for the job (without names, contact details, pay and fees; a sensitive call is never read). Scores made before say they are from an older text. Needs notes:read too. Used already: nothing changes.
+         * @description From then on it counts with the job's description: possible candidates are looked for with it, and the AI reads it when it scores a CV for the job (without contact details, pay, fees and the names of people HyPlug knows; never a sensitive call). Scores made before say they are from an older text. Needs notes:read and contacts:read too. Used already: nothing changes.
          */
         put: operations["useJobBrief"];
         post?: never;
         /**
          * Stop using a call as this job's brief
-         * @description The call itself, and its tag, stay. Not used, nothing changes. Needs notes:read too.
+         * @description The call itself, and its tag, stay. Not used, nothing changes. Needs notes:read and contacts:read too.
          */
         delete: operations["dropJobBrief"];
         options?: never;
@@ -16968,7 +16968,7 @@ export interface components {
             noteId: components["schemas"]["NoteId"];
             kind: components["schemas"]["NoteKind"];
             body: string;
-            /** @description Only readable with notes.sensitive:read; never read for matching or by the AI. */
+            /** @description Only readable with notes.sensitive:read; matching and the fit scores never go by it. */
             sensitive: boolean;
             authorName: string;
             /** Format: date-time */
@@ -18570,7 +18570,7 @@ export interface components {
         };
         MatchScoreJob: {
             matchId: components["schemas"]["MatchId"];
-            /** @description The job's title, details, brief (what the client said on the calls chosen for it, without names, contact details, pay and fees), description and ad, without salary. */
+            /** @description The job's title, details, brief (what the client said on the calls chosen for it, without contact details, pay, fees and the names of people HyPlug knows), description and ad, without salary. */
             job: string;
             /** @description The CV's text, without names, contact details or salary. */
             cv: string;
