@@ -1,35 +1,27 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api, type JobOrder, type Schemas } from "../api/client";
-import { failure, ok, RECRUITER, renderWithClient, sentBody, testFieldSettings, testMe } from "../test-utils";
+import { api } from "../api/client";
+import { failure, ok, renderWithClient, sentBody, testFieldSettings, testMe, RECRUITER } from "../test-utils";
 import { AdText } from "./AdText";
-import { ALL_COUNTRIES } from "./countries";
 import { JobAds } from "./JobAds";
+import type { Ad } from "./jobads/adState";
+import { AD, holdAds, JOB, LIVE, rewrite } from "./jobads/adTestKit";
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
-const job: JobOrder = {
-  id: "jo_01jbz6w0m0k8q9x2r3s4t5v6w7", version: 2, companyId: "comp_01jbz6w0m0k8q9x2r3s4t5v6w7", companyName: "Maybank",
-  contactId: null, contactName: null, title: "Senior Auditor", status: "open", location: "Kuala Lumpur",
-  workType: "full_time", workArrangement: "hybrid", openings: 2, description: "Audit banks.", country: "MY", intakeDate: "2026-11-01",
-  restrictedFields: ["salary"], ownerId: null, ownerName: null, createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z",
-};
-/** Answers the panel's reads: who is signed in (for the careers link), and the ads. */
-const reads = (ads: Schemas["JobAd"][]) =>
-  vi.spyOn(api, "GET").mockImplementation(((path: string) =>
-    Promise.resolve(path === "/v1/me" ? ok(testMe(RECRUITER)) : path === "/v1/settings/fields" ? ok(testFieldSettings())
-      : path === "/v1/jobs/{jobId}/jd-files" || path === "/v1/job-ads/{adId}/blind-rewrites" ? ok({ items: [] }) : ok({ items: ads }))) as never);
-
-const draft: Schemas["JobAd"] = {
-  id: "ad_01jbz6w0m0k8q9x2r3s4t5v6w7", version: 1, jobId: job.id, title: "Senior Auditor", location: "Kuala Lumpur",
-  workType: "full_time", workArrangement: null, salaryText: "RM 9,000", description: null, closesOn: null, status: "draft",
-  publishedAt: null, createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z",
-  country: "MY", blindTitle: "Senior Auditor", blindDescription: null, blindLocation: "Kuala Lumpur", blindSalaryText: "RM 9,000", clientDescription: null,
-  blindEdited: false, blindOutdated: false, publishBlind: true,
+const press = (name: string | RegExp) => { fireEvent.click(screen.getByRole("button", { name })); };
+const choose = (name: string | RegExp) => { fireEvent.click(screen.getByRole("menuitem", { name })); };
+const onScreen = (name: string) => screen.queryByRole("region", { name }) !== null;
+const panel = async (canEdit = true) => {
+  renderWithClient(<JobAds job={JOB} canEdit={canEdit} />);
+  await screen.findByRole("article");
+  await screen.findByRole("button", { name: "Share" }); // who is signed in is in too
 };
 
 describe("ad text", () => {
@@ -42,239 +34,157 @@ describe("ad text", () => {
 });
 
 describe("job ads", () => {
-  it("starts a new ad from the job's own details", async () => {
-    reads([]);
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(draft));
-    renderWithClient(<JobAds job={job} canEdit />);
-    fireEvent.click(await screen.findByRole("button", { name: "New ad" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Blank ad/ }));
-    fireEvent.change(screen.getByLabelText("Salary shown on the ad"), { target: { value: "RM 9,000 - 12,000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
-    await waitFor(() => { expect(post).toHaveBeenCalled(); });
-    expect(sentBody(post)).toEqual({
-      title: "Senior Auditor", location: "Kuala Lumpur", workType: "full_time", workArrangement: "hybrid",
-      salaryText: "RM 9,000 - 12,000", closesOn: null, description: "Audit banks.",
-      country: "MY", clientDescription: null, publishBlind: true, // the job's country; new ads go out blind
-    });
-  });
-
-  it("offers every country, the usual ones (or the person's starred ones) first, as the job form does", async () => {
-    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(
-      path === "/v1/me" ? ok(testMe(RECRUITER)) : path === "/v1/settings/fields" ? ok(testFieldSettings())
-        : path === "/v1/me/preferences" ? ok({ favourites: { country: ["QA"] } }) : ok({ items: [] }),
-    )) as never);
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(draft));
-    renderWithClient(<JobAds job={job} canEdit />);
-    fireEvent.click(await screen.findByRole("button", { name: "New ad" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Blank ad/ }));
-    const country = screen.getByLabelText<HTMLSelectElement>("Country");
-    await waitFor(() => { expect(within(country).getByRole("group", { name: "★ Your favourites" }).textContent).toBe("Qatar (QA)"); });
-    expect(within(country).getByRole("option", { name: "Saudi Arabia (SA)" })).toBeTruthy();
-    expect(within(country).getAllByRole("option")).toHaveLength(ALL_COUNTRIES.length + 1); // and "—"
-    fireEvent.change(country, { target: { value: "SA" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
-    await waitFor(() => { expect(sentBody(post)).toMatchObject({ country: "SA" }); });
-  });
-
-  it("writes an ad from a job description dropped on the panel; a PDF is read first", async () => {
-    const details: Schemas["JdDetails"] = {
-      title: "Finance Manager", location: "Petaling Jaya", country: "MY", workType: "contract", workArrangement: "remote",
-      salaryText: "RM 12,000 - 15,000 per month", closesOn: "2026-12-31", description: "Maju Foods needs a Finance Manager.\n- Lead closing",
-    };
-    const jdFile = { id: "jdf_01jbz6w0m0k8q9x2r3s4t5v6w7", jobId: job.id, fileName: "JD.pdf", error: null, createdAt: "x" };
-    const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(
-      path === "/v1/me" ? ok(testMe(RECRUITER)) : path === "/v1/settings/fields" ? ok(testFieldSettings())
-        : path === "/v1/jd-files/{jdFileId}" ? ok({ ...jdFile, status: "read", details }) : ok({ items: [] }),
-    )) as never);
-    const send = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...jdFile, status: "reading", details: null }), { status: 201 }));
-    vi.stubGlobal("fetch", send);
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(draft));
-    renderWithClient(<JobAds job={job} canEdit />);
-
-    // Dropped anywhere on the panel: no box to aim at.
-    const panel = await screen.findByRole("region", { name: "Job ads" });
-    fireEvent.drop(panel, { dataTransfer: { files: [new File(["%PDF"], "JD.pdf")], types: ["Files"] } });
-    const form = await screen.findByRole("form", { name: "New ad" });
-    expect(send.mock.calls[0]?.[0]).toBe(`/v1/jobs/${job.id}/jd-files`);
-    await waitFor(() => { expect(within(form).getByLabelText<HTMLInputElement>("Ad title").value).toBe("Finance Manager"); }, { timeout: 4000 });
-    expect(get).toHaveBeenCalledWith("/v1/jd-files/{jdFileId}", { params: { path: { jdFileId: jdFile.id } } });
-    expect(within(form).getByText(/Filled in from JD.pdf/)).toBeTruthy();
-
-    fireEvent.click(within(form).getByRole("button", { name: "Save as draft" }));
-    await waitFor(() => { expect(post).toHaveBeenCalled(); });
-    expect(sentBody(post)).toEqual({
-      title: "Finance Manager", location: "Petaling Jaya", country: "MY", workType: "contract", workArrangement: "remote",
-      salaryText: "RM 12,000 - 15,000 per month", closesOn: "2026-12-31", description: "Maju Foods needs a Finance Manager.\n- Lead closing",
-      clientDescription: null, publishBlind: true,
-    });
-    vi.unstubAllGlobals();
-  });
-
-  it("writes an ad from the JD kept with the job, without asking for it again", async () => {
-    const details: Schemas["JdDetails"] = {
-      title: "Finance Manager", location: "Petaling Jaya", country: "MY", workType: "contract", workArrangement: "remote",
-      salaryText: "RM 12,000 - 15,000 per month", closesOn: "2026-12-31", description: "Maju Foods needs a Finance Manager.",
-    };
-    const kept = (id: string, fileName: string, d: Schemas["JdDetails"] | null, status: Schemas["JdFile"]["status"] = "read") => ({
-      id, jobId: job.id, fileName, contentType: "application/pdf", sizeBytes: 900, status, error: null, details: d, pdfStatus: null, createdAt: "2026-11-02T00:00:00Z",
-    });
-    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(
-      path === "/v1/me" ? ok(testMe(RECRUITER)) : path === "/v1/settings/fields" ? ok(testFieldSettings())
-        : path === "/v1/jobs/{jobId}/jd-files" ? ok({ items: [kept("jdf_new", "Finance Manager JD.pdf", details),
-          kept("jdf_old", "Old JD.docx", { ...details, title: "Accountant", description: "An older brief." })] })
-          : ok({ items: [] }),
-    )) as never);
-    const send = vi.fn();
-    vi.stubGlobal("fetch", send);
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(draft));
-    renderWithClient(<JobAds job={job} canEdit />);
-    fireEvent.click(await screen.findByRole("button", { name: "New ad" }));
-    const fromJd = await screen.findByRole("menuitem", { name: /From the job's JD/ });
-    expect(fromJd.textContent, "the newest JD kept, named").toContain("Finance Manager JD.pdf");
-    fireEvent.click(fromJd);
-    const form = await screen.findByRole("form", { name: "New ad" });
-    await waitFor(() => { expect(within(form).getByLabelText<HTMLInputElement>("Ad title").value).toBe("Finance Manager"); });
-    expect(within(form).getByText(/Filled in from Finance Manager JD.pdf, kept with the job/)).toBeTruthy();
-    expect(send, "nothing uploaded again").not.toHaveBeenCalled();
-    fireEvent.change(within(form).getByLabelText("Fill in from the job's JD"), { target: { value: "jdf_old" } });
-    expect(within(form).getByLabelText<HTMLInputElement>("Ad title").value).toBe("Accountant");
-    fireEvent.click(within(form).getByRole("button", { name: "Save as draft" }));
-    await waitFor(() => { expect(post).toHaveBeenCalled(); });
-    expect(sentBody(post)).toMatchObject({ title: "Accountant", description: "An older brief.", salaryText: "RM 12,000 - 15,000 per month" });
-    vi.unstubAllGlobals();
-  });
-
-  it("starts a blank ad from the job's details even when the job has a JD", async () => {
-    const kept = { id: "jdf_new", jobId: job.id, fileName: "Finance Manager JD.pdf", contentType: "application/pdf", sizeBytes: 900, status: "read", error: null,
-      details: { title: "Finance Manager", location: null, country: null, workType: null, workArrangement: null, salaryText: null, closesOn: null, description: "From the JD." },
-      pdfStatus: null, createdAt: "2026-11-02T00:00:00Z" };
-    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(
-      path === "/v1/me" ? ok(testMe(RECRUITER)) : path === "/v1/settings/fields" ? ok(testFieldSettings())
-        : path === "/v1/jobs/{jobId}/jd-files" ? ok({ items: [kept] }) : ok({ items: [] }),
-    )) as never);
-    renderWithClient(<JobAds job={job} canEdit />);
-    fireEvent.click(await screen.findByRole("button", { name: "New ad" }));
-    await screen.findByRole("menuitem", { name: /From the job's JD/ }); // the JD is in, so it would have been used
-    fireEvent.click(screen.getByRole("menuitem", { name: /Blank ad/ }));
-    const form = await screen.findByRole("form", { name: "New ad" });
-    expect(within(form).getByLabelText<HTMLInputElement>("Ad title").value).toBe("Senior Auditor");
-    expect(within(form).queryByText(/Filled in from/)).toBeNull();
-  });
-
-  it("starts no ad from a file that is not a JD, and names it", async () => {
-    reads([draft]);
-    const send = vi.fn();
-    vi.stubGlobal("fetch", send);
-    renderWithClient(<JobAds job={job} canEdit />);
-    const panel = await screen.findByRole("article", { name: "Senior Auditor" }).then(() => screen.getByRole("region", { name: "Job ads" }));
-    fireEvent.drop(panel, { dataTransfer: { files: [new File(["x"], "Budget.xlsx")], types: ["Files"] } });
-    expect((await screen.findByRole("alert")).textContent).toMatch(/Not a JD .*: Budget\.xlsx/);
-    expect(screen.queryByRole("form", { name: "New ad" })).toBeNull();
-    expect(send).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
-  });
-
   it("says there is no ad only once the ads are in", async () => {
     let answer: (v: unknown) => void = () => undefined;
     vi.spyOn(api, "GET").mockImplementation(((path: string) =>
       path === "/v1/jobs/{jobId}/ads" ? new Promise((r) => { answer = r; })
         : Promise.resolve(path === "/v1/me" ? ok(testMe(RECRUITER)) : path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ items: [] }))) as never);
-    renderWithClient(<JobAds job={job} canEdit />);
-    await screen.findByRole("button", { name: "New ad" });
+    renderWithClient(<JobAds job={JOB} canEdit />);
+    await waitFor(() => { expect(api.GET).toHaveBeenCalledWith("/v1/jobs/{jobId}/ads", expect.anything()); });
     expect(screen.queryByText(/No ad yet/), "still loading").toBeNull();
     answer(ok({ items: [] }));
-    expect(await screen.findByText(/No ad yet/)).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "No ad yet" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "New ad" })).toBeTruthy();
+  });
+
+  it("has nothing to start for who may only look", async () => {
+    holdAds();
+    renderWithClient(<JobAds job={JOB} canEdit={false} />);
+    await screen.findByRole("heading", { name: "No ad yet" });
+    expect(screen.queryAllByRole("button")).toEqual([]);
   });
 
   it("opens an ad on the version the careers page shows", async () => {
-    reads([{ ...draft, status: "published", publishBlind: false }]);
-    renderWithClient(<JobAds job={job} canEdit={false} />);
-    const ad = await screen.findByRole("article", { name: "Senior Auditor" });
-    expect(within(ad).getByRole("region", { name: "Original" })).toBeTruthy();
-    expect(within(ad).queryByRole("region", { name: "Blind" })).toBeNull();
+    holdAds({ ads: [{ ...LIVE, publishBlind: false }] });
+    await panel();
+    expect([onScreen("Original ad"), onScreen("Blind ad")]).toEqual([true, false]);
+    press("Blind ad");
+    expect([onScreen("Original ad"), onScreen("Blind ad")]).toEqual([false, true]);
   });
 
-  it("publishes with the ad's version and says why when it cannot", async () => {
-    reads([draft]);
-    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(
-      failure("JOB_AD_NOT_PUBLISHABLE", "Write the ad's text before publishing it.", undefined, 422),
-    );
-    renderWithClient(<JobAds job={job} canEdit />);
-    const ad = await screen.findByRole("article", { name: "Senior Auditor" });
-    fireEvent.click(within(ad).getByRole("button", { name: "Draft" })); // the status is a menu (1.209.0)
-    fireEvent.click(within(ad).getByRole("menuitem", { name: /^Publish/ }));
+  it("publishes the version chosen, with the ad's own version number, then shows what candidates see", async () => {
+    const { held } = holdAds({ ads: [AD] });
+    const patch = vi.spyOn(api, "PATCH").mockImplementation((() => {
+      held.ads = [{ ...LIVE, version: 4, publishBlind: false }];
+      return Promise.resolve(ok(held.ads[0]));
+    }) as never);
+    await panel();
+    press("Blind ad"); // read first
+    press("Publish");
+    choose(/^Publish the original ad/);
+    expect(await screen.findByRole("button", { name: "On your careers page" })).toBeTruthy();
+    expect(sentBody(patch)).toEqual({ version: 3, status: "published", publishBlind: false });
+    expect(onScreen("Original ad")).toBe(true);
+  });
+
+  it("says why an ad cannot be published", async () => {
+    holdAds({ ads: [AD] });
+    vi.spyOn(api, "PATCH").mockResolvedValue(failure("JOB_AD_NOT_PUBLISHABLE", "Write the ad's text before publishing it.", undefined, 422));
+    await panel();
+    press("Publish");
+    choose(/^Publish the blind ad/);
     expect(await screen.findByText("Write the ad's text before publishing it.")).toBeTruthy();
-    expect(sentBody(patch)).toEqual({ version: 1, status: "published" });
+    expect(screen.getByRole("button", { name: "Publish" })).toBeTruthy();
   });
 
-  it("gives viewers no buttons", async () => {
-    reads([draft]);
-    renderWithClient(<JobAds job={job} canEdit={false} />);
-    const card = await screen.findByRole("article", { name: "Senior Auditor" });
-    await screen.findByRole("button", { name: "Links" });
-    // They may fold the panel and the ad, download it, see the links and pick a version to read; not change it.
-    expect(screen.queryAllByRole("button").map((b) => b.textContent.replace(" ▾", ""))).toEqual(
-      ["Job ads", "Download", "Links", "Senior Auditor", "Blind", "Original", "Both"],
-    );
-    expect(within(card).getByText("Draft").tagName, "the status a plain badge").toBe("SPAN");
+  it("follows the AI: the finished blind ad and its going live show by themselves", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { held } = holdAds({ ads: [AD], rewrites: [rewrite({ status: "queued", publish: true, finishedAt: null })] });
+    await panel();
+    expect(await screen.findByRole("button", { name: "Goes live by itself" })).toBeTruthy();
+    const now = new Date().toISOString();
+    held.rewrites = [rewrite({ publish: true, finishedAt: now })];
+    held.ads = [{ ...LIVE, version: 5, publishedAt: now, blindTitle: "Head of Finance" }];
+    await act(async () => { await vi.advanceTimersByTimeAsync(3100); });
+    expect(await screen.findByRole("button", { name: "Now on your careers page" })).toBeTruthy();
+    expect(screen.getByText("Blinded by the AI, just now")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Head of Finance" })).toBeTruthy();
+    // Five minutes later it is plain again.
+    await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000 + 15_000); });
+    expect(screen.getByRole("button", { name: "On your careers page" })).toBeTruthy();
   });
 
-  it("folds into a card per ad: the newest open, older ones closed; one version at a time if wanted", async () => {
-    const older = { ...draft, id: "ad_01jbz6w0m0k8q9x2r3s4t5v6w0", title: "Auditor (old)" };
-    reads([draft, older]);
-    renderWithClient(<JobAds job={job} canEdit={false} />);
-    const newest = await screen.findByRole("article", { name: "Senior Auditor" });
-    const old = screen.getByRole("article", { name: "Auditor (old)" });
-    expect(within(newest).getByRole("region", { name: "Blind" }), "what candidates see, first").toBeTruthy();
-    expect(within(newest).queryByRole("region", { name: "Original" })).toBeNull();
-    expect(within(old).queryByRole("region", { name: "Blind" })).toBeNull();
-    expect(screen.getByText("2 ads · 0 on the careers page")).toBeTruthy();
-
-    fireEvent.click(within(newest).getByRole("button", { name: "Both" }));
-    expect(within(newest).getByRole("region", { name: "Original" })).toBeTruthy();
-    expect(within(newest).getByRole("region", { name: "Blind" })).toBeTruthy();
-
-    fireEvent.click(within(old).getByRole("button", { name: "Auditor (old)" }));
-    fireEvent.click(within(old).getByRole("button", { name: "Original" }));
-    expect(within(old).getByRole("region", { name: "Original" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Job ads" }));
-    expect(screen.queryByRole("article")).toBeNull();
+  it("puts each form in the ad's place, one at a time, and goes back to the ad", async () => {
+    holdAds({ ads: [AD] });
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(rewrite({ status: "queued" })));
+    await panel();
+    press("Edit");
+    choose(/^Edit the blind ad/);
+    expect(screen.getByRole("form", { name: "Edit blind ad" })).toBeTruthy();
+    expect(screen.queryByRole("article"), "the ad gives it its place").toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Publish|New ad|Edit)$/ }), "nothing else to press meanwhile").toBeNull();
+    press("Cancel");
+    press("Edit");
+    choose(/^Edit the original ad/);
+    expect(screen.getByRole("form", { name: "Edit ad" })).toBeTruthy();
+    press("Cancel");
+    press("More");
+    choose(/again with AI/);
+    fireEvent.click(within(screen.getByRole("form", { name: "Write the blind ad again" })).getByRole("button", { name: "Write it again" }));
+    expect(await screen.findByRole("article")).toBeTruthy();
+    expect(post).toHaveBeenCalledOnce();
   });
 
-  it("gives published ads a link per job board", async () => {
-    reads([{ ...draft, status: "published", publishedAt: "2026-11-01T00:00:00Z", description: "Text." }]);
-    const copy = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("navigator", { clipboard: { writeText: copy } });
-    renderWithClient(<JobAds job={job} canEdit />);
-    const links = await screen.findByText("Links for job boards");
-    fireEvent.click(links);
-    const row = screen.getByText("LinkedIn").closest("tr");
-    expect(row?.textContent).toContain(`/careers/demo-company/${draft.id}?via=linkedin`);
-    fireEvent.click(within(row as HTMLElement).getByRole("button", { name: "Copy the LinkedIn link" }));
-    await waitFor(() => { expect(copy).toHaveBeenCalledWith(`${window.location.origin}/careers/demo-company/${draft.id}?via=linkedin`); });
-    vi.unstubAllGlobals();
+  it("makes the blind ad again from the original", async () => {
+    holdAds({ ads: [{ ...AD, blindOutdated: true, blindEdited: true }] });
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(AD));
+    await panel();
+    press("Make it again without the AI");
+    await waitFor(() => { expect(sentBody(patch)).toEqual({ version: 3, remakeBlind: true }); });
+  });
+
+  it("writes out a link that cannot be copied", async () => {
+    holdAds({ ads: [LIVE] });
+    vi.stubGlobal("navigator", { clipboard: { writeText: () => Promise.reject(new Error("no")) } });
+    await panel();
+    press("Share");
+    choose(/^Copy the link/);
+    expect((await screen.findByRole("alert")).textContent).toBe(`The link could not be copied. Here it is: ${window.location.origin}/careers/demo-company/${LIVE.id}`);
+  });
+
+  it("gives who may only look the ad, its link and its files, and nothing to change", async () => {
+    holdAds({ ads: [LIVE], rewrites: [rewrite()] });
+    await panel(false);
+    expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent.replace("▾", "").trim())).toEqual(["Blind ad", "Original ad", "Share", "More"]);
+    expect(screen.getByText("On your careers page").closest("button")).toBeNull();
   });
 });
 
-describe("a link to one ad (the bell's)", () => {
-  const older: Schemas["JobAd"] = { ...draft, id: "ad_01jbz6w0m0k8q9x2r3s4t5older", title: "Audit Senior" };
-  const titleButton = (name: string) => screen.getByRole("button", { name });
+describe("a job with several ads", () => {
+  const older: Ad = { ...AD, id: "ad_01jbz6w0m0k8q9x2r3s4t5older", title: "Finance Lead", blindTitle: "Finance Lead", version: 7, createdAt: "2026-10-01T00:00:00Z" };
+  const pressed = () => within(screen.getByRole("group", { name: "This job's ads" })).getAllByRole("button").map((b) => [b.querySelector("strong")?.textContent, b.getAttribute("aria-pressed")]);
   afterEach(() => { window.location.hash = ""; });
 
-  it("opens that ad, the others folded", async () => {
-    window.location.hash = `#/jobs/${job.id}?tab=ads&ad=${older.id}`;
-    reads([draft, older]);
-    renderWithClient(<JobAds job={job} canEdit />);
-    await screen.findByRole("article", { name: "Audit Senior" });
-    expect(titleButton("Audit Senior").getAttribute("aria-expanded")).toBe("true");
-    expect(titleButton("Senior Auditor").getAttribute("aria-expanded")).toBe("false");
+  it("shows the newest, each with where it stands; another at a click, and changes the one shown", async () => {
+    holdAds({ ads: [LIVE, older] });
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(older));
+    await panel();
+    expect(pressed()).toEqual([["Finance Manager at Northwind", "true"], ["Finance Lead", "false"]]);
+    const [first, second] = within(screen.getByRole("group", { name: "This job's ads" })).getAllByRole("button");
+    expect([first?.textContent, second?.textContent]).toEqual(["Finance Manager at Northwind On your careers page · 1 Nov 2026", "Finance Lead Not published yet · 1 Oct 2026"]);
+    fireEvent.click(second as HTMLElement);
+    expect(screen.getByRole("article", { name: "Finance Lead" })).toBeTruthy();
+    press("Publish");
+    choose(/^Close the ad/);
+    await waitFor(() => { expect(patch).toHaveBeenCalledWith("/v1/job-ads/{adId}", { params: { path: { adId: older.id } }, body: { version: 7, status: "closed" } }); });
   });
 
-  it("opens the newest when the ad it names is gone", async () => {
-    window.location.hash = `#/jobs/${job.id}?tab=ads&ad=ad_01jbz6w0m0k8q9x2r3s4t5gone0`;
-    reads([draft, older]);
-    renderWithClient(<JobAds job={job} canEdit />);
-    await screen.findByRole("article", { name: "Senior Auditor" });
-    expect(titleButton("Senior Auditor").getAttribute("aria-expanded")).toBe("true");
+  it("keeps to the ad being changed while its form is open", async () => {
+    holdAds({ ads: [LIVE, older] });
+    await panel();
+    press("Edit");
+    choose(/^Edit the original ad/);
+    expect(within(screen.getByRole("group", { name: "This job's ads" })).getAllByRole<HTMLButtonElement>("button").every((b) => b.disabled)).toBe(true);
+  });
+
+  it("opens the ad the bell's link names; the newest once that one is gone", async () => {
+    holdAds({ ads: [LIVE, older] });
+    window.location.hash = `#/jobs/${JOB.id}?tab=ads&ad=${older.id}`;
+    await panel();
+    expect(pressed().map(([, on]) => on)).toEqual(["false", "true"]);
+    cleanup();
+    window.location.hash = `#/jobs/${JOB.id}?tab=ads&ad=ad_01jbz6w0m0k8q9x2r3s4t5gone0`;
+    await panel();
+    expect(pressed().map(([, on]) => on)).toEqual(["true", "false"]);
   });
 });

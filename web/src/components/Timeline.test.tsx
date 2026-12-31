@@ -72,10 +72,11 @@ describe("activity sentences", () => {
 });
 
 describe("timeline", () => {
-  it("lists notes and changes together, newest first, and reads the newest note in full", async () => {
+  it("lists notes and changes together under All, newest first, and reads the newest note in full", async () => {
     mockReads(0, [{ ...note, kind: "general" }]);
     renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes.activity:read"]} />);
-    const list = await screen.findByRole("list", { name: "Notes and changes" });
+    fireEvent.click(await screen.findByRole("button", { name: /^All/ }));
+    const list = screen.getByRole("list", { name: "Notes and changes" });
     const change = await within(list).findByText("Aina changed current title from Accountant to Senior Accountant");
     const noteRow = within(list).getByText("Strong IFRS.");
     expect(change.compareDocumentPosition(noteRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -101,6 +102,8 @@ describe("timeline", () => {
     expect(within(reader).queryByRole("tablist"), "no salary for this role, no full call: nothing beside its notes").toBeNull();
 
     const list = screen.getByRole("list", { name: "Notes and changes" });
+    expect(within(list).queryByText(/Client feedback/), "the calls alone to start with").toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^All/ }));
     fireEvent.click(within(list).getByText(/Client feedback/));
     expect(screen.getByRole("article", { name: "Note" }).textContent).toContain("Wants a second round."); // all of it, not folded
     fireEvent.click(within(list).getByText(/restructuring/));
@@ -211,7 +214,8 @@ describe("timeline", () => {
   it("shows a change as one grey line, and every time short with the whole date on pointing", async () => {
     mockReads(0, [{ ...note, kind: "general" }]);
     renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes.activity:read"]} />);
-    const line = (await screen.findByText(/changed current title/)).closest("li");
+    fireEvent.click(await screen.findByRole("button", { name: /^Changes/ }));
+    const line = screen.getByText(/changed current title/).closest("li");
     expect(line?.className).toBe("activity-change");
     expect(within(line as HTMLElement).queryByRole("button")).toBeNull(); // nothing to open
     const time = (line as HTMLElement).querySelector("time");

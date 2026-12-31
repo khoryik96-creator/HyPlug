@@ -30,7 +30,7 @@ type Subject = Schemas["NoteSubjectType"];
  * owner found it not needed): a note is a note, a recorded one a call, and the
  * calls with their sections are written on their own pages.
  */
-export function NoteForm({ subjectType, subjectId, name, canSensitive, canSpeak, compact = false, onDraft }: {
+export function NoteForm({ subjectType, subjectId, name, canSensitive, canSpeak, compact = false, onDraft, onAdded }: {
   subjectType: Subject; subjectId: string; canSensitive: boolean; canSpeak: boolean;
   /** What it is called, where its page is not open: written so when it is said. */
   name?: string;
@@ -38,6 +38,8 @@ export function NoteForm({ subjectType, subjectId, name, canSensitive, canSpeak,
   compact?: boolean;
   /** Whether it holds words not saved yet, each time that changes. */
   onDraft?: (typed: boolean) => void;
+  /** The note once saved. */
+  onAdded?: (note: Schemas["Note"]) => void;
 }) {
   const queryClient = useQueryClient();
   // A call's words came into the note (Record call, or the companion's shortcut): it is kept as a call. Not the
@@ -88,7 +90,8 @@ export function NoteForm({ subjectType, subjectId, name, canSensitive, canSpeak,
       return unwrap(await api.POST("/v1/notes", { body: { subjectType, subjectId, kind, body: body.trim() ? body : ended.label, sensitive,
         ...(mentions.length > 0 && { mentions }), ...(reminders && { reminders }), ...(ended.outcome && { outcome: ended.outcome }) } }));
     },
-    onSuccess: (_note, sent) => {
+    onSuccess: (note, sent) => {
+      onAdded?.(note);
       setBody("");
       setHeard(false); // the next note is a note again, a call only when one is recorded into it
       setSensitive(false);
