@@ -16,7 +16,7 @@ export type AdChange = { status?: Ad["status"]; publishBlind?: boolean };
 
 const BLIND = "Client not named";
 const ORIGINAL = "As written, names the client";
-const Dot = () => <i className="ad-dot" aria-hidden="true" />;
+const Dot = () => <i className="posting-dot" aria-hidden="true" />;
 
 /** The last step: Publish and which version; once live, a green button to change that or take it down. */
 export function PublishMenu({ ad, stage, busy, onChange, onEditDate }: {
@@ -36,12 +36,12 @@ export function PublishMenu({ ad, stage, busy, onChange, onEditDate }: {
     );
   };
   const [look, label]: [string, ReactNode] = stage.live
-    ? ["ad-live", <><Dot />{stage.liveFresh ? "Now on your careers page" : "On your careers page"}</>]
-    : up ? ["ad-past", "Closing date passed"]
-      : stage.byItself ? ["ad-waits", "Goes live by itself"]
-        : ["ad-publish primary", ad.status === "closed" ? "Publish again" : "Publish"];
+    ? ["posting-live", <><Dot />{stage.liveFresh ? "Now on your careers page" : "On your careers page"}</>]
+    : up ? ["posting-past", "Closing date passed"]
+      : stage.byItself ? ["posting-waits", "Goes live by itself"]
+        : ["posting-publish primary", ad.status === "closed" ? "Publish again" : "Publish"];
   return (
-    <ActionMenu label={label} name={up ? "What candidates see" : "Publish"} buttonClass={look} menuClass="ad-menu from-left">
+    <ActionMenu label={label} name={up ? "What candidates see" : "Publish"} buttonClass={look} menuClass="posting-menu from-left">
       {(close) => <>
         {up && !stage.live && ad.closesOn && (
           <MenuChoice icon={<EditIcon />} className="on" note={`It closed on ${formatDay(ad.closesOn)}: off your careers page`}
@@ -68,7 +68,7 @@ export function EditMenu({ ad, shown, writing, onEdit }: {
   onEdit: (version: Version) => void;
 }) {
   return (
-    <ActionMenu label={<><EditIcon /> Edit</>} name={`Edit ${ad.title}`} buttonClass="ad-tool" menuClass="ad-menu">
+    <ActionMenu label={<><EditIcon /> Edit</>} name={`Edit ${ad.title}`} buttonClass="posting-tool" menuClass="posting-menu">
       {(close) => <>
         <MenuChoice icon={<MaskIcon />} className={shown === "original" ? undefined : "on"} disabled={writing}
           note={writing ? "Once the AI has written it" : "What candidates read, client not named"}
@@ -102,14 +102,14 @@ export function ShareMenu({ ad, live, slug, onFailed }: { ad: Ad; live: boolean;
   );
   return (
     <>
-      <ActionMenu label={copied ? "Link copied" : <><SendOutIcon /> Share</>} name={`Share ${ad.title}`} buttonClass={`ad-tool${copied ? " copied" : ""}`} menuClass="ad-menu">
+      <ActionMenu label={copied ? "Link copied" : <><SendOutIcon /> Share</>} name={`Share ${ad.title}`} buttonClass={`posting-tool${copied ? " copied" : ""}`} menuClass="posting-menu">
         {(close) => <>
           {live ? <>
             <MenuChoice icon={<LinkIcon />} className="on" note="To this ad on your careers page" onClick={copy(careersUrl(origin, slug, ad.id), close)}>Copy the link</MenuChoice>
             {page(careersUrl(origin, slug, ad.id), "Open the ad", close, <GlobeIcon />)}
             <div role="group" aria-label="Copy the link for a job board" className="action-menu-group">
               <span className="action-menu-head muted small" aria-hidden="true">Copy the link for a job board</span>
-              <div className="ad-boards">
+              <div className="posting-boards">
                 {BOARDS.map((board) => (
                   <button key={board} type="button" role="menuitem" title={`Applicants who come through it are marked as from ${CHANNEL[board]}`}
                     onClick={copy(careersUrl(origin, slug, ad.id, board), close)}>{CHANNEL[board]}</button>
@@ -151,7 +151,7 @@ export function MoreMenu({ ad, shown, canEdit, busy, onShow, onRewrite, onRemake
   };
   return (
     <ActionMenu caret={false} label={<><MoreIcon /><span className="visually-hidden">More</span></>} title="Show both, download, write it again"
-      name={`More for ${ad.title}`} buttonClass="ad-tool ad-more" menuClass="ad-menu">
+      name={`More for ${ad.title}`} buttonClass="posting-tool posting-more" menuClass="posting-menu">
       {(close) => <>
         {shown === "both"
           ? <MenuChoice icon={<PageIcon />} onClick={() => { close(); onShow(ad.publishBlind ? "blind" : "original"); }}>One at a time</MenuChoice>
@@ -167,9 +167,9 @@ export function MoreMenu({ ad, shown, canEdit, busy, onShow, onRewrite, onRemake
           )}
         </>}
         {versions.map((v) => (
-          <div key={v} role="group" aria-label={NAMES[v]} className="action-menu-group ad-downloads">
+          <div key={v} role="group" aria-label={NAMES[v]} className="action-menu-group posting-downloads">
             <span className="action-menu-head muted small" aria-hidden="true">{NAMES[v]}</span>
-            <div className="ad-boards">
+            <div className="posting-boards">
               <button type="button" role="menuitem" onClick={() => { close(); get(v, "docx"); }}>Word</button>
               <button type="button" role="menuitem" onClick={() => { close(); get(v, "pdf"); }}>PDF</button>
             </div>

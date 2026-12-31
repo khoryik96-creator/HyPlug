@@ -56,7 +56,7 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
   return (
     <section className={`panel job-ads${drop.dropping ? " dropping" : ""}`} aria-label="Job ads" {...drop.handlers}>
       {list.length > 1 && writing?.what !== "new" && (
-        <div className="ad-list" role="group" aria-label="This job's ads">
+        <div className="posting-list" role="group" aria-label="This job's ads">
           {list.map((a) => (
             <button key={a.id} type="button" aria-pressed={a.id === at.ad?.id} disabled={writing !== null} onClick={() => { at.pick(a.id); }}>
               <strong>{a.title}</strong> <small>{stateOf(a)} · {formatDay(a.createdAt.slice(0, 10))}</small>
@@ -64,10 +64,10 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
           ))}
         </div>
       )}
-      {ads.error && <div className="ad-note"><ErrorMessage error={ads.error} /></div>}
-      {skipped.length > 0 && !writing && <p className="ad-note" role="alert">Not a JD (PDF, Word, text or a picture), so no ad was started: {skipped.join(", ")}</p>}
+      {ads.error && <div className="posting-note"><ErrorMessage error={ads.error} /></div>}
+      {skipped.length > 0 && !writing && <p className="posting-note" role="alert">Not a JD (PDF, Word, text or a picture), so no ad was started: {skipped.join(", ")}</p>}
       {writing?.what === "new" ? (
-        <div className="ad-stage">
+        <div className="posting-stage">
           <OriginalAdForm job={job} ad={null} file={writing.file} fromJd={writing.fromJd} kept={kept}
             onDone={(saved) => { if (saved) at.pick(saved.id); setWriting(null); }} />
         </div>
@@ -75,7 +75,7 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
         <OneAd key={at.ad.id} ad={at.ad} job={job} kept={kept} canEdit={canEdit} writing={writing?.what ?? null} shown={at.shown}
           onWrite={(what) => { setWriting(what && { what }); }} onShow={(view) => { if (at.ad) at.show(at.ad.id, view); }}>{newAd}</OneAd>
       ) : ads.data && (
-        <div className="ad-stage ad-none">
+        <div className="posting-stage posting-none">
           <h3>No ad yet</h3>
           {canEdit && <><p>Drop the client&apos;s JD here, or</p>{newAd}</>}
         </div>
@@ -113,9 +113,9 @@ function OneAd({ ad, job, kept, canEdit, writing, shown, onWrite, onShow, childr
     <>
       <AdSteps ad={ad} latest={latest} read={read} stage={stage} canEdit={canEdit && !writing} busy={change.isPending} onChange={(to) => { change.mutate(to); }}
         onEdit={() => { onWrite("original"); }} onRewrite={() => { onWrite("rewrite"); }} onRemake={remake}>{children}</AdSteps>
-      {(change.error ?? error ?? notDownloaded) !== null && <div className="ad-note"><ErrorMessage error={change.error ?? error ?? notDownloaded} /></div>}
-      {notCopied && <p className="ad-note" role="alert">The link could not be copied. Here it is: <code>{notCopied}</code></p>}
-      <div className="ad-stage">
+      {(change.error ?? error ?? notDownloaded) !== null && <div className="posting-note"><ErrorMessage error={change.error ?? error ?? notDownloaded} /></div>}
+      {notCopied && <p className="posting-note" role="alert">The link could not be copied. Here it is: <code>{notCopied}</code></p>}
+      <div className="posting-stage">
         {writing === "original" ? <OriginalAdForm job={job} ad={ad} file={null} fromJd={false} kept={kept} onDone={(saved) => { closed(Boolean(saved), "original"); }} />
           : writing === "blind" ? <BlindAdForm ad={ad} onDone={(saved) => { closed(saved, "blind"); }} />
             : writing === "rewrite" ? <RewriteForm ad={ad} onDone={(sent) => { closed(sent, "blind"); }} />

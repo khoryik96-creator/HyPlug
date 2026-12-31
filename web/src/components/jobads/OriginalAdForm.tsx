@@ -102,10 +102,10 @@ export function OriginalAdForm({ job, ad, file, kept, fromJd, onDone }: {
     </label>
   );
   return (
-    <form className="ad-paper ad-form form-grid" aria-label={ad ? "Edit ad" : "New ad"} onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+    <form className="posting-paper posting-form form-grid" aria-label={ad ? "Edit ad" : "New ad"} onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       <h3 className="full">{ad ? "Edit the original ad" : "New ad"}</h3>
       {kept.length > 0 && (
-        <div className="full ad-from-jd">
+        <div className="full posting-from-jd">
           <label className="field">Fill in from the job&apos;s JD
             <select value={from} onChange={(e) => {
               const pick = kept.find((f) => f.id === e.target.value);

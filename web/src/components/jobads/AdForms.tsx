@@ -20,7 +20,7 @@ export function Choices<T extends string>({ legend, name, value, options, onPick
   legend: ReactNode; name: string; value: T; options: Choice<T>[]; onPick: (value: T) => void;
 }) {
   return (
-    <fieldset className="ad-choices full">
+    <fieldset className="posting-choices full">
       <legend>{legend}</legend>
       {options.map((o) => (
         <label key={o.value} className={value === o.value ? "on" : undefined}>
@@ -61,7 +61,7 @@ export function BlindAdForm({ ad, onDone }: { ad: Ad; onDone: (saved: boolean) =
   });
   const errors = fieldErrors(save.error);
   return (
-    <form className="ad-paper ad-form form-grid" aria-label="Edit blind ad" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+    <form className="posting-paper posting-form form-grid" aria-label="Edit blind ad" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       <h3 className="full">Edit the blind ad</h3>
       <label className="field full">Blind title<input required value={form.title} onChange={(e) => { setForm({ ...form, title: e.target.value }); }} />
         {errors.blindTitle && <small className="error">{errors.blindTitle}</small>}</label>
@@ -96,7 +96,7 @@ export function RewriteForm({ ad, onDone }: { ad: Ad; onDone: (sent: boolean) =>
     onSuccess: async () => { await client.invalidateQueries({ queryKey: blindRewritesKey(ad.id) }); onDone(true); },
   });
   return (
-    <form className="ad-paper ad-form form-grid" aria-label="Write the blind ad again" onSubmit={(e) => { e.preventDefault(); start.mutate(); }}>
+    <form className="posting-paper posting-form form-grid" aria-label="Write the blind ad again" onSubmit={(e) => { e.preventDefault(); start.mutate(); }}>
       <h3 className="full">Write the blind ad again with AI</h3>
       {ad.blindEdited && <p className="full muted">It takes the place of the blind ad you have now.</p>}
       <Choices legend="Tone" name="tone" value={form.tone} options={TONES} onPick={(tone) => { setForm({ ...form, tone }); }} />

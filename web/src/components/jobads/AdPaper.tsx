@@ -42,7 +42,7 @@ export function AdPaper({ ad, shown, agency, live, writing, onShow, children }: 
   const band = (version: Version, line: string) => {
     const facts = factsOf(ad, version);
     return (
-      <header className="ad-band">
+      <header className="posting-band">
         <p>{line}</p>
         <h3>{version === "blind" ? ad.blindTitle : ad.title}</h3>
         {facts.length > 0 && <ul>{facts.map((f) => <li key={f}>{f}</li>)}</ul>}
@@ -50,28 +50,28 @@ export function AdPaper({ ad, shown, agency, live, writing, onShow, children }: 
     );
   };
   const text = (version: Version) => version === "original" ? <Original ad={ad} /> : <>
-    {writing && <p className="ad-meanwhile">{ad.blindEdited ? "The blind ad as it was, until the AI's new one is written." : "HyPlug's own quick version, until the AI's is written."}</p>}
+    {writing && <p className="posting-meanwhile">{ad.blindEdited ? "The blind ad as it was, until the AI's new one is written." : "HyPlug's own quick version, until the AI's is written."}</p>}
     <AdBody text={ad.blindDescription} />
   </>;
   return (
-    <article className={`ad-paper${shown === "both" ? " both" : ""}`} aria-label={ad.title}>
+    <article className={`posting-paper${shown === "both" ? " both" : ""}`} aria-label={ad.title}>
       {shown !== "both" && band(shown, `${agency} · Careers`)}
-      <div className="ad-bar">
-        <div className="ad-seg" role="group" aria-label="Show">
+      <div className="posting-bar">
+        <div className="posting-seg" role="group" aria-label="Show">
           {pick("blind", NAMES.blind)}{pick("original", NAMES.original)}{shown === "both" && pick("both", "Both")}
         </div>
-        <div className="ad-tools">{children}</div>
+        <div className="posting-tools">{children}</div>
       </div>
       {shown === "both"
-        ? <div className="ad-sides">
+        ? <div className="posting-sides">
           {(["blind", "original"] as const).map((v) => (
             <section key={v} aria-label={NAMES[v]}>
               {band(v, `${NAMES[v]}${live && ad.publishBlind === (v === "blind") ? " · on your careers page" : ""}`)}
-              <div className="ad-text">{text(v)}</div>
+              <div className="posting-text">{text(v)}</div>
             </section>
           ))}
         </div>
-        : <section className="ad-text" aria-label={NAMES[shown]}>{text(shown)}</section>}
+        : <section className="posting-text" aria-label={NAMES[shown]}>{text(shown)}</section>}
     </article>
   );
 }
@@ -81,7 +81,7 @@ function AdBody({ text }: { text: string | null }) {
   const { skills, sections } = useMemo(() => adSections(text ?? ""), [text]);
   if (skills.length === 0 && sections.length === 0) return <p className="muted">No text yet.</p>;
   return <>
-    {skills.length > 0 && <><h4>Skills and tools</h4><ul className="ad-skills">{skills.map((s) => <li key={s}>{s}</li>)}</ul></>}
+    {skills.length > 0 && <><h4>Skills and tools</h4><ul className="posting-skills">{skills.map((s) => <li key={s}>{s}</li>)}</ul></>}
     {sections.map((s, i) => <div key={i}>{s.heading && <h4>{s.heading}</h4>}<AdBlocks blocks={s.blocks} /></div>)}
   </>;
 }
@@ -96,7 +96,7 @@ function Original({ ad }: { ad: Ad }) {
   const view = picked ?? (ad.publishBlind ? "file" : "text");
   if (!file) return <AdBody text={ad.description} />;
   return <>
-    <div className="ad-seg" role="group" aria-label="Read">
+    <div className="posting-seg" role="group" aria-label="Read">
       <button type="button" aria-pressed={view === "file"} onClick={() => { setPicked("file"); }}>Client&apos;s JD file</button>
       <button type="button" aria-pressed={view === "text"} onClick={() => { setPicked("text"); }}>Ad text</button>
     </div>
