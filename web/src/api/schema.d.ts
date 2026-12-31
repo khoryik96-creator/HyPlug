@@ -14319,6 +14319,11 @@ export interface components {
             /** @description The sender's display name (empty when Outlook gave none). */
             senderName: string;
             flagged: boolean;
+            /**
+             * @description How well it answers a search, whose list keeps these groups in this order. best: the words are in its subject, or in a name or an address of who it is from or to. text: they stand together in its text or attachments. apart: they are somewhere in it. Absent outside a search, and when Outlook's own search words were typed (from:nadia).
+             * @enum {string}
+             */
+            match?: "best" | "text" | "apart";
         };
         OutlookMailPage: {
             connected: boolean;
@@ -28252,8 +28257,10 @@ export interface operations {
         parameters: {
             query?: {
                 folder?: string;
-                /** @description Words to find, as Outlook finds them (in the text, the subject, the names and addresses of who sent it and who it went to, attachments' names), asked of Microsoft itself; mail it finds that HyPlug did not have yet (older than its copy) is added to HyPlug's copy without its text, so it opens. HyPlug's copy is searched as well (subject, sender's name, part of an address); only that when Microsoft does not answer (searchNote says so). */
+                /** @description Words to find (in the text, the subject, the names and addresses of who sent it and who it went to, attachments' names), asked of Microsoft itself; mail it finds that HyPlug did not have yet (older than its copy) is added to HyPlug's copy without its text, so it opens. HyPlug's copy is searched as well (subject, sender's name, addresses, parts of words too); only that when Microsoft does not answer (searchNote says so). The best answers come first (match), the newest first among equals. Signs are left out ("Finance + AI"); words in double quotes belong together; Outlook's own search words (from:nadia) work as in Outlook, newest first. */
                 search?: string;
+                /** @description With search, HyPlug's copy alone, without asking Microsoft. It answers at once, to show while the whole search is asked. */
+                quick?: boolean;
                 conversation?: string;
                 candidateId?: string;
                 contactId?: string;

@@ -5,20 +5,25 @@ package emails
 // email, nor the name of someone written to. A search is asked of Microsoft
 // itself ($search: the text, the subject, the names and addresses of who sent
 // it and who it went to, attachments' names), in every folder or in the one
-// chosen. What it finds that HyPlug does not have yet (older than its copy)
-// is added to the copy as a sync adds it, without its text, so it opens like
-// any other. When Microsoft does not answer, HyPlug's copy alone is searched
-// and the page says so. The words searched are never logged nor audited.
+// chosen, in several ways side by side (mail_search.go): Microsoft lists only
+// by date, and the best answers may be far down. What it finds that HyPlug
+// does not have yet (older than its copy) is added to the copy as a sync adds
+// it, without its text, so it opens like any other. When Microsoft does not
+// answer, HyPlug's copy alone is searched and the page says so. The words
+// searched are never logged nor audited.
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
-	"unicode"
 
 	"github.com/jackc/pgx/v5"
 
@@ -30,90 +35,123 @@ import (
 
 const (
 	// outlookSearchMost is how many of Outlook's hits a search takes at most
-	// (five of its pages): enough for five pages of the list.
+	// for each way it is asked (five of Outlook's pages): enough for five
+	// pages of the list.
 	outlookSearchMost = 250
 	// outlookSearchPage is how many hits Outlook gives a page.
 	outlookSearchPage = 50
-	// outlookSearchLength is the longest search asked of Outlook, in letters.
-	outlookSearchLength = 254
+	// outlookSearchCopy is how many emails of HyPlug's own copy a search takes
+	// at most, the newest that have its words.
+	outlookSearchCopy = 1000
 	// outlookSearchWait is the longest the list waits for Outlook's answer.
 	outlookSearchWait = 15 * time.Second
 )
 
-// outlookSearchFallback is the list's note when Outlook could not be asked.
-const outlookSearchFallback = "Searched HyPlug's copy only: Outlook did not answer."
+const (
+	// outlookSearchFallback is the list's note when Outlook could not be asked.
+	outlookSearchFallback = "Searched HyPlug's copy only: Outlook did not answer."
+	// outlookSearchPartly is its note when Outlook gave its best answers, not
+	// the emails that have the words anywhere.
+	outlookSearchPartly = "Outlook did not answer in full: some emails may be missing."
+)
 
-// outlookSearchQuery is a search as Microsoft's $search takes it: in double
-// quotes, with quotes inside escaped and backslashes (which would escape the
-// closing quote) and control characters left out.
-func outlookSearchQuery(term string) string {
-	var b strings.Builder
-	n := 0
-	for _, r := range strings.TrimSpace(term) {
-		if n == outlookSearchLength {
-			break
-		}
-		n++
-		switch {
-		case r == '\\' || unicode.IsControl(r):
-			r = ' '
-		case r == '"':
-			b.WriteRune('\\')
-		}
-		b.WriteRune(r)
-	}
-	return `"` + strings.TrimSpace(b.String()) + `"`
+// outlookWay is one way a search is asked of Outlook, on its way through the
+// pages of the answer.
+type outlookWay struct {
+	outlookAsk
+	next  string                 // the page to read next; "" when there is none
+	read  map[string]bool        // the pages read
+	page  []outlookRemoteMessage // the page just read
+	found []string               // the emails it found that HyPlug can show
+	err   error                  // why its first page could not be had
 }
 
-// outlookSearchHits are the messages Outlook finds for term, in the folder
-// whose Outlook id is folder (every folder when empty), that usable takes (it
-// may fill in what Outlook left out): at least need of them when it has as
-// many, and never more than outlookSearchMost. A page after the first that
-// cannot be had ends the search with what was found.
-func (s *Service) outlookSearchHits(ctx context.Context, token, folder, term string, need int, usable func(*outlookRemoteMessage) bool) ([]outlookRemoteMessage, error) {
+// askOutlook asks Outlook for a search in every one of its ways (asks) side by
+// side, in the folder whose Outlook id is folder (every folder when empty).
+// Every email found goes to take, with how well it answers as far as the way
+// says; take is whether HyPlug can show it (it may fill in what Outlook left
+// out). A way is read on while it and the better ones before it found fewer
+// than need, and never past outlookSearchMost. A page after the first that
+// cannot be had ends its way with what it found.
+func (s *Service) askOutlook(ctx context.Context, token, folder string, asks []outlookAsk, need int, take func(*outlookRemoteMessage, mailFit) bool) []*outlookWay {
 	path := s.outlookRoot() + "/messages"
 	if folder != "" {
 		path = s.outlookRoot() + "/mailFolders/" + url.PathEscape(folder) + "/messages"
 	}
-	query := url.Values{"$search": {outlookSearchQuery(term)}, "$select": {outlookRowFields}, "$top": {strconv.Itoa(outlookSearchPage)}}
-	next := path + "?" + strings.ReplaceAll(query.Encode(), "+", "%20") // a space as %20: a plus is a plus to Microsoft
-	need = min(need, outlookSearchMost)
-	var hits []outlookRemoteMessage
-	seen := map[string]bool{}
-	for pages := 0; next != "" && len(hits) < need && pages < outlookSearchMost/outlookSearchPage; pages++ {
-		if len(next) > 16384 || !outlookContinuation(path, next) || seen[next] {
-			break // a link to elsewhere, or the same page again: what was found so far
-		}
-		seen[next] = true
-		var page outlookPage[outlookRemoteMessage]
-		err := s.outlookRequest(ctx, token, http.MethodGet, next, nil, &page)
-		if err == nil && page.Value == nil {
-			err = unreadable("it listed no messages")
-		}
-		if err != nil {
-			if pages == 0 {
-				return nil, err
-			}
-			break
-		}
-		for _, item := range *page.Value {
-			if item.ID != "" && len(item.ID) <= 1024 && len(hits) < outlookSearchMost && usable(&item) {
-				hits = append(hits, item)
-			}
-		}
-		next = page.Next
+	ways := make([]*outlookWay, len(asks))
+	for i, ask := range asks {
+		query := url.Values{"$search": {ask.query}, "$select": {outlookRowFields}, "$top": {strconv.Itoa(outlookSearchPage)}}
+		ways[i] = &outlookWay{outlookAsk: ask, read: map[string]bool{},
+			next: path + "?" + strings.ReplaceAll(query.Encode(), "+", "%20")} // a space as %20: a plus is a plus to Microsoft
 	}
-	return hits, nil
+	for {
+		var reading []*outlookWay
+		found := map[string]bool{}
+		for _, way := range ways {
+			for _, id := range way.found {
+				found[id] = true
+			}
+			if way.next != "" && len(found) < need && len(way.read) < outlookSearchMost/outlookSearchPage {
+				reading = append(reading, way)
+			}
+		}
+		if len(reading) == 0 {
+			return ways
+		}
+		var all sync.WaitGroup
+		for _, way := range reading {
+			all.Go(func() { s.readOutlookWay(ctx, token, path, way) })
+		}
+		all.Wait()
+		for _, way := range reading {
+			for i := range way.page {
+				hit := &way.page[i]
+				if hit.ID != "" && len(hit.ID) <= 1024 && take(hit, way.fit) {
+					way.found = append(way.found, hit.ID)
+				}
+			}
+			way.page = nil
+		}
+	}
 }
 
-// searchOutlook asks Outlook for the mail matching term, in the folder with
-// HyPlug's id folderID or every folder, and keeps in HyPlug's copy what it
-// finds there (as a sync keeps it). It is the Outlook ids of the hits, and
-// whether Outlook could not be asked (the list then says so). A mailbox not
-// synced from Microsoft is not asked.
-func (s *Service) searchOutlook(ctx context.Context, p authz.Principal, folderID, term string, need int) ([]string, bool) {
-	if strings.Trim(outlookSearchQuery(term), `" `) == "" {
-		return nil, false
+// readOutlookWay reads the next page of a way.
+func (s *Service) readOutlookWay(ctx context.Context, token, path string, way *outlookWay) {
+	target := way.next
+	way.next = ""
+	if len(target) > 16384 || !outlookContinuation(path, target) || way.read[target] {
+		return // a link to elsewhere, or the same page again: what was found so far
+	}
+	first := len(way.read) == 0
+	way.read[target] = true
+	var page outlookPage[outlookRemoteMessage]
+	err := s.outlookRequest(ctx, token, http.MethodGet, target, nil, &page)
+	if err == nil && page.Value == nil {
+		err = unreadable("it listed no messages")
+	}
+	if err != nil {
+		if first {
+			way.err = err
+		}
+		return
+	}
+	way.page, way.next = *page.Value, page.Next
+}
+
+// outlookFound is what Outlook found for a search.
+type outlookFound struct {
+	fits map[string]mailFit // the emails' Outlook ids, and how well each answers
+	note string             // the list's note, when Outlook did not answer in full
+}
+
+// searchOutlook asks Outlook for the mail that answers search, in the folder
+// with HyPlug's id folderID or every folder, at least need of it when there is
+// as much, and keeps in HyPlug's copy what it finds there (as a sync keeps
+// it). A mailbox not synced from Microsoft is not asked.
+func (s *Service) searchOutlook(ctx context.Context, p authz.Principal, folderID string, search mailSearch, need int) outlookFound {
+	asks := search.asks()
+	if len(asks) == 0 {
+		return outlookFound{}
 	}
 	var box store.EmailMailbox
 	var token, remoteFolder string
@@ -153,17 +191,18 @@ func (s *Service) searchOutlook(ctx context.Context, p authz.Principal, folderID
 		if err != nil {
 			logx.From(ctx).Warn("outlook mail: search not asked of Outlook", "reason", "the mailbox could not be read")
 		}
-		return nil, false
+		return outlookFound{}
 	}
 	if err != nil {
 		logx.From(ctx).Warn("outlook mail: search not asked of Outlook; HyPlug's copy searched", "reason", "the mailbox could not be accessed")
-		return nil, true
+		return outlookFound{note: outlookSearchFallback}
 	}
 	work, cancel := context.WithTimeout(ctx, outlookSearchWait)
 	defer cancel()
-	// Only mail in a folder HyPlug syncs, with a date to show it by.
+	out := outlookFound{fits: map[string]mailFit{}}
 	rows := map[string]store.SaveOutlookMessageParams{}
-	usable := func(hit *outlookRemoteMessage) bool {
+	take := func(hit *outlookRemoteMessage, fit mailFit) bool {
+		// Only mail in a folder HyPlug syncs, with a date to show it by.
 		if hit.ParentFolderID == "" {
 			hit.ParentFolderID = remoteFolder // in the folder searched (none when every folder was: left out)
 		}
@@ -172,34 +211,91 @@ func (s *Service) searchOutlook(ctx context.Context, p authz.Principal, folderID
 			return false
 		}
 		row, ok := outlookRow(box.ID, folder, *hit)
-		if ok {
-			rows[hit.ID] = row
+		if !ok {
+			return false
 		}
-		return ok
+		fit = fit.better(search.fit(hit.Subject, outlookNames(*hit), row.Participants))
+		if fit == 0 && !search.asTyped {
+			return false
+		}
+		rows[hit.ID], out.fits[hit.ID] = row, fit.better(out.fits[hit.ID])
+		return true
 	}
-	hits, err := s.outlookSearchHits(work, token, remoteFolder, term, need, usable)
-	if err != nil {
+	ways := s.askOutlook(work, token, remoteFolder, asks, need, take)
+	unanswered := 0
+	for _, way := range ways {
+		if way.err == nil {
+			continue
+		}
+		unanswered++
 		var graph *outlookGraphError
-		if !errors.As(err, &graph) {
+		if !errors.As(way.err, &graph) {
 			graph = &outlookGraphError{}
 		}
-		logx.From(ctx).Warn("outlook mail: search in Outlook failed; HyPlug's copy searched",
-			"status", graph.status, "reason", outlookReason(graph), "held_here", graph.paused)
-		return nil, true
+		logx.From(ctx).Warn("outlook mail: search in Outlook failed",
+			"asked_for", way.kind, "status", graph.status, "reason", outlookReason(graph), "held_here", graph.paused)
 	}
-	ids := make([]string, 0, len(hits))
-	found := make([]store.SaveOutlookMessageParams, 0, len(hits))
-	for _, hit := range hits {
-		ids = append(ids, hit.ID)
-		found = append(found, rows[hit.ID])
+	switch {
+	case unanswered == len(ways):
+		return outlookFound{note: outlookSearchFallback}
+	case ways[len(ways)-1].err != nil: // the words anywhere
+		out.note = outlookSearchPartly
 	}
-	kept, err := s.keepOutlookHits(ctx, p, box.ID, found)
+	// In one order, so two searches that found the same emails do not hold each other up.
+	kept, err := s.keepOutlookHits(ctx, p, box.ID, slices.SortedFunc(maps.Values(rows),
+		func(a, b store.SaveOutlookMessageParams) int { return cmp.Compare(a.RemoteID, b.RemoteID) }))
 	if err != nil {
 		// What HyPlug had already still shows; the rest shows next time.
-		logx.From(ctx).Warn("outlook mail: search hits not kept", "hits", len(found), "error", err)
+		logx.From(ctx).Warn("outlook mail: search hits not kept", "hits", len(rows), "error", err)
 	}
-	logx.From(ctx).Debug("outlook mail: searched in Outlook", "hits", len(hits), "kept", kept)
-	return ids, false
+	logx.From(ctx).Debug("outlook mail: searched in Outlook", "hits", len(rows), "kept", kept)
+	return out
+}
+
+// outlookNames are the names of who a message is from and to.
+func outlookNames(item outlookRemoteMessage) []string {
+	names := []string{item.senderName()}
+	for _, list := range [][]outlookRecipient{item.ToRecipients, item.CcRecipients, item.ReplyTo} {
+		for _, recipient := range list {
+			names = append(names, recipient.EmailAddress.Name)
+		}
+	}
+	return names
+}
+
+// foundMail is an email a search found, and how well it answers.
+type foundMail struct {
+	store.EmailOutlookMessage
+	fit mailFit
+}
+
+// searchedMail is a search's mail in HyPlug's copy: what Outlook found (fits)
+// and what the copy itself has, the best answers first, the newest first among
+// equals.
+func searchedMail(ctx context.Context, q *store.Queries, mailbox, folder string, search mailSearch, fits map[string]mailFit) ([]foundMail, error) {
+	hits := slices.AppendSeq([]string{}, maps.Keys(fits))
+	rows, err := q.SearchOutlookMessages(ctx, store.SearchOutlookMessagesParams{MailboxID: mailbox, Folder: folder,
+		Hits: hits, Patterns: search.copyPatterns(), Most: int32(len(hits) + outlookSearchCopy)}) //nolint:gosec // a search takes a thousand or so
+	if err != nil {
+		return nil, err
+	}
+	found := make([]foundMail, 0, len(rows))
+	for _, row := range rows {
+		fit, hit := fits[row.RemoteID]
+		if !hit && !search.asTyped {
+			if fit = search.fit(row.Subject, []string{row.SenderName}, row.Participants); fit == 0 {
+				if search.quoted {
+					continue // it has the words, not together as asked
+				}
+				fit = fitApart // parts of words
+			}
+		}
+		found = append(found, foundMail{EmailOutlookMessage: row, fit: fit})
+	}
+	slices.SortFunc(found, func(a, b foundMail) int {
+		return cmp.Or(cmp.Compare(a.fit, b.fit), b.ReceivedAt.Compare(a.ReceivedAt), cmp.Compare(b.ID, a.ID))
+	})
+	return found, nil
 }
 
 // searchKeepWait is the longest keeping a search's hits waits for a row

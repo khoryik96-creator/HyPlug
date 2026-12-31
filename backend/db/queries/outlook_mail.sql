@@ -137,12 +137,24 @@ WHERE m.mailbox_id= @mailbox_id
  -- Mail kept only from searches shows in searches, threads and profiles,
  -- never in a folder's list.
  AND (m.search_hit_at IS NULL OR @search::text<>'' OR @thread::text<>'' OR @candidate::text<>'' OR @contact::text<>'')
- -- A search: what Outlook found (hits: its ids, asked of Microsoft), and what
- -- HyPlug's copy shows: part of the subject, the sender's name or any address
- -- (addresses are kept in lower case).
- AND (@search::text='' OR m.remote_id=ANY(@hits::text[]) OR strpos(lower(m.subject),lower(@search))>0
+ -- Within a thread or a profile's mail, a search looks for part of the
+ -- subject, the sender's name or any address (kept in lower case).
+ AND (@search::text='' OR strpos(lower(m.subject),lower(@search))>0
    OR strpos(lower(m.sender_name),lower(@search))>0 OR EXISTS(SELECT 1 FROM unnest(m.participants) AS a(address) WHERE strpos(a.address,lower(@search))>0))
 ORDER BY m.received_at DESC,m.id DESC LIMIT 51 OFFSET @skip::integer;
+
+-- A search's mail: what Outlook found (hits: its ids, asked of Microsoft), and
+-- the newest of HyPlug's copy with every word typed (patterns, of lower case)
+-- in the subject, the sender's name or an address, at most as many rows as most.
+-- How well each answers the search, and so its place in the list, is settled
+-- in mail_search.go.
+-- name: SearchOutlookMessages :many
+SELECT m.* FROM email_outlook_message m
+WHERE m.mailbox_id= @mailbox_id
+ AND (@folder::text='' OR m.folder_id= @folder)
+ AND (m.remote_id=ANY(@hits::text[]) OR (cardinality(@patterns::text[])>0
+   AND lower(m.subject||' '||m.sender_name||' '||array_to_string(m.participants,' ')) LIKE ALL(@patterns::text[])))
+ORDER BY (m.remote_id=ANY(@hits::text[])) DESC,m.received_at DESC,m.id DESC LIMIT @most::integer;
 
 -- name: SetOutlookRead :exec
 UPDATE email_outlook_message SET is_read= @is_read,changed_at=GREATEST(changed_at,@changed_at) WHERE id= @id;
