@@ -326,7 +326,7 @@ func (s mailSearch) asks() []outlookAsk {
 		return []outlookAsk{{kind: "as typed", query: outlookSearchQuery(s.typed)}}
 	}
 	var plain, subject, names []string
-	person, address := len(s.parts) <= mailSearchNames, false
+	person, address := true, false
 	for _, part := range s.parts {
 		text := strings.Join(part.pieces, " ")
 		if part.quoted {

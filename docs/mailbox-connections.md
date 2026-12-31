@@ -280,9 +280,12 @@ in double quotes belong together, and Outlook's own search words
 HyPlug's copy is searched too: every word typed, or part of one, in the
 subject, the sender's name or an address. The page asks for that alone as well
 (`quick=true`), and shows it while Outlook searches (0.2 seconds with 40,000
-emails in the copy). A hit HyPlug did not have
-yet (older than the 90 days it syncs) is added to its copy with the same
-details a sync keeps, never its text, so it opens like any other. Marked as
+emails in the copy). A search typed over another takes its turn at once: the
+page lets the old one go, and nothing more is asked of Outlook for it.
+
+A hit HyPlug did not have yet (older than the 90 days it syncs) is added to its
+copy with the same details a sync keeps, never its text, so it opens like any
+other. Marked as
 a search's (`search_hit_at`, 00314), it shows in searches, its thread and a
 profile's mail, never in its folder's list or unread count (the sync does not
 follow mail that old, so it could go stale there), and is let go a week after

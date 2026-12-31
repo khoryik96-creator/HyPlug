@@ -9,6 +9,7 @@ it("marks the words together where they stand together, whatever the signs betwe
   expect(marked("RE: CVs Review - Head of Group Finance + AI (5+2)", "head of group finance ai")).toBe("RE: CVs Review - [Head of Group Finance + AI] (5+2)");
   expect(marked("Automatic reply: CVs Review - Head", "RE: CV Review")).toBe("Automatic reply: [CVs Review] - Head");
   expect(marked("Finance Managers (2)", "finance manager")).toBe("[Finance Managers] (2)");
+  expect(marked("Finance Manager (2)", "finance managers")).toBe("[Finance Manager] (2)");
   expect(marked("Notes from O’Brien", "o'brien")).toBe("Notes from [O’Brien]");
   expect(marked("Head of Group Finance", "head of group fin")).toBe("[Head of Group Fin]ance");
 });

@@ -3,7 +3,9 @@ package app_test
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strconv"
@@ -24,18 +26,20 @@ type searchDesk struct {
 	t       *testing.T
 	token   string
 	outlook *outlookSearchMail
+	logs    *syncBuffer
 }
 
 func newSearchDesk(t *testing.T, mail ...searchableMail) searchDesk {
 	t.Helper()
-	a := newTestApp(t, nil)
+	logs := &syncBuffer{}
+	a := newLoggedTestApp(t, io.MultiWriter(logs, testLogWriter{t}), map[string]string{"HP_LOG_LEVEL": "warn"})
 	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
 	token := tenant.Users[api.RoleRecruiter].Token
 	f := &outlookSearchMail{outlookMailFixture: outlookMailFixture{folder: "inbox"}, mail: mail}
 	connectTestOutlook(t, a, token, http.HandlerFunc(f.serve))
 	require.Equal(t, 204, a.request("POST", "/v1/outlook/mail", token, nil).Status)
 	runCoreJobsUntilIdle(t, a, tenant.ID)
-	return searchDesk{testApp: a, t: t, token: token, outlook: f}
+	return searchDesk{testApp: a, t: t, token: token, outlook: f, logs: logs}
 }
 
 func (d searchDesk) search(typed string, more ...string) api.OutlookMailPage {
@@ -238,9 +242,12 @@ func TestAMailSearchFindsWhatWasSentToSomeone(t *testing.T) {
 		mailAt("from", 30, "My CV", "", map[string]any{"from": mailPerson("Daniel Tan", "dtan@example.com")}),
 		mailAt("sent", 40, "Offer letter", "", map[string]any{"parentFolderId": "sentitems", "from": mailPerson("Recruiter", "recruiter@example.test"),
 			"toRecipients": []any{mailPerson("Tan, Daniel", "dtan@example.com")}}),
+		mailAt("sent-first", 50, "Our chat", "", map[string]any{"parentFolderId": "sentitems", "from": mailPerson("Recruiter", "recruiter@example.test"),
+			"ccRecipients": []any{mailPerson("Daniel Tan", "dtan@example.com")}}),
 	)
-	assert.Equal(t, []string{"best: My CV", "best: Offer letter", "text: Notes from Tuesday", "apart: Shortlist"}, ranked(d.search("Daniel Tan")))
-	assert.Equal(t, []string{"best: My CV", "best: Offer letter"}, ranked(d.search("dtan@example.com")))
+	assert.Equal(t, []string{"best: My CV", "best: Our chat", "best: Offer letter", "text: Notes from Tuesday", "apart: Shortlist"},
+		ranked(d.search("Daniel Tan")), "the name as typed first, whether it is from them or to them")
+	assert.Equal(t, []string{"best: My CV", "best: Offer letter", "best: Our chat"}, ranked(d.search("dtan@example.com")))
 	// Outlook's own search words: as Outlook answers, newest first.
 	d.outlook.forget()
 	assert.Equal(t, []string{"Offer letter"}, ranked(d.search("subject:Offer")))
@@ -269,4 +276,36 @@ func TestAMailSearchOutlookAnswersInPart(t *testing.T) {
 	assert.Equal(t, "best: RE: CVs Review - Head of Group Finance + AI (5+2)", ranked(partly)[0])
 	d.outlook.refuses = func(string) bool { return true }
 	assert.Equal(t, "Searched HyPlug's copy only: Outlook did not answer.", note(d.search("Head of Group Finance")))
+}
+
+// Someone who types another search does not wait behind the one before:
+// given up, that one asks Outlook nothing more, and is no failure.
+func TestAMailSearchGivenUpAsksOutlookNoMore(t *testing.T) {
+	t.Parallel()
+	d := newSearchDesk(t, headOfFinance()...)
+	d.outlook.held = make(chan struct{})
+	ctx, leave := context.WithCancel(context.Background())
+	defer leave()
+	gone := make(chan struct{})
+	go func() {
+		defer close(gone)
+		r := httptest.NewRequestWithContext(ctx, "GET", "/v1/outlook/mail?search=Head+of+Group+Finance", nil)
+		r.Header.Set("Authorization", "Bearer "+d.token)
+		d.handler.ServeHTTP(httptest.NewRecorder(), r)
+	}()
+	asked := func() int {
+		searches, _ := d.outlook.asked()
+		return len(searches)
+	}
+	require.Eventually(t, func() bool { return asked() == 2 }, 10*time.Second, 5*time.Millisecond, "two of its ways at once")
+	leave()
+	select {
+	case <-gone:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the search given up goes on")
+	}
+	close(d.outlook.held)
+	assert.Equal(t, "best: RE: CVs Review - Head of Group Finance + AI (5+2)", ranked(d.search("Head of Group Finance"))[0])
+	assert.Equal(t, 5, asked(), "the one given up was not asked in its third way")
+	assert.NotContains(t, d.logs.String(), "search in Outlook failed")
 }

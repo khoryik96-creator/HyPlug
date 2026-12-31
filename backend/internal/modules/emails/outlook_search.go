@@ -230,6 +230,9 @@ func (s *Service) searchOutlook(ctx context.Context, p authz.Principal, folderID
 		return true
 	}
 	ways := s.askOutlook(work, token, remoteFolder, asks, need, take)
+	if ctx.Err() != nil {
+		return outlookFound{} // another search was typed meanwhile: nobody waits for this one
+	}
 	unanswered := 0
 	for _, way := range ways {
 		if way.err == nil {

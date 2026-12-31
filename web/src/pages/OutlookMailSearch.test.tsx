@@ -84,15 +84,17 @@ function slowOutlook(copy: unknown[], whole: unknown[]) {
   });
   let answer: (page: never) => void = () => { /* set once Outlook is asked */ };
   let asked = 0;
-  vi.spyOn(api, "GET").mockImplementation(((path: string, init: { params: { query: { search?: string; quick?: boolean } } }) => {
+  const signals: AbortSignal[] = [];
+  vi.spyOn(api, "GET").mockImplementation(((path: string, init: { params: { query: { search?: string; quick?: boolean } }; signal: AbortSignal }) => {
     if (path !== "/v1/outlook/mail") return Promise.resolve(ok({ text: "", html: "<p>Hello</p>", to: [], cc: [], from: null, items: [] }));
     const { search, quick } = init.params.query;
     if (!search) return Promise.resolve(page([interview]));
     if (quick) return Promise.resolve(page(copy));
     asked++;
+    signals.push(init.signal);
     return new Promise((done) => { answer = done; });
   }) as never);
-  return { answer: () => { answer(page(whole)); }, fail: () => { answer(failure("INTERNAL", "Something went wrong.", undefined, 500)); }, asked: () => asked };
+  return { answer: () => { answer(page(whole)); }, fail: () => { answer(failure("INTERNAL", "Something went wrong.", undefined, 500)); }, asked: () => asked, letGo: () => signals.map((s) => s.aborted) };
 }
 
 const cvs = { ...offer, id: "omg_cvs", subject: "RE: CVs Review - Head of Group Finance + AI (5+2)", senderName: "Head Office", match: "best" };
@@ -107,7 +109,7 @@ const headings = () => screen.queryAllByRole("heading", { level: 3 }).map((h) =>
 const marked = () => [...document.querySelectorAll(".outlook-row mark")].map((m) => m.textContent);
 
 it("shows what HyPlug's copy has at once, then Outlook's whole answer, the best first", async () => {
-  const outlook = slowOutlook([cvs], [cvs, says, apart]);
+  const outlook = slowOutlook([cvs], [cvs, says, apart, { ...apart, id: "omg_apart_too", subject: "Weekly report" }]);
   renderWithClient(<OutlookMail/>);
   expect(await screen.findByRole("button", { name: /Interview on Tuesday/ })).toBeTruthy();
   search("head of group finance + ai");
@@ -145,7 +147,7 @@ it("keeps the mailbox and what HyPlug's copy has when the search fails", async (
 
 it("keeps an email opened from the first answer open when Outlook's answer leaves it to a later page", async () => {
   const outlook = slowOutlook([cvs, apart], [cvs, says]);
-  vi.spyOn(api, "PATCH").mockResolvedValue({ response: new Response(null, { status: 204 }) } as never);
+  vi.spyOn(api, "PATCH").mockResolvedValue({ response: new Response(null, { status: 204 }) });
   renderWithClient(<OutlookMail/>);
   await screen.findByRole("button", { name: /Interview on Tuesday/ });
   search("group finance");
@@ -159,7 +161,7 @@ it("keeps an email opened from the first answer open when Outlook's answer leave
 
 it("does not search Outlook again when a found email is opened, unless the change failed", async () => {
   const outlook = slowOutlook([], [{ ...cvs, isRead: false }]);
-  const patch = vi.spyOn(api, "PATCH").mockResolvedValue({ response: new Response(null, { status: 204 }) } as never);
+  const patch = vi.spyOn(api, "PATCH").mockResolvedValue({ response: new Response(null, { status: 204 }) });
   renderWithClient(<OutlookMail/>);
   await screen.findByRole("button", { name: /Interview on Tuesday/ });
   search("group finance");
@@ -169,7 +171,20 @@ it("does not search Outlook again when a found email is opened, unless the chang
   await waitFor(() => { expect(patch).toHaveBeenCalledTimes(1); });
   await new Promise((done) => { window.setTimeout(done, 100); });
   expect(outlook.asked()).toBe(1);
-  patch.mockResolvedValue(failure("NOT_FOUND", "It was moved in Outlook.", undefined, 404) as never);
+  patch.mockResolvedValue(failure("NOT_FOUND", "It was moved in Outlook.", undefined, 404));
   fireEvent.click(screen.getByRole("button", { name: "Flag message" }));
   await waitFor(() => { expect(outlook.asked()).toBe(2); });
+});
+
+it("lets go of a search when another is typed before Outlook has answered", async () => {
+  const outlook = slowOutlook([cvs], [says]);
+  renderWithClient(<OutlookMail/>);
+  await screen.findByRole("button", { name: /Interview on Tuesday/ });
+  search("group finance");
+  await waitFor(() => { expect(outlook.letGo()).toEqual([false]); });
+  search("finance manager");
+  await waitFor(() => { expect(outlook.letGo()).toEqual([true, false]); });
+  outlook.answer();
+  expect(await screen.findByRole("button", { name: /Notes from Tuesday/ })).toBeTruthy();
+  expect(screen.queryByText("Searching Outlook…")).toBeNull();
 });

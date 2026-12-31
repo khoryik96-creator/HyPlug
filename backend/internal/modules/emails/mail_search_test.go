@@ -99,6 +99,8 @@ func TestAMailSearchIsAskedOfOutlookInSeveralWays(t *testing.T) {
 	// Too many words for Outlook to look for one by one: the longest.
 	long := askedOf("one two three four five six seventh eighth ninth tenth")["subject"]
 	assert.Equal(t, `"subject:one AND subject:three AND subject:four AND subject:five AND subject:seventh AND subject:eighth AND subject:ninth AND subject:tenth"`, long)
+	// Nor is a name that long.
+	assert.NotContains(t, askedOf("senior regional finance tax audit manager malaysia"), "names")
 	// No longer than the list allows.
 	assert.Equal(t, `"`+strings.Repeat("é", mailSearchLength)+`"`, askedOf(strings.Repeat("é", 400))["words"])
 	// The ways that find the best answers come first; the last finds the words anywhere.
@@ -128,7 +130,8 @@ func TestHowWellAnEmailAnswersASearch(t *testing.T) {
 		{typed: "RE: CVs Review - Head of Finance", subject: "Automatic reply: CVs Review - Head of Finance", want: fitExact},
 		{typed: "CV review", subject: "CVs Review", want: fitExact},
 		{typed: "O'Brien", subject: "Notes from O’Brien", want: fitExact},
-		{typed: "Jose", subject: "José's offer", want: fitExact},
+		{typed: "obrien", names: people("Nadia O'Brien"), want: fitExact},
+		{typed: "Muller", names: people("Dana Müller"), want: fitExact}, // an accent is no gap in a word
 		{typed: "e-commerce", subject: "E-Commerce Manager", want: fitExact},
 		{typed: "美玲", subject: "面试 林美玲", want: fitExact},
 		{typed: "Nadia Rahman", names: people("Nadia Rahman"), want: fitExact},
@@ -151,6 +154,8 @@ func TestHowWellAnEmailAnswersASearch(t *testing.T) {
 		{typed: "limited", subject: "Unlimited plan"},           // the middle of a word
 		{typed: `"group finance"`, subject: "Finance, group of companies"},
 		{typed: `"group fin"`, subject: "Group Finance"}, // in quotes: whole words
+		{typed: `"dana goh"`, addresses: people("danalim@example.test")},
+		{typed: "li", addresses: people("danalim@example.test")}, // too short for part of an address
 		{typed: "from:nadia", subject: "from: nadia", names: people("Nadia Rahman")},
 		{typed: "status", subject: "statu"},
 	} {

@@ -29,6 +29,7 @@ type outlookSearchMail struct {
 	lock     sync.Mutex
 	status   int               // the search's answer when not 200
 	refuses  func(string) bool // the searches answered with 400
+	held     chan struct{}     // a search is answered once it is closed
 	searches []string
 	paths    []string
 	mail     []searchableMail
@@ -49,7 +50,7 @@ func (m searchableMail) finds(search string) bool {
 	plain := func(s string) string {
 		return " " + strings.Join(strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) }), " ") + " "
 	}
-	people, _ := json.Marshal([]any{m.item["from"], m.item["toRecipients"]})
+	people, _ := json.Marshal([]any{m.item["from"], m.item["toRecipients"], m.item["ccRecipients"]})
 	search = strings.ReplaceAll(strings.TrimSuffix(strings.TrimPrefix(search, `"`), `"`), `\"`, `"`)
 	for _, term := range searchTerm.FindAllStringSubmatch(search, -1) {
 		in := m.text
@@ -124,6 +125,13 @@ func (f *outlookSearchMail) serve(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusBadRequest
 	}
 	f.lock.Unlock()
+	if f.held != nil {
+		select {
+		case <-f.held:
+		case <-r.Context().Done():
+			return
+		}
+	}
 	if status != 0 {
 		w.Header().Set("Retry-After", "120")
 		w.WriteHeader(status)
