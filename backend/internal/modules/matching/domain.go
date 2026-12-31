@@ -158,13 +158,14 @@ func JobHash(j Job) string {
 type sentJob struct {
 	id, text      string
 	hash, version string // what a score (JobHash), and a check of possible candidates (JobVersion), is made from
+	brief         string // which brief is in it (Brief.key)
 	lean          int    // characters of the text an automatic check sends
 }
 
 // sentOf is a job as the AI is sent it; false when it has no text yet.
 func sentOf(j Job) (sentJob, bool) {
 	text, ok := JobText(j)
-	return sentJob{id: j.ID, text: text, hash: JobHash(j), version: JobVersion(j), lean: autoJobText + utf8.RuneCountInString(j.Brief.text)}, ok
+	return sentJob{id: j.ID, text: text, hash: JobHash(j), version: JobVersion(j), brief: j.Brief.key, lean: autoJobText + utf8.RuneCountInString(j.Brief.text)}, ok
 }
 
 // Hash identifies a job text, to tell when a score's job has changed since.

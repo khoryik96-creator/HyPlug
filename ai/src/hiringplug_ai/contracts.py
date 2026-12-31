@@ -10027,7 +10027,9 @@ class MatchVerdict(StrEnum):
 
 
 class MatchReason(BaseModel):
-    requirement: Annotated[str, Field(description="A requirement, quoted from the job's description or ad.")]
+    requirement: Annotated[
+        str, Field(description="A requirement, quoted from the job's description, its ad or its job brief.")
+    ]
     verdict: MatchVerdict
     evidence: Annotated[
         str | None,
@@ -10080,7 +10082,10 @@ class Match(BaseModel):
         ),
     ]
     outdated: Annotated[
-        bool, Field(description="The job's description or ad changed after it was scored: score it again.")
+        bool,
+        Field(
+            description="The job's description, its ad or its job brief changed after it was scored: score it again."
+        ),
     ]
     error: Annotated[str | None, Field(...)]
     model: Annotated[str | None, Field(description="The AI model that scored it.")]
@@ -10159,7 +10164,7 @@ class ScopeResult(BaseModel):
     outdated: Annotated[
         bool | None,
         Field(
-            description="The job's text or brief changed after it: the next check may read them again (left out when it did not)."
+            description="The job's brief is another one since: the next check may read them again (left out when it is not)."
         ),
     ] = None
 
@@ -10529,7 +10534,13 @@ class MeaningReadQueryJob(BaseModel):
         str | None,
         Field(description="A job's title (a job is read as its title and its description).", max_length=300),
     ] = None
-    body: Annotated[str, Field(description="The search's words, or the job's description.", max_length=20000)]
+    body: Annotated[
+        str,
+        Field(
+            description='The search\'s words, or the job\'s description. A job with a brief begins with the line "Job brief from calls with the client:", what it asks for on a line each ("- ..."), then "Job description:" and the description, when it has one.',
+            max_length=20000,
+        ),
+    ]
     eachLine: Annotated[
         bool,
         Field(

@@ -226,7 +226,7 @@ components:
       properties:
         queryId: { type: string }
         title: { type: string, maxLength: 300, description: A job's title (a job is read as its title and its description). }
-        body: { type: string, maxLength: 20000, description: "The search's words, or the job's description." }
+        body: { type: string, maxLength: 20000, description: "The search's words, or the job's description. A job with a brief begins with the line \"Job brief from calls with the client:\", what it asks for on a line each (\"- ...\"), then \"Job description:\" and the description, when it has one." }
         eachLine:
           type: boolean
           default: false

@@ -28,7 +28,12 @@ CREATE POLICY tenant_isolation ON job_brief
 CREATE POLICY note_visible ON job_brief AS RESTRICTIVE FOR SELECT
   USING (EXISTS (SELECT 1 FROM note n WHERE n.id = note_id));
 
+-- Which brief a check of a job's possible candidates was made with: told by
+-- its fingerprint, none for none. Another one now: they may be read again.
+ALTER TABLE talent_search ADD COLUMN brief_hash text CHECK (length(brief_hash) <= 64);
+
 -- +goose Down
+ALTER TABLE talent_search DROP COLUMN IF EXISTS brief_hash;
 DROP TABLE IF EXISTS job_brief;
 DROP INDEX IF EXISTS note_job_brief_idx;
 ALTER TABLE note DROP CONSTRAINT IF EXISTS note_job_brief_check, DROP COLUMN IF EXISTS job_brief;

@@ -45,7 +45,7 @@ func newBriefed(t *testing.T, settings ...map[string]string) briefed {
 
 // call writes a call with a contact up, tagged Job brief.
 func (b briefed) call(contactID, kind, body string, more ...map[string]any) api.Note {
-	b.T.Helper()
+	b.Helper()
 	draft := map[string]any{"subjectType": "contact", "subjectId": contactID, "kind": kind, "body": body, "jobBrief": true}
 	for _, m := range more {
 		for k, v := range m {
@@ -56,7 +56,7 @@ func (b briefed) call(contactID, kind, body string, more ...map[string]any) api.
 }
 
 func (b briefed) briefs(token, jobID string) []api.JobBriefCall {
-	b.T.Helper()
+	b.Helper()
 	res := b.request(http.MethodGet, "/v1/jobs/"+jobID+"/briefs", token, nil)
 	require.Equal(b.T, http.StatusOK, res.Status, "%s", res.Body)
 	var list api.JobBriefList
@@ -66,7 +66,7 @@ func (b briefed) briefs(token, jobID string) []api.JobBriefCall {
 
 // used are the calls a job uses as its brief, as its page shows them.
 func (b briefed) used(jobID string) []string {
-	b.T.Helper()
+	b.Helper()
 	var out []string
 	for _, c := range b.briefs(b.users[api.RoleOwner].Token, jobID) {
 		if c.Used {
@@ -77,12 +77,12 @@ func (b briefed) used(jobID string) []string {
 }
 
 func (b briefed) use(token, jobID, noteID string) *response {
-	b.T.Helper()
+	b.Helper()
 	return b.request(http.MethodPut, "/v1/jobs/"+jobID+"/briefs/"+noteID, token, nil)
 }
 
 func (b briefed) mustUse(jobID string, notes ...api.Note) {
-	b.T.Helper()
+	b.Helper()
 	for _, n := range notes {
 		res := b.use(b.rec, jobID, n.Id)
 		require.Equal(b.T, http.StatusNoContent, res.Status, "%s", res.Body)

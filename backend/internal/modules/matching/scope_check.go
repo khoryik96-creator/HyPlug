@@ -56,13 +56,13 @@ func (s *Service) CheckScope(ctx context.Context, p authz.Principal, jobID strin
 		if !ok {
 			return apperr.Validation(apperr.FieldErrors{{Field: "jobId", Message: "add the job's description, an ad or a job brief first: the AI checks candidates against it"}})
 		}
-		st, err := s.scopeOf(ctx, tx, jobID, job.version)
+		st, err := s.scopeOf(ctx, tx, jobID, job.brief)
 		if err != nil {
 			return err
 		}
 		exclude := append(append([]string{}, onJob...), dismissedIDs(dismissed)...)
 		for id, r := range st.results {
-			if !r.Outdated { // else read again, with what the job asks for now
+			if !r.Outdated { // else read again, with the brief the job has now
 				exclude = append(exclude, id)
 			}
 		}
@@ -164,7 +164,7 @@ func (s *Service) sendScope(ctx context.Context, tx pgx.Tx, tenantID string, ai 
 	}
 	row, err := q.InsertTalentSearch(ctx, store.InsertTalentSearchParams{
 		Status: "queued", Jd: nonBlank(clip(job.text, 20000)), Filters: []byte("{}"), Considered: int32(min(considered, 1<<30)), //nolint:gosec // capped
-		Sent: ids, JobID: &job.id, JobHash: &job.version,
+		Sent: ids, JobID: &job.id, JobHash: &job.version, BriefHash: nonBlank(job.brief),
 	})
 	if err != nil {
 		return err

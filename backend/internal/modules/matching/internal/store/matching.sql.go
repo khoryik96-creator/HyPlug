@@ -437,7 +437,7 @@ func (q *Queries) GetSearchWriting(ctx context.Context, id string) (TalentSearch
 }
 
 const getTalentSearch = `-- name: GetTalentSearch :one
-SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id, job_hash, key_requirements FROM talent_search WHERE id = $1 AND created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL
+SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id, job_hash, key_requirements, brief_hash FROM talent_search WHERE id = $1 AND created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL
 `
 
 // A search (not one of its next rounds).
@@ -469,6 +469,7 @@ func (q *Queries) GetTalentSearch(ctx context.Context, id string) (TalentSearch,
 		&i.FirstID,
 		&i.JobHash,
 		&i.KeyRequirements,
+		&i.BriefHash,
 	)
 	return i, err
 }
@@ -594,10 +595,10 @@ func (q *Queries) InsertSearchWriting(ctx context.Context, arg InsertSearchWriti
 }
 
 const insertTalentSearch = `-- name: InsertTalentSearch :one
-INSERT INTO talent_search (tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, summary, finished_at, job_id, job_hash, first_id)
+INSERT INTO talent_search (tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, summary, finished_at, job_id, job_hash, brief_hash, first_id)
 VALUES (app_current_tenant(), app_current_user(), $1, $2, $3, $4, $5, $6, $7,
-        $8, CASE WHEN $1::text = 'queued' THEN NULL ELSE now() END, $9, $10, $11)
-RETURNING id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id, job_hash, key_requirements
+        $8, CASE WHEN $1::text = 'queued' THEN NULL ELSE now() END, $9, $10, $11, $12)
+RETURNING id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id, job_hash, key_requirements, brief_hash
 `
 
 type InsertTalentSearchParams struct {
@@ -611,6 +612,7 @@ type InsertTalentSearchParams struct {
 	Summary    *string
 	JobID      *string
 	JobHash    *string
+	BriefHash  *string
 	FirstID    *string
 }
 
@@ -627,6 +629,7 @@ func (q *Queries) InsertTalentSearch(ctx context.Context, arg InsertTalentSearch
 		arg.Summary,
 		arg.JobID,
 		arg.JobHash,
+		arg.BriefHash,
 		arg.FirstID,
 	)
 	var i TalentSearch
@@ -655,6 +658,7 @@ func (q *Queries) InsertTalentSearch(ctx context.Context, arg InsertTalentSearch
 		&i.FirstID,
 		&i.JobHash,
 		&i.KeyRequirements,
+		&i.BriefHash,
 	)
 	return i, err
 }
@@ -771,7 +775,7 @@ func (q *Queries) JobMemories(ctx context.Context) ([]JobMemoriesRow, error) {
 }
 
 const jobScopeBatches = `-- name: JobScopeBatches :many
-SELECT id, status, sent, results, error, created_at, finished_at, job_hash FROM talent_search
+SELECT id, status, sent, results, error, created_at, finished_at, brief_hash FROM talent_search
  WHERE job_id = $1 ORDER BY created_at, id
 `
 
@@ -783,7 +787,7 @@ type JobScopeBatchesRow struct {
 	Error      *string
 	CreatedAt  time.Time
 	FinishedAt *time.Time
-	JobHash    *string
+	BriefHash  *string
 }
 
 // A job's AI scope check: every batch, whoever asked (newest last).
@@ -804,7 +808,7 @@ func (q *Queries) JobScopeBatches(ctx context.Context, jobID *string) ([]JobScop
 			&i.Error,
 			&i.CreatedAt,
 			&i.FinishedAt,
-			&i.JobHash,
+			&i.BriefHash,
 		); err != nil {
 			return nil, err
 		}
@@ -1011,7 +1015,7 @@ func (q *Queries) LatestForJob(ctx context.Context, jobID string) ([]LatestForJo
 }
 
 const listTalentSearches = `-- name: ListTalentSearches :many
-SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id, job_hash, key_requirements FROM talent_search WHERE created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL
+SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id, job_hash, key_requirements, brief_hash FROM talent_search WHERE created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL
  ORDER BY created_at DESC, id DESC LIMIT 10
 `
 
@@ -1049,6 +1053,7 @@ func (q *Queries) ListTalentSearches(ctx context.Context) ([]TalentSearch, error
 			&i.FirstID,
 			&i.JobHash,
 			&i.KeyRequirements,
+			&i.BriefHash,
 		); err != nil {
 			return nil, err
 		}
@@ -1072,7 +1077,7 @@ func (q *Queries) LockAutoCheck(ctx context.Context) error {
 }
 
 const lockTalentSearch = `-- name: LockTalentSearch :one
-SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id, job_hash, key_requirements FROM talent_search WHERE id = $1 AND created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL
+SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id, job_hash, key_requirements, brief_hash FROM talent_search WHERE id = $1 AND created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL
    FOR UPDATE
 `
 
@@ -1105,6 +1110,7 @@ func (q *Queries) LockTalentSearch(ctx context.Context, id string) (TalentSearch
 		&i.FirstID,
 		&i.JobHash,
 		&i.KeyRequirements,
+		&i.BriefHash,
 	)
 	return i, err
 }
@@ -1438,7 +1444,7 @@ func (q *Queries) SetAutoJobHash(ctx context.Context, arg SetAutoJobHashParams) 
 }
 
 const talentSearchForAnswer = `-- name: TalentSearchForAnswer :one
-SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id, job_hash, key_requirements FROM talent_search WHERE id = $1
+SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id, job_hash, key_requirements, brief_hash FROM talent_search WHERE id = $1
 `
 
 // The AI's answer (in the Go worker: no user, so by id).
@@ -1470,12 +1476,13 @@ func (q *Queries) TalentSearchForAnswer(ctx context.Context, id string) (TalentS
 		&i.FirstID,
 		&i.JobHash,
 		&i.KeyRequirements,
+		&i.BriefHash,
 	)
 	return i, err
 }
 
 const talentSearchRounds = `-- name: TalentSearchRounds :many
-SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id, job_hash, key_requirements FROM talent_search WHERE first_id = $1 ORDER BY created_at, id
+SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id, job_hash, key_requirements, brief_hash FROM talent_search WHERE first_id = $1 ORDER BY created_at, id
 `
 
 // A search's next rounds, oldest first.
@@ -1513,6 +1520,7 @@ func (q *Queries) TalentSearchRounds(ctx context.Context, firstID *string) ([]Ta
 			&i.FirstID,
 			&i.JobHash,
 			&i.KeyRequirements,
+			&i.BriefHash,
 		); err != nil {
 			return nil, err
 		}

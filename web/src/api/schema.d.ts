@@ -7369,7 +7369,7 @@ export interface paths {
         };
         /**
          * Possible candidates for a job - people not on it whose work matches the job, by meaning and by its words
-         * @description By meaning (the job's title and the needs its description lists, read as a recruiter reads them: titles that differ but mean the same job, CVs that describe the work without the words) and by the job's distinctive words in CVs; neither needs the AI provider. Best first, at most 20, each with why. Leaves out candidates already on the job, those who withdrew consent, and those you may not see. While the job is being read by meaning (a moment, after it changes) the list is by its words and meaning says reading. A job without text yet gets an empty list marked needsText, not an error, as the job page asks for it on every visit.
+         * @description By meaning (the job's title and the needs its description and its job brief list, read as a recruiter reads them: titles that differ but mean the same job, CVs that describe the work without the words) and by the job's distinctive words in CVs; neither needs the AI provider. Best first, at most 20, each with why. Leaves out candidates already on the job, those who withdrew consent, and those you may not see. While the job is being read by meaning (a moment, after it changes) the list is by its words and meaning says reading. A job without text yet gets an empty list marked needsText, not an error, as the job page asks for it on every visit.
          */
         get: operations["suggestCandidates"];
         put?: never;
@@ -18309,7 +18309,7 @@ export interface components {
          */
         MatchVerdict: "met" | "partly" | "missing";
         MatchReason: {
-            /** @description A requirement, quoted from the job's description or ad. */
+            /** @description A requirement, quoted from the job's description, its ad or its job brief. */
             requirement: string;
             verdict: components["schemas"]["MatchVerdict"];
             /** @description What shows it, quoted from the CV (empty for those who may not see CVs). */
@@ -18345,7 +18345,7 @@ export interface components {
             reasons: components["schemas"]["MatchReason"][];
             /** @description Requirements the AI listed that were left out: their quote was not in the job's text (or their verdict could not be read). */
             dropped: number;
-            /** @description The job's description or ad changed after it was scored: score it again. */
+            /** @description The job's description, its ad or its job brief changed after it was scored: score it again. */
             outdated: boolean;
             error: string | null;
             /** @description The AI model that scored it. */
@@ -18445,7 +18445,7 @@ export interface components {
             line?: string | null;
             /** Format: date-time */
             checkedAt: string;
-            /** @description The job's text or brief changed after it: the next check may read them again (left out when it did not). */
+            /** @description The job's brief is another one since: the next check may read them again (left out when it is not). */
             outdated?: boolean;
         };
         ClientTurnedDown: {
@@ -18723,7 +18723,7 @@ export interface components {
             queryId: string;
             /** @description A job's title (a job is read as its title and its description). */
             title?: string;
-            /** @description The search's words, or the job's description. */
+            /** @description The search's words, or the job's description. A job with a brief begins with the line "Job brief from calls with the client:", what it asks for on a line each ("- ..."), then "Job description:" and the description, when it has one. */
             body: string;
             /**
              * @description The body is a list, one thing to look for on each line (a job's key requirements): each is read by itself, as one of the needs, and nothing else is.

@@ -49,9 +49,9 @@ WHERE id = @id AND status = 'queued';
 
 -- AI candidate searches (CV Studio's AI Crawler). A user sees only their own.
 -- name: InsertTalentSearch :one
-INSERT INTO talent_search (tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, summary, finished_at, job_id, job_hash, first_id)
+INSERT INTO talent_search (tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, summary, finished_at, job_id, job_hash, brief_hash, first_id)
 VALUES (app_current_tenant(), app_current_user(), @status, sqlc.narg(jd), sqlc.narg(boolean), @filters, @strict, @considered, @sent,
-        sqlc.narg(summary), CASE WHEN @status::text = 'queued' THEN NULL ELSE now() END, sqlc.narg(job_id), sqlc.narg(job_hash), sqlc.narg(first_id))
+        sqlc.narg(summary), CASE WHEN @status::text = 'queued' THEN NULL ELSE now() END, sqlc.narg(job_id), sqlc.narg(job_hash), sqlc.narg(brief_hash), sqlc.narg(first_id))
 RETURNING *;
 
 -- A search (not one of its next rounds).
@@ -73,7 +73,7 @@ SELECT * FROM talent_search WHERE first_id = @first_id ORDER BY created_at, id;
 
 -- A job's AI scope check: every batch, whoever asked (newest last).
 -- name: JobScopeBatches :many
-SELECT id, status, sent, results, error, created_at, finished_at, job_hash FROM talent_search
+SELECT id, status, sent, results, error, created_at, finished_at, brief_hash FROM talent_search
  WHERE job_id = @job_id ORDER BY created_at, id;
 
 -- What the AI listed this version of a job asks for (none: not yet): the

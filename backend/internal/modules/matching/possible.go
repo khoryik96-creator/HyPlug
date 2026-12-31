@@ -36,7 +36,7 @@ type ClientRejection struct {
 type ScopeResult struct {
 	TalentResult
 	CheckedAt time.Time
-	Outdated  bool // the job's text or its brief changed since: a check may read them again
+	Outdated  bool // the job's brief is another one since: a check may read them again
 }
 
 // Dismissed is someone marked not for a job.
@@ -72,8 +72,8 @@ type scopeState struct {
 	waiting, failed map[string]bool
 }
 
-// scopeOf reads it for a job whose text is now of this version (JobVersion).
-func (s *Service) scopeOf(ctx context.Context, tx pgx.Tx, jobID, version string) (scopeState, error) {
+// scopeOf reads it for a job whose brief is now this one (Brief.key).
+func (s *Service) scopeOf(ctx context.Context, tx pgx.Tx, jobID, brief string) (scopeState, error) {
 	st := scopeState{results: map[string]ScopeResult{}, waiting: map[string]bool{}, failed: map[string]bool{}}
 	rows, err := store.New(tx).JobScopeBatches(ctx, &jobID)
 	if err != nil {
@@ -95,7 +95,7 @@ func (s *Service) scopeOf(ctx context.Context, tx pgx.Tx, jobID, version string)
 				at = *r.FinishedAt
 			}
 			for _, g := range got {
-				st.results[g.CandidateID] = ScopeResult{TalentResult: g, CheckedAt: at, Outdated: Outdated(r.Status, r.JobHash, version)}
+				st.results[g.CandidateID] = ScopeResult{TalentResult: g, CheckedAt: at, Outdated: trimmed(r.BriefHash) != brief}
 			}
 		default: // failed, or waited too long
 			for _, id := range r.Sent {
@@ -159,7 +159,7 @@ func (s *Service) suggestIn(ctx context.Context, tx pgx.Tx, p authz.Principal, j
 	if out.Dismissed, err = s.dismissedList(ctx, tx, dismissed); err != nil {
 		return out, err
 	}
-	st, err := s.scopeOf(ctx, tx, jobID, JobVersion(j))
+	st, err := s.scopeOf(ctx, tx, jobID, j.Brief.key)
 	if err != nil {
 		return out, err
 	}

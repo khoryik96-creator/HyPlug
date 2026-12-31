@@ -3178,6 +3178,7 @@ type TalentSearch struct {
 	FirstID          *string
 	JobHash          *string
 	KeyRequirements  []string
+	BriefHash        *string
 }
 
 type TalentSearchWriting struct {

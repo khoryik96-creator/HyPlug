@@ -33,6 +33,7 @@ from ..contracts import (
     MeaningUnderstood,
     MeaningVector,
 )
+from ..job_brief import apart
 from ..meaning.families import NEAR
 from ..meaning.model import NAME, as_list
 from ..meaning.passages import MAX_NEEDS, needs, passages
@@ -246,9 +247,10 @@ def _read_job(
 ) -> MeaningQueryReadJob:
     """A job: its title is the role (placed by the work it lists when the
     title alone cannot say: an "Account Executive" keeping the books is an
-    accounts job); the needs its description lists are each compared with CV
-    passages; its title and needs together are the whole."""
-    listed = needs(payload.body)
+    accounts job); the needs its brief and its description list are each
+    compared with CV passages; its title and needs together are the whole."""
+    brief, description = apart(payload.body)
+    listed = list(dict.fromkeys([*brief, *needs(description)]))[:MAX_NEEDS]
     found, role = job_reading(title, " ".join(listed) or payload.body)
     whole = (expand(title) + ". " + (" ".join(listed) or payload.body))[:WHOLE_CHARS]
     vectors = embed([role, whole, *listed])

@@ -157,7 +157,7 @@ func (s *Service) learnScores(ctx context.Context, as authz.Principal) error {
 			if _, ok := JobText(j); !ok {
 				return nil
 			}
-			st, err := s.scopeOf(ctx, tx, id, JobVersion(j))
+			st, err := s.scopeOf(ctx, tx, id, j.Brief.key)
 			if err != nil {
 				return err
 			}
