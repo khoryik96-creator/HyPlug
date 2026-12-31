@@ -5,7 +5,9 @@ package app
 // and for its possible candidates and scores (matching).
 
 import (
+	"cmp"
 	"context"
+	"maps"
 	"slices"
 	"strings"
 
@@ -87,13 +89,22 @@ func (a matchingJobs) brief(ctx context.Context, tx pgx.Tx, jobID string) (out [
 		if err != nil {
 			return err
 		}
+		calls = slices.DeleteFunc(calls, func(c jobs.BriefCall) bool { return c.Sensitive })
+		var written []string
 		for _, c := range calls {
-			if !c.Sensitive {
-				said := notes.SummaryText(c.Body)
-				out = append(out, matching.BriefCall{When: callKinds[c.Kind] + ", " + c.CreatedAt.In(a.zone).Format("2 January 2006"), Said: said, Text: withoutPeople(said, c)})
-			}
+			said := notes.SummaryText(c.Body)
+			written = append(written, assistant.WrittenNames(said)...)
+			out = append(out, matching.BriefCall{When: callKinds[c.Kind] + ", " + c.CreatedAt.In(a.zone).Format("2 January 2006"), Said: said})
 		}
-		return a.withoutTheirNames(ctx, tx, out)
+		// Candidates and other contacts HyPlug knows by the whole name written there.
+		known, err := assistantDesk{a.m}.Written(ctx, tx, written)
+		if err != nil {
+			return err
+		}
+		for i, c := range calls {
+			out[i].Text = withoutNames(out[i].Said, whoWasOn(c), slices.Collect(maps.Values(known)))
+		}
+		return nil
 	})
 	return out, err
 }
@@ -101,51 +112,40 @@ func (a matchingJobs) brief(ctx context.Context, tx pgx.Tx, jobID string) (out [
 // nameRemoved stands where a name was, as "[phone removed]" where a number was.
 const nameRemoved = "[name removed]"
 
-// withoutPeople takes out of a call who was on it and who wrote it up. A
-// contact saved as "HR Manager", for want of a name, is no person's name: its
-// words are what the client asks for.
-func withoutPeople(said string, c jobs.BriefCall) string {
+// whoWasOn are the names of those on a call: the contact, who wrote it up,
+// who joined and who is tagged in it.
+func whoWasOn(c jobs.BriefCall) []string {
 	names := []string{c.ContactName, c.AuthorName}
 	for _, p := range append(slices.Clone(c.Attendees), c.Mentions...) {
 		names = append(names, p.Name)
 	}
-	for _, name := range names {
-		if !matching.NotAPerson(name) {
-			said = redact.IdentityOf(name, "", "").ReplaceNames(said, nameRemoved, true)
-		}
-	}
-	return said
+	return names
 }
 
-// withoutTheirNames takes the names of candidates and of other contacts out
-// of the calls: whoever HyPlug knows by the whole name written there. A name
-// that is a post ("Finance Manager", from a CV read badly) stays: it is what
-// the client asks for.
-func (a matchingJobs) withoutTheirNames(ctx context.Context, tx pgx.Tx, calls []matching.BriefCall) error {
-	var written []string
-	for _, c := range calls {
-		written = append(written, assistant.WrittenNames(c.Text)...)
-	}
-	known, err := assistantDesk{a.m}.Written(ctx, tx, written)
-	if err != nil {
-		return err
-	}
-	names := make([]string, 0, len(known))
-	for _, name := range known {
-		if !matching.NotAPerson(name) {
-			names = append(names, name)
-		}
-	}
-	slices.SortFunc(names, func(a, b string) int { // the longest first: "Dana Lim Mei Ling" before "Dana Lim"
-		if len(a) != len(b) {
-			return len(b) - len(a)
-		}
-		return strings.Compare(a, b)
-	})
-	for i := range calls {
+// withoutNames takes people's names out of what was said: of those on the
+// call, also in small letters, and of others HyPlug knows. Whole names go
+// first, the longest before one within it: "Dana Lim Mei Ling" before "Dana
+// Lim", and before the "Mei" who was on the call. A contact saved as "HR
+// Manager" for want of a name, or a candidate a badly read CV called "Finance
+// Manager", is no person's name: its words are what the client asks for.
+func withoutNames(said string, on, others []string) string {
+	people := func(names ...string) []redact.Identity {
+		names = slices.DeleteFunc(names, matching.NotAPerson)
+		slices.SortFunc(names, func(a, b string) int { return cmp.Or(len(b)-len(a), strings.Compare(a, b)) })
+		var out []redact.Identity
 		for _, name := range slices.Compact(names) {
-			calls[i].Text = redact.IdentityOf(name, "", "").ReplaceNames(calls[i].Text, nameRemoved, false)
+			out = append(out, redact.IdentityOf(name, "", ""))
 		}
+		return out
 	}
-	return nil
+	for _, id := range people(slices.Concat(on, others)...) {
+		said = redact.Identity{Full: id.Full}.ReplaceNames(said, nameRemoved, true)
+	}
+	for _, id := range people(slices.Clone(on)...) {
+		said = id.ReplaceNames(said, nameRemoved, true)
+	}
+	for _, id := range people(slices.Clone(others)...) {
+		said = id.ReplaceNames(said, nameRemoved, false)
+	}
+	return said
 }

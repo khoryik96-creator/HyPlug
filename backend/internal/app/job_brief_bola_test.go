@@ -34,11 +34,13 @@ func TestBolaReadsAJobsBrief(t *testing.T) {
 	of := func(token string) string {
 		t.Helper()
 		found, all := d.lookUp(t, token, job)
-		for _, private := range []string{"Mei", "345 6789"} {
+		for _, private := range []string{"Mei", "345 6789", "Ivan"} {
 			assert.NotContains(t, all, private)
 		}
 		return found[job]
 	}
+	shown := func() int { return len(d.a.answers(d.token, "chat", "me")) }
+	d.a.createCandidate(d.token, map[string]any{"firstName": "Ivan", "lastName": "Goh"}) // on no job
 
 	assert.Contains(t, of(d.token), "\nJob brief: none.\n")
 	meeting := call(d.token, "client_meeting", "Roles discussed: a finance manager who has closed a group's books, said Mei Tan\nNext steps: Ring her on +60 12-345 6789", nil)
@@ -60,7 +62,8 @@ func TestBolaReadsAJobsBrief(t *testing.T) {
 	}
 	assert.Len(t, found, 1)
 
-	for _, need := range []string{"payroll in three countries", "leads a team of six"} {
+	read := shown() // before the call marked sensitive, one answer less
+	for _, need := range []string{"payroll in three countries, as Ivan Goh had", "leads a team of six"} {
 		use(call(d.token, "bd_call", "Hiring needs: "+need, nil))
 	}
 	told = of(d.token)
@@ -74,12 +77,14 @@ func TestBolaReadsAJobsBrief(t *testing.T) {
 		d.a.setRole(d.owner.Token, "recruiter", map[string]any{"version": version, "permissions": without(authz.PermissionsForRole(api.RoleRecruiter), drop...), "candidateScope": "all", "jobCandidates": true}, http.StatusOK)
 	}
 	role(0, api.PermissionNotesSensitiveRead)
+	assert.Less(t, shown(), read, "answers that told of a call marked sensitive are gone")
 	told = of(d.token)
 	assert.Contains(t, told, "what the client asked for on calls: 3\n", "nor that there is one more")
 	assert.Contains(t, told, "closed a group's books")
 	assert.NotContains(t, told, "calm the team")
 	for i, need := range []api.Permission{api.PermissionNotesRead, api.PermissionContactsRead} {
 		role(i+1, need)
+		assert.Equal(t, i, shown(), "of the answers so far, only one that told of no call is left")
 		told = of(d.token)
 		assert.Contains(t, told, "Description: Lead the month-end close.", need)
 		assert.NotContains(t, told, "Job brief", need)

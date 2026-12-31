@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
@@ -91,6 +92,35 @@ func TestTheAIScoresACVWithTheJobsBrief(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, b.request(http.MethodPost, "/v1/bin/"+b.binEntryOf(owner, b.mei.Id).Id+"/restore", owner, nil).Status)
 	assert.False(t, score().Outdated)
 	assert.Zero(t, auditSaying(t, b.tenant, "ERP rollout"), "never what was said")
+}
+
+// What the AI is sent of a brief is the same whoever asks for it: names go by
+// all that HyPlug knows, not by whom the asker may see.
+func TestNobodyIsNamedInTheBriefTheAIReads(t *testing.T) {
+	t.Parallel()
+	b := newBriefed(t, matchingOn)
+	conn := aiConnFor(t)
+	owner := b.users[api.RoleOwner].Token
+	for _, theirs := range [][2]string{{"Dana", "Lim"}, {"Dana", "Lim Mei Ling"}, {"Finance", "Manager"}} { // the last from a CV read badly
+		b.createCandidate(owner, map[string]any{"firstName": theirs[0], "lastName": theirs[1]})
+	}
+	call := b.call(b.mei.Id, "update_call", "New needs: a Finance Manager like Dana Lim Mei Ling, said mei, or like Dana Lim")
+	todaySQL(t, `UPDATE note SET created_at = '2026-06-10T17:30:00Z' WHERE id = $1`, call.Id)
+	b.mustUse(b.job.Id, call)
+	wei := b.createCandidate(b.rec, map[string]any{"firstName": "Wei"})
+	withCV(t, b.testApp, conn, b.rec, wei.Id, "Finance manager of three plants")
+	application := b.addToJob(b.rec, b.job.Id, wei.Id)
+
+	want := "[Update call, 11 June 2026]\nNew needs: a Finance Manager like [name removed], said [name removed], or like [name removed]\n"
+	score := b.matches(b.rec, "applicationId="+application.Id).Items[0]
+	asked := aiScores(t, b.testApp, conn, score.Id, scoredWith(claim("Leads the finance team", api.MatchVerdictMet, "Finance manager")))
+	assert.Contains(t, asked.Job, want)
+
+	b.setRole(owner, "recruiter", map[string]any{"version": 0, "permissions": authz.PermissionsForRole(api.RoleRecruiter), "candidateScope": "own", "jobCandidates": false}, http.StatusOK)
+	score = b.scoreFit(b.rec, application.Id)
+	assert.False(t, score.Outdated)
+	asked = aiScores(t, b.testApp, conn, score.Id, scoredWith(claim("Leads the finance team", api.MatchVerdictMet, "Finance manager")))
+	assert.Contains(t, asked.Job, want, "asked by someone who may not see Dana Lim")
 }
 
 // Someone nothing but the brief describes is a possible candidate, and a job

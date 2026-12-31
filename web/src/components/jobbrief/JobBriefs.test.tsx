@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Permission } from "../../api/client";
-import { renderWithClient } from "../../test-utils";
+import { failure, renderWithClient } from "../../test-utils";
 import { TabHiddenContext } from "../tabHidden";
 import { bd, job, meeting, serveBriefs, update } from "./briefTestKit";
 import { JobBriefs } from "./JobBriefs";
@@ -46,10 +46,12 @@ describe("a job's Job brief tab", () => {
   });
 
   it("puts a call back and says why when it was refused", async () => {
-    const { at } = serveBriefs([meeting]);
+    const { at, get } = serveBriefs([meeting]);
     at.refuse = true;
     renderWithClient(<JobBriefs job={job} permissions={MAY} />);
-    fireEvent.click(await screen.findByRole("button", { name: /Client meeting/ }));
+    const press = await screen.findByRole("button", { name: /Client meeting/ });
+    get.mockImplementation((() => Promise.resolve(failure("INTERNAL", "Not now.", undefined, 500))) as never); // nor can the calls be read again
+    fireEvent.click(press);
     expect((await screen.findByRole("alert")).textContent).toContain("This call is not tagged Job brief any more.");
     expect(rows()).toEqual(["not Client meeting Mei Tan"]);
   });

@@ -114,6 +114,14 @@ func TestACallWithAClientIsTaggedJobBrief(t *testing.T) {
 	assert.Nil(t, plain.JobBrief, "left out when it is not one")
 	assert.NotContains(t, lastAudited(t, b.mei.Id, "note.created"), "jobBrief")
 
+	// Sent again as it was it is that call; with the tag taken off meanwhile, a change nobody loses.
+	once := map[string]any{"saveKey": "a-call-of-its-own-0001"}
+	kept := b.call(b.mei.Id, "bd_call", "Hiring needs: a buyer", once)
+	assert.Equal(t, kept.Id, b.call(b.mei.Id, "bd_call", "Hiring needs: a buyer", once).Id)
+	again := b.noteWith(b.rec, map[string]any{"subjectType": "contact", "subjectId": b.mei.Id, "kind": "bd_call", "body": "Hiring needs: a buyer", "saveKey": once["saveKey"]})
+	require.Equal(t, http.StatusConflict, again.Status, "%s", again.Body)
+	assert.Equal(t, api.ErrorCodeCALLSAVEDALREADY, again.Error().Error.Code)
+
 	// No other note is one, nor an update call with a candidate.
 	dana := b.createCandidate(b.rec, map[string]any{"firstName": "Dana"})
 	for _, no := range []map[string]any{
@@ -191,8 +199,16 @@ func TestAJobUsesTheClientsCallsTaggedJobBrief(t *testing.T) {
 	assert.Len(t, older.Mentions, 1)
 	assert.False(t, newest.Used || older.Used || newest.Sensitive)
 
+	forgotten := func() bool { // nobody touched the client for a year
+		return todayCount(t, `SELECT count(*) FROM company WHERE id = $1 AND touched_at < now() - interval '1 year'`, b.company.Id) == 1
+	}
+	const aYearAgo = `UPDATE company SET touched_at = now() - interval '400 days' WHERE id = $1`
+	todaySQL(t, aYearAgo, b.company.Id)
 	b.mustUse(b.job.Id, first)
+	assert.False(t, forgotten(), "someone is at work on them")
+	todaySQL(t, aYearAgo, b.company.Id)
 	b.mustUse(b.job.Id, first) // twice is once
+	assert.True(t, forgotten())
 	assert.Equal(t, []string{first.Id}, b.used(b.job.Id))
 	assert.Equal(t, []string{second.Id, first.Id}, []string{b.briefs(b.rec, b.job.Id)[0].NoteId, b.briefs(b.rec, b.job.Id)[1].NoteId}, "the order stays")
 	assert.Equal(t, []map[string]any{{"noteId": first.Id}}, auditChanges(t, b.job.Id, "job.brief_chosen"), "once, and never what was said")
@@ -201,7 +217,9 @@ func TestAJobUsesTheClientsCallsTaggedJobBrief(t *testing.T) {
 		return b.request(http.MethodDelete, "/v1/jobs/"+b.job.Id+"/briefs/"+noteID, token, nil).Status
 	}
 	assert.Equal(t, http.StatusNoContent, drop(b.rec, second.Id), "not used: nothing to take off")
+	assert.True(t, forgotten())
 	assert.Equal(t, http.StatusNoContent, drop(b.rec, first.Id))
+	assert.False(t, forgotten())
 	assert.Empty(t, b.used(b.job.Id))
 	assert.Equal(t, []map[string]any{{"noteId": first.Id}}, auditChanges(t, b.job.Id, "job.brief_removed"))
 
