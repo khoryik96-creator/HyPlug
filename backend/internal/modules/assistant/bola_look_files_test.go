@@ -33,7 +33,7 @@ func TestFilesKeptWithARecordAreNamedByTheirKind(t *testing.T) {
 	assert.Contains(t, l.needed(), "attachments:read")
 	assert.True(t, strings.HasSuffix(lookerFor(api.RoleOwner, someDoor{mei, api.AttachmentList{}}).read(t.Context(), "contact | who: Contact 2"), "\nNo files on their page."))
 
-	job := someDoor{api.JobOrderPage{Items: []api.JobOrderSummary{{Id: "jo_1", Title: "Finance Manager"}}}, api.JobOrder{Id: "jo_1", Title: "Finance Manager"}, api.ApplicationList{}, api.JobAdList{}, api.JobRetainer{}}
+	job := someDoor{api.JobOrderPage{Items: []api.JobOrderSummary{{Id: "jo_1", Title: "Finance Manager"}}}, api.JobOrder{Id: "jo_1", Title: "Finance Manager"}, api.ApplicationList{}, api.JobBriefList{}, api.JobAdList{}, api.JobRetainer{}}
 	jd := api.JdFileList{Items: []api.JdFile{{FileName: "JD Contoh.docx", ContentType: "application/msword", CreatedAt: time.Date(2026, 2, 9, 4, 0, 0, 0, time.UTC)}}}
 	for says, door := range map[string]someDoor{
 		"\nJob description as a file: 1: Word added 9 Feb 2026\nOther files on its page: 1: PDF (Agreement) added 3 Mar 2026": append(slices.Clone(job), jd, api.AttachmentList{Items: []api.Attachment{nda}}),

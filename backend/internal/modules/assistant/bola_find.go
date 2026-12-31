@@ -21,7 +21,7 @@ type Found struct {
 	JobID             string // the job it names ("": none of the open jobs)
 	JobTitle, Company string
 	NotRead           bool // the user may not read CVs or the pipeline: nothing was looked for
-	NeedsText         bool // the job has no description to match on
+	NeedsText         bool // the job has no description, ad or job brief to match on
 	MeaningReading    bool // the job is still being read by meaning: found by its words only, for now
 	Candidates        []FoundCandidate
 	Again             []FoundCandidate  // more who fit and are worth a call again, further down the job's best (1.278.0)
@@ -208,7 +208,7 @@ func foundSection(f *Found, labels Labels, text catchUpText, day func(time.Time)
 			"(a title, skills, tools, a place), offer a search of HyPlug's candidates (a DO search line) instead. Only if it asks to find candidates " +
 			"for a job without naming it, ask which job (its title) or suggest opening the job's Possible candidates; otherwise answer it and leave this out.")
 	case f.NeedsText:
-		fmt.Fprintf(&b, "None looked for: %s has no description to match on. Suggest adding one.", f.job())
+		fmt.Fprintf(&b, "None looked for: %s has no description, ad or job brief to match on. Suggest adding one.", f.job())
 	case len(f.Candidates)+len(f.Again) == 0 && f.MeaningReading:
 		fmt.Fprintf(&b, "For %s: none found yet by the job's words in their CVs; HyPlug is still reading the job by meaning, "+
 			"so say to ask again in a minute (or open the job's Possible candidates).", f.job())

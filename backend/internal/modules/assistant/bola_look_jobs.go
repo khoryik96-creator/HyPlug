@@ -152,7 +152,11 @@ func lookUpJob(ctx context.Context, l *looker, ask lookUpAsk) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	b.WriteString(on)
+	brief, err := l.jobBrief(ctx, j.Id) // once its candidates have labels: a call names them by their first names alone
+	if err != nil {
+		return "", err
+	}
+	b.WriteString(brief + on)
 	more, err := l.adsAndRetainer(ctx, j.Id)
 	if err != nil {
 		return "", err

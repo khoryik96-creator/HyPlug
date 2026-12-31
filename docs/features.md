@@ -2171,7 +2171,8 @@ for each of their jobs, with **Score fit** / **Score again**.
 
 - **Reasons quote both texts.** The AI lists the job's main requirements
   (skills, experience, qualifications, languages, tools), each copied from the
-  job's description or its ad, a verdict for each (meets, partly, not in the
+  job's description, its ad or its **job brief** (1.308.0, below), a verdict for
+  each (meets, partly, not in the
   CV) and the words of the CV that show it. Go checks every quote with the
   same check CV parsing uses (`platform/quote`: ignoring case, spacing, curly
   quotes and dashes): a requirement that is not in the job's text is left out
@@ -2215,7 +2216,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   new CV of theirs is read. Not those who withdrew consent (asking is refused
   too, `MATCH_CONSENT_WITHDRAWN`), and nothing once the month's allowance is
   used.
-- **Outdated scores**: once the job's description or ad changes, its scores
+- **Outdated scores**: once the job's description, ad or brief changes, its scores
   say "outdated"; **Score** (beside the pipeline's order menu) asks again for
   them and for anyone not scored yet; with people chosen it reads **Score N**
   and scores those again.
@@ -2254,7 +2255,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   seniority word alone (manager, senior, executive) is never enough; best first, with where their CV has
   those words. Those who withdrew consent, and those the user may not see, are
   left out. **Add to job** (+) puts them on it (and scores them). A job with no
-  description or ad yet asks for one instead. On the **AI says fits** tab,
+  description, ad or job brief yet asks for one instead. On the **AI says fits** tab,
   **Add all N fits to this job** (1.188.0) adds every one the AI scope check
   said fits in one click, skipping anyone on it already and saying so.
   **AI scope check** (1.64.0, beside the list, for those who may create
@@ -2415,7 +2416,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   until their text changes. Both share the scope check's storage, so their readings
   show under Possible candidates, and a pair of job text and CV text is read
   once, manually or by itself (`match_pair_check`; the job's text being its
-  title, description and ad: a client renamed or a new place is no new check;
+  title, description, ad and brief: a client renamed or a new place is no new check;
   a job cut short by the day's cap is finished at a later hour; the pairs of
   an AI answer that failed are checked again and not counted). Runs that
   could spend the cap at once take turns (a lock per company), and runs that
@@ -3529,8 +3530,9 @@ the ad you are viewing, and AI-suggested titles.
 - **The job page** ✅: the pipeline comes first, across the width of the
   screen, with the possible candidates folded under it; the rest is in tabs
   under it, like a candidate's: **Notes & activity**, **Job details** (and its
-  JDs), **Job ads**, **Market map**, **Budget & retainer**, **Interview
-  insights** and **Client links** (with its number of links; 1.202.0).
+  JDs), **Job brief** (with the number of calls it uses; 1.308.0), **Job ads**,
+  **Market map**, **Budget & retainer**, **Interview insights** and **Client
+  links** (with its number of links; 1.202.0).
   Job ads shows an ad as candidates see it, with its steps to the careers page
   on top (1.307.0); with several ads, small tabs over it name each and where it
   stands, the newest shown first.
@@ -5522,6 +5524,47 @@ timeline among the calls, and counted apart in the activity report and the
 Performance report, each with its own weekly and monthly target in Settings ›
 Targets & forecast. What is typed on either is kept through a reload of the
 page in that browser tab, as on every call page.
+
+✅ **A job brief from a call with the client** (1.308.0; the owner: "allow me to
+add a job brief tag since some client meeting might be a job brief also, same
+goes for business development call and update call", "add a mini job brief tab",
+"the possible candidates and AI scoring ought to take the job brief into
+consideration"):
+
+- **The tag.** A *Business development call*, *Update call* or *Client meeting*
+  with a contact has a **Job brief** button on its page, and on the saved call in
+  *Activity* (for those who may change that note). The tag is part of the note
+  (`jobBrief`, no other kind has it): adding or removing it is in the contact's
+  Activity, but does not mark the call's words as edited. Taking it off asks
+  first, as it also takes the call off the jobs that use it; so does deleting
+  the call. Tagged again, it is there to be chosen, nothing more.
+- **The job's Job brief tab** lists every call tagged so with the contacts of the
+  job's company, newest first (those in the Bin left out). A press anywhere on a
+  call has the job use it, another takes it off: at most ten, shown in full, and
+  at the top when the tab opens. A used call stays when its contact moves to
+  another company, and through merges. Someone who may not change the job sees
+  the used ones alone; a call marked sensitive shows only to those who may read
+  it. `GET /v1/jobs/{id}/briefs`, `PUT` and `DELETE …/briefs/{noteId}`
+  (`JOB_BRIEF_NOT_USABLE` when the call lost its tag, is of another company, or
+  is the eleventh).
+- **Matching reads it beside the description and the ad** (`matching/brief.go`):
+  the AI for the fit scores, the AI check and the automatic checks, under a
+  heading of its own; the meaning search, each thing the client asks for as a
+  line of its own, before the description's; and the keyword search. A brief alone is
+  enough to match with. A call's notes hold more than that, so plain rules
+  sort them by their headings (`brief_lines.go`): who attended, the agenda,
+  fees, terms, budget, interviews, decision makers and next steps are read by
+  nobody; timing, challenges, the team and feedback by the AI alone; and what was
+  said of another role beside this one is not looked for.
+- **What matching never reads**: a sensitive call; contact details, links, pay,
+  fees, amounts and percentages; and the names of the contact, of colleagues and
+  of anyone HyPlug knows by the whole name written there.
+- **When it changes** the job's scores say outdated, whoever the AI read for the
+  job before is marked (*Read before the job brief changed*) and is read again by
+  the next AI check, pressed or automatic. A job without a brief reads as before.
+- **Bola** tells what the client asked for when asked about a job (its `job`
+  look-up, by the rules of every other: what the asker may read, people as
+  labels), and which of a contact's calls are tagged.
 
 ✅ **Who joined a client meeting or internal interview** (1.155.0; the owner:
 "for client meeting and internal interview, can i have a drop down to choose

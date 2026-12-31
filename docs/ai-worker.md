@@ -589,8 +589,9 @@ rules of the Publish button (1.307.0, `publishBlind` in `jobs/ads_rewrite.go`).
 
 ## AI candidate search (built)
 
-`talent.rank` carries what the job needs (the JD without salary, or the
-recruiter's boolean and filters when there is none) and up to 20 candidates
+`talent.rank` carries what the job needs (the JD without salary, with the
+job's brief before it when it has one, or the recruiter's boolean and filters
+when there is none) and up to 20 candidates
 by reference (C1, C2...), each with a profile line and their CV's text cut to
 3,500 characters, without names, contact details or salary.
 `jobs/talent_rank.py` asks, as CV Studio's AI Crawler and Job Fit do, to read
@@ -609,9 +610,16 @@ reference against who it sent before saving (`talent.ranked`).
 
 ## CV-to-job matching (built)
 
-`match.score` carries the job's text (title, details, description and its
-best ad) and the CV's text, both already without names, contact details or
-salary. `jobs/match_score.py` asks for at most 10 requirements as JSON, each
+`match.score` carries the job's text (title, details, its brief, description
+and best ad) and the CV's text, both already without names, contact details or
+salary. A **job's brief** (1.308.0: what the client asked for on the calls chosen
+for the job, `matching/brief.go`) stands under the heading "Job brief from calls
+with the client (newest first):"; both jobs then tell the model that it counts
+as much as the description and is the newer word where they differ
+(`hiringplug_ai/job_brief.py`, whose heading a test on each side keeps the same).
+It is cleaned as a call's summary is (no contact details, pay, fees or amounts)
+and of the names of whoever HyPlug knows; a call marked sensitive is never in
+it. A name HyPlug does not know is sent as written. `jobs/match_score.py` asks for at most 10 requirements as JSON, each
 copied word for word from the job text with a verdict (met / partly / missing)
 and evidence copied from the CV, plus a one-line summary, and, as CV Studio's
 CV scoring does, a 0-100 rating with a note on each of six dimensions (skills,
@@ -635,7 +643,8 @@ keeps its CV text's fingerprint too (`job_match.cv_hash`, 1.183.0): a CV read
 again with the same text is not scored again while the last score was made
 from the same job text. Possible
 candidates for a job are found by meaning (below; `matching/suggest_meaning.go`
-reads the job's title and every line its description lists, without salary),
+reads the job's title, each thing its brief asks for and every line its
+description lists, without salary),
 with the job's distinctive words in CVs (`cv_search`, kept by a trigger)
 counted too; the model then explains the ones a recruiter scores.
 

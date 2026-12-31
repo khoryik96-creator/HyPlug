@@ -108,7 +108,7 @@ function BriefRow({ call, onPress }: { call: BriefCall; onPress?: (() => void) |
       </div>
       {call.used && (
         <div className="brief-text">
-          {call.sensitive && <p className="brief-unread">🔒 A sensitive call: the AI and Possible candidates never read it.</p>}
+          {call.sensitive && <p className="brief-unread">🔒 A sensitive call: Possible candidates and the fit scores never go by it.</p>}
           {call.attendees.length > 0 && <p className="activity-reader-with">{withNames(call.attendees)}</p>}
           <CallQA body={call.body} mentions={call.mentions} />
         </div>

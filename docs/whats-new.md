@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.308.0
+
+- Press Job brief on a business development call, an update call or a client meeting that says what a job asks for, before or after you save it. The job's new Job brief tab lists those calls with the client: press Use for this job on the ones about it.
+- Possible candidates, the AI check and the fit scores then go by what the client asked for on those calls too. Contact details, pay, fees and the names of people HyPlug knows are taken out first, and sensitive calls are left out. Ask Bola for a job's brief any time.
+
 ## 1.307.3
 
 - Outlook Mail's search now lists the best matches first: your words in the subject, a name or an address, then together in the email's text, then other mentions. What you typed is highlighted, and the first results show at once.

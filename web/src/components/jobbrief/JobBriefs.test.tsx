@@ -89,7 +89,7 @@ describe("a job's Job brief tab", () => {
   it("says the day a call was held, not the line it was kept with, and that a sensitive one is never read by the AI", async () => {
     serveBriefs([{ ...update, used: true, sensitive: true }, meeting, { ...update, noteId: "note_2" }]);
     renderWithClient(<JobBriefs job={job} permissions={MAY} />);
-    expect(await screen.findByText("🔒 A sensitive call: the AI and Possible candidates never read it.")).toBeTruthy();
+    expect(await screen.findByText("🔒 A sensitive call: Possible candidates and the fit scores never go by it.")).toBeTruthy();
     const [first, , last] = screen.getAllByRole("listitem").filter((li) => li.querySelector(".brief-row"));
     expect(first?.querySelector(".brief-row-top")?.textContent).toBe("Update call 🔒Mei Tan, HR Manager30 Nov 2026 · Ben Tan");
     expect(last?.querySelector(".activity-preview")?.textContent).toBe("New needs: Someone calm");

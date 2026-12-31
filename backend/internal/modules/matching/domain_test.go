@@ -29,7 +29,7 @@ func TestTheJobTextHasItsDetailsDescriptionAndAdButNoSalary(t *testing.T) {
 		"the ad's own salary line has no salary word, so it stays: ads are public")
 
 	_, ok = JobText(Job{Title: "Finance Manager", Description: ptrs("  ")})
-	assert.False(t, ok, "nothing to compare without a description or an ad")
+	assert.False(t, ok, "nothing to compare without a description, an ad or a brief")
 	text, ok = JobText(Job{Title: "Clerk", AdText: ptrs("Filing.")})
 	assert.True(t, ok)
 	assert.Equal(t, "Job title: Clerk\n\nJob ad:\nFiling.", text)

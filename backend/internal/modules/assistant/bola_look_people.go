@@ -323,6 +323,9 @@ func lookUpNotes(ctx context.Context, l *looker, ask lookUpAsk) (string, error) 
 		if n.Outcome != nil {
 			kind += " (" + outcomeWords[string(*n.Outcome)] + ")"
 		}
+		if n.JobBrief != nil && *n.JobBrief {
+			kind += ", tagged Job brief"
+		}
 		b.WriteString("\n- " + facts("", l.day(n.CreatedAt), "", orWords(kind, "Note"), "By", n.AuthorName) + ": " + l.line(texts[i], noteText))
 		b.WriteString(l.replies(repliesOf(n), want))
 	}

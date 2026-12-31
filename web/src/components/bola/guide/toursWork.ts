@@ -63,7 +63,7 @@ export const WORK_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "add-job", title: "Add a job", on: "#/jobs", needs: ["jobs:create"],
-    words: [["add", "create", "new", "post", "open", "make", "upload", "tambah"], ["job", "jobs", "vacancy", "job order", "job description", "requisition", "role", "jd", "kerja", "jawatan"]], not: ["candidate", "candidates", "linkedin", "jobstreet", "careers", "ad", "ads", "advert", "lead", "folder", "user", "access", "closed", "existing", "contact", "note", "stage", "stages"],
+    words: [["add", "create", "new", "post", "open", "make", "upload", "tambah"], ["job", "jobs", "vacancy", "job order", "job description", "requisition", "role", "jd", "kerja", "jawatan"]], not: ["candidate", "candidates", "linkedin", "jobstreet", "careers", "ad", "ads", "advert", "lead", "folder", "user", "access", "closed", "existing", "contact", "note", "stage", "stages", "brief"],
     steps: [
       { at: { role: "button", name: "Add job" }, press: true, say: "Add job opens the form. You can also drop the client's JD on this page, and I read it for you." },
       { at: { role: "box", name: ["Job title *", "Job title"] }, say: "The job title and the company are all it needs. The rest can wait." },
@@ -154,22 +154,23 @@ export const WORK_TOURS: readonly WrittenTour[] = [
   },
   {
     id: "contact-call", title: "Log a call with a contact", on: "contact", needs: ["notes:create"],
-    words: [["bd call", "bd calls", "business development call", "client call", "client calls", "client meeting", "client meetings", "call", "calls", "meeting", "meetings"], ["contact", "contacts", "client", "clients", "bd", "hr", "business development"]], not: ["candidate", "template", "target", "calendar", "report", "lead", "leads", "edit", "delete", "summary"],
+    words: [["bd call", "bd calls", "business development call", "client call", "client calls", "client meeting", "client meetings", "call", "calls", "meeting", "meetings"], ["contact", "contacts", "client", "clients", "bd", "hr", "business development"]], not: ["candidate", "template", "target", "calendar", "report", "lead", "leads", "edit", "delete", "summary", "brief"],
     steps: [
       { at: { role: "link", name: "Business development call" }, say: "A first call with them: the questions to ask are on the page." },
       { at: { role: "link", name: "Update call" }, say: "A catch-up call." },
-      { at: { role: "link", name: "Client meeting" }, say: "Or a meeting. Each is kept under their Activity." }],
+      { at: { role: "link", name: "Client meeting" }, say: "Or a meeting. Each is kept under their Activity." },
+      { say: "When they tell you what a job asks for, press Job brief on that page: the job can then use what they said." }],
   },
   {
     id: "edit-job", title: "Edit a job", on: "job", needs: ["jobs:update"],
-    words: [["edit", "change", "update", "correct", "fix", "tukar"], ["job", "jobs", "job details", "job order", "role", "vacancy", "jd", "kerja"]], not: ["candidate", "status", "stage", "stages", "ad", "ads", "lead", "permission", "permissions", "contact", "access", "my", "title of", "owner", "owns"],
+    words: [["edit", "change", "update", "correct", "fix", "tukar"], ["job", "jobs", "job details", "job order", "role", "vacancy", "jd", "kerja"]], not: ["candidate", "status", "stage", "stages", "ad", "ads", "lead", "permission", "permissions", "contact", "access", "my", "title of", "owner", "owns", "brief"],
     steps: [
       { at: { role: "button", name: "Edit job" }, press: true, say: "Edit job opens its details." },
       { at: { role: "button", name: "Save", near: ".shell-page form" }, say: "Change what you need, then press Save." }],
   },
   {
     id: "job-status", title: "Close a job, or put it on hold", on: "job", needs: ["jobs:update"],
-    words: [["close", "closed", "hold", "reopen", "status", "cancel", "tutup", "delete", "remove", "archive"], ["job", "jobs", "vacancy", "job order", "role", "kerja"]], not: ["candidate", "candidates", "someone", "calon", "from", "lead", "leads", "ad", "ads", "contact", "description", "jd", "folder"],
+    words: [["close", "closed", "hold", "reopen", "status", "cancel", "tutup", "delete", "remove", "archive"], ["job", "jobs", "vacancy", "job order", "role", "kerja"]], not: ["candidate", "candidates", "someone", "calon", "from", "lead", "leads", "ad", "ads", "contact", "description", "jd", "folder", "brief"],
     steps: [{ at: { role: "list", name: "Job status" }, say: "Choose its status here: on hold, filled or closed. A job is closed, never deleted: it leaves the open ones, and can be opened again." }],
   },
   {
