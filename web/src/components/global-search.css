@@ -1,7 +1,7 @@
 /* The search box for everything, in the top bar (1.123.0): the room between the menu and the icons; its own row on a phone. */
 .global-search { position: relative; flex: 1 1 0; min-width: 9rem; max-width: 18rem; margin-left: auto; }
 /* The menu is as wide as its pages (all readable); the search box takes the room left, down to its least. */
-@media (min-width: 701px) { header.topbar nav { flex: 0 1 auto; } }
+@media (min-width: 1051px) { header.topbar nav { flex: 0 1 auto; } }
 .global-search form { display: flex; align-items: center; gap: 0.4rem; padding: 0 0.6rem; height: 38px; border-radius: 999px;
   background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.22); color: var(--topbar-text, #fff); }
 .global-search form:focus-within { background: #fff; color: var(--text, #1d1b2c); border-color: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35); }
@@ -28,7 +28,7 @@
 .global-search-results .global-search-said { margin: 0.15rem 0.6rem 0.35rem; }
 /* A laptop's bar has no room to spare beside the menu: the search is its magnifier until used (a click, Ctrl+K or /),
    then opens over the bar. */
-@media (min-width: 701px) and (max-width: 1400px) {
+@media (min-width: 1051px) and (max-width: 1400px) {
   .global-search { flex: 0 0 38px; min-width: 38px; max-width: 38px; }
   .global-search form { width: 38px; padding: 0; justify-content: center; cursor: pointer; }
   .global-search input, .global-search-key { width: 0; opacity: 0; position: absolute; pointer-events: none; }
