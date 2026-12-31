@@ -28,6 +28,7 @@ type Service struct {
 	salaryViews salaryview.Recorder // who was shown a salary (RecordSalaryViewsWith)
 	office      office              // the Word-like editor (UseOffice); off when not set
 	sent        Sent                // where CVs went out from HyPlug (KnowSentWith)
+	zone        *time.Location      // the agency's time zone: the date a CV carries (UseTimeZone)
 	// saidOnTemplates keeps, by a template's file, the ways to reach someone it says (contact_own.go).
 	saidOnTemplates sync.Map
 }
@@ -208,7 +209,7 @@ func (s *Service) Format(ctx context.Context, p authz.Principal, candidateID str
 		}
 		x := Context{
 			ShowContact: o.ShowContact, IncludeSalary: o.IncludeSalary, Summary: o.Summary, AgencyName: agency,
-			RecruiterName: p.Name, RecruiterEmail: p.Email, Today: time.Now(),
+			RecruiterName: p.Name, RecruiterEmail: p.Email, Today: s.today(),
 		}
 		if o.ApplicationID != nil {
 			apps, err := s.deps.Applications.Briefs(ctx, tx, []string{*o.ApplicationID})

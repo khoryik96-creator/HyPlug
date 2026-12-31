@@ -90,7 +90,7 @@ func makeBounceScansDue(t *testing.T, tenantID string) {
 
 func TestARealBounceInTheSendersOutlookMarksTheContactsMailboxAsGone(t *testing.T) {
 	t.Parallel()
-	a := newTestApp(t)
+	a := newTestApp(t, farZone())
 	ctx := context.Background()
 	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
 	token := tenant.Users[api.RoleRecruiter].Token
@@ -133,7 +133,7 @@ func TestARealBounceInTheSendersOutlookMarksTheContactsMailboxAsGone(t *testing.
 	assert.False(t, got.BouncedAt.IsNull())
 	check := a.contact(token, ana.Id).MailboxCheck.MustGet()
 	assert.Equal(t, api.MailboxCheckStatusInvalid, check.Status, "the mailbox is gone, whatever the server said before")
-	assert.Contains(t, check.Reason.MustGet(), "A real email to this address bounced")
+	assert.Equal(t, "A real email to this address bounced on "+a.agencyDay("2 Jan 2006")+": the mailbox does not exist.", check.Reason.MustGet(), "the agency's day")
 
 	// The composer now warns, and the monthly re-check does not clear it.
 	r = a.request(http.MethodPost, "/v1/contacts/address-check", token, map[string]any{"emails": []string{"ana@maju.test"}})

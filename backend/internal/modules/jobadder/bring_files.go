@@ -38,7 +38,7 @@ func (s *Service) bringNotes(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		for _, n := range slices.Backward(r.notes) { // oldest first, as they were written
 			ids, there := written[n.ID]
 			if !there {
-				for part, body := range LiveNotes(Note{Kind: n.Kind, Subject: n.Subject, Body: n.Body, Author: n.Author, At: n.NotedAt}, attached[n.ID]) {
+				for part, body := range LiveNotes(Note{Kind: n.Kind, Subject: n.Subject, Body: n.Body, Author: n.Author, At: s.local(n.NotedAt)}, attached[n.ID]) {
 					id, err := s.deps.Notes.ImportNote(ctx, tx, p, "candidate", candidateID, body, "jobadder", PartWritten(n.NotedAt, part))
 					if err != nil {
 						return err

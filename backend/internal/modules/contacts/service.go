@@ -29,7 +29,7 @@ const (
 
 // Service holds the contacts use cases.
 type Service struct {
-	zone        *time.Location // the agency's time zone: dates in exports (UseTimeZone)
+	zone        *time.Location // the agency's time zone: its days, and dates in exports (UseTimeZone)
 	pool        *pgxpool.Pool
 	apollo      apolloClient
 	apolloUsers ApolloUsers

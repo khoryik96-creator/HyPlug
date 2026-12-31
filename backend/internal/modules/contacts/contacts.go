@@ -155,7 +155,7 @@ func (m *Module) LockInvoiceRecipient(ctx context.Context, tx pgx.Tx, id, compan
 	return err == nil, err
 }
 
-// UseTimeZone sets the agency's time zone (dates in exports).
+// UseTimeZone sets the agency's time zone (dates in exports, the day an email bounced).
 func (m *Module) UseTimeZone(loc *time.Location) { m.service.zone = loc }
 
 // Touch notes, in the caller's transaction, that someone did something with

@@ -204,6 +204,7 @@ func NewModules(d Deps) *Modules {
 		AI: cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders},
 	}, d.Files, d.Config.MaxUploadBytes)
 	m.Cvformats.UseOffice(d.Config.Office, d.Config.InternalBaseURL)
+	m.Cvformats.UseTimeZone(d.Config.TimeZone) // the date a formatted CV carries
 	m.Assistant = assistant.New(d.Pool, assistant.Deps{
 		Candidates: assistantCandidates{m.Candidates}, CVs: m.Documents, Jobs: assistantJobs{m.Jobs},
 		Applications: assistantApplications{m.Pipeline},
