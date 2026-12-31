@@ -55,6 +55,12 @@ func TestANoticePeriodIsNoPay(t *testing.T) {
 		"RM 8,000 + RM 500 allowance, 2 months notice": 8500,
 		"RM 8,000 + 2 months AWS, 2 months notice":     9333,
 		"RM 8,000, 13th month, 2 months notice":        8667,
+		// What stands on both sides of it stays apart, and joined pay counts.
+		"RM 8,000\n2 months notice & RM 200 parking":         8200,
+		"RM 8,000\n2 months notice\nRM 200 parking":          8200,
+		"RM 8,000 & 2 months notice & RM 200 parking":        8200,
+		"RM 8,000 (2 months notice) & RM 200 parking":        8200,
+		"RM 8,000 2 months notice & AWS & performance bonus": 8667,
 	} {
 		r := Calculate(raw, "", DefaultRules(), "MYR")
 		assert.False(t, r.ReviewRequired, "%s: %v", raw, r.Warnings)

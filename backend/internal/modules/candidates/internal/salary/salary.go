@@ -66,7 +66,7 @@ var (
 	allowanceRE    = regexp.MustCompile(`(?i)` + allowanceWords)
 	tenureRE       = regexp.MustCompile(`(?i)\b(experience|tenure|service)\b`)
 	// noticeRE is a notice period typed with the salary: no pay ("2 months notice").
-	noticeRE = regexp.MustCompile(`\(?\s*(?:\b(?:with|on)\s+)?(?:\b\d+(?:\.\d+)?\s*(?:months?|weeks?|days?)['’]?s?\s+notice(?:\s+period)?|\bnotice(?:\s+period)?\s*(?:of|is|:)?\s*\d+(?:\.\d+)?\s*(?:months?|weeks?|days?))\b\s*\)?`)
+	noticeRE = regexp.MustCompile(`\(?[ \t]*(?:\b(?:with|on)\s+)?(?:\b\d+(?:\.\d+)?\s*(?:months?|weeks?|days?)['’]?s?\s+notice(?:\s+period)?|\bnotice(?:\s+period)?\s*(?:of|is|:)?\s*\d+(?:\.\d+)?\s*(?:months?|weeks?|days?))\b\s*\)?`)
 	// Months called fixed are a bonus: "guaranteed 14 months", "2 months fixed", "2 months bonus (guaranteed)".
 	guaranteedRE  = regexp.MustCompile(`(?i)\b(aws|(?:fixed|guaranteed|contractual)\s+(?:(?:annual|yearly)\s+)?bonus|thr|festive|hari\s*raya|(?:fixed|guaranteed|contractual)\s+\d+(?:\.\d+)?\s*months?|(?:\d+(?:\.\d+)?\s*months?|bonus(?:es)?)(?:\s+(?:is|are))?[\s(]+(?:fixed|guaranteed|contractual))\b`)
 	ordinalRE     = regexp.MustCompile(`(?i)\b(1[3-6](?:\.5)?)\s*(th|st|nd|rd)\s*(months?\s*)?(bonus|pay|salary|months?)\b`)
@@ -155,7 +155,7 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 	baseFound := false
 	text := clean(current)
 	if notice = noticeRE.MatchString(text); notice {
-		text = noticeRE.ReplaceAllString(text, " ")
+		text = joined(noticeRE.ReplaceAllString(text, " ")) // what stood on both sides of it
 	}
 	plus, basePart, others := plusChains(text), "", []*big.Rat{}
 	parts, totals := totalsApart(strings.FieldsFunc(text, partEnd))
