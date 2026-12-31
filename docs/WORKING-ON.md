@@ -28,10 +28,3 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: the mark (contract, migration above main's highest, call page, kept calls), then the job's tab, then matching
 
-### Job ads: Edit and Publish as menus, a finished blind ad published by itself; LinkedIn search on a contact's Employment check (1.307.0)
-- Who: Claude (account A), session "HyPlug pipeline"
-- Branch: claude/ads-publish-by-itself
-- Touches: jobs module (ads.go, ads_rewrite.go, jobs contract), web JobAds*, JobAdCard, AdVersions; web EmploymentCheck, ContactDetail
-- Started: 2026-12-31    Last update: 2026-12-31
-- State: in progress
-- Next: build, tests, pictures, PR
