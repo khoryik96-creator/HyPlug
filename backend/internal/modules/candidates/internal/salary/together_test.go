@@ -68,8 +68,8 @@ func TestAFigureTypedAgainstAnotherWordIsNotGuessed(t *testing.T) {
 		assert.False(t, r.HasCurrent, raw)
 		assert.True(t, r.ReviewRequired, raw)
 	}
-	r := Calculate("2months notice, RM 12,000", "", DefaultRules(), "MYR")
-	assert.Equal(t, 12000.0, r.Monthly.Float64(), "a notice period is no salary")
+	assert.Equal(t, 12000.0, Calculate("2months notice, RM 12,000", "", DefaultRules(), "MYR").Monthly.Float64(), "a notice period is no salary")
+	assert.Equal(t, 12300.0, Calculate("RM 12,000 + 2way flight allowance RM 300", "", DefaultRules()).Monthly.Float64(), "nor is it an amount")
 	for _, raw := range []string{"1.5x current", "15.5kish", "14-15.5kish"} {
 		r := Calculate("RM 12,000", raw, DefaultRules(), "MYR")
 		assert.Nil(t, r.ExpectedMin, raw)

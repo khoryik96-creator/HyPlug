@@ -23,8 +23,8 @@ var (
 	// allowance"); kWordRE one whose own first letter is the k ("300kids").
 	otherAllowanceRE = regexp.MustCompile(`(?i)(\d)(k?)([a-z]{3,})((?:\s+[a-z]+)?\s+allowance)`)
 	kWordRE          = regexp.MustCompile(`(?i)^k(?:id|it|in|il|ey|n)`)
-	// notAKindRE is a count ("5days"), or may begin with the figure's million or lakh ("2mdental").
-	notAKindRE = regexp.MustCompile(`(?i)^(?:th|days?|years?|yrs|weeks?|wks|hours?|hrs|times|m|l)`)
+	// notAKindRE is a count ("5days", "2way"), or may begin with the figure's million or lakh ("2mdental").
+	notAKindRE = regexp.MustCompile(`(?i)^(?:th|days?|years?|yrs|weeks?|wks|hours?|hrs|times|way|m|l)`)
 	// A bonus in months, whichever is said first: "2months fixed bonus", "AWS 1.5mths".
 	monthsFirstRE = regexp.MustCompile(`(?i)(\d)(mo?n?ths?\b[^+;,\n]*(?:bonus|\baws\b|\bthr\b))`)
 	monthsLastRE  = regexp.MustCompile(`(?i)((?:bonus|\baws\b|\bthr\b)[^+;,\n\d]*\d+(?:\.\d+)?)(mo?n?ths?\b)`)
