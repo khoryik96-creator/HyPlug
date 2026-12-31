@@ -26,8 +26,8 @@ const drawn = (body: string) => {
 
 describe("a call's notes", () => {
   it("have each heading on its own line, what was typed and the AI's points as bullets below", () => {
-    expect(drawn("RFL: Passive, open to the right role\n- Her team moved to the regional office.\n- Managed a team: yes, four people\nNP: - Two months\n- One if she uses her leave\n\nPrefers calls after 6 pm")).toEqual([
-      "# RFL", "- Passive, open to the right role", "- Her team moved to the regional office.", "- Managed a team: yes, four people",
+    expect(drawn("RFL: The drive takes 90 minutes each way\n- The night shift closes in March.\n- Runs the month-end close: yes, with two juniors\nNP: - Two months\n- One if she uses her leave\n\nPrefers calls after 6 pm")).toEqual([
+      "# RFL", "- The drive takes 90 minutes each way", "- The night shift closes in March.", "- Runs the month-end close: yes, with two juniors",
       "# NP", "- Two months", "- One if she uses her leave", "# Other notes", "- Prefers calls after 6 pm",
     ]);
   });
@@ -68,9 +68,9 @@ describe("a call's notes", () => {
 
 describe("the reader", () => {
   it("lays out a call that tags someone too, their name highlighted, and who held it in its header", () => {
-    renderWithClient(<NoteReader note={note("screening", "Call on 8 Nov 2026 by Hafiz Osman\n\nRFL: Ask @Ben Lee first\n- Wants a regional role", { mentions: [{ id: "usr_2", name: "Ben Lee" }] })} />);
+    renderWithClient(<NoteReader note={note("screening", "Call on 8 Nov 2026 by Hafiz Osman\n\nRFL: Ask @Ben Lee first\n- Speaks Mandarin at work", { mentions: [{ id: "usr_2", name: "Ben Lee" }] })} />);
     const points = within(document.querySelector(".call-notes") as HTMLElement).getAllByRole("listitem");
-    expect(points.map((p) => p.textContent)).toEqual(["Ask @Ben Lee first", "Wants a regional role"]);
+    expect(points.map((p) => p.textContent)).toEqual(["Ask @Ben Lee first", "Speaks Mandarin at work"]);
     expect(points[0]?.querySelector("mark")?.textContent).toBe("@Ben Lee");
     expect(screen.getByText("by Hafiz Osman")).toBeTruthy();
   });

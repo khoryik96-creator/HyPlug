@@ -4,8 +4,8 @@
 .call-notes.call-summary { margin-top: 0; } /* a call's own notes, first in their place */
 .call-summary-title { margin: 0 0 6px; font-size: 0.95rem; color: #0b7a7a; }
 .call-summary-part + .call-summary-part { margin-top: 8px; }
-.call-summary-part h4 { margin: 0 0 2px; font-size: 0.82rem; font-weight: 600; color: #475569; }
-.call-summary-part ul { margin: 0; padding-left: 1.2rem; }
+div.call-summary-part > h4 { margin: 0 0 2px; font-size: 0.82rem; font-weight: 600; color: #475569; }
+.call-summary-part ul { margin: 0; padding-left: 1.2rem; list-style: disc; }
 .call-summary-part li, .call-summary-part p { overflow-wrap: anywhere; line-height: 1.45; }
 .call-summary-part li.numbered { list-style: none; } /* its own number stands for the bullet */
 .call-summary-part p { margin: 0; }

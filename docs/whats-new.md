@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.307.1
+
+- A salary never stops a call from being saved. The figures are kept as they stand, and words with no figure in them, such as confidential or negotiable, go to Salary notes as you typed them.
+- A call's notes read like its summary: each heading on its own line, its points as bullets below. The same goes for reference checks.
+
 ## 1.307.0
 
 - Job ads show the ad as candidates see it, with its steps on top. Edit and Publish are menus now: the blind ad or the original. A new ad's blind version goes on your careers page by itself once the AI has written it; choose Keep it as a draft in the form to read it first.

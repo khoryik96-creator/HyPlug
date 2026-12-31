@@ -995,9 +995,9 @@ td .category-chip { margin-left: 0.5rem; vertical-align: middle; }
 
 /* A candidate's screening calls, latest first. */
 .call-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; max-height: min(34rem, 70vh); overflow-y: auto; }
-.call-list li { border: 1px solid var(--line); border-radius: 10px; padding: 0.55rem 0.75rem; background: #fff; }
-.call-list li.latest { border-color: var(--accent); }
-.call-list summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.call-list > li { border: 1px solid var(--line); border-radius: 10px; padding: 0.55rem 0.75rem; background: #fff; }
+.call-list > li.latest { border-color: var(--accent); }
+.call-list > li > details > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .call-note { margin: 0.5rem 0 0; font-size: 0.92rem; }
 .dup-ask { border: 1px solid #f59e0b; background: #fffbeb; border-radius: 10px; padding: 0.7rem 0.9rem; display: grid; gap: 0.5rem; }
 .dup-ask p { margin: 0; }

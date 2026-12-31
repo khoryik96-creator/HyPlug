@@ -43,7 +43,7 @@ export function callLines(body: string): Line[] {
     const text = l.trim();
     if (/^[-–—*•=_\s]*$/.test(text)) { gap = out.length > 0; continue; }
     // Up to 60 characters: a section such as "Hiring needs (roles, headcount, seniority)" is a label too. Never a point
-    // of a list, which belongs to the answer it stands in ("- Managed a team: yes, four people").
+    // of a list, which belongs to the answer it stands in ("- Runs the month-end close: yes, with two juniors").
     const m = isPoint(text) ? null : /^([^:\n]{1,60}):(?:\s+(.+))?$/.exec(text);
     out.push(m ? { label: m[1]?.trim() ?? null, text: m[2] ?? "", gap } : { label: null, text, gap });
     gap = false;

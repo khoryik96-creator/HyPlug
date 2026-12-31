@@ -1,6 +1,7 @@
 // Help on the calls with a candidate: what is beside the notes (the CV, and a
 // job's description since 1.255.0), the notice period and salary an update
-// call takes too (1.257.0), and a reference check from a file; sections of
+// call takes too (1.257.0), a reference check from a file, and what is saved
+// of a call's salary (1.307.1); sections of
 // "A candidate's page and CVs" (topicsRecruiting.ts).
 import type { HelpSection } from "./help";
 import { REFERENCE_FILE_HELP } from "./topicsReferenceFile";
@@ -23,8 +24,16 @@ export const CALL_HELP: HelpSection[] = [
       "An Update call with a candidate has the screening call's Notice period and Salary, filled in with what their profile has now. Change what you hear on the call and save: only what you changed goes on the profile, the notice period, current salary, expected salary and salary notes each on their own.",
       "Left as they were, they change nothing. Emptied, they change nothing either: a line beside the part says what the profile keeps. To clear a notice period or salary, edit the profile.",
       "The Salary part shows only to roles that may see and change salaries. No salary is ever written in the note; it is kept with the call: open the call in Notes and activity and press its Salary details tab.",
-      "Someone may have changed the candidate during your call: it is saved over their version, unless you both changed the same thing, or you typed a percentage of a current salary they changed. Then you are asked to reload, with what you typed kept.",
+      "Someone may have changed the candidate during your call: it is saved over their version, unless you both changed the same thing. Then you are asked to reload, with what you typed kept.",
     ],
   },
   REFERENCE_FILE_HELP,
+  {
+    heading: "Save a call when its salary cannot be read",
+    needs: ["candidates.compensation:update"],
+    points: [
+      "The salary never stops a call: Save works without one, and with one that shows a warning or an error. HyPlug keeps the figures as they stand; change any that is wrong beside the wording, or later on the profile.",
+      "Words with no figure in them, such as confidential or negotiable, go to Salary notes as you typed them, and the profile keeps the figure it has. A line on the profile says so once the call is saved.",
+    ],
+  },
 ];

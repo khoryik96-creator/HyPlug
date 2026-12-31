@@ -58,7 +58,7 @@ export function LastScreeningCall({ candidateId, permissions }: { candidateId: s
         <strong>Last screening call</strong>{" "}
         <span className="muted small" title={when.title}>{when.text}{last.sensitive && " · 🔒"}</span>
       </summary>
-      <CallQA body={last.body} />
+      <CallQA body={last.body} mentions={last.mentions} />
       {salary && <ScreeningSalarySnapshot value={salary} />}
       {set?.kind === "update_call" && <p className="muted small">Salary updated since, on the update call of {formatDay(set.calledOn)} by {set.calledByName ?? "someone no longer here"}.</p>}
       {hidden > 0 && <p className="muted small">Some notes are sensitive and hidden for your role: a later screening call may be among them.</p>}
