@@ -22,9 +22,9 @@ How to write an entry (newest at the top, one per task):
 
 ### Job brief on a client's calls, used on the job and in matching (1.308.0)
 - Who: Claude (account A), session "HyPlug pipeline"
-- Branch: claude/job-brief (not pushed yet)
+- Branch: claude/job-brief
 - Touches: notes module (a mark on business development calls, update calls and client meetings), jobs module and job page (a Job brief tab), matching module (possible candidates, Score fit), ContactCall and Timeline
 - Started: 2026-12-31    Last update: 2026-12-31
-- State: in progress
-- Next: the mark (contract, migration above main's highest, call page, kept calls), then the job's tab, then matching
+- State: in progress; pushed: the server side of all three (contracts, migration 00389, notes, jobs and matching modules, their tests)
+- Next: what the AI is sent and the outdated scores tested through the API; the AI worker's reading of the brief (ai/); the screens (call pages, kept calls, the job's Job brief tab, Possible candidates); Bola, Help, docs, 1.308.0
 
