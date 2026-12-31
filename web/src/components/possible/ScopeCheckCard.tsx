@@ -1,7 +1,8 @@
 // The AI scope check beside a job's possible candidates: the AI reads the
-// next 30, 100, 300 or 1,000 closest CVs against the job and judges the work,
-// not the title. Shows how many it has read, is reading, or could not read,
-// and how much of this month's AI limit is used.
+// next 30, 100, 300 or 1,000 closest CVs against the job (and the calls chosen
+// as its brief) and judges the work, not the title. Shows how many it has read,
+// is reading, or could not read, how many it read before the brief changed, and
+// how much of this month's AI limit is used.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -21,7 +22,11 @@ export function scopeMinutes(count: number): number {
 
 const n = (v: number) => v.toLocaleString("en-GB");
 
-export function ScopeCheckCard({ jobId, progress }: { jobId: string; progress: Schemas["ScopeCheckProgress"] }) {
+export function ScopeCheckCard({ jobId, progress, brief = false, old = 0 }: { jobId: string; progress: Schemas["ScopeCheckProgress"];
+  /** The job has a brief, read with its description. */
+  brief?: boolean;
+  /** How many were read before that brief changed. */
+  old?: number }) {
   const queryClient = useQueryClient();
   const [count, setCount] = useState<Count>(100);
   const usage = useQuery({
@@ -43,10 +48,11 @@ export function ScopeCheckCard({ jobId, progress }: { jobId: string; progress: S
   return (
     <aside className="pc-scope" aria-label="AI scope check">
       <h3><SparkIcon /> AI scope check</h3>
-      <p>Reads each CV against this job and judges the work, not the title.</p>
+      <p>Reads each CV against this job{brief && " and its brief,"} and judges the work, not the title.</p>
       {(progress.checked > 0 || waiting || progress.failed > 0) && (
         <p className="pc-progress" role="status">
           {progress.checked > 0 && <span>Checked: {n(progress.checked)}</span>}
+          {old > 0 && <span>Before the job brief changed: {n(old)}</span>}
           {waiting && <span><span className="spinner" aria-hidden="true" /> Reading {n(progress.waiting)}…</span>}
           {progress.failed > 0 && <span className="pc-failed">{n(progress.failed)} the AI did not answer</span>}
         </p>

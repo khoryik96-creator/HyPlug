@@ -37,7 +37,7 @@ export function FitBadge({ match, compact = false }: { match?: Match; compact?: 
   if (match.status === "queued") return <span className="badge queued" role="status">Scoring fit…</span>;
   if (match.status === "failed" || match.score === null) return <span className="badge failed">No fit score</span>;
   return (
-    <span className={`badge fit-${fitBand(match.score)}`} title={match.outdated ? "The job's description or ad changed since: score it again" : undefined}>
+    <span className={`badge fit-${fitBand(match.score)}`} title={match.outdated ? "The job's description, ad or brief changed since: score it again" : undefined}>
       Fit {match.score}%{match.outdated && (compact ? <><span aria-hidden="true"> ↻</span><span className="visually-hidden"> · outdated</span></> : " · outdated")}
     </span>
   );
@@ -71,7 +71,7 @@ function Reasons({ match }: { match: Match }) {
           </li>
         ))}
       </ul>
-      {match.outdated && <p className="warning small">The job&apos;s description or ad changed after this score: score it again.</p>}
+      {match.outdated && <p className="warning small">The job&apos;s description, ad or brief changed after this score: score it again.</p>}
       {match.scoredAt && <p className="muted small">Scored {formatWhen(match.scoredAt)}</p>}
     </>
   );

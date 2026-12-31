@@ -259,8 +259,11 @@ func (q *Queries) DeleteSubjectNotes(ctx context.Context, arg DeleteSubjectNotes
 }
 
 const editNote = `-- name: EditNote :one
-UPDATE note SET body = $1, outcome = $2, job_brief = $3, version = version + 1, edited_at = now(), edited_by = app_current_user(), edited_by_name = $4
-WHERE id = $5 AND version = $6
+UPDATE note SET body = $1, outcome = $2, job_brief = $3, version = version + 1,
+  edited_at = CASE WHEN $4::boolean THEN edited_at ELSE now() END,
+  edited_by = CASE WHEN $4::boolean THEN edited_by ELSE app_current_user() END,
+  edited_by_name = CASE WHEN $4::boolean THEN edited_by_name ELSE $5::text END
+WHERE id = $6 AND version = $7
 RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name, outcome, imported_from, save_key, save_print, job_brief
 `
 
@@ -268,7 +271,8 @@ type EditNoteParams struct {
 	Body         string
 	Outcome      *string
 	JobBrief     bool
-	EditedByName *string
+	BriefOnly    bool
+	EditedByName string
 	ID           string
 	Version      int32
 }
@@ -276,12 +280,14 @@ type EditNoteParams struct {
 // An edit in place (1.156.0): what was written, how a call ended (1.195.0),
 // by whom and when; never its kind, created_at, writer or record (the
 // dashboard's counts stay). Only from the version read: none updated means
-// someone else saved first.
+// someone else saved first. Its tag Job brief alone (1.308.0) is no edit of
+// what was written: it does not say it was edited.
 func (q *Queries) EditNote(ctx context.Context, arg EditNoteParams) (Note, error) {
 	row := q.db.QueryRow(ctx, editNote,
 		arg.Body,
 		arg.Outcome,
 		arg.JobBrief,
+		arg.BriefOnly,
 		arg.EditedByName,
 		arg.ID,
 		arg.Version,

@@ -133,8 +133,10 @@ function ownWords(entry: Entry): string | null | undefined {
       const out = (v: unknown) => (typeof v === "string" ? (CALL_OUTCOME as Record<string, string>)[v] ?? v : "none");
       const change = entry.changes.outcome as { from?: unknown; to?: unknown } | undefined;
       const outcome = change ? `how it ended: ${out(change.from)} to ${out(change.to)}` : "how it ended";
-      const named: Record<string, string> = { body: "what was written", mentions: "who is tagged", attendees: "who joined", reminders, outcome };
+      const jobBrief = (entry.changes.jobBrief as { to?: unknown } | undefined)?.to === true ? "tagged Job brief" : "the tag Job brief taken off"; // 1.308.0
+      const named: Record<string, string> = { body: "what was written", mentions: "who is tagged", attendees: "who joined", reminders, outcome, jobBrief };
       const parts = Array.isArray(entry.changes.changed) ? entry.changes.changed.flatMap((c) => (typeof c === "string" && named[c] ? [named[c]] : [])) : [];
+      if (parts.length === 1 && parts[0] === jobBrief) return jobBrief === "tagged Job brief" ? `tagged ${what} Job brief` : `took the tag Job brief off ${what}`;
       return `edited ${what}${parts.length > 0 ? ` (${parts.join(", ")})` : ""}`;
     }
     case "note.attendees_changed": {
@@ -212,6 +214,10 @@ function ownWords(entry: Entry): string | null | undefined {
     }
     case "job.stages_changed":
       return entry.changes.via === "JobAdder import" ? "gave this job JobAdder's stages, as its people from JobAdder were put on it" : "changed this job's stages";
+    case "job.brief_chosen": // 1.308.0: which call, by its id only
+      return "chose a call with the client as this job's brief";
+    case "job.brief_removed":
+      return "took a call with the client off this job's brief";
     case "job.jd_uploaded":
       return `uploaded the job description ${show(entry.changes.fileName)}`;
     case "job.jd_deleted":

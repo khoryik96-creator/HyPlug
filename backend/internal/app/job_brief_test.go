@@ -147,15 +147,22 @@ func TestAKeptCallIsTaggedJobBriefLater(t *testing.T) {
 	on := b.mustEdit(b.rec, n, map[string]any{"jobBrief": true})
 	assert.True(t, isBrief(on))
 	assert.Equal(t, n.Body, on.Body)
+	assert.Nil(t, on.EditedAt, "its words are as they were written")
 	assert.Equal(t, map[string]any{"from": false, "to": true}, lastAudited(t, b.mei.Id, "note.updated")["jobBrief"])
-	assert.True(t, isBrief(b.mustEdit(b.rec, on, map[string]any{"body": "Roles discussed: two sulphur analysts"})), "an edit that says nothing of it leaves it")
+	reworded := b.mustEdit(b.rec, on, map[string]any{"body": "Roles discussed: two sulphur analysts"})
+	assert.True(t, isBrief(reworded), "an edit that says nothing of it leaves it")
+	assert.NotNil(t, reworded.EditedAt)
 	again := b.notesOn(b.rec, "contact", b.mei.Id)[0]
 	before := again.Version
 	same := b.mustEdit(b.rec, again, map[string]any{"jobBrief": true})
 	assert.Equal(t, before, same.Version, "tagged already: nothing changes")
 	off := b.mustEdit(b.users[api.RoleOwner].Token, same, map[string]any{"jobBrief": false})
 	assert.Nil(t, off.JobBrief, "taken off by whoever may edit others' notes")
+	assert.Equal(t, reworded.EditedAt, off.EditedAt, "who edited its words last stays")
+	assert.Equal(t, reworded.EditedBy, off.EditedBy)
 	assert.Equal(t, map[string]any{"from": true, "to": false}, lastAudited(t, b.mei.Id, "note.updated")["jobBrief"])
+	both := b.mustEdit(b.users[api.RoleOwner].Token, off, map[string]any{"jobBrief": true, "body": "Roles discussed: three sulphur analysts"})
+	assert.NotEqual(t, reworded.EditedBy, both.EditedBy, "edited and tagged at once: edited")
 	assert.Zero(t, auditSaying(t, b.tenant, "ulphur"), "never what was said")
 }
 

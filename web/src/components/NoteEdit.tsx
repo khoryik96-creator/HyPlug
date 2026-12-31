@@ -23,6 +23,7 @@ import { listenBoth, useDateShortcut } from "./DateShortcut";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { fieldErrors } from "./forms";
+import { refreshBriefs } from "./jobbrief/briefsRead";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { useMentionPicker } from "./MentionPicker";
 import { sameTags, tagsAfterEdit } from "./mentions";
@@ -44,6 +45,7 @@ function useEditNote(note: Note, onDone: () => void) {
     client.invalidateQueries({ queryKey: notesKey(note.subjectType, note.subjectId) }),
     client.invalidateQueries({ queryKey: activityKey(note.subjectType, note.subjectId) }),
     ...(note.subjectType === "candidate" ? [client.invalidateQueries({ queryKey: screeningCallsKey(note.subjectId) })] : []),
+    ...(note.jobBrief ? [refreshBriefs(client)] : []), // the jobs that use it read it as it is now
   ]);
   const save = useMutation({
     mutationFn: async (change: Change) => unwrap(await api.PATCH("/v1/notes/{noteId}", {

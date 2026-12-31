@@ -14,6 +14,8 @@ describe("audit log sentences", () => {
     expect(said("application.moved", { stage: { from: "applied", to: "interview" } })).toBe("Moved to Interview");
     expect(said("application.forecast_typed", { forecast: { changed: true, redacted: true }, stage: "offer" })).toBe("Typed over a candidate's forecast");
     expect(said("application.forecast_reset")).toBe("Set a candidate's forecast back to the worked-out one");
+    expect(said("job.brief_chosen", { noteId: "note_1" })).toBe("Chose a call with the client as this job's brief");
+    expect(said("job.brief_removed", { noteId: "note_1" })).toBe("Took a call with the client off this job's brief");
     expect(said("candidate.exported", { count: 212, salaries: true })).toBe("Exported candidates (212)");
     expect(said("company.exported", { count: 3 })).toBe("Exported companies (3)");
     expect(said("candidate.compensation_updated", { compensation: { changed: true, redacted: true } })).toBe("Changed the salary details");

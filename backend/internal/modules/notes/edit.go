@@ -41,6 +41,14 @@ func (e edited) changed() bool {
 	return e.body || len(e.tagged) > 0 || len(e.untagged) > 0 || e.attendees != nil || e.outcome || e.brief
 }
 
+// briefOnly reports whether only the tag Job brief was put on or taken off:
+// what was written is as it was, so the note does not say it was edited.
+func (e edited) briefOnly() bool {
+	rest := e
+	rest.brief = false
+	return e.brief && !rest.changed()
+}
+
 // any reports whether the edit did anything: the note changed, or it
 // reminds of more days.
 func (e edited) any() bool { return e.changed() || len(e.reminded) > 0 }
@@ -184,7 +192,7 @@ func (s *Service) edit(ctx context.Context, tx pgx.Tx, p authz.Principal, n Note
 		editor = p.Email
 	}
 	// From the version read only: someone else's edit saved meanwhile is refused, not overwritten.
-	row, err := q.EditNote(ctx, store.EditNoteParams{ID: n.ID, Version: n.Version, Body: body, Outcome: optional(outcome), JobBrief: brief, EditedByName: &editor})
+	row, err := q.EditNote(ctx, store.EditNoteParams{ID: n.ID, Version: n.Version, Body: body, Outcome: optional(outcome), JobBrief: brief, BriefOnly: what.briefOnly(), EditedByName: editor})
 	if database.IsNoRows(err) {
 		return Note{}, what, apperr.StaleVersion("note")
 	}
