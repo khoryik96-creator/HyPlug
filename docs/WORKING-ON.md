@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### A salary never stops a call from being saved; a call's notes as tidy as its summary (1.307.1)
+- Who: Claude (account A), session "HyPlug pipeline"
+- Branch: claude/call-salary-saves
+- Touches: the salary boxes of a candidate's screening and update calls (ScreeningSalary, salaryKept, salaryReading), how a kept call's notes are shown (CallPoints, callLines, TimelineParts)
+- Started: 2026-12-31    Last update: 2026-12-31
+- State: in progress (built and tested, pushed)
+- Next: Help, What's new, VERSION 1.307.1, own review, PR, merge when green; then the job brief below
+
 ### Job brief on a client's calls, used on the job and in matching (1.308.0)
 - Who: Claude (account A), session "HyPlug pipeline"
 - Branch: claude/job-brief (not pushed yet)
