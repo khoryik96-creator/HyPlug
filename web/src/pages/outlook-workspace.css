@@ -91,6 +91,14 @@ summary.icon-action.disabled { opacity: .45; cursor: default; }
 .outlook-message-subject { display: flex; gap: .4rem; width: 100%; min-width: 0; align-items: center; }
 .outlook-from, .outlook-subject-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .outlook-from { font-size: .95rem; }
+.outlook-where { font-size: .8rem; font-weight: 400; color: var(--muted); }
+/* In a search: the best answers first, each group named (it stays in sight while its emails are scrolled through). */
+.outlook-group {
+  position: sticky; top: 0; z-index: 2; margin: 0; padding: .35rem .75rem; background: var(--soft, #f7f5fc); border-bottom: 1px solid var(--line, #ded8eb);
+  font-size: .78rem; font-weight: 650; color: var(--accent-dark, #5d3dc2);
+}
+/* More is on its way: under the emails already there (none of them moves when it comes), in sight at the list's foot. */
+.outlook-messages > .outlook-waiting { position: sticky; bottom: 0; z-index: 2; margin: 0; padding: .5rem .75rem; background: var(--surface, #fff); font-size: .85rem; }
 .outlook-subject-text { font-size: .85rem; color: var(--muted); }
 .outlook-row.unread .outlook-from { font-weight: 700; }
 .outlook-row.unread .outlook-subject-text { color: var(--accent-dark, #5d3dc2); font-weight: 600; }

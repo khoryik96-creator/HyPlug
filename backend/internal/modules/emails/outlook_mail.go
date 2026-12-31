@@ -232,7 +232,7 @@ func (s *Service) listOutlook(ctx context.Context, p authz.Principal, params api
 		}
 		var rows []foundMail
 		if searching {
-			if rows, err = searchedMail(ctx, q, box.ID, folderID, search, found.fits); err != nil {
+			if rows, err = searchedMail(ctx, q, box.ID, folderID, search, found); err != nil {
 				return err
 			}
 			rows = rows[min(offset, len(rows)):]

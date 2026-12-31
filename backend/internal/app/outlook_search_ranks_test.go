@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -44,6 +45,16 @@ func (d searchDesk) search(typed string, more ...string) api.OutlookMailPage {
 		query.Set(more[i], more[i+1])
 	}
 	r := d.request("GET", "/v1/outlook/mail?"+query.Encode(), d.token, nil)
+	require.Equal(d.t, 200, r.Status, "%s", r.Body)
+	var page api.OutlookMailPage
+	r.JSON(&page)
+	return page
+}
+
+// inbox is the mailbox as it opens, not searched.
+func (d searchDesk) inbox() api.OutlookMailPage {
+	d.t.Helper()
+	r := d.request("GET", "/v1/outlook/mail", d.token, nil)
 	require.Equal(d.t, 200, r.Status, "%s", r.Body)
 	var page api.OutlookMailPage
 	r.JSON(&page)
@@ -147,6 +158,50 @@ func TestTheBestAnswersToAMailSearchComeFirst(t *testing.T) {
 	// In double quotes, only emails that have the words together.
 	quoted := ranked(d.search(`"head of group finance"`))
 	assert.Equal(t, []string{want[0], want[1], want[2], want[4], want[5]}, quoted)
+}
+
+// With more best answers than Outlook gives at once, the list's pages still
+// hold every email once: they are then listed by date alone.
+func TestAMailSearchWithManyBestAnswersKeepsItsPages(t *testing.T) {
+	t.Parallel()
+	var mail []searchableMail
+	for i := range 130 {
+		subject := "Manager wanted in finance"
+		if i%5 == 0 {
+			subject = "Finance Manager"
+		}
+		mail = append(mail, mailAt("best-"+strconv.Itoa(i), 1+i, subject, "", nil))
+	}
+	d := newSearchDesk(t, mail...)
+	var all []api.OutlookMessage
+	for _, offset := range []string{"0", "50", "100"} {
+		all = append(all, d.search("finance manager", "offset", offset).Items...)
+	}
+	require.Len(t, all, 130)
+	once := map[string]bool{}
+	for i, item := range all {
+		once[item.Id] = true
+		assert.Equal(t, api.OutlookMessageMatchBest, *item.Match)
+		assert.True(t, i == 0 || item.ReceivedAt.Before(all[i-1].ReceivedAt), "the newest first")
+	}
+	assert.Len(t, once, 130, "each listed once")
+	// A few of them: the words together come first, however old.
+	few := newSearchDesk(t, mail[1:12]...)
+	assert.Equal(t, []string{"best: Finance Manager ×2", "best: Manager wanted in finance ×9"}, ranked(few.search("finance manager")))
+}
+
+// However much newer mail of HyPlug's own copy has the words, what Outlook
+// found is in the list.
+func TestAMailSearchListsWhatOutlookFoundHoweverOld(t *testing.T) {
+	t.Parallel()
+	d := newSearchDesk(t, mailAt("old", 24*150, "Finance Manager", "", nil))
+	_, err := testutil.Current.Admin.Exec(context.Background(), `
+INSERT INTO email_outlook_message(mailbox_id, tenant_id, user_id, folder_id, remote_id, conversation, subject, sender, sender_name, participants, received_at, changed_at, is_read, is_draft, has_attachments)
+SELECT m.mailbox_id, m.tenant_id, m.user_id, m.folder_id, 'newer-' || n, 'newer-' || n, 'Manager wanted in finance', 'hana@example.test', 'Hana Aziz', '{hana@example.test}', now() - n * interval '1 minute', now(), true, false, false
+FROM email_outlook_message m, generate_series(1, 1100) n WHERE m.id = $1`, d.inbox().Items[0].Id)
+	require.NoError(t, err)
+	page := d.search("finance manager")
+	assert.Equal(t, []string{"best: Finance Manager", "best: Manager wanted in finance ×49"}, ranked(page))
 }
 
 // HyPlug's own copy answers at once, without Outlook: by subject, name and

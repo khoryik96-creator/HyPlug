@@ -5499,7 +5499,7 @@ class OutlookMailPage(BaseModel):
     searchNote: Annotated[
         str | None,
         Field(
-            description="Set when a search could not be asked of Outlook (it did not answer, or asked HyPlug to wait), so only HyPlug's copy was searched; null otherwise."
+            description="Set when a search could not be asked of Outlook (it did not answer, or asked HyPlug to wait), so only HyPlug's copy was searched, or Outlook answered in part; null otherwise."
         ),
     ]
 

@@ -98,6 +98,14 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "A meeting invitation in Outlook Mail shows the meeting's time, place and organiser above the email, with Accept, Tentative and Decline (Add a note sends the organiser a few words). Change response answers again. Answering uses your Outlook calendar: connect it in Calendar with the same Microsoft account.",
         ],
       },
+      {
+        heading: "Search your mail",
+        points: [
+          "In Outlook Mail, type words, a name or an email address in the search box. Emails from HyPlug's copy show at once, then those from your whole mailbox, old emails and their text too.",
+          "Best matches come first: your words are in the subject, a name or an address. In the text means they stand together inside the email, Other mentions that they are somewhere in it. The newest is on top in each.",
+          "Put words in double quotes (\"finance manager\") to see only emails with them together.",
+        ],
+      },
     ],
   },
   WHATSAPP_TOPIC,

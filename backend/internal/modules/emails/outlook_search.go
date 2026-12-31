@@ -63,6 +63,7 @@ type outlookWay struct {
 	read  map[string]bool        // the pages read
 	page  []outlookRemoteMessage // the page just read
 	found []string               // the emails it found that HyPlug can show
+	more  bool                   // it found more than a page
 	err   error                  // why its first page could not be had
 }
 
@@ -136,12 +137,19 @@ func (s *Service) readOutlookWay(ctx context.Context, token, path string, way *o
 		return
 	}
 	way.page, way.next = *page.Value, page.Next
+	if first {
+		way.more = page.Next != ""
+	}
 }
 
 // outlookFound is what Outlook found for a search.
 type outlookFound struct {
 	fits map[string]mailFit // the emails' Outlook ids, and how well each answers
-	note string             // the list's note, when Outlook did not answer in full
+	// byDate: there are more best answers than Outlook gives at once, so they
+	// are listed by date alone. Were those with the words together put first,
+	// each page of the list would find more of them, and move the others.
+	byDate bool
+	note   string // the list's note, when Outlook did not answer in full
 }
 
 // searchOutlook asks Outlook for the mail that answers search, in the folder
@@ -225,6 +233,7 @@ func (s *Service) searchOutlook(ctx context.Context, p authz.Principal, folderID
 	unanswered := 0
 	for _, way := range ways {
 		if way.err == nil {
+			out.byDate = out.byDate || way.more && way.fit <= fitWords
 			continue
 		}
 		unanswered++
@@ -269,11 +278,11 @@ type foundMail struct {
 	fit mailFit
 }
 
-// searchedMail is a search's mail in HyPlug's copy: what Outlook found (fits)
-// and what the copy itself has, the best answers first, the newest first among
+// searchedMail is a search's mail in HyPlug's copy: what Outlook found and
+// what the copy itself has, the best answers first, the newest first among
 // equals.
-func searchedMail(ctx context.Context, q *store.Queries, mailbox, folder string, search mailSearch, fits map[string]mailFit) ([]foundMail, error) {
-	hits := slices.AppendSeq([]string{}, maps.Keys(fits))
+func searchedMail(ctx context.Context, q *store.Queries, mailbox, folder string, search mailSearch, outlook outlookFound) ([]foundMail, error) {
+	hits := slices.AppendSeq([]string{}, maps.Keys(outlook.fits))
 	rows, err := q.SearchOutlookMessages(ctx, store.SearchOutlookMessagesParams{MailboxID: mailbox, Folder: folder,
 		Hits: hits, Patterns: search.copyPatterns(), Most: int32(len(hits) + outlookSearchCopy)}) //nolint:gosec // a search takes a thousand or so
 	if err != nil {
@@ -281,7 +290,7 @@ func searchedMail(ctx context.Context, q *store.Queries, mailbox, folder string,
 	}
 	found := make([]foundMail, 0, len(rows))
 	for _, row := range rows {
-		fit, hit := fits[row.RemoteID]
+		fit, hit := outlook.fits[row.RemoteID]
 		if !hit && !search.asTyped {
 			if fit = search.fit(row.Subject, []string{row.SenderName}, row.Participants); fit == 0 {
 				if search.quoted {
@@ -289,6 +298,9 @@ func searchedMail(ctx context.Context, q *store.Queries, mailbox, folder string,
 				}
 				fit = fitApart // parts of words
 			}
+		}
+		if outlook.byDate && fit == fitExact {
+			fit = fitWords
 		}
 		found = append(found, foundMail{EmailOutlookMessage: row, fit: fit})
 	}

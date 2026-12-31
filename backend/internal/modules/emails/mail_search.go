@@ -33,7 +33,7 @@ const (
 	// mailSearchNames is the most words that may be someone's name.
 	mailSearchNames = 6
 	// mailSearchBegins is how much of a word must be typed for it to be found
-	// by its beginning ("strat"): "it" is not the beginning of "items".
+	// by its beginning ("fin"): "it" is not the beginning of "items".
 	mailSearchBegins = 3
 )
 
