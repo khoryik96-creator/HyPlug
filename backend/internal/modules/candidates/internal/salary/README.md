@@ -18,6 +18,9 @@ Intentional differences from Kano:
 
 - Complete descriptions are parsed, avoiding regexFallback's 80-character limit.
 - AWS and fixed/contractual bonus aliases include common typing mistakes.
+- A figure typed right against its word ("1,500fixed allowance", "8kbasic",
+  "2months fixed bonus") is read as two; against a word it does not know, it
+  is asked about, never read by its first digits.
 - Extra bonus months (2) differ from total guaranteed months (14).
 - Generic fixed bonus without a size and conflicting totals require review.
 - Unconfirmed bonuses are visibly excluded without blocking fixed figures.

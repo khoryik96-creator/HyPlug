@@ -70,6 +70,10 @@ func calculateExpected(out *Result, text string, rules Rules, chosen ...string) 
 		return p[1] + " " + p[3]
 	})
 	if numberRE.MatchString(literal) {
+		if halfRead(literal) {
+			review(out, "Expected salary needs review.")
+			return
+		}
 		if negativeMoney(literal) {
 			review(out, "Expected salary cannot be negative.")
 			return
