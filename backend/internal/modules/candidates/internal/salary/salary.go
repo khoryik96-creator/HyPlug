@@ -63,7 +63,7 @@ var (
 	multipleDotRE  = regexp.MustCompile(`\b\d{1,3}(?:\.\d{3}){2,}\b`)
 	variableRE     = regexp.MustCompile(`(?i)rsu|stock|option|incentive|commission|variable|performance|epf|socso|eis|claim|reimburse|discretionary|up\s+to|not\s+(?:guaranteed|fixed)|non[- ](?:guaranteed|fixed)|\b(?:no|not|without)\s+(?:\d+(?:\.\d+)?(?:th|st|nd|rd)?\s*(?:months?\s*)?)?(?:aws|thr|(?:fixed\s+|guaranteed\s+|contractual\s+)?bonus)\b`)
 	conditionalRE  = regexp.MustCompile(`(?i)shift|overtime|attendance|conditional`)
-	allowanceRE    = regexp.MustCompile(`(?i)allowance|transport|housing|meal|phone|mobile|internet|parking|petrol|fuel|travel|living`)
+	allowanceRE    = regexp.MustCompile(`(?i)` + allowanceWords)
 	tenureRE       = regexp.MustCompile(`(?i)\b(experience|tenure|service)\b`)
 	guaranteedRE   = regexp.MustCompile(`(?i)\b(aws|(?:fixed|guaranteed|contractual)\s+(?:(?:annual|yearly)\s+)?bonus|thr|festive|hari\s*raya)\b`)
 	ordinalRE      = regexp.MustCompile(`(?i)\b(1[3-6](?:\.5)?)\s*(th|st|nd|rd)\s*(months?\s*)?(bonus|pay|salary|months?)\b`)
@@ -84,7 +84,7 @@ var (
 func clean(raw string) string {
 	raw = strings.NewReplacer("−", "-", "—", "–", "％", "%").Replace(raw)
 	raw = bareDecimalRE.ReplaceAllString(raw, "${1}0.${2}")
-	raw = percentWords(raw)
+	raw = monthsApart(percentWords(apart(raw)))
 	raw = componentPlus(raw)
 	raw = letterDigitRE.ReplaceAllString(raw, "$1 $2")
 	raw = indianWordFirstRE.ReplaceAllString(raw, "$2 $1")
@@ -114,7 +114,7 @@ func magnitude(s string) *big.Rat {
 // amount is the first number in s, times its k/m/lakh word, read exactly.
 func amount(s string) (*big.Rat, bool) {
 	m := numberRE.FindStringSubmatch(s)
-	if m == nil {
+	if m == nil || halfRead(s) {
 		return nil, false
 	}
 	n, ok := decimal(m[1])
@@ -167,7 +167,7 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 			inform(&out, "Conditional allowances excluded unless confirmed fixed.")
 			continue
 		}
-		if rangeRE.MatchString(part) {
+		if rangeRE.MatchString(part) && !halfRead(part) {
 			// The basic salary said as a range: its higher figure (the owner's rule).
 			// A bonus or allowance range still needs one figure.
 			// A bonus said as a range ("1-2 months bonuses") is performance-based: left out, as a variable one is (1.200.1).
@@ -351,7 +351,7 @@ func higherOfRange(part string) (string, string, bool) {
 		return "", "", false // ends far apart ("9-10000"): which was meant is asked
 	}
 	said := grouped(lo) + "–" + grouped(hi)
-	return part[:loc[0]] + plain(hi) + part[loc[1]:], said, true
+	return part[:loc[0]] + plain(hi) + " " + part[loc[1]:], said, true // the range may end in the space after it
 }
 
 // grouped is a number with thousands commas ("10,000").
@@ -431,7 +431,7 @@ var (
 	mntRE             = regexp.MustCompile(`(?i)(^|[^a-z])mnts?\b`) // a month, not Mongolia's MNT (currencies.Spelled)
 	bonuRE            = regexp.MustCompile(`(?i)\bbonu\b`)
 	notFixedRE        = regexp.MustCompile(`not\s+fixed|non[- ]fixed|not\s+guaranteed`)
-	knownAllowanceRE  = regexp.MustCompile(`(?i)allowance|fixed|guaranteed|transport|housing|meal|phone|mobile|internet|parking|petrol|fuel|travel|living`)
+	knownAllowanceRE  = regexp.MustCompile(`(?i)fixed|guaranteed|` + allowanceWords)
 	letterRE          = regexp.MustCompile(`[a-z]`)
 	spaceGroupRE      = regexp.MustCompile(`\b\d{1,3}(?: \d{3})+(?:\.\d+)?\b`)
 	plusRE            = regexp.MustCompile(`(?i)\bplus\b`)

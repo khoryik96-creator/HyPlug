@@ -9,10 +9,11 @@ var wordingWords = regexp.MustCompile(`[A-Za-z]+`)
 var perfBonus = regexp.MustCompile(`(?i)\bperf\.?\s+bonus\b`)
 var epfRate = regexp.MustCompile(`(?i)\bepf\s*(\d+(?:,\d{3})*(?:\.\d+)?)(\s*%)?(?: \(unit not specified\))?`)
 
-// CleanWording tidies salary vocabulary for presentation only. It never changes
+// CleanWording tidies salary vocabulary, and puts back the space between a
+// figure and the word typed against it, for presentation only. It never changes
 // amounts, recalculates pay, or rewrites the recruiter's stored wording.
 func CleanWording(text string) string {
-	text = perfBonus.ReplaceAllString(text, "performance bonus")
+	text = perfBonus.ReplaceAllString(apart(text), "performance bonus")
 	text = epfRate.ReplaceAllStringFunc(text, func(value string) string {
 		match := epfRate.FindStringSubmatch(value)
 		if strings.TrimSpace(match[2]) == "%" {
