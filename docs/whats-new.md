@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.307.2
+
+- An allowance typed right against its figure, such as RM 1,500fixed allowance, is now counted in the fixed monthly salary. So are figures such as 8kbasic, 2months fixed bonus and a range such as 8,000-10,000 gross.
+- Salaries saved before stay as they are. Where an allowance was left out, change the figure with Edit salary on the profile.
+
 ## 1.307.1
 
 - A salary never stops a call from being saved. The figures are kept as they stand, and words with no figure in them, such as confidential or negotiable, go to Salary notes as you typed them.
