@@ -3,12 +3,18 @@
 import { describe, expect, it } from "vitest";
 
 import { formFromCompensation, type SalaryFormState } from "./salaryFormState";
-import { pointsToCheck, unreadLines } from "./salaryReading";
+import { pointsToCheck, type SalaryRead, unreadLines, withReading } from "./salaryReading";
 
 /** Words typed for both salaries, read, with no figure in either. */
 const words: SalaryFormState = { ...formFromCompensation(null), currentDescription: "Confidential", expectedDescription: "Negotiable", currentNeedsReview: true, expectedNeedsReview: true };
 const figures = { currentAmount: "8500", expectedMin: "9500" };
 const SERVER = ["A salary component could not be read.", "Enter a basic salary.", "Expected salary needs review.", "Bonuses without guaranteed terms are excluded."];
+
+it("a salary whose wording was emptied is none, once the other's is read", () => {
+  const read = { hasCurrent: false, monthly: "0", currentPeriod: "month", expectedMin: "11000", expectedPeriod: "month", reviewRequired: false, warnings: [], excluded: [] } as unknown as SalaryRead;
+  const { patch } = withReading({ ...words, ...figures, currentDescription: "", expectedDescription: "11k" }, read);
+  expect(patch).toMatchObject({ currentAmount: "", currentDescription: "", currentNeedsReview: false, expectedMin: "11000", expectedNeedsReview: false });
+});
 
 describe("wording with no figure in it", () => {
   it("is told in one line, the figures there before standing", () => {

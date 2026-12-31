@@ -38,6 +38,14 @@ describe("a candidate's screening calls", () => {
   });
 });
 
+it("highlights who is tagged in a call (1.307.1)", async () => {
+  const tagged = { ...note("note_1", "RFL: Ask @Ben Lee first"), mentions: [{ id: "usr_2", name: "Ben Lee" }] };
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/notes" ? { items: [tagged], hiddenSensitive: 0 }
+    : { items: [call("scl_1", "2026-11-08", "Aina", "note_1", false)] }))) as never);
+  renderWithClient(<ScreeningCalls candidateId="cand_1" permissions={["candidates:read", "notes:read"]} />);
+  expect((await screen.findByText("@Ben Lee")).tagName).toBe("MARK");
+});
+
 it("keeps a call's salary wording and notes separate from the current profile and hides them without salary access", async () => {
   vi.spyOn(api,"GET").mockResolvedValue(ok({items:[{...call("scl_old","2026-10-21","Hafiz",null,true),salarySnapshot:{currentSalary:{amount:"9500",currency:"MYR",period:"month",description:"9k + 500 fixed allowance"},expectedSalary:{min:"11000",max:"12000",currency:"MYR",period:"month",description:"Negotiable"},salaryNotes:"Old discussion retained"}}]}));
   const view=renderWithClient(<ScreeningCalls candidateId="cand_1" permissions={["candidates:read","candidates.compensation:read"]}/>);

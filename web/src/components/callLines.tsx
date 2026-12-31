@@ -41,7 +41,7 @@ export function callLines(body: string): Line[] {
   let gap = false;
   for (const l of body.split("\n")) {
     const text = l.trim();
-    if (/^[-–—*•=_\s]*$/.test(text)) { gap = out.length > 0; continue; }
+    if (/^[-–—*•=_\s]*$/.test(text)) { if (text.length !== 1) gap = out.length > 0; continue; } // "-" alone: a point left empty
     // Up to 60 characters: a section such as "Hiring needs (roles, headcount, seniority)" is a label too. Never a point
     // of a list, which belongs to the answer it stands in ("- Runs the month-end close: yes, with two juniors").
     const m = isPoint(text) ? null : /^([^:\n]{1,60}):(?:\s+(.+))?$/.exec(text);

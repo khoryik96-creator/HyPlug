@@ -47,7 +47,8 @@ describe("what an update call sends for the profile", () => {
       expect(toSaveOnCall(salary(typed), true), JSON.stringify(typed)).toBe(true);
     }
     expect(toSaveOnCall(notice("3"), true)).toBe(true);
-    for (const a of [asOpened(), salary({ currentAmount: "8,500.00" }), salary({ currentAmount: "", currentDescription: "" }), salary({ salaryNotes: "" }), notice("")]) {
+    const said = asOpened(testCandidate({ compensation: { ...PAY, salaryNotes: "CS: Confidential" } }));
+    for (const a of [asOpened(), salary({ currentDescription: "Confidential", ...words }, said), salary({ currentAmount: "8,500.00" }), salary({ currentAmount: "", currentDescription: "" }), salary({ salaryNotes: "" }), notice("")]) {
       expect(toSaveOnCall(a, true), JSON.stringify(a.salary)).toBe(false);
     }
   });

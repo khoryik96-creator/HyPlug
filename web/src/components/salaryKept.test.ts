@@ -3,9 +3,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
-import { failure, ok, sentBody } from "../test-utils";
+import { failure, ok, sentBody, testCandidate } from "../test-utils";
 import { formFromCompensation, type SalaryFormState, salaryProblems, toCompensationBody } from "./salaryFormState";
 import { keptSalary, NOTES_MOST, notedLine, READ_FIRST_MS, settledSalary, typedMoney } from "./salaryKept";
+import { baseOf } from "./screeningRebase";
+import { sendAsked } from "./useCallProfile";
 
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 
@@ -100,6 +102,27 @@ describe("Save pressed before the wording typed was read", () => {
     expect(sentBody(post)).toEqual({ current: "9k + OT", expected: "10%", currentCurrency: "MYR", expectedCurrency: "MYR" });
     expect(toCompensationBody(salary, 0)).toMatchObject({ currentSalary: { amount: "9000.00", description: "9k + OT" }, expectedSalary: { min: "9900.00", max: null, description: "10%" }, salaryNotes: "Paid in March" });
     expect([salary.calculationPending, noted]).toEqual([false, []]);
+  });
+
+  it("asks an update call's wording typed on it alone, and the profile's own expectation again when it goes by that", async () => {
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(read));
+    const expected = async (had: SalaryFormState) => {
+      const base = { ...baseOf(testCandidate()), salary: had }, salary = { ...had, currentDescription: "9k + OT", currentNeedsReview: true, calculationPending: true };
+      const sent = await sendAsked("cand_1", { base, profile: base.profile, availability: base.availability, salary }, () => Promise.resolve("saved"), { on: "update", put: () => undefined });
+      return toCompensationBody(sent.draft.salary, 0).expectedSalary;
+    };
+    expect(await expected(HAD)).toEqual(same.expectedSalary);
+    expect(sentBody(post)).toMatchObject({ current: "9k + OT", expected: "" });
+    expect(await expected({ ...HAD, expectedDescription: "10%" })).toMatchObject({ min: "9900.00", max: null });
+  });
+
+  it("leaves the salary of a role without it alone: nothing read, nothing said", async () => {
+    const post = vi.spyOn(api, "POST"), put = vi.fn(), base = baseOf(testCandidate());
+    const asked = { base, profile: base.profile, availability: base.availability, salary: typed };
+    const { draft, noted } = await sendAsked("cand_1", asked, () => Promise.resolve("saved"), { on: null, put });
+    expect([draft.salary, noted]).toEqual([typed, ""]);
+    await expect(sendAsked("cand_1", asked, () => Promise.reject(new TypeError("Failed to fetch")), { on: null, put })).rejects.toThrow("Failed to fetch");
+    expect([post.mock.calls, put.mock.calls]).toEqual([[], []]);
   });
 
   it("reads nothing when nothing is left to read", async () => {

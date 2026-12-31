@@ -237,6 +237,12 @@ it("says so when no figure could be read: the words go to Salary notes, unless a
   expect(screen.queryByText(/No figure could be read/)).toBeNull();
   expect(JSON.parse(body()) as unknown).toMatchObject({ currentSalary: { amount: "9000", description: "salary unknown" } });
   expect(body()).not.toContain("salaryNotes");
+  type("Expected salary", "negotiable");
+  await worked(post, 2);
+  expect([unread(), JSON.parse(body()) as unknown]).toMatchObject(["expected", { expectedSalary: null, salaryNotes: "ES: negotiable" }]);
+  type("Expected salary from", "11000");
+  expect([unread(), JSON.parse(body()) as unknown]).toMatchObject(["", { expectedSalary: { min: "11000", description: "negotiable" } }]);
+  expect(body()).not.toContain("salaryNotes");
 });
 
 it("keeps the figures as they stand when the calculation fails, and says the call can be saved", async () => {

@@ -49,8 +49,13 @@ describe("a call's notes", () => {
     ]);
   });
 
+  it("stay under their heading below a point left empty", () => {
+    expect(drawn("RFL: a new manager\n-\n- a long way to work\n\n•\nCall on Friday")).toEqual(["# RFL", "- a new manager", "- a long way to work", "# Other notes", "- Call on Friday"]);
+  });
+
   it("have a label alone on its line as the heading of what is below it; with nothing there it is a line", () => {
     expect(drawn("RFL:\n\n- a new manager\n- a long way to work\nLF :\n- Shah Alam\nNext steps:")).toEqual(["# RFL", "- a new manager", "- a long way to work", "# LF", "- Shah Alam", "- Next steps:"]);
+    expect(drawn("RFL: a new manager\nNext steps:\n\n- Call on Friday")).toEqual(["# RFL", "- a new manager", "# Next steps", "- Call on Friday"]);
   });
 
   it("name as Other notes only what stands last, after the answers; words elsewhere stay as written", () => {
@@ -60,9 +65,11 @@ describe("a call's notes", () => {
     expect(drawn("Called, no answer.\n\nSent a message.")).toEqual(["Called, no answer.", "Sent a message."]);
   });
 
-  it("keep a blank line between the paragraphs of words under no heading", () => {
-    renderWithClient(<CallQA body={"\nCalled, no answer.\nSent a message.\n\nHe wrote back."} />);
-    expect([...document.querySelectorAll(".apart")].map((e) => e.textContent)).toEqual(["He wrote back."]);
+  it("are, under no heading, the lines written, numbered ones as a list, a blank line between them kept", () => {
+    const after = (body: string) => { renderWithClient(<CallQA body={body} />); const gaps = [...document.querySelectorAll(".apart")].map((e) => e.textContent); cleanup(); return gaps; };
+    expect(after("\nCalled, no answer.\nSent a message.\n\nHe wrote back.")).toEqual(["He wrote back."]);
+    expect(after("Call on 8 Nov 2026 by Hafiz\n\nCalled, no answer.\n\n- one\n- two\n\n- three"), "none before the first").toEqual(["onetwo", "three"]);
+    expect(drawn("Called twice.\n1. Voicemail: left a message\n2. No answer")).toEqual(["Called twice.", "1. Voicemail: left a message", "2. No answer"]);
   });
 });
 
