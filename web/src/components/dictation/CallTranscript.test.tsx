@@ -53,6 +53,27 @@ describe("call notes, in any order", () => {
     expect(sorted).toHaveBeenCalledWith({ sections: [{ key: "rfl", text: "No growth since the merger." }], other: "Has a cat.", rough: true });
   });
 
+  it("keeps typed notes where they are when the AI brings nothing back, and says so (1.308.1)", async () => {
+    vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null }));
+    let answer: unknown = { id: "dso_1", status: "done", sections: [{ key: "rfl", text: " " }], other: "", error: null };
+    vi.spyOn(api, "GET").mockImplementation((() => Promise.resolve(ok(answer))) as never);
+    const sorted = vi.fn();
+    renderWithClient(<Call onSorted={sorted} />);
+    const box = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Call notes" });
+    fireEvent.change(box, { target: { value: "Leaving: no growth." } });
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
+    expect((await screen.findByRole("alert", {}, { timeout: 4000 })).textContent).toBe("The AI found nothing for the boxes: the notes stay here, and are saved with the other notes.");
+    expect(box.value).toBe("Leaving: no growth.");
+    expect(sorted).not.toHaveBeenCalled();
+
+    // Pressed again, with something in "other" only: they are sorted, and nothing is said any more.
+    answer = { id: "dso_1", status: "done", sections: [], other: "Leaving: no growth.", error: null };
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
+    await waitFor(() => { expect(sorted).toHaveBeenCalledTimes(1); }, { timeout: 4000 });
+    expect(box.value).toBe("");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("gives up on an AI that does not answer in 2 minutes, saying so, the notes left where they are", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const sorting = ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null });
@@ -72,14 +93,17 @@ describe("call notes, in any order", () => {
     expect(sorted).not.toHaveBeenCalled();
   });
 
-  it("sorts long notes a part at a time, under what the server takes, and keeps a part it could not sort", async () => {
+  it.each([
+    ["could not sort", { status: "failed", other: null, error: "The AI is off." }],
+    ["got nothing back of", { status: "done", other: "", error: null }],
+  ])("sorts long notes a part at a time, under what the server takes, and keeps a part it %s", async (_how, second) => {
     const sentence = (n: number) => `Point ${String(n)} of the notes is about the role, the team and why the move makes sense now.`;
     const notes = Array.from({ length: 200 }, (_, i) => sentence(i)).join(" "); // about 18,000 characters: two parts
     let asked = 0;
     const post = vi.spyOn(api, "POST").mockImplementation((() => { asked += 1; return Promise.resolve(ok({ id: `dso_${String(asked)}`, status: "sorting", sections: [], other: null, error: null })); }) as never);
     vi.spyOn(api, "GET").mockImplementation(((_p: string, init: { params: { path: { sortId: string } } }) => Promise.resolve(ok(init.params.path.sortId === "dso_1"
       ? { id: "dso_1", status: "done", sections: [{ key: "rfl", text: "No growth." }], other: "", error: null }
-      : { id: "dso_2", status: "failed", sections: [], other: null, error: "The AI is off." }))) as never);
+      : { id: "dso_2", sections: [], ...second }))) as never);
     const sorted = vi.fn();
     renderWithClient(<Call onSorted={sorted} />);
     fireEvent.change(screen.getByRole("textbox", { name: "Call notes" }), { target: { value: notes } });

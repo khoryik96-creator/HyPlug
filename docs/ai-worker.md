@@ -1360,11 +1360,13 @@ notes full of numbers. There only the codes guard them.
 **The rough sort without the AI** (`meaning/rough_sort.py`): when
 `dictation.sort` for call notes cannot ask the AI (Go sends `rough` when the
 AI is off or its allowance used; the worker also falls back when the provider
-fails or its answer is of no use), the notes are cut into sentences (full stops,
-question marks, Chinese and Japanese stops, lines; a long run cut at a comma
-near 300 characters) and each goes, word for word, to the section whose
-anchors are nearest in meaning: its label and description, and for the
-built-in items a few things people say to them (`meaning/call_sections.py`).
+fails or its answer is of no use; for a person's own notes, which are to come
+back whole, one with nothing in it is such an answer, 1.308.1), the notes are
+cut into sentences (full stops, question marks, Chinese and Japanese stops,
+lines; a long run cut at a comma near 300 characters) and each goes, word for
+word, to the section whose anchors are nearest in meaning: its label and
+description, and for the built-in items a few things people say to them
+(`meaning/call_sections.py`).
 A section's anchors are read as what is searched for (the model's
 instruction in front), the sentences as said. Below a likeness of 0.12 (small
 talk is near 0, an answer 0.2 or more) a sentence goes to Other notes, unless it follows a

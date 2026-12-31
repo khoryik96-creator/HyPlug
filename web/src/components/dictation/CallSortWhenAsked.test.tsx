@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { renderWithClient, sentBody } from "../../test-utils";
 import { browser, fakeCallBrowser, Screen, server } from "./callFakes";
+import { LEFT_OUT } from "./callWords";
 import { PART_MS } from "./useCallRecording";
 
 fakeCallBrowser();
@@ -81,6 +82,49 @@ describe("a call written in first, sorted when asked", () => {
     fireEvent.click(screen.getByRole("button", { name: /Sort the call again/ }));
     await waitFor(() => { expect(sortAsked).toHaveBeenCalledTimes(2); });
     expect(sentBody(sortAsked, 1)).toMatchObject({ text: said, kind: "call" });
+  }, 20000);
+
+  it("keeps the words of a call the AI found nothing in, and offers to sort it again (1.308.1)", async () => {
+    browser();
+    const said = "No growth since the merger, and one month of notice.";
+    let how: "nothing" | "done" = "nothing";
+    const { sortAsked } = server([said], false, () => how);
+    const onSorted = vi.fn();
+    renderWithClient(<Screen onSorted={onSorted} canKeep={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    fireEvent.click(await screen.findByRole("button", { name: "End" }));
+    await waitFor(() => { expect(box().value).toBe(said); }, { timeout: 8000 });
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
+    const again = await screen.findByRole("button", { name: /Sort the call again/ }, { timeout: 4000 });
+    expect(screen.getByRole("alert").textContent, "the call is not kept: a save now would leave it out")
+      .toBe(`The AI found nothing for the boxes: the full call is below; sort it again, or fill the boxes from it. ${LEFT_OUT}`);
+    expect(screen.queryByText(/call sorted into the boxes/)).toBeNull();
+    expect(onSorted).not.toHaveBeenCalled();
+
+    how = "done";
+    fireEvent.click(again);
+    expect(await screen.findByText(/call sorted into the boxes/, {}, { timeout: 4000 })).toBeTruthy();
+    expect(sentBody(sortAsked, 1)).toMatchObject({ text: said, kind: "call" });
+    expect(onSorted).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: /Sort the call again/ })).toBeNull();
+  }, 20000);
+
+  it("takes a part of a long call with nothing for the boxes for small talk (1.308.1)", async () => {
+    browser();
+    const said = [...Array.from({ length: 600 }, (_, i) => `Point ${String(i)} is about the role, the team and why the move makes sense now.`), "Bye."].join(" ");
+    const answers = ["done", "nothing"] as const; // over 40,000 characters: two parts
+    let n = 0;
+    const { sortAsked } = server([said], false, () => answers[Math.min(n++, 1)] ?? "nothing");
+    const onSorted = vi.fn();
+    renderWithClient(<Screen onSorted={onSorted} />);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    fireEvent.click(await screen.findByRole("button", { name: "End" }));
+    await waitFor(() => { expect(box().value).toBe(said); }, { timeout: 8000 });
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
+    expect(await screen.findByText(/call sorted into the boxes/, {}, { timeout: 6000 })).toBeTruthy();
+    expect(sortAsked).toHaveBeenCalledTimes(2);
+    expect(onSorted).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alert")).toBeNull();
   }, 20000);
 
   it("gives up on an AI that does not answer in 6 minutes: the call can be sorted again", async () => {

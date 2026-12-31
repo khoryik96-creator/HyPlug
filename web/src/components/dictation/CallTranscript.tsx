@@ -32,7 +32,7 @@ import { partsLost } from "./callRecordingParts";
 import { addSpoken, keptAfter, LEFT_OUT, leavesOut, recordingsOf, waitsAfter, without } from "./callWords";
 import { DictationTextarea } from "./Dictate";
 import { type CallWaits, clock, type KeptCall, minutesOf, RecordCallButton, RecordingBar, useElapsed } from "./RecordCall";
-import { type CallSection, type NotesKind, type SortedCall, sortedCall } from "./sortedCall";
+import { type CallSection, foundNothing, type NotesKind, nothingIn, type SortedCall, sortedCall } from "./sortedCall";
 import { canRecordCall, useCallRecording } from "./useCallRecording";
 import { useHoldPage, usePageHidden } from "../keptPages";
 
@@ -141,13 +141,15 @@ export function CallTranscript({ value, onValue, sections, dictate, names, onSor
     setRough(false);
     const parts = partsOf(all, PART_LIMITS[kind]);
     let done = 0;
+    let found = false; // whether any part brought words back
     try {
       for (const part of parts) {
         setPart(parts.length > 1 ? `part ${String(done + 1)} of ${String(parts.length)}` : null);
         const got = await sortedCall(part, sections, kind, () => gone.current, onComing);
         if (!got || gone.current) break;
         onComing?.(null); // now in the boxes themselves
-        onSorted(got);
+        if (!nothingIn(got)) { found = true; onSorted(got); }
+        else if (kind === "notes") throw new Error(foundNothing(kind)); // they come back whole: never out of the box for nothing
         if (got.rough) { roughly = true; setRough(true); }
         // Sorted: it now reads in its sections. Only what was sent leaves the
         // box: words spoken or typed meanwhile stay, to sort next.
@@ -158,6 +160,8 @@ export function CallTranscript({ value, onValue, sections, dictate, names, onSor
         onValue(left);
         done += 1;
       }
+      // One part of a long call may be small talk only. Nothing found in all of it: its words stay, to sort again.
+      if (done === parts.length && !found) { done = 0; throw new Error(foundNothing(kind)); }
     } catch (e) {
       if (!gone.current) {
         const why = e instanceof Error ? e.message : "The notes could not be sorted.";

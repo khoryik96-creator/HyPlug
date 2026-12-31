@@ -77,9 +77,10 @@ export function browser({ sound = true, refused, surface }: { sound?: boolean; r
 
 /**
  * The server: each part read into words (null: never read); with two, part 1
- * only once part 2 is (out of order). sorted: how the AI's sort is going.
+ * only once part 2 is (out of order). sorted: how the AI's sort is going
+ * (nothing: done, with no words in it).
  */
-export function server(words: (string | null)[], outOfOrder = true, sorted: () => "sorting" | "done" | "failed" = () => "done") {
+export function server(words: (string | null)[], outOfOrder = true, sorted: () => "sorting" | "done" | "nothing" | "failed" = () => "done") {
   let uploads = 0;
   vi.spyOn(globalThis, "fetch").mockImplementation(() => {
     uploads += 1;
@@ -90,8 +91,9 @@ export function server(words: (string | null)[], outOfOrder = true, sorted: () =
   const sortAsked = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null }));
   vi.spyOn(api, "GET").mockImplementation(((path: string, opts: { params: { path: Record<string, string> } }) => {
     if (path === "/v1/dictations/sorts/{sortId}") {
-      const status = sorted();
-      return Promise.resolve(ok({ id: "dso_1", status, sections: status === "done" ? [{ key: "rfl", text: "No growth since the merger." }] : [],
+      const how = sorted();
+      const status = how === "nothing" ? "done" : how;
+      return Promise.resolve(ok({ id: "dso_1", status, sections: how === "done" ? [{ key: "rfl", text: "No growth since the merger." }] : [],
         other: status === "done" ? "" : null, error: status === "failed" ? "The AI is off." : null }));
     }
     const id = opts.params.path.dictationId ?? "";

@@ -195,10 +195,10 @@ def test_recordings_are_read_and_what_whisper_is_to_read_is_handed_on(calls: Cal
     gone, long = calls.send("gone"), calls.send(program.SLOW, maxSeconds=4)
     calls.start(2)
     assert calls.ready.read_text(encoding="utf-8") == "parakeet"
-    calls.until(lambda: calls.sql("SELECT count(*) FROM job WHERE queue = 'ai' AND status = 'pending'"))
-    calls.until(lambda: calls.job(gone)[0] == "dead" and calls.job(breaks)[0] == calls.job(long)[0] == "done")
+    answered = [*read, unsure, breaks, long]
+    calls.until(lambda: calls.job(gone)[0] == "dead" and {calls.job(j)[0] for j in answered} == {"done"})
 
-    assert [calls.job(j) for j in [*read, unsure, breaks, long]] == [("done", 1)] * 7
+    assert [calls.job(j) for j in answered] == [("done", 1)] * 7
     answers = calls.results("dictation.transcribed")
     said = [a for a in answers if a.get("text")]
     assert [a["text"] for a in said] == [program.WORDS[program.READ]] * 4
@@ -221,6 +221,26 @@ def test_recordings_are_read_and_what_whisper_is_to_read_is_handed_on(calls: Cal
     assert row == ("speech", socket.gethostname())
     everything = json.dumps(calls.logs())
     assert all(words not in everything for words in (*program.WORDS.values(), program.MAYBE))
+
+
+def test_who_reads_is_in_the_ready_file_from_the_moment_it_is_there(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ready, there = tmp_path / "ready", []
+    write = Path.write_text
+
+    def write_slowly(self: Path, text: str, **more: Any) -> int:
+        write(self, "", **more)  # as every file begins
+        there.append(ready.exists())
+        return write(self, text, **more)
+
+    monkeypatch.setattr(Path, "write_text", write_slowly)
+    for says in (call_reader.FAST, call_reader.OFF):  # and written again, by a program started again
+        call_reader.say_ready(ready, says)
+        assert ready.read_text(encoding="utf-8") == says
+        ready.unlink()
+    assert there == [False, False]
+    assert not list(tmp_path.iterdir()), "nothing else is left there"
 
 
 def test_a_recording_that_ends_whoever_reads_it_goes_on_and_stops_nobody_else(calls: Calls) -> None:

@@ -22,6 +22,15 @@ export function addTo(current: string | undefined, text: string): string {
   return now.endsWith("\n") ? now + text : `${now}\n${text}`;
 }
 
+/** Whether a sort brought back no words at all. */
+export const nothingIn = (s: SortedCall) => !s.other.trim() && s.sections.every((one) => !one.text.trim());
+/** Said when words were not sorted, after why: where they are. */
+const wordsStay = (kind: NotesKind) => (kind === "call"
+  ? "the full call is below; sort it again, or fill the boxes from it."
+  : "the notes stay here, and are saved with the other notes.");
+/** The AI brought nothing back of all it was given. */
+export const foundNothing = (kind: NotesKind) => `The AI found nothing for the boxes: ${wordsStay(kind)}`;
+
 /**
  * Has the AI sort text into sections, and waits for it; null once nobody
  * waits any more. soFar: told what it has written until then, about once a
@@ -42,7 +51,5 @@ export async function sortedCall(
   }, { every: ASK_EVERY_MS, giveUpMs: GIVE_UP_MS[kind], gone });
   if (sorted === "gone") return null;
   if (sorted !== "late") return sorted.got;
-  throw new Error(kind === "call"
-    ? "The AI is not answering: the full call is below; sort it again, or fill the boxes from it."
-    : "The AI is not answering: the notes stay here, and are saved with the other notes.");
+  throw new Error(`The AI is not answering: ${wordsStay(kind)}`);
 }

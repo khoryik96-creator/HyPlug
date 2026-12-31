@@ -259,6 +259,38 @@ def test_the_ai_off_its_limit_or_failing_falls_back_to_a_rough_sort() -> None:
     assert (garbled.inputTokens, garbled.outputTokens) == (40, 5), "the failed answer was paid for"
 
 
+def test_a_persons_own_notes_come_back_when_the_ai_brings_nothing_back_of_them() -> None:
+    """They leave their box on the page once sorted: with nothing back, and no
+    figure missing to tell by, they were gone without a word. 1.308.1"""
+
+    class Nothing:
+        def complete(self, system: str, user: str, *, max_tokens: int) -> Completion:
+            text = '{"sections": {"rfl": "", "lf": " "}, "other": ""}'
+            return Completion(text=text, model="m", input_tokens=40, output_tokens=5)
+
+    notes = "Honestly there has been no promotion for three years. Has a cat."
+
+    def sent(kind: str, meaning: Stand | None) -> DictationSortedJob:
+        asked = DictationSortJob(sortId=SORT, text=notes, sections=SCREENING, kind=kind)
+        return answer(dictation_sort.run(asked, deps(ai=Nothing(), meaning=meaning)))
+
+    roughly = sent("notes", Stand())
+    assert roughly.rough is True
+    assert roughly.error is None
+    back = " ".join([*(s.text for s in roughly.sections), roughly.other or ""])
+    assert sorted(back.split()) == sorted(notes.split()), "every word"
+    assert (roughly.inputTokens, roughly.outputTokens) == (40, 5), "the empty answer was paid for"
+
+    left = sent("notes", None)
+    assert left.error == dictation_sort.NOTHING, "why they stay as spoken"
+    assert left.sections == []
+
+    # A recorded call, or a part of it, may be small talk only; what a note said is kept by its page.
+    for kind in ("call", "note"):
+        got = sent(kind, Stand())
+        assert (got.error, got.rough, got.sections, got.other) == (None, None, [], None), kind
+
+
 def test_without_the_meaning_model_the_notes_stay_as_spoken_with_why() -> None:
     got = answer(dictation_sort.run(job(rough=True), deps(meaning=None)))
     assert got.rough is None

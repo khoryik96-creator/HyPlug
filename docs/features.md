@@ -4908,8 +4908,12 @@ sourcers, hiring managers): speak instead of typing.
   without the AI … Check each box"). Not counted in AI usage (an answer of no
   use before it is); the words are
   never logged. Where the meaning model is not installed, the box says why
-  they were not sorted, as before. Notes not sorted (not asked, or no sort at all) are saved
-  with Other notes, and the box says so ("Not sorted
+  they were not sorted, as before. An AI that brings nothing back at all never
+  costs the words (1.308.1): a person's own notes are then sorted roughly, or
+  stay in the box with why; a recorded call it found nothing in stays with its
+  words, to **Sort the call again** (one part of a long call with nothing for
+  the boxes is taken for small talk). Notes not sorted (not asked, or no sort
+  at all) are saved with Other notes, and the box says so ("Not sorted
   yet: Save keeps it as it is, with the other notes"); a recorded call's
   words are not. Long notes or a long call are sorted a part at a time,
   cut between sentences, a question kept with its answer, each part well

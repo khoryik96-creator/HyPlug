@@ -22,7 +22,7 @@ number is not the top one here.
 ## 1.308.1
 
 - Salary boxes on a call: pay joined with "&" is added up like with "+", a typed total is no longer counted twice, "guaranteed 14 months" counts as a bonus, and with two salaries in one box HyPlug asks which one counts. Salaries saved before stay as they are.
-- Every page in the top bar stays in sight on smaller screens, More included. The words of a tick box stand beside it on a phone, and a formatted CV made before 8 am carries that day's date, not the day before's.
+- Every page in the top bar stays in sight on smaller screens, More included. The words of a tick box stand beside it on a phone, and a formatted CV made before 8 am carries that day's date, not the day before's. When the AI finds nothing in your call notes, they stay and HyPlug says so.
 
 ## 1.308.0
 

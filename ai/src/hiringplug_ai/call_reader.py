@@ -290,6 +290,14 @@ def loaded(config: Config, spare: Callable[[], int] = lambda: 0) -> tuple[FastRe
     return (fast, FAST) if fast.usable else (OnlyOpens("the fast reader reads wrong here"), WRONG)
 
 
+def say_ready(ready_file: Path, says: str) -> None:
+    """The file is whole from the moment it is there: who waits for it (an
+    update of the server) reads at once who reads the calls."""
+    new = ready_file.with_name(ready_file.name + ".new")
+    new.write_text(says, encoding="utf-8")
+    new.replace(ready_file)
+
+
 def serve(config: Config, fast: FastReader, says: str, ready_file: Path, lines: Array[readers.Line]) -> None:
     """Reads calls until told to stop: a child for each line of the board, the
     last of them the clerk. ready_file says who reads, from when each has
@@ -304,7 +312,7 @@ def serve(config: Config, fast: FastReader, says: str, ready_file: Path, lines: 
 
     def ready(yes: bool) -> None:
         if yes:
-            ready_file.write_text(says, encoding="utf-8")
+            say_ready(ready_file, says)
             log.info("calls are read here", extra={"readings": readings, "reader": says})
         else:
             ready_file.unlink(missing_ok=True)
