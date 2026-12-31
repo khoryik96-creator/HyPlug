@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.307.3
+
+- Outlook Mail's search now lists the best matches first: your words in the subject, a name or an address, then together in the email's text, then other mentions. What you typed is highlighted, and the first results show at once.
+- A subject pasted whole, with RE:, a plus or brackets, now finds its emails, old ones too. Put words in "double quotes" to find them only together.
+
 ## 1.307.2
 
 - An allowance typed right against its figure, such as RM 1,500fixed allowance, is now counted in the fixed monthly salary. So are figures such as 8kbasic, 2months fixed bonus and a range such as 8,000-10,000 gross.

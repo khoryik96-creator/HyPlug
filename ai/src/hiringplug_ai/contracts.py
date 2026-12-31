@@ -5453,6 +5453,12 @@ class OutlookMailFolder(BaseModel):
     unread: Annotated[int, Field(description="Unread messages among those synced (the last 90 days).")]
 
 
+class Match(StrEnum):
+    best = "best"
+    text = "text"
+    apart = "apart"
+
+
 class OutlookMessage(BaseModel):
     id: str
     folderId: str
@@ -5467,6 +5473,12 @@ class OutlookMessage(BaseModel):
     webUrl: Annotated[str | None, Field(...)]
     senderName: Annotated[str, Field(description="The sender's display name (empty when Outlook gave none).")]
     flagged: bool
+    match: Annotated[
+        Match | None,
+        Field(
+            description="How well it answers a search, whose list keeps these groups in this order. best: the words are in its subject, or in a name or an address of who it is from or to. text: they stand together in its text or attachments. apart: they are somewhere in it. Absent outside a search, and when Outlook's own search words were typed (from:nadia)."
+        ),
+    ] = None
 
 
 class OutlookMailPage(BaseModel):
@@ -5487,7 +5499,7 @@ class OutlookMailPage(BaseModel):
     searchNote: Annotated[
         str | None,
         Field(
-            description="Set when a search could not be asked of Outlook (it did not answer, or asked HyPlug to wait), so only HyPlug's copy was searched; null otherwise."
+            description="Set when a search could not be asked of Outlook (it did not answer, or asked HyPlug to wait), so only HyPlug's copy was searched, or Outlook answered in part; null otherwise."
         ),
     ]
 
@@ -10050,7 +10062,7 @@ class MatchRecommendation(StrEnum):
     pass_ = "pass"
 
 
-class Match(BaseModel):
+class Match1(BaseModel):
     id: MatchId
     applicationId: str
     jobId: str
@@ -10092,7 +10104,7 @@ class Match(BaseModel):
 
 class MatchList(BaseModel):
     enabled: Annotated[bool, Field(description="Whether an AI provider is set up.")]
-    items: list[Match]
+    items: list[Match1]
 
 
 class MatchRequest(BaseModel):

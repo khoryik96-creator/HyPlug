@@ -2,6 +2,7 @@ package emails
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -155,14 +156,12 @@ func (s *Service) listOutlook(ctx context.Context, p authz.Principal, params api
 	// A search is asked of Outlook itself, before the list is read: what it
 	// finds is then in HyPlug's copy (searchOutlook). Within a thread or a
 	// profile's mail, HyPlug's copy is enough.
-	var hits []string
-	if search := deref(params.Search); search != "" && params.Conversation == nil && params.CandidateId == nil && params.ContactId == nil {
-		var unanswered bool
-		hits, unanswered = s.searchOutlook(ctx, p, deref(params.Folder), search, deref(params.Offset)+51)
-		if unanswered {
-			note := outlookSearchFallback
-			out.SearchNote = apiconv.OrNull(&note)
-		}
+	search := readMailSearch(deref(params.Search))
+	searching := search.typed != "" && params.Conversation == nil && params.CandidateId == nil && params.ContactId == nil
+	var found outlookFound
+	if searching && !deref(params.Quick) {
+		found = s.searchOutlook(ctx, p, deref(params.Folder), search, deref(params.Offset)+51)
+		out.SearchNote = apiconv.OrNull(orNil(found.note))
 	}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		if params.CandidateId != nil || params.ContactId != nil {
@@ -223,7 +222,7 @@ func (s *Service) listOutlook(ctx context.Context, p authz.Principal, params api
 			return apperr.Validation(apperr.FieldErrors{{Field: "offset", Message: "select a smaller offset"}})
 		}
 		folderID := deref(params.Folder)
-		if folderID == "" && params.CandidateId == nil && params.ContactId == nil && params.Conversation == nil && deref(params.Search) == "" {
+		if folderID == "" && params.CandidateId == nil && params.ContactId == nil && params.Conversation == nil && search.typed == "" {
 			for _, folder := range folders {
 				if folder.Kind == "inbox" {
 					folderID = folder.ID
@@ -231,9 +230,20 @@ func (s *Service) listOutlook(ctx context.Context, p authz.Principal, params api
 				}
 			}
 		}
-		rows, err := q.ListOutlookMessages(ctx, store.ListOutlookMessagesParams{MailboxID: box.ID, Folder: folderID, Thread: deref(params.Conversation), Candidate: deref(params.CandidateId), Contact: deref(params.ContactId), Search: deref(params.Search), Hits: hits, Skip: int32(offset)}) //nolint:gosec // range checked above
-		if err != nil {
-			return err
+		var rows []foundMail
+		if searching {
+			if rows, err = searchedMail(ctx, q, box.ID, folderID, search, found); err != nil {
+				return err
+			}
+			rows = rows[min(offset, len(rows)):]
+		} else {
+			listed, err := q.ListOutlookMessages(ctx, store.ListOutlookMessagesParams{MailboxID: box.ID, Folder: folderID, Thread: deref(params.Conversation), Candidate: deref(params.CandidateId), Contact: deref(params.ContactId), Search: strings.TrimSpace(deref(params.Search)), Skip: int32(offset)}) //nolint:gosec // range checked above
+			if err != nil {
+				return err
+			}
+			for _, row := range listed {
+				rows = append(rows, foundMail{EmailOutlookMessage: row})
+			}
 		}
 		if len(rows) > 50 && offset < 100000 {
 			next := offset + 50
@@ -241,7 +251,7 @@ func (s *Service) listOutlook(ctx context.Context, p authz.Principal, params api
 		}
 		for _, row := range rows[:min(50, len(rows))] {
 			out.Items = append(out.Items, api.OutlookMessage{Id: row.ID, FolderId: row.FolderID, Conversation: row.Conversation, Subject: row.Subject, Sender: row.Sender, Participants: row.Participants, ReceivedAt: row.ReceivedAt, IsRead: row.IsRead, IsDraft: row.IsDraft, HasAttachments: row.HasAttachments, WebUrl: apiconv.OrNull(row.WebUrl),
-				SenderName: row.SenderName, Flagged: row.Flagged})
+				SenderName: row.SenderName, Flagged: row.Flagged, Match: row.fit.match()})
 		}
 		return nil
 	})

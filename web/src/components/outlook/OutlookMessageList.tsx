@@ -5,6 +5,7 @@
 import type { Schemas } from "../../api/client";
 import { FlagIcon, MoveFolderIcon, PaperclipIcon } from "../ActionIcons";
 import { FolderIcon } from "./folderIcons";
+import { MarkTyped } from "./MarkTyped";
 import type { CvImportState } from "./outlookCvImports";
 import { usePaneBox } from "./usePaneBox";
 
@@ -77,8 +78,17 @@ export function MoveMenu({ folders, current, disabled = false, onMove }: {
 
 const IMPORT_NOTE = { importing: "Importing a CV from this message", done: "CV imported from this message", failed: "CV import failed for this message" } as const;
 
-export function OutlookMessageRow({ item, selected, folders, cvImport, onOpen, onMove, onFlag, onAboutToOpen }: {
+const GROUPS = { best: "Best matches", text: "In the text", apart: "Other mentions" } as const;
+
+/** In a search, the group an email opens in the list (the server lists each group's emails together). */
+export function OutlookGroup({ item, before }: { item: Message; before?: Message }) {
+  return item.match && item.match !== before?.match ? <h3 className="outlook-group">{GROUPS[item.match]}</h3> : null;
+}
+
+export function OutlookMessageRow({ item, selected, folders, search = "", cvImport, onOpen, onMove, onFlag, onAboutToOpen }: {
   item: Message; selected: boolean; folders: Folder[];
+  /** What the list was searched for: marked in the row, which also names the folder the email is in. */
+  search?: string;
   /** How a CV imported from its attachments went: outlined orange, green or red. */
   cvImport?: CvImportState;
   onOpen: () => void; onMove: (folderId: string) => void; onFlag: () => void;
@@ -88,15 +98,18 @@ export function OutlookMessageRow({ item, selected, folders, cvImport, onOpen, o
   const subject = item.subject || "(No subject)";
   const who = item.isDraft ? "[Draft]" : (item.senderName || item.sender || "Outlook");
   const unread = !item.isRead && !item.isDraft;
+  const typed = item.match ? search : "";
+  const where = search ? folders.find((f) => f.id === item.folderId && f.kind !== "inbox")?.name : undefined;
   return (
     <div className={`outlook-row${unread ? " unread" : ""}${selected ? " selected" : ""}${cvImport ? ` cv-${cvImport}` : ""}`}>
       <button type="button" className="outlook-message" aria-pressed={selected} onClick={onOpen}
         onMouseEnter={onAboutToOpen} onFocus={onAboutToOpen}
         title={item.sender && item.senderName ? `${item.senderName} <${item.sender}>` : undefined}>
-        <span className="outlook-from">{unread && <span className="visually-hidden">Unread: </span>}{who}
+        <span className="outlook-from">{unread && <span className="visually-hidden">Unread: </span>}<MarkTyped text={who} search={typed} />
+          {where && <span className="outlook-where"> · {where}</span>}
           {cvImport && <span className="visually-hidden"> ({IMPORT_NOTE[cvImport]})</span>}</span>
         <span className="outlook-message-subject">
-          <span className="outlook-subject-text">{subject}</span>
+          <span className="outlook-subject-text"><MarkTyped text={subject} search={typed} /></span>
           {item.hasAttachments && <span className="outlook-marks" title="Has attachments" aria-label="Has attachments"><PaperclipIcon /></span>}
         </span>
       </button>
