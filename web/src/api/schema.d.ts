@@ -16945,7 +16945,7 @@ export interface components {
             strength: components["schemas"]["BlindRewriteStrength"];
             /** @description queued: the ad goes on the careers page by itself once this is done. done: it did. */
             publish: boolean;
-            /** @description done: why the ad did not go on the careers page by itself, though it was to; null when it did, was not to, or the person changed their mind meanwhile. */
+            /** @description done: why the ad did not go on the careers page by itself, though it was to; null when it did, was not to, the person changed their mind meanwhile, or that no longer keeps it off. */
             publishProblem: string | null;
             /** @description Why there is no rewrite. */
             error: string | null;

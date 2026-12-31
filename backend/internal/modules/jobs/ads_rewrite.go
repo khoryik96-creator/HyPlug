@@ -121,12 +121,24 @@ func (s *Service) ListBlindRewrites(ctx context.Context, p authz.Principal, adID
 	var out []BlindRewrite
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		if _, err := getAdRow(ctx, q, adID); err != nil {
+		row, err := getAdRow(ctx, q, adID)
+		if err != nil {
 			return err
 		}
-		var err error
-		out, err = q.ListBlindRewrites(ctx, adID)
-		return err
+		if out, err = q.ListBlindRewrites(ctx, adID); err != nil {
+			return err
+		}
+		for i, r := range out {
+			if r.PublishProblem == nil || r.FinishedAt == nil {
+				continue
+			}
+			job, err := getRow(ctx, q, row.JobOrderID)
+			if err != nil {
+				return err
+			}
+			out[i].PublishProblem = nonEmpty(KeptOff(r.PublishProblem, *r.FinishedAt, adFromRow(row).Details, row.UpdatedAt, job.Status, s.today()))
+		}
+		return nil
 	})
 	return expireStale(out, time.Now()), err
 }
@@ -251,10 +263,10 @@ func (s *Service) publishBlind(ctx context.Context, tx pgx.Tx, q *store.Queries,
 		return false, problem, nil
 	}
 	if run.SourceHash == nil || *run.SourceHash != SourceHash(ad.Details) {
-		return false, "The ad was changed while the AI was writing: read the blind ad, then publish it.", nil
+		return false, changedMeanwhile, nil
 	}
 	if time.Since(run.CreatedAt) > RewriteGivesUpAfter { // they were told it failed
-		return false, "The AI took too long: read the blind ad, then publish it.", nil
+		return false, tookTooLong, nil
 	}
 	n, err := q.PublishBlindAd(ctx, store.PublishBlindAdParams{ID: ad.ID, PublishedBy: run.CreatedBy, AskedAt: run.CreatedAt})
 	if err != nil || n == 0 {

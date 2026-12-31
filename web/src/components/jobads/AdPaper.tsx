@@ -30,7 +30,7 @@ export function AdPaper({ ad, shown, agency, live, writing, onShow, children }: 
   agency: string;
   /** On the careers page now. */
   live: boolean;
-  /** The AI is writing the blind ad: HyPlug's own quick version is shown meanwhile. */
+  /** The AI is writing the blind ad: the one there is shown meanwhile, HyPlug's own quick version at first. */
   writing: boolean;
   onShow: (shown: Shown) => void;
   /** Edit, Share and the rest. */
@@ -50,7 +50,7 @@ export function AdPaper({ ad, shown, agency, live, writing, onShow, children }: 
     );
   };
   const text = (version: Version) => version === "original" ? <Original ad={ad} /> : <>
-    {writing && <p className="ad-meanwhile">HyPlug&apos;s own quick version, until the AI&apos;s is written.</p>}
+    {writing && <p className="ad-meanwhile">{ad.blindEdited ? "The blind ad as it was, until the AI's new one is written." : "HyPlug's own quick version, until the AI's is written."}</p>}
     <AdBody text={ad.blindDescription} />
   </>;
   return (

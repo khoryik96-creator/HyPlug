@@ -41,13 +41,14 @@ export function AdSteps({ ad, latest, read, stage, canEdit, busy, onChange, onEd
 }) {
   const [checking, setChecking] = useState(false);
   const checks = useId();
-  const things = latest?.status === "done" ? latest.warnings : [];
-  const failed = latest?.status === "failed";
+  const byAI = latest?.status === "done" && ad.blindEdited; // not once it was made again from the original
+  const things = byAI ? latest.warnings : [];
+  const failed = stage.failed;
   const [mark, words]: [Mark, string] = !ad.description ? ["todo", "Blind ad"]
     : stage.blinding ? ["busy", "AI writing the blind ad…"]
-    : failed ? ["look", "The AI wrote no blind ad"]
+    : failed ? ["look", ad.blindEdited ? "The AI did not write it again" : "The AI wrote no blind ad"]
       : ad.blindOutdated ? ["look", "Blind ad out of date"]
-        : ["done", latest ? `Blinded by the AI${stage.blindFresh ? ", just now" : ""}` : read && ad.blindEdited ? "Blinded by hand" : "Blinded"];
+        : ["done", byAI ? `Blinded by the AI${stage.blindFresh ? ", just now" : ""}` : read && !latest && ad.blindEdited ? "Blinded by hand" : "Blinded"];
   return (
     <>
       <div className="ad-steps">
@@ -72,15 +73,15 @@ export function AdSteps({ ad, latest, read, stage, canEdit, busy, onChange, onEd
         {children}
       </div>
       <AdChecks id={checks} open={checking} things={things} onRewrite={canEdit ? onRewrite : undefined} />
-      {failed && !stage.blinding && (
-        <div className="ad-note" role="alert"><p>{latest.error}</p>
+      {failed && (
+        <div className="ad-note" role="alert"><p>{latest?.error}</p>
           {canEdit && <button type="button" className="link" onClick={onRewrite}>Write it again with AI</button>}</div>
       )}
       {stage.keptOff && <p className="ad-note" role="status">Not on your careers page yet. {stage.keptOff}</p>}
       {ad.blindOutdated && !stage.blinding && (
         <div className="ad-note"><p>The original ad changed after the blind ad was written.</p>
           {canEdit && <>
-            <button type="button" className="link" onClick={onRewrite}>Write it again with AI</button>
+            {!failed && <button type="button" className="link" onClick={onRewrite}>Write it again with AI</button>}
             {ad.blindEdited && <button type="button" className="link" disabled={busy} onClick={onRemake}>Make it again without the AI</button>}
           </>}
         </div>

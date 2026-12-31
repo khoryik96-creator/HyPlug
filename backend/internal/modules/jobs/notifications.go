@@ -42,7 +42,7 @@ type BlindRewriteFinished struct {
 	ID, AdID, JobID, Title, Error string
 	Failed                        bool
 	Published                     bool   // it put the ad on the careers page, where it still is
-	PublishProblem                string // why it did not, though it was to, while the ad is still a draft
+	PublishProblem                string // why it did not, though it was to, while that still keeps it off (KeptOff)
 	At                            time.Time
 }
 
@@ -59,8 +59,15 @@ func (m *Module) BlindRewritesFinishedFor(ctx context.Context, tx pgx.Tx, userID
 		if r.Error != nil {
 			why = *r.Error
 		}
+		ad := AdDetails{Status: r.AdStatus}
+		if r.HasText {
+			ad.Description = new(string)
+		}
+		if r.ClosesOn.Valid {
+			ad.ClosesOn = &r.ClosesOn.Time
+		}
 		out[i] = BlindRewriteFinished{ID: r.ID, AdID: r.AdID, JobID: r.JobOrderID, Title: r.Title, Error: why, Failed: r.Status == "failed",
-			Published: r.Published, PublishProblem: r.PublishProblem, At: r.FinishedAt}
+			Published: r.Published, PublishProblem: KeptOff(r.PublishProblem, r.FinishedAt, ad, r.UpdatedAt, r.JobStatus, m.service.today()), At: r.FinishedAt}
 	}
 	return out, nil
 }

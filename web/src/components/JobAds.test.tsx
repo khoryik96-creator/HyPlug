@@ -6,7 +6,7 @@ import { failure, ok, renderWithClient, sentBody, testFieldSettings, testMe, REC
 import { AdText } from "./AdText";
 import { JobAds } from "./JobAds";
 import type { Ad } from "./jobads/adState";
-import { AD, holdAds, JOB, LIVE, rewrite } from "./jobads/adTestKit";
+import { AD, byAI, holdAds, JOB, LIVE, rewrite } from "./jobads/adTestKit";
 
 afterEach(() => {
   cleanup();
@@ -94,7 +94,7 @@ describe("job ads", () => {
     expect(await screen.findByRole("button", { name: "Goes live by itself" })).toBeTruthy();
     const now = new Date().toISOString();
     held.rewrites = [rewrite({ publish: true, finishedAt: now })];
-    held.ads = [{ ...LIVE, version: 5, publishedAt: now, blindTitle: "Head of Finance" }];
+    held.ads = [{ ...byAI(LIVE), version: 5, publishedAt: now, blindTitle: "Head of Finance" }];
     await act(async () => { await vi.advanceTimersByTimeAsync(3100); });
     expect(await screen.findByRole("button", { name: "Now on your careers page" })).toBeTruthy();
     expect(screen.getByText("Blinded by the AI, just now")).toBeTruthy();
@@ -102,6 +102,32 @@ describe("job ads", () => {
     // Five minutes later it is plain again.
     await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000 + 15_000); });
     expect(screen.getByRole("button", { name: "On your careers page" })).toBeTruthy();
+  });
+
+  it("reads again why the ad is not up once the ad or its job was changed", async () => {
+    const problem = "The closing date has passed; change it before publishing.";
+    const { held } = holdAds({ ads: [byAI(AD)], rewrites: [rewrite({ publishProblem: problem })] });
+    vi.spyOn(api, "PATCH").mockImplementation((() => {
+      held.ads = [{ ...byAI(AD), version: 4, closesOn: "2099-01-31" }];
+      held.rewrites = [rewrite()];
+      return Promise.resolve(ok(held.ads[0]));
+    }) as never);
+    const { rerender } = renderWithClient(<JobAds job={JOB} canEdit />);
+    expect(await screen.findByText(`Not on your careers page yet. ${problem}`)).toBeTruthy();
+    press("Edit");
+    choose(/^Edit the original ad/);
+    press("Save");
+    await screen.findByRole("article");
+    await waitFor(() => { expect(screen.queryByText(/Not on your careers page yet/)).toBeNull(); });
+
+    // Put on hold, the job keeps it off; filled, it closes the ad.
+    held.rewrites = [rewrite({ publishProblem: "Only open jobs can be advertised; this job is on hold." })];
+    rerender(<JobAds job={{ ...JOB, status: "on_hold" }} canEdit />);
+    expect(await screen.findByText(/this job is on hold/)).toBeTruthy();
+    held.ads = [{ ...byAI(AD), version: 5, status: "closed" }];
+    rerender(<JobAds job={{ ...JOB, status: "filled" }} canEdit />);
+    expect(screen.getByRole("article"), "the ad stays on screen while it is read").toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Publish again" })).toBeTruthy();
   });
 
   it("puts each form in the ad's place, one at a time, and goes back to the ad", async () => {

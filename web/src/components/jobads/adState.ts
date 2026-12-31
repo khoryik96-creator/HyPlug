@@ -2,10 +2,10 @@
 // top of it): written, blinded by the AI, live. Followed while the AI writes,
 // so the screen changes as it happens. "Just" is five minutes, as for a CV
 // imported from Outlook; the bell says the same (blind_ad, ad_published).
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
-import { api, ApiError, type Schemas, unwrap } from "../../api/client";
+import { api, ApiError, type JobOrder, type Schemas, unwrap } from "../../api/client";
 import { jobAdsKey } from "../../api/keys";
 import { onCareersPage } from "../JobFilePicker";
 
@@ -37,6 +37,8 @@ export function adStage(ad: Ad, latest: Rewrite | undefined, now: number) {
     /** Written, it goes on the careers page by itself. */
     byItself: latest?.status === "queued" && latest.publish && draft && ad.publishBlind,
     blindFresh: latest?.status === "done" && fresh(latest.finishedAt, now),
+    /** Why the AI wrote nothing; no longer once its blind ad was changed since. */
+    failed: latest?.status === "failed" && !(ad.blindEdited && Date.parse(ad.updatedAt) > Date.parse(latest.finishedAt ?? latest.createdAt)),
     /** Why it did not go up by itself, though it was to. */
     keptOff: draft && latest?.status === "done" ? latest.publishProblem : null,
     live: onCareersPage(ad),
@@ -45,10 +47,11 @@ export function adStage(ad: Ad, latest: Rewrite | undefined, now: number) {
 }
 
 /** The ad's latest rewrite by the AI and what the steps say, followed while it is being written. */
-export function useAdStage(ad: Ad) {
+export function useAdStage(ad: Ad, jobStatus: JobOrder["status"]) {
   const client = useQueryClient();
   const runs = useQuery({
-    queryKey: blindRewritesKey(ad.id),
+    // Read again once the ad or its job's status changed: what kept it off the careers page may be put right.
+    queryKey: [...blindRewritesKey(ad.id), ad.version, jobStatus], placeholderData: keepPreviousData,
     queryFn: async () => unwrap(await api.GET("/v1/job-ads/{adId}/blind-rewrites", { params: { path: { adId: ad.id } } })).items,
     refetchInterval: (q) => (q.state.data?.some((r) => r.status === "queued") ? 3000 : false),
   });

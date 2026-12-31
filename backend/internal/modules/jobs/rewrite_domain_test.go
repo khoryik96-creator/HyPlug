@@ -42,6 +42,37 @@ func TestARewriteTheAINeverAnsweredIsShownAsFailed(t *testing.T) {
 	assert.Nil(t, runs[2].Error)
 }
 
+func TestWhatKeptAnAdOffIsSaidOnlyWhileItDoes(t *testing.T) {
+	written := time.Date(2026, 11, 8, 4, 0, 0, 0, time.UTC)
+	today, before := time.Date(2026, 11, 8, 0, 0, 0, 0, time.UTC), written.Add(-24*time.Hour)
+	past := "The closing date has passed; change it before publishing."
+	draft := AdDetails{Status: "draft", Description: ptr("Run the hub."), PublishBlind: true}
+	late := draft
+	late.ClosesOn = &before
+	live := draft
+	live.Status = "published"
+	for name, c := range map[string]struct {
+		problem *string
+		ad      AdDetails
+		changed time.Time
+		job     string
+		want    string
+	}{
+		"nothing did":                              {ad: draft, changed: written, job: "open"},
+		"its closing date has passed":              {problem: &past, ad: late, changed: written, job: "open", want: past},
+		"a new closing date":                       {problem: &past, ad: draft, changed: written.Add(time.Minute), job: "open"},
+		"the job open again, the ad as it was":     {problem: ptr("Only open jobs can be advertised; this job is on hold."), ad: draft, changed: written, job: "open"},
+		"the date changed, the job closed since":   {problem: &past, ad: draft, changed: written.Add(time.Minute), job: "filled", want: "Only open jobs can be advertised; this job is filled."},
+		"changed while the AI wrote":               {problem: ptr(changedMeanwhile), ad: draft, changed: written, job: "open", want: changedMeanwhile},
+		"changed then, and again after":            {problem: ptr(changedMeanwhile), ad: draft, changed: written.Add(time.Minute), job: "open"},
+		"the AI took too long":                     {problem: ptr(tookTooLong), ad: draft, changed: written, job: "open", want: tookTooLong},
+		"the AI took too long, but they are at it": {problem: ptr(tookTooLong), ad: draft, changed: written.Add(time.Minute), job: "open"},
+		"put up by hand":                           {problem: ptr(changedMeanwhile), ad: live, changed: written, job: "open"},
+	} {
+		assert.Equal(t, c.want, KeptOff(c.problem, written, c.ad, c.changed, c.job, today), name)
+	}
+}
+
 func TestTheAIIsToldWhatTheClientGoesBy(t *testing.T) {
 	assert.Equal(t, "XLO, https://xlo.example, Mei Tan", RemoveAlso(nil, Client{Name: "XLO Express (M) Sdn Bhd", Website: "https://xlo.example", Contacts: []string{"Mei Tan", "Mei", "Tan"}}))
 	assert.Equal(t, "Project Falcon", RemoveAlso(ptr(" Project Falcon "), Client{Name: "Global Contoh Berhad"}), "a common first word is not its name")

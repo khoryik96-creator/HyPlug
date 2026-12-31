@@ -4,7 +4,7 @@
 // version, the blind ad or the original one. The forms stand in the ad's
 // place. One "New ad" menu starts an ad (from the job's JD, blank, or another
 // file), and a JD dropped anywhere on the panel starts one from it.
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 
 import { api, type JobOrder, type Schemas, unwrap } from "../api/client";
@@ -32,7 +32,7 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
   const [writing, setWriting] = useState<Writing | null>(null);
   const [linkedAd] = useState(() => hashParam("ad")); // the bell's link to one ad
   const ads = useQuery({
-    queryKey: jobAdsKey(job.id),
+    queryKey: [...jobAdsKey(job.id), job.status], placeholderData: keepPreviousData, // a job filled or closed closes its ads
     queryFn: async () => unwrap(await api.GET("/v1/jobs/{jobId}/ads", { params: { path: { jobId: job.id } } })).items,
   });
   const list = ads.data ?? [];
@@ -97,7 +97,7 @@ function OneAd({ ad, job, kept, canEdit, writing, shown, onWrite, onShow, childr
 }) {
   const client = useQueryClient();
   const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")) });
-  const { latest, read, error, stage } = useAdStage(ad);
+  const { latest, read, error, stage } = useAdStage(ad, job.status);
   const [notDownloaded, setNotDownloaded] = useState<unknown>(null);
   const [notCopied, setNotCopied] = useState("");
   const change = useMutation({

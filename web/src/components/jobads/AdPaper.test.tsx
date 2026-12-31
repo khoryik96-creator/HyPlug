@@ -68,6 +68,9 @@ it("says the blind text is HyPlug's own while the AI writes", () => {
   paper(AD, "blind", { writing: true });
   expect(screen.getByText("HyPlug's own quick version, until the AI's is written.")).toBeTruthy();
   cleanup();
+  paper({ ...AD, blindEdited: true }, "blind", { writing: true });
+  expect(screen.getByText("The blind ad as it was, until the AI's new one is written.")).toBeTruthy();
+  cleanup();
   paper({ ...AD, blindDescription: null }, "blind");
   expect(screen.getByRole("region", { name: "Blind ad" }).textContent).toBe("No text yet.");
 });

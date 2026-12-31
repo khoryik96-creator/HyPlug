@@ -137,6 +137,11 @@ func TestANewAdGoesOnTheCareersPageOnceItsBlindVersionIsWritten(t *testing.T) {
 
 	assert.Equal(t, []map[string]any{{"status": map[string]any{"from": "draft", "to": "published"}}}, auditChanges(t, ad.Id, "job_ad.updated"))
 
+	// Set to show the ad as written: the blind one is not what is on the careers page.
+	d.change(ad, map[string]any{"publishBlind": false})
+	assert.Equal(t, "Blind ad ready: Hub Manager", d.bellOf(t, d.token, api.NotificationKindBlindAd)[0].Title)
+	d.change(ad, map[string]any{"publishBlind": true})
+
 	// Taken down, it is ready but not up; put up again by hand, that is told as any ad's.
 	d.change(ad, map[string]any{"status": "draft"})
 	assert.Equal(t, "Blind ad ready: Hub Manager", d.bellOf(t, d.token, api.NotificationKindBlindAd)[0].Title)
@@ -219,7 +224,24 @@ func TestAnAdIsNotPutUpByItself(t *testing.T) {
 		run := d.theAIWrites(ad, aRegionalGroup, "")
 		assert.Equal(t, "Only open jobs can be advertised; this job is on hold.", run.PublishProblem.MustGet())
 		assert.Equal(t, api.JobAdStatusDraft, d.read(ad).Status)
+
+		// Said only while it holds: the job open again, neither the ad nor the bell speaks of it.
+		require.Equal(t, http.StatusOK, d.request(http.MethodPatch, "/v1/jobs/"+job.Id, d.owner, map[string]any{"version": job.Version + 1, "status": "open"}).Status)
+		assert.True(t, d.run(ad).PublishProblem.IsNull())
+		assert.NotContains(t, d.bellOf(t, d.token, api.NotificationKindBlindAd)[0].Detail, "on hold")
 	})
+}
+
+func TestAnAdWhoseClosingDateIsPutRightIsNoLongerToldOfIt(t *testing.T) {
+	t.Parallel()
+	d := newAdDesk(t)
+	ad := d.write(map[string]any{"closesOn": klDay(t, 1)})
+	past := "The closing date has passed; change it before publishing."
+	assert.Equal(t, past, d.theAIWrites(ad, aRegionalGroup, "").PublishProblem.MustGet())
+	assert.Contains(t, d.bellOf(t, d.token, api.NotificationKindBlindAd)[0].Detail, past)
+	d.change(ad, map[string]any{"closesOn": klDay(t, -30)})
+	assert.True(t, d.run(ad).PublishProblem.IsNull())
+	assert.Equal(t, "Written by the AI without the client's name. Read it before sharing.", d.bellOf(t, d.token, api.NotificationKindBlindAd)[0].Detail)
 }
 
 func TestARewriteAskedForPutsADraftUp(t *testing.T) {

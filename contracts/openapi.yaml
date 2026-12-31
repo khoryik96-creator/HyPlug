@@ -25311,7 +25311,7 @@ components:
         tone: {$ref: '#/components/schemas/BlindRewriteTone'}
         strength: {$ref: '#/components/schemas/BlindRewriteStrength'}
         publish: {type: boolean, description: "queued: the ad goes on the careers page by itself once this is done. done: it did."}
-        publishProblem: {type: string, nullable: true, description: "done: why the ad did not go on the careers page by itself, though it was to; null when it did, was not to, or the person changed their mind meanwhile."}
+        publishProblem: {type: string, nullable: true, description: "done: why the ad did not go on the careers page by itself, though it was to; null when it did, was not to, the person changed their mind meanwhile, or that no longer keeps it off."}
         error: {type: string, nullable: true, description: "Why there is no rewrite."}
         warnings: {type: array, items: {type: string}, description: "What to check before using it (tech stack terms missing, wording still close to the ad)."}
         retried: {type: boolean, description: "The AI was asked once more because its wording was still too close to the ad."}

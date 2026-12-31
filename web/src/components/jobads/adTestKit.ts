@@ -21,6 +21,8 @@ export const AD: Ad = {
   blindLocation: "Shah Alam", blindSalaryText: "RM 9,000", clientDescription: null, blindEdited: false, blindOutdated: false, publishBlind: true,
 };
 export const LIVE: Ad = { ...AD, status: "published", publishedAt: "2026-11-02T00:00:00Z" };
+/** With the AI's blind text, as the server keeps it once a rewrite is done. */
+export const byAI = (ad: Ad): Ad => ({ ...ad, blindEdited: true, updatedAt: "2026-11-02T00:01:00Z" });
 
 /** A rewrite by the AI, done long ago unless told otherwise. */
 export const rewrite = (over: Partial<Rewrite> = {}): Rewrite => ({

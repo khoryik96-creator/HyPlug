@@ -99,8 +99,8 @@ func (q *Queries) BinnedJobs(ctx context.Context, ids []string) ([]string, error
 
 const blindRewritesFinishedFor = `-- name: BlindRewritesFinishedFor :many
 SELECT r.id, r.ad_id, a.job_order_id, a.title, r.status, r.error, r.finished_at::timestamptz AS finished_at,
-  (r.publish AND a.status = 'published')::boolean AS published,
-  (CASE WHEN a.status = 'draft' THEN coalesce(r.publish_problem, '') ELSE '' END)::text AS publish_problem
+  (r.publish AND a.status = 'published' AND a.publish_blind)::boolean AS published, r.publish_problem,
+  a.status AS ad_status, a.closes_on, (a.description IS NOT NULL)::boolean AS has_text, a.updated_at, j.status AS job_status
 FROM job_ad_blind_rewrite r JOIN job_ad a ON a.id = r.ad_id JOIN job_order j ON j.id = a.job_order_id
 WHERE r.created_by = $1 AND r.status IN ('done', 'failed') AND r.finished_at > $2::timestamptz
 ORDER BY r.finished_at DESC LIMIT 50
@@ -120,7 +120,12 @@ type BlindRewritesFinishedForRow struct {
 	Error          *string
 	FinishedAt     time.Time
 	Published      bool
-	PublishProblem string
+	PublishProblem *string
+	AdStatus       string
+	ClosesOn       pgtype.Date
+	HasText        bool
+	UpdatedAt      time.Time
+	JobStatus      string
 }
 
 // The AI's blind rewrites the user asked for that finished since then
@@ -144,6 +149,11 @@ func (q *Queries) BlindRewritesFinishedFor(ctx context.Context, arg BlindRewrite
 			&i.FinishedAt,
 			&i.Published,
 			&i.PublishProblem,
+			&i.AdStatus,
+			&i.ClosesOn,
+			&i.HasText,
+			&i.UpdatedAt,
+			&i.JobStatus,
 		); err != nil {
 			return nil, err
 		}

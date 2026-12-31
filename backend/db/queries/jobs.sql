@@ -344,8 +344,8 @@ SELECT job_id, file_name FROM job_description_file WHERE id = @id;
 -- (done, or why not), with their ad (notifications: the blind ad is ready).
 -- name: BlindRewritesFinishedFor :many
 SELECT r.id, r.ad_id, a.job_order_id, a.title, r.status, r.error, r.finished_at::timestamptz AS finished_at,
-  (r.publish AND a.status = 'published')::boolean AS published,
-  (CASE WHEN a.status = 'draft' THEN coalesce(r.publish_problem, '') ELSE '' END)::text AS publish_problem
+  (r.publish AND a.status = 'published' AND a.publish_blind)::boolean AS published, r.publish_problem,
+  a.status AS ad_status, a.closes_on, (a.description IS NOT NULL)::boolean AS has_text, a.updated_at, j.status AS job_status
 FROM job_ad_blind_rewrite r JOIN job_ad a ON a.id = r.ad_id JOIN job_order j ON j.id = a.job_order_id
 WHERE r.created_by = @user_id AND r.status IN ('done', 'failed') AND r.finished_at > @since::timestamptz
 ORDER BY r.finished_at DESC LIMIT 50;
