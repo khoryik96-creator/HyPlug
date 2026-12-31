@@ -8,10 +8,12 @@ package notifications
 import "time"
 
 // BlindAd is a blind rewrite the user asked for that finished: done, or
-// failed with why.
+// failed with why. Published: it put the ad on the careers page by itself;
+// PublishProblem: why it did not, though it was to.
 type BlindAd struct {
 	ID, AdID, JobID, Title, Error string
-	Failed                        bool
+	Failed, Published             bool
+	PublishProblem                string
 	At                            time.Time
 }
 
@@ -24,16 +26,27 @@ type PublishedAd struct {
 
 func adItems(in Inputs) []Item {
 	var out []Item
+	itself := map[string]time.Time{} // the ads published by their blind version being written, and when: told once
 	for _, b := range in.BlindAds {
 		it := Item{ID: KindBlindAd + ":" + b.ID, Kind: KindBlindAd, At: b.At, Href: "#/jobs/" + b.JobID + "?tab=ads&ad=" + b.AdID,
 			Title: "Blind ad ready: " + b.Title, Detail: "Written by the AI without the client's name. Read it before sharing."}
-		if b.Failed {
+		switch {
+		case b.Failed:
 			it.Title = "Blind ad not written: " + b.Title
 			it.Detail = b.Error
+		case b.Published:
+			it.Title = "Blind ad on your careers page: " + b.Title
+			it.Detail = "Written by the AI without the client's name, and published. Read it once."
+			itself[b.AdID] = b.At
+		case b.PublishProblem != "":
+			it.Detail = "Not on your careers page yet. " + b.PublishProblem
 		}
 		out = append(out, it)
 	}
 	for _, a := range in.PublishedAds {
+		if at, ok := itself[a.ID]; ok && a.At.Equal(at) {
+			continue
+		}
 		detail := "On your careers page, as written"
 		if a.Blind {
 			detail = "On your careers page, blind (the client not named)"

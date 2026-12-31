@@ -8628,6 +8628,12 @@ class BlindRewriteInput(BaseModel):
         str | None,
         Field(description="Anything the AI should know (team, reporting line...).", max_length=2000),
     ] = None
+    publish: Annotated[
+        bool | None,
+        Field(
+            description="Put a draft ad on the careers page by itself once it is written (the default, for an ad the careers page shows blind). false: it stays a draft. A published ad shows the new text at once either way, and a closed one stays closed.\n"
+        ),
+    ] = None
 
 
 class Status12(StrEnum):
@@ -16408,6 +16414,18 @@ class BlindRewrite(BaseModel):
     status: Annotated[Status12, Field(description="done: it is now the ad's blind version.")]
     tone: BlindRewriteTone
     strength: BlindRewriteStrength
+    publish: Annotated[
+        bool,
+        Field(
+            description="queued: the ad goes on the careers page by itself once this is done. done: it did."
+        ),
+    ]
+    publishProblem: Annotated[
+        str | None,
+        Field(
+            description="done: why the ad did not go on the careers page by itself, though it was to; null when it did, was not to, or the person changed their mind meanwhile."
+        ),
+    ]
     error: Annotated[str | None, Field(description="Why there is no rewrite.")]
     warnings: Annotated[
         list[str],
@@ -16560,6 +16578,12 @@ class JobAdCreate(BaseModel):
     closesOn: date_aliased | None = None
     clientDescription: Annotated[str | None, Field(max_length=200)] = None
     publishBlind: bool | None = None
+    publishWhenBlind: Annotated[
+        bool | None,
+        Field(
+            description="Put the ad on the careers page by itself once the AI has written its blind version (the default, for an ad the careers page shows blind). false: it stays a draft until someone publishes it.\n"
+        ),
+    ] = None
 
 
 class JobAdUpdate(BaseModel):

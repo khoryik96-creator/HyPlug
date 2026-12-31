@@ -41,6 +41,8 @@ func (m *Module) MadeFromJDBy(ctx context.Context, tx pgx.Tx, userID string, sin
 type BlindRewriteFinished struct {
 	ID, AdID, JobID, Title, Error string
 	Failed                        bool
+	Published                     bool   // it put the ad on the careers page, where it still is
+	PublishProblem                string // why it did not, though it was to, while the ad is still a draft
 	At                            time.Time
 }
 
@@ -57,7 +59,8 @@ func (m *Module) BlindRewritesFinishedFor(ctx context.Context, tx pgx.Tx, userID
 		if r.Error != nil {
 			why = *r.Error
 		}
-		out[i] = BlindRewriteFinished{ID: r.ID, AdID: r.AdID, JobID: r.JobOrderID, Title: r.Title, Error: why, Failed: r.Status == "failed", At: r.FinishedAt}
+		out[i] = BlindRewriteFinished{ID: r.ID, AdID: r.AdID, JobID: r.JobOrderID, Title: r.Title, Error: why, Failed: r.Status == "failed",
+			Published: r.Published, PublishProblem: r.PublishProblem, At: r.FinishedAt}
 	}
 	return out, nil
 }

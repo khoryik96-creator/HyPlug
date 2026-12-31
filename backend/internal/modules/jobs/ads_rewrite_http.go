@@ -14,6 +14,7 @@ func (h *HTTP) RewriteBlindAd(ctx context.Context, req api.RewriteBlindAdRequest
 	run, err := h.svc.StartBlindRewrite(ctx, authz.MustFromContext(ctx), req.AdId, RewriteOptions{
 		Tone: string(b.Tone), Strength: string(b.Strength),
 		RemoveAlso: c.ValueOrNil(b.RemoveAlso), WhyJoinUs: c.ValueOrNil(b.WhyJoinUs), Context: c.ValueOrNil(b.Context),
+		Publish: b.Publish == nil || *b.Publish,
 	})
 	if err != nil {
 		return nil, err
@@ -41,7 +42,7 @@ func rewriteToAPI(r BlindRewrite) api.BlindRewrite {
 	}
 	return api.BlindRewrite{
 		Id: r.ID, AdId: r.AdID, Status: api.BlindRewriteStatus(r.Status), Tone: api.BlindRewriteTone(r.Tone),
-		Strength: api.BlindRewriteStrength(r.Strength), Error: c.OrNull(r.Error), Warnings: warnings, Retried: r.Retried,
-		Model: c.OrNull(r.Model), Tokens: int(r.Tokens), CreatedAt: r.CreatedAt, FinishedAt: c.OrNull(r.FinishedAt),
+		Strength: api.BlindRewriteStrength(r.Strength), Publish: r.Publish, PublishProblem: c.OrNull(r.PublishProblem),
+		Error: c.OrNull(r.Error), Warnings: warnings, Retried: r.Retried, Model: c.OrNull(r.Model), Tokens: int(r.Tokens), CreatedAt: r.CreatedAt, FinishedAt: c.OrNull(r.FinishedAt),
 	}
 }

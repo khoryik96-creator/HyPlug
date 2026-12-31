@@ -1772,21 +1772,23 @@ type JobAd struct {
 }
 
 type JobAdBlindRewrite struct {
-	ID         string
-	TenantID   string
-	AdID       string
-	Status     string
-	Tone       string
-	Strength   string
-	Error      *string
-	Warnings   []string
-	Retried    bool
-	Model      *string
-	Tokens     int32
-	CreatedBy  string
-	CreatedAt  time.Time
-	FinishedAt *time.Time
-	SourceHash *string
+	ID             string
+	TenantID       string
+	AdID           string
+	Status         string
+	Tone           string
+	Strength       string
+	Error          *string
+	Warnings       []string
+	Retried        bool
+	Model          *string
+	Tokens         int32
+	CreatedBy      string
+	CreatedAt      time.Time
+	FinishedAt     *time.Time
+	SourceHash     *string
+	Publish        bool
+	PublishProblem *string
 }
 
 type JobChainStopped struct {

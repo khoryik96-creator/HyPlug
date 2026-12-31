@@ -36,6 +36,7 @@ type AI interface {
 type RewriteOptions struct {
 	Tone, Strength                 string // CV Studio's: professional / conversational / concise; low / medium / high
 	RemoveAlso, WhyJoinUs, Context *string
+	Publish                        bool // a draft goes on the careers page once it is written
 }
 
 // BlindRewrite is a rewrite run and, once done, how it went.
@@ -56,7 +57,9 @@ func (s *Service) StartBlindRewrite(ctx context.Context, p authz.Principal, adID
 }
 
 // AutoRewrite is how a new ad's blind version is rewritten on its own.
-var AutoRewrite = RewriteOptions{Tone: "professional", Strength: "medium"}
+func AutoRewrite(publish bool) RewriteOptions {
+	return RewriteOptions{Tone: "professional", Strength: "medium", Publish: publish}
+}
 
 // startRewrite queues the AI rewrite of ad's blind version in tx. With
 // auto (a new ad, blinded on its own as CV Studio does on upload), an ad
@@ -93,6 +96,8 @@ func (s *Service) startRewrite(ctx context.Context, tx pgx.Tx, p authz.Principal
 	blind := Blind(ad.Details, client)
 	out, err := q.InsertBlindRewrite(ctx, store.InsertBlindRewriteParams{
 		AdID: ad.ID, Tone: o.Tone, Strength: o.Strength, SourceHash: strPtr(SourceHash(ad.Details)), // the ad it is made from
+		// Only a draft: one on the careers page now stays off it if it is taken down meanwhile, a closed one stays closed.
+		Publish: o.Publish && ad.Details.Status == "draft" && ad.Details.PublishBlind,
 	})
 	if err != nil {
 		return BlindRewrite{}, err
@@ -107,7 +112,7 @@ func (s *Service) startRewrite(ctx context.Context, tx pgx.Tx, p authz.Principal
 		return BlindRewrite{}, err
 	}
 	return out, audit.Record(ctx, tx, audit.Entry{Action: "job_ad.blind_rewrite_started", EntityType: "job_ad", EntityID: ad.ID, Changes: map[string]any{
-		"rewriteId": out.ID, "tone": o.Tone, "strength": o.Strength, "auto": auto,
+		"rewriteId": out.ID, "tone": o.Tone, "strength": o.Strength, "auto": auto, "publish": out.Publish,
 	}})
 }
 
@@ -166,11 +171,12 @@ func (s *Service) saveBlindRewrite(ctx context.Context, tx pgx.Tx, job jobqueue.
 	if warnings == nil {
 		warnings = []string{}
 	}
+	published, problem := false, "" // it put the ad on the careers page, or why it could not
 	finish := func(status string, reason *string) error {
 		model, _ := r.Model.Get()
 		if _, err := q.FinishBlindRewrite(ctx, store.FinishBlindRewriteParams{
 			ID: run.ID, Status: status, Error: reason, Warnings: warnings, Retried: r.Retried,
-			Model: nonEmpty(model), Tokens: int32(min(max(r.InputTokens, 0)+max(r.OutputTokens, 0), 1<<30)), //nolint:gosec // bounded above
+			Publish: published, PublishProblem: nonEmpty(problem), Model: nonEmpty(model), Tokens: int32(min(max(r.InputTokens, 0)+max(r.OutputTokens, 0), 1<<30)), //nolint:gosec // bounded above
 		}); err != nil || s.ai == nil {
 			return err
 		}
@@ -191,6 +197,10 @@ func (s *Service) saveBlindRewrite(ctx context.Context, tx pgx.Tx, job jobqueue.
 	}
 	ad := adFromRow(row)
 	client, err := s.clientOf(ctx, tx, ad.JobID)
+	if e, ok := apperr.As(err); ok && e.Code == api.ErrorCodeNOTFOUND { // hidden by the Bin
+		reason := "Its job was in the Bin when the AI had written it. Once the job is back, write it again."
+		return finish("failed", &reason)
+	}
 	if err != nil {
 		return err
 	}
@@ -212,13 +222,46 @@ func (s *Service) saveBlindRewrite(ctx context.Context, tx pgx.Tx, job jobqueue.
 	}); err != nil {
 		return err
 	}
+	if run.Publish {
+		if published, problem, err = s.publishBlind(ctx, tx, q, ad, run); err != nil {
+			return err
+		}
+	}
 	if err := finish("done", nil); err != nil {
 		return err
 	}
-	logx.From(ctx).Info("blind ad rewritten", "rewrite_id", run.ID, "ad_id", ad.ID, "warnings", len(warnings))
+	logx.From(ctx).Info("blind ad rewritten", "rewrite_id", run.ID, "ad_id", ad.ID, "warnings", len(warnings), "published", published)
 	return audit.Record(ctx, tx, audit.Entry{Action: "job_ad.blind_rewritten", EntityType: "job_ad", EntityID: ad.ID, Changes: map[string]any{
-		"rewriteId": run.ID, "warnings": len(warnings), "retried": r.Retried,
+		"rewriteId": run.ID, "warnings": len(warnings), "retried": r.Retried, "published": published,
 	}})
+}
+
+// publishBlind puts a draft whose blind version was just written on the
+// careers page, as whoever asked for it: whether it did, and what kept it off
+// that they can change (nothing when they chose otherwise themselves meanwhile).
+func (s *Service) publishBlind(ctx context.Context, tx pgx.Tx, q *store.Queries, ad Ad, run BlindRewrite) (bool, string, error) {
+	if ad.Details.Status != "draft" || !ad.Details.PublishBlind {
+		return false, "", nil
+	}
+	job, err := getRow(ctx, q, ad.JobID)
+	if err != nil {
+		return false, "", err
+	}
+	if problem := PublishProblem(ad.Details, job.Status, s.today(), true); problem != "" {
+		return false, problem, nil
+	}
+	if run.SourceHash == nil || *run.SourceHash != SourceHash(ad.Details) {
+		return false, "The ad was changed while the AI was writing: read the blind ad, then publish it.", nil
+	}
+	if time.Since(run.CreatedAt) > RewriteGivesUpAfter { // they were told it failed
+		return false, "The AI took too long: read the blind ad, then publish it.", nil
+	}
+	n, err := q.PublishBlindAd(ctx, store.PublishBlindAdParams{ID: ad.ID, PublishedBy: run.CreatedBy, AskedAt: run.CreatedAt})
+	if err != nil || n == 0 {
+		return false, "", err
+	}
+	return true, "", audit.Record(ctx, tx, audit.Entry{Action: "job_ad.updated", EntityType: "job_ad", EntityID: ad.ID,
+		Changes: audit.Diff(map[string]any{"status": "draft"}, map[string]any{"status": "published"})})
 }
 
 func orNull(s *string) nullable.Nullable[string] {

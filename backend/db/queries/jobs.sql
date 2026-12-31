@@ -143,15 +143,16 @@ UPDATE job_ad SET status = 'closed', version = version + 1, updated_at = now()
 WHERE job_order_id = @job_order_id AND status = 'published';
 
 -- The careers page: published ads still open (no closing date, or not past
--- it on @today, the agency's date: not the database's, which is UTC).
+-- it on @today, the agency's date: not the database's, which is UTC). The ads
+-- of a job in the Bin are left out: the database hides that job.
 -- name: ListPublishedAds :many
-SELECT * FROM job_ad
-WHERE status = 'published' AND (closes_on IS NULL OR closes_on >= @today::date)
-ORDER BY published_at DESC LIMIT 200;
+SELECT a.* FROM job_ad a JOIN job_order j ON j.id = a.job_order_id
+WHERE a.status = 'published' AND (a.closes_on IS NULL OR a.closes_on >= @today::date)
+ORDER BY a.published_at DESC LIMIT 200;
 
 -- name: GetPublishedAd :one
-SELECT * FROM job_ad
-WHERE id = @id AND status = 'published' AND (closes_on IS NULL OR closes_on >= @today::date);
+SELECT a.* FROM job_ad a JOIN job_order j ON j.id = a.job_order_id
+WHERE a.id = @id AND a.status = 'published' AND (a.closes_on IS NULL OR a.closes_on >= @today::date);
 
 -- name: SetJobOwner :execrows
 UPDATE job_order SET owner_id = sqlc.narg(owner_id), version = version + 1, updated_at = now() WHERE id = @id;
@@ -209,8 +210,8 @@ RETURNING created_by;
 
 -- AI rewrites of an ad's blind version (CV Studio's way).
 -- name: InsertBlindRewrite :one
-INSERT INTO job_ad_blind_rewrite (tenant_id, ad_id, tone, strength, source_hash, created_by)
-VALUES (app_current_tenant(), @ad_id, @tone, @strength, @source_hash, app_current_user())
+INSERT INTO job_ad_blind_rewrite (tenant_id, ad_id, tone, strength, source_hash, publish, created_by)
+VALUES (app_current_tenant(), @ad_id, @tone, @strength, @source_hash, @publish, app_current_user())
 RETURNING *;
 
 -- name: GetBlindRewrite :one
@@ -222,6 +223,7 @@ SELECT * FROM job_ad_blind_rewrite WHERE ad_id = @ad_id ORDER BY created_at DESC
 -- name: FinishBlindRewrite :one
 UPDATE job_ad_blind_rewrite
    SET status = @status, error = sqlc.narg(error), warnings = @warnings, retried = @retried,
+       publish = @publish, publish_problem = sqlc.narg(publish_problem),
        model = sqlc.narg(model), tokens = @tokens, finished_at = now()
  WHERE id = @id AND status = 'queued'
 RETURNING *;
@@ -238,6 +240,14 @@ UPDATE job_ad SET
   updated_at = now()
 WHERE id = @id
 RETURNING *;
+
+-- Its blind version written, a draft goes on the careers page by itself,
+-- published by whoever asked for it. None: put up, closed or set to show the
+-- ad as written meanwhile, or put up and taken off again since it was asked for.
+-- name: PublishBlindAd :execrows
+UPDATE job_ad SET
+  status = 'published', published_at = now(), published_by = @published_by::text, version = version + 1, updated_at = now()
+WHERE id = @id AND status = 'draft' AND publish_blind AND (published_at IS NULL OR published_at < @asked_at::timestamptz);
 
 -- A company's jobs, open or closed (its billing adds up their placements).
 -- name: JobOrderIDsOfCompany :many
@@ -333,8 +343,10 @@ SELECT job_id, file_name FROM job_description_file WHERE id = @id;
 -- The AI's blind rewrites the user asked for that finished since then
 -- (done, or why not), with their ad (notifications: the blind ad is ready).
 -- name: BlindRewritesFinishedFor :many
-SELECT r.id, r.ad_id, a.job_order_id, a.title, r.status, r.error, r.finished_at::timestamptz AS finished_at
-FROM job_ad_blind_rewrite r JOIN job_ad a ON a.id = r.ad_id
+SELECT r.id, r.ad_id, a.job_order_id, a.title, r.status, r.error, r.finished_at::timestamptz AS finished_at,
+  (r.publish AND a.status = 'published')::boolean AS published,
+  (CASE WHEN a.status = 'draft' THEN coalesce(r.publish_problem, '') ELSE '' END)::text AS publish_problem
+FROM job_ad_blind_rewrite r JOIN job_ad a ON a.id = r.ad_id JOIN job_order j ON j.id = a.job_order_id
 WHERE r.created_by = @user_id AND r.status IN ('done', 'failed') AND r.finished_at > @since::timestamptz
 ORDER BY r.finished_at DESC LIMIT 50;
 

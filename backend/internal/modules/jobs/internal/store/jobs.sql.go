@@ -98,8 +98,10 @@ func (q *Queries) BinnedJobs(ctx context.Context, ids []string) ([]string, error
 }
 
 const blindRewritesFinishedFor = `-- name: BlindRewritesFinishedFor :many
-SELECT r.id, r.ad_id, a.job_order_id, a.title, r.status, r.error, r.finished_at::timestamptz AS finished_at
-FROM job_ad_blind_rewrite r JOIN job_ad a ON a.id = r.ad_id
+SELECT r.id, r.ad_id, a.job_order_id, a.title, r.status, r.error, r.finished_at::timestamptz AS finished_at,
+  (r.publish AND a.status = 'published')::boolean AS published,
+  (CASE WHEN a.status = 'draft' THEN coalesce(r.publish_problem, '') ELSE '' END)::text AS publish_problem
+FROM job_ad_blind_rewrite r JOIN job_ad a ON a.id = r.ad_id JOIN job_order j ON j.id = a.job_order_id
 WHERE r.created_by = $1 AND r.status IN ('done', 'failed') AND r.finished_at > $2::timestamptz
 ORDER BY r.finished_at DESC LIMIT 50
 `
@@ -110,13 +112,15 @@ type BlindRewritesFinishedForParams struct {
 }
 
 type BlindRewritesFinishedForRow struct {
-	ID         string
-	AdID       string
-	JobOrderID string
-	Title      string
-	Status     string
-	Error      *string
-	FinishedAt time.Time
+	ID             string
+	AdID           string
+	JobOrderID     string
+	Title          string
+	Status         string
+	Error          *string
+	FinishedAt     time.Time
+	Published      bool
+	PublishProblem string
 }
 
 // The AI's blind rewrites the user asked for that finished since then
@@ -138,6 +142,8 @@ func (q *Queries) BlindRewritesFinishedFor(ctx context.Context, arg BlindRewrite
 			&i.Status,
 			&i.Error,
 			&i.FinishedAt,
+			&i.Published,
+			&i.PublishProblem,
 		); err != nil {
 			return nil, err
 		}
@@ -250,19 +256,22 @@ func (q *Queries) DeleteJobSalary(ctx context.Context, arg DeleteJobSalaryParams
 const finishBlindRewrite = `-- name: FinishBlindRewrite :one
 UPDATE job_ad_blind_rewrite
    SET status = $1, error = $2, warnings = $3, retried = $4,
-       model = $5, tokens = $6, finished_at = now()
- WHERE id = $7 AND status = 'queued'
-RETURNING id, tenant_id, ad_id, status, tone, strength, error, warnings, retried, model, tokens, created_by, created_at, finished_at, source_hash
+       publish = $5, publish_problem = $6,
+       model = $7, tokens = $8, finished_at = now()
+ WHERE id = $9 AND status = 'queued'
+RETURNING id, tenant_id, ad_id, status, tone, strength, error, warnings, retried, model, tokens, created_by, created_at, finished_at, source_hash, publish, publish_problem
 `
 
 type FinishBlindRewriteParams struct {
-	Status   string
-	Error    *string
-	Warnings []string
-	Retried  bool
-	Model    *string
-	Tokens   int32
-	ID       string
+	Status         string
+	Error          *string
+	Warnings       []string
+	Retried        bool
+	Publish        bool
+	PublishProblem *string
+	Model          *string
+	Tokens         int32
+	ID             string
 }
 
 func (q *Queries) FinishBlindRewrite(ctx context.Context, arg FinishBlindRewriteParams) (JobAdBlindRewrite, error) {
@@ -271,6 +280,8 @@ func (q *Queries) FinishBlindRewrite(ctx context.Context, arg FinishBlindRewrite
 		arg.Error,
 		arg.Warnings,
 		arg.Retried,
+		arg.Publish,
+		arg.PublishProblem,
 		arg.Model,
 		arg.Tokens,
 		arg.ID,
@@ -292,12 +303,14 @@ func (q *Queries) FinishBlindRewrite(ctx context.Context, arg FinishBlindRewrite
 		&i.CreatedAt,
 		&i.FinishedAt,
 		&i.SourceHash,
+		&i.Publish,
+		&i.PublishProblem,
 	)
 	return i, err
 }
 
 const getBlindRewrite = `-- name: GetBlindRewrite :one
-SELECT id, tenant_id, ad_id, status, tone, strength, error, warnings, retried, model, tokens, created_by, created_at, finished_at, source_hash FROM job_ad_blind_rewrite WHERE id = $1
+SELECT id, tenant_id, ad_id, status, tone, strength, error, warnings, retried, model, tokens, created_by, created_at, finished_at, source_hash, publish, publish_problem FROM job_ad_blind_rewrite WHERE id = $1
 `
 
 func (q *Queries) GetBlindRewrite(ctx context.Context, id string) (JobAdBlindRewrite, error) {
@@ -319,6 +332,8 @@ func (q *Queries) GetBlindRewrite(ctx context.Context, id string) (JobAdBlindRew
 		&i.CreatedAt,
 		&i.FinishedAt,
 		&i.SourceHash,
+		&i.Publish,
+		&i.PublishProblem,
 	)
 	return i, err
 }
@@ -484,8 +499,8 @@ func (q *Queries) GetJobSalary(ctx context.Context, jobOrderID string) (GetJobSa
 }
 
 const getPublishedAd = `-- name: GetPublishedAd :one
-SELECT id, tenant_id, job_order_id, version, title, location, work_type, work_arrangement, salary_text, description, closes_on, status, published_at, created_by, created_at, updated_at, country, client_description, blind_title_edit, blind_description_edit, blind_edited, blind_source_hash, publish_blind, published_by FROM job_ad
-WHERE id = $1 AND status = 'published' AND (closes_on IS NULL OR closes_on >= $2::date)
+SELECT a.id, a.tenant_id, a.job_order_id, a.version, a.title, a.location, a.work_type, a.work_arrangement, a.salary_text, a.description, a.closes_on, a.status, a.published_at, a.created_by, a.created_at, a.updated_at, a.country, a.client_description, a.blind_title_edit, a.blind_description_edit, a.blind_edited, a.blind_source_hash, a.publish_blind, a.published_by FROM job_ad a JOIN job_order j ON j.id = a.job_order_id
+WHERE a.id = $1 AND a.status = 'published' AND (a.closes_on IS NULL OR a.closes_on >= $2::date)
 `
 
 type GetPublishedAdParams struct {
@@ -535,9 +550,9 @@ func (q *Queries) HideBinnedJobsAfterImport(ctx context.Context) error {
 }
 
 const insertBlindRewrite = `-- name: InsertBlindRewrite :one
-INSERT INTO job_ad_blind_rewrite (tenant_id, ad_id, tone, strength, source_hash, created_by)
-VALUES (app_current_tenant(), $1, $2, $3, $4, app_current_user())
-RETURNING id, tenant_id, ad_id, status, tone, strength, error, warnings, retried, model, tokens, created_by, created_at, finished_at, source_hash
+INSERT INTO job_ad_blind_rewrite (tenant_id, ad_id, tone, strength, source_hash, publish, created_by)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, app_current_user())
+RETURNING id, tenant_id, ad_id, status, tone, strength, error, warnings, retried, model, tokens, created_by, created_at, finished_at, source_hash, publish, publish_problem
 `
 
 type InsertBlindRewriteParams struct {
@@ -545,6 +560,7 @@ type InsertBlindRewriteParams struct {
 	Tone       string
 	Strength   string
 	SourceHash *string
+	Publish    bool
 }
 
 // AI rewrites of an ad's blind version (CV Studio's way).
@@ -554,6 +570,7 @@ func (q *Queries) InsertBlindRewrite(ctx context.Context, arg InsertBlindRewrite
 		arg.Tone,
 		arg.Strength,
 		arg.SourceHash,
+		arg.Publish,
 	)
 	var i JobAdBlindRewrite
 	err := row.Scan(
@@ -572,6 +589,8 @@ func (q *Queries) InsertBlindRewrite(ctx context.Context, arg InsertBlindRewrite
 		&i.CreatedAt,
 		&i.FinishedAt,
 		&i.SourceHash,
+		&i.Publish,
+		&i.PublishProblem,
 	)
 	return i, err
 }
@@ -1159,7 +1178,7 @@ func (q *Queries) LinkJdFileToJob(ctx context.Context, arg LinkJdFileToJobParams
 }
 
 const listBlindRewrites = `-- name: ListBlindRewrites :many
-SELECT id, tenant_id, ad_id, status, tone, strength, error, warnings, retried, model, tokens, created_by, created_at, finished_at, source_hash FROM job_ad_blind_rewrite WHERE ad_id = $1 ORDER BY created_at DESC, id DESC LIMIT 5
+SELECT id, tenant_id, ad_id, status, tone, strength, error, warnings, retried, model, tokens, created_by, created_at, finished_at, source_hash, publish, publish_problem FROM job_ad_blind_rewrite WHERE ad_id = $1 ORDER BY created_at DESC, id DESC LIMIT 5
 `
 
 func (q *Queries) ListBlindRewrites(ctx context.Context, adID string) ([]JobAdBlindRewrite, error) {
@@ -1187,6 +1206,8 @@ func (q *Queries) ListBlindRewrites(ctx context.Context, adID string) ([]JobAdBl
 			&i.CreatedAt,
 			&i.FinishedAt,
 			&i.SourceHash,
+			&i.Publish,
+			&i.PublishProblem,
 		); err != nil {
 			return nil, err
 		}
@@ -1376,13 +1397,14 @@ func (q *Queries) ListJobOrders(ctx context.Context, arg ListJobOrdersParams) ([
 }
 
 const listPublishedAds = `-- name: ListPublishedAds :many
-SELECT id, tenant_id, job_order_id, version, title, location, work_type, work_arrangement, salary_text, description, closes_on, status, published_at, created_by, created_at, updated_at, country, client_description, blind_title_edit, blind_description_edit, blind_edited, blind_source_hash, publish_blind, published_by FROM job_ad
-WHERE status = 'published' AND (closes_on IS NULL OR closes_on >= $1::date)
-ORDER BY published_at DESC LIMIT 200
+SELECT a.id, a.tenant_id, a.job_order_id, a.version, a.title, a.location, a.work_type, a.work_arrangement, a.salary_text, a.description, a.closes_on, a.status, a.published_at, a.created_by, a.created_at, a.updated_at, a.country, a.client_description, a.blind_title_edit, a.blind_description_edit, a.blind_edited, a.blind_source_hash, a.publish_blind, a.published_by FROM job_ad a JOIN job_order j ON j.id = a.job_order_id
+WHERE a.status = 'published' AND (a.closes_on IS NULL OR a.closes_on >= $1::date)
+ORDER BY a.published_at DESC LIMIT 200
 `
 
 // The careers page: published ads still open (no closing date, or not past
-// it on @today, the agency's date: not the database's, which is UTC).
+// it on @today, the agency's date: not the database's, which is UTC). The ads
+// of a job in the Bin are left out: the database hides that job.
 func (q *Queries) ListPublishedAds(ctx context.Context, today pgtype.Date) ([]JobAd, error) {
 	rows, err := q.db.Query(ctx, listPublishedAds, today)
 	if err != nil {
@@ -1687,6 +1709,29 @@ func (q *Queries) OpenSharedFile(ctx context.Context, arg OpenSharedFileParams) 
 		&i.ExpiresAt,
 	)
 	return i, err
+}
+
+const publishBlindAd = `-- name: PublishBlindAd :execrows
+UPDATE job_ad SET
+  status = 'published', published_at = now(), published_by = $1::text, version = version + 1, updated_at = now()
+WHERE id = $2 AND status = 'draft' AND publish_blind AND (published_at IS NULL OR published_at < $3::timestamptz)
+`
+
+type PublishBlindAdParams struct {
+	PublishedBy string
+	ID          string
+	AskedAt     time.Time
+}
+
+// Its blind version written, a draft goes on the careers page by itself,
+// published by whoever asked for it. None: put up, closed or set to show the
+// ad as written meanwhile, or put up and taken off again since it was asked for.
+func (q *Queries) PublishBlindAd(ctx context.Context, arg PublishBlindAdParams) (int64, error) {
+	result, err := q.db.Exec(ctx, publishBlindAd, arg.PublishedBy, arg.ID, arg.AskedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const purgeJobs = `-- name: PurgeJobs :many
