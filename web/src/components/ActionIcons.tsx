@@ -143,6 +143,10 @@ export const LineSpacingIcon = () => <Svg><path d="M11 6h10M11 12h10M11 18h10M5 
 export const BriefcaseIcon = () => <Svg><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" /></Svg>;
 export const FlagIcon = () => <Svg><path d="M5 21V4m0 0h11l-2 4 2 4H5" /></Svg>;
 export const MapPinIcon = () => <Svg><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></Svg>;
+/** A mask: the blind ad, the client not named. */
+export const MaskIcon = () => <Svg><path d="M3 9c3-1.5 6-1.5 9 0 3-1.5 6-1.5 9 0-.5 5-3 7-5 7s-3-1.5-4-3c-1 1.5-2 3-4 3s-4.5-2-5-7Z" /></Svg>;
+/** An arrow out of a tray: share an ad's link. */
+export const SendOutIcon = () => <Svg><path d="M12 15V4" /><path d="m8 7.5 4-4 4 4" /><path d="M7 11H5v9h14v-9h-2" /></Svg>;
 export const MoreIcon = () => <Svg><path d="M5 12h.1m7 0h.1m7 0h.1" /></Svg>;
 export const CopyIcon = () => <Svg><rect x="9" y="9" width="11" height="11" rx="2.5" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></Svg>;
 export const GearIcon = () => (

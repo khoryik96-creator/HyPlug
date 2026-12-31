@@ -160,8 +160,10 @@ func TestAnAdIsNotPutUpByItself(t *testing.T) {
 		"the careers page shows it as written": {fields: map[string]any{"publishBlind": false}},
 		"the AI could not write it":            {why: "the AI's answer could not be read"},
 		"the AI still names the client":        {about: "Maju Logistik is a regional logistics group."},
-		"closed meanwhile":                     {status: api.JobAdStatusClosed, meanwhile: func(ad api.JobAd) { d.change(ad, map[string]any{"status": "closed"}) }},
-		"set to show as written meanwhile":     {meanwhile: func(ad api.JobAd) { d.change(ad, map[string]any{"publishBlind": false}) }},
+		"closed meanwhile": {status: api.JobAdStatusClosed, meanwhile: func(ad api.JobAd) {
+			d.change(ad, map[string]any{"status": "closed", "description": longAd + "\n- Also run the Penang hub"}) // told nothing of the change either
+		}},
+		"set to show as written meanwhile": {meanwhile: func(ad api.JobAd) { d.change(ad, map[string]any{"publishBlind": false}) }},
 		"put up and taken down meanwhile": {meanwhile: func(ad api.JobAd) {
 			d.change(ad, map[string]any{"status": "published"})
 			d.change(ad, map[string]any{"status": "draft"})

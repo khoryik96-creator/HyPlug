@@ -7,9 +7,10 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 
 const ITEMS = "[role=menuitem]:not(:disabled):not([aria-disabled=true])";
 
-export function ActionMenu({ label, name, buttonClass, title, menuClass = "", children }: {
-  /** What the button shows (its ▾ is added). */
+export function ActionMenu({ label, name, buttonClass, title, menuClass = "", caret = true, children }: {
+  /** What the button shows (its ▾ is added, unless caret is false). */
   label: ReactNode;
+  caret?: boolean;
   /** The menu's name for screen readers. */
   name: string;
   buttonClass?: string;
@@ -45,7 +46,7 @@ export function ActionMenu({ label, name, buttonClass, title, menuClass = "", ch
     <div className="action-menu" ref={root}>
       <button ref={trigger} type="button" className={buttonClass} title={title} aria-haspopup="menu" aria-expanded={open}
         onClick={() => { setOpen(!open); }}>
-        {label} <span className="caret" aria-hidden="true">▾</span>
+        {label}{caret && <> <span className="caret" aria-hidden="true">▾</span></>}
       </button>
       {open && (
         <div ref={list} className={`action-menu-list ${menuClass}`.trim()} role="menu" aria-label={name}
@@ -66,13 +67,13 @@ export function ActionMenu({ label, name, buttonClass, title, menuClass = "", ch
   );
 }
 
-/** A choice in an ActionMenu: its words, and a muted line under them if given. */
-export function MenuChoice({ children, note, onClick, disabled, className }: {
-  children: ReactNode; note?: ReactNode; onClick: () => void; disabled?: boolean; className?: string;
+/** A choice in an ActionMenu: its words, a muted line under them and an icon before them if given. */
+export function MenuChoice({ children, note, icon, onClick, disabled, className }: {
+  children: ReactNode; note?: ReactNode; icon?: ReactNode; onClick: () => void; disabled?: boolean; className?: string;
 }) {
   return (
     <button type="button" role="menuitem" className={className} disabled={disabled} onClick={onClick}>
-      <span><strong>{children}</strong>{note && <span className="muted small">{note}</span>}</span>
+      {icon}<span><strong>{children}</strong>{note && <span className="muted small">{note}</span>}</span>
     </button>
   );
 }
