@@ -19,7 +19,7 @@ export function useMailList(asked: Asked) {
   const searching = !!asked.search && !asked.offset && !asked.conversation && !asked.candidateId && !asked.contactId;
   const whole = useQuery({
     queryKey: ["outlook", "list", asked],
-    queryFn: ({ signal }) => ask(asked, signal),
+    queryFn: ({ signal }: { signal: AbortSignal }) => ask(asked, signal),
     // The mailbox as it was, without its emails, while others are asked for.
     placeholderData: (before: Page | undefined) => before && { ...before, items: [], nextOffset: null, searchNote: null },
     // Every 2 seconds while new mail asked for is checked, then every 10 (Outlook's Inbox is checked every 20 or so).
@@ -30,7 +30,7 @@ export function useMailList(asked: Asked) {
   const waiting = whole.isPending || whole.isPlaceholderData;
   const quick = useQuery({
     queryKey: ["outlook", "list", { ...asked, quick: true }],
-    queryFn: ({ signal }) => ask({ ...asked, quick: true }, signal),
+    queryFn: ({ signal }: { signal: AbortSignal }) => ask({ ...asked, quick: true }, signal),
     enabled: searching && waiting && !whole.error,
     gcTime: 0, // only until Outlook has answered
   });
