@@ -186,9 +186,11 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
           endNow={save.ending} onEndedNow={save.ended} saving={save.step !== null} />
       )}
       <CallItems list={list} answers={answers} onChange={setAnswers} coming={soon} />
-      <Field label="Other notes" error={asks && fieldErrors(save.error).notes}>
-        <CallBox rows={4} value={other} coming={asks ? asks.sorted(soon, "", coming?.other ?? "") : coming?.other} onValue={setOther} />
-      </Field>
+      <div className="full">
+        <Field label="Other notes" error={asks && fieldErrors(save.error).notes}>
+          <CallBox rows={4} value={other} coming={asks ? asks.sorted(soon, "", coming?.other ?? "") : coming?.other} onValue={setOther} />
+        </Field>
+      </div>
       {permissions.includes("notes.sensitive:read") && (
         <label className="row full"><input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive note (only roles that see sensitive notes)</label>
       )}

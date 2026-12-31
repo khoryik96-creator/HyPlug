@@ -192,6 +192,11 @@ dd { margin: 0; }
   .topbar nav a, .topbar nav .menu > summary.more-pages { padding-inline: 0.45rem; }
   .topbar .who .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+/* The narrowest with one row: a page of "More" with a longer name (Reports), or a large ball of Bola's, still fits. */
+@media (min-width: 1051px) and (max-width: 1130px) {
+  .topbar { gap: 0.5rem; }
+  .topbar nav a, .topbar nav .menu > summary.more-pages { padding-inline: 0.3rem; }
+}
 /* Half a screen: the pages have a row of their own, each in sight, and the search its whole box again. */
 @media (min-width: 701px) and (max-width: 1050px) {
   .topbar { flex-wrap: wrap; row-gap: 0.25rem; }
