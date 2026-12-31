@@ -27175,7 +27175,7 @@ components:
         gaps: {type: array, items: {type: string}}
         line: {type: string, nullable: true, description: "The AI's one line on their level and job function against the job's (null from checks before 1.252.0)."}
         checkedAt: {type: string, format: date-time}
-        outdated: {type: boolean, description: "The job's brief is another one since: the next check may read them again (left out when it is not)."}
+        outdated: {type: boolean, description: "The job's brief is another one since: the next check reads those who fitted again first (left out when it is not)."}
     ClientTurnedDown:
       type: object
       required: [jobTitle, at, note]

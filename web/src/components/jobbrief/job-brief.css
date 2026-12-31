@@ -1,6 +1,7 @@
 /* Job brief (1.308.0): the tag on a client's calls, and the job's tab of the calls to use. */
 .brief-tag { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; line-height: 1.5; color: var(--accent-dark); background: var(--accent-soft); white-space: nowrap; }
 .brief-tag svg { width: 12px; height: 12px; }
+.activity-row .brief-tag svg { display: none; } /* in the list, room for who wrote it on the same line */
 /* Pressed, the call has the tag: a filled pill with a tick; not yet, an outlined one with a plus. */
 .brief-toggle { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 32px; padding: 0.2rem 0.75rem 0.2rem 0.6rem; border: 1px dashed var(--line-strong); border-radius: 999px; background: transparent; color: var(--muted); font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
 .brief-toggle svg { width: 15px; height: 15px; }

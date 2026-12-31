@@ -235,6 +235,77 @@ func TestPossibleCandidatesAreReadAgainWithAnotherBrief(t *testing.T) {
 	assert.NotContains(t, needs, "Job brief")
 }
 
+// Whom the AI found to fit stands at the top of the list. Once the brief is
+// another one a check reads them again first, also when nothing of the job finds
+// them any more: else they would stand there with a score of another brief.
+func TestWhoFittedWithAnotherBriefIsReadAgainFirst(t *testing.T) {
+	t.Parallel()
+	b := newBriefed(t, bigAllowance)
+	conn := aiConnFor(t)
+	owner, fits, ids := b.users[api.RoleOwner].Token, map[string]int{}, map[string]string{}
+	person := func(token, cv string, fit int) string {
+		t.Helper()
+		c := b.createCandidate(token, map[string]any{"firstName": "Wei", "currentTitle": "Finance Manager"})
+		withCV(t, b.testApp, conn, token, c.Id, cv)
+		fits[c.Id], ids[cv] = fit, c.Id
+		return cv
+	}
+	describe := func(text string) {
+		t.Helper()
+		res := b.request(http.MethodPatch, "/v1/jobs/"+b.job.Id, b.rec, map[string]any{"version": b.job.Version, "description": text})
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		res.JSON(&b.job)
+	}
+	press := func(token string) int {
+		t.Helper()
+		res := b.request(http.MethodPost, "/v1/matches/scope-checks", token, map[string]any{"jobId": b.job.Id, "count": 30})
+		require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+		var started api.ScopeCheckStarted
+		res.JSON(&started)
+		return started.Sent
+	}
+	check := func(token string) (read []string) { // whose CVs are read, in this order
+		t.Helper()
+		press(token)
+		assert.Zero(t, press(token), "nobody twice while the answer is awaited")
+		for _, one := range rankAsked(t, b.tenant, b.job.Id) {
+			for _, c := range one.Candidates {
+				read = append(read, c.Cv)
+				assert.Equal(t, "Current title: Finance Manager", c.Profile)
+			}
+			answerScope(t, b.testApp, b.tenant, b.job.Id, fits)
+		}
+		return read
+	}
+	describe("Runs the harbour pilots.")
+	planner := person(b.rec, "Planned the harbour pilots", 60)
+	mate := person(b.rec, "Mate of the harbour pilots", 70)
+	cook := person(b.rec, "Cooked for the harbour pilots", 20)
+	chief := person(owner, "Chief of the harbour pilots", 90)
+	assert.ElementsMatch(t, []string{planner, mate, cook, chief}, check(owner))
+	var list []string
+	for _, s := range suggestionsFor(t, b.testApp, owner, b.job.Id).Items {
+		list = append(list, s.CandidateId)
+	}
+	assert.Equal(t, []string{ids[chief], ids[mate], ids[planner], ids[cook]}, list, "the best at the top")
+
+	describe("Closes the books.")
+	clerk := person(b.rec, "Closes the books every month", 40)
+	brief := b.call(b.mei.Id, "bd_call", "Hiring needs: closes the books of a group")
+	b.mustUse(b.job.Id, brief)
+	b.setRole(owner, "recruiter", map[string]any{"version": 0, "permissions": authz.PermissionsForRole(api.RoleRecruiter), "candidateScope": "own", "jobCandidates": false}, http.StatusOK)
+	assert.Equal(t, []string{mate, planner, clerk}, check(b.rec), "whom this recruiter may see, those read before first")
+	assert.Equal(t, []string{chief}, check(owner), "the weak one is not found any more, and not read for it")
+	assert.Empty(t, check(owner), "each once")
+
+	// Without the brief the job is another again: not for those on it, nor marked not for it.
+	require.Equal(t, http.StatusNoContent, b.request(http.MethodDelete, "/v1/jobs/"+b.job.Id+"/briefs/"+brief.Id, owner, nil).Status)
+	b.addToJob(owner, b.job.Id, ids[chief])
+	res := b.request(http.MethodPut, "/v1/matches/dismissals", owner, map[string]any{"jobId": b.job.Id, "candidateId": ids[planner]})
+	require.Equal(t, http.StatusNoContent, res.Status, "%s", res.Body)
+	assert.Equal(t, []string{mate, clerk}, check(owner))
+}
+
 // The meaning of a job is read from its brief too, under the heading the AI
 // worker looks for: what it asks for, a line each, before its description.
 func TestAJobsBriefIsReadByMeaning(t *testing.T) {

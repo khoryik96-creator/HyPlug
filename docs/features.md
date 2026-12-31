@@ -5564,9 +5564,12 @@ consideration"):
   of anyone HyPlug knows by the whole name written there. (A contact saved as
   "HR Manager" or "Finance Dept", for want of a name, keeps those words: they
   may be the role itself.)
-- **When it changes** the job's scores say outdated, whoever the AI read for the
-  job before is marked (*Read before the job brief changed*) and is read again by
-  the next AI check, pressed or automatic. A job without a brief reads as before.
+- **When it changes** the job's scores say outdated, and whoever the AI read for
+  the job before is marked (*Read before the job brief changed*): they keep their
+  place in the list until read again. A pressed AI check reads those who fitted,
+  fully or partly, first, the best first, also when nothing of the job finds them
+  any more; then the closest not read with this brief. The automatic check reads
+  the job's top people again. A job without a brief reads as before.
 - **Bola** tells what the client asked for when asked about a job (its `job`
   look-up, by the rules of every other: what the asker may read, people as
   labels), and which of a contact's calls are tagged.

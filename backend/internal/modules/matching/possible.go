@@ -111,6 +111,24 @@ func (s *Service) scopeOf(ctx context.Context, tx pgx.Tx, jobID, brief string) (
 	return st, nil
 }
 
+// read are those of the people the AI read for the job this is true of, the best fit first.
+func (st scopeState) read(is func(id string, r ScopeResult) bool) []string {
+	var ids []string
+	for id, r := range st.results {
+		if is(id, r) {
+			ids = append(ids, id)
+		}
+	}
+	sort.Slice(ids, func(a, b int) bool {
+		ra, rb := st.results[ids[a]], st.results[ids[b]]
+		if ra.Fit != rb.Fit {
+			return ra.Fit > rb.Fit
+		}
+		return ids[a] < ids[b]
+	})
+	return ids
+}
+
 func (s *Service) mayFind(p authz.Principal) error {
 	if !p.Can(api.PermissionCandidatesRead) || !p.Can(api.PermissionDocumentsRead) || !p.Can(api.PermissionPipelineRead) {
 		return apperr.New(api.ErrorCodeFORBIDDEN, "Finding possible candidates reads CVs and the job's pipeline, which you may not see.")
@@ -209,19 +227,7 @@ func (s *Service) possibleItems(ctx context.Context, tx pgx.Tx, j Job, exclude [
 	for _, id := range exclude {
 		skip[id] = true
 	}
-	checked := make([]string, 0, len(st.results))
-	for id := range st.results {
-		if !skip[id] {
-			checked = append(checked, id)
-		}
-	}
-	sort.Slice(checked, func(a, b int) bool {
-		ra, rb := st.results[checked[a]], st.results[checked[b]]
-		if ra.Fit != rb.Fit {
-			return ra.Fit > rb.Fit
-		}
-		return checked[a] < checked[b]
-	})
+	checked := st.read(func(id string, _ ScopeResult) bool { return !skip[id] })
 	checked = checked[:min(len(checked), maxChecked)]
 	more, err := s.deps.Candidates.Briefs(ctx, tx, checked)
 	if err != nil {

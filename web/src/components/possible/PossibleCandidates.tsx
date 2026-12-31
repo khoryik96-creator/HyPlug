@@ -44,7 +44,7 @@ const SCOPE_POLL_MS = 5000;
  * scored under 40 fold away as not a fit, with its reason); those it has not
  * read come in the order learned from its scores (1.272.0). The calls chosen
  * as the job's brief count with its description in all of it (1.308.0): a CV
- * read before they changed says so, and is read again by the next check.
+ * read before they changed says so, and the next check reads the fits again first.
  * Someone marked not for this job leaves the list until put back; a past
  * rejection by this job's client shows. Added to the job, they are scored
  * like everyone else.

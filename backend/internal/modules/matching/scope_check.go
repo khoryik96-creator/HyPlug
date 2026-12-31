@@ -1,12 +1,14 @@
 package matching
 
 // The AI scope check of a job's possible candidates: the next ones nobody
-// has checked for the job, best first, read by the AI against the job's
-// text 20 at a time, as AI candidate searches tied to the job (the same
-// AI job, answer handling, allowance and usage ledger).
+// has checked for the job (with the brief it has now), best first, read by the
+// AI against the job's text 20 at a time, as AI candidate searches tied to the
+// job (the same AI job, answer handling, allowance and usage ledger).
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -61,8 +63,13 @@ func (s *Service) CheckScope(ctx context.Context, p authz.Principal, jobID strin
 			return err
 		}
 		exclude := append(append([]string{}, onJob...), dismissedIDs(dismissed)...)
+		again, profiles, err := s.fittedBefore(ctx, tx, st, exclude)
+		if err != nil {
+			return err
+		}
+		exclude = append(exclude, again...)
 		for id, r := range st.results {
-			if !r.Outdated { // else read again, with the brief the job has now
+			if !r.Outdated { // else read again where the job as it is now finds them
 				exclude = append(exclude, id)
 			}
 		}
@@ -73,7 +80,8 @@ func (s *Service) CheckScope(ctx context.Context, p authz.Principal, jobID strin
 		if err != nil {
 			return err
 		}
-		ids := list.ids
+		ids := append(again, list.ids...)
+		maps.Copy(list.briefs, profiles)
 		var batch []scopeCandidate
 		flush := func() error {
 			if len(batch) == 0 {
@@ -110,6 +118,21 @@ func (s *Service) CheckScope(ctx context.Context, p authz.Principal, jobID strin
 			Changes: map[string]any{"asked": count, "sent": sent, "batches": batches}})
 	})
 	return sent, batches, err
+}
+
+// fittedBefore is whom the AI found to fit, fully or partly, with another
+// brief than the job has now: those the user may see, the best first. They
+// stand at the top of the job's list, so a check reads them again first, also
+// when nothing of the job finds them any more.
+func (s *Service) fittedBefore(ctx context.Context, tx pgx.Tx, st scopeState, exclude []string) ([]string, map[string]CandidateBrief, error) {
+	ids := st.read(func(id string, r ScopeResult) bool {
+		return r.Outdated && r.Verdict != string(api.TalentVerdictWeak) && !st.waiting[id] && !slices.Contains(exclude, id)
+	})
+	if len(ids) == 0 {
+		return nil, nil, nil
+	}
+	profiles, err := s.deps.Candidates.Briefs(ctx, tx, ids)
+	return seen(profiles, ids), profiles, err
 }
 
 // scopeCandidate is a candidate as the AI reads them for a job: what their

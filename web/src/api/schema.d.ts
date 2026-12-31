@@ -18450,7 +18450,7 @@ export interface components {
             line?: string | null;
             /** Format: date-time */
             checkedAt: string;
-            /** @description The job's brief is another one since: the next check may read them again (left out when it is not). */
+            /** @description The job's brief is another one since: the next check reads those who fitted again first (left out when it is not). */
             outdated?: boolean;
         };
         ClientTurnedDown: {

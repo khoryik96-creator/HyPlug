@@ -80,7 +80,7 @@ export function PossibleRow({ s, showLevel, inAgain = false, canAdd, canMark, bu
         <div className="pc-head">
           <a href={`#/candidates/${s.candidateId}`} className="pc-name">{s.candidateName}</a>
           {meta && <span className="pc-meta">{meta}</span>}
-          {s.scope?.outdated && <span className="pc-old" title="The next AI check reads this CV again, with the job brief as it is now">Read before the job brief changed</span>}
+          {s.scope?.outdated && <span className="pc-old" title="The next AI check reads the fits again first, with the job brief as it is now">Read before the job brief changed</span>}
         </div>
         {s.again && <p className="pc-again">{!inAgain && <><span className="pc-again-tag why-strength strong">Worth a call again</span> </>}{callAgainWords(s.again)}</p>}
         {s.scope ? (
