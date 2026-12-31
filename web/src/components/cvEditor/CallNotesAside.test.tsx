@@ -39,6 +39,17 @@ it("shows what colleagues replied under a call's note, to read only (1.305.0)", 
   expect(within(second as HTMLElement).queryByRole("list", { name: "Replies" })).toBeNull();
 });
 
+it("lays out a reference check as it does a call, all of it, whoever is tagged highlighted (1.307.1)", async () => {
+  const long = "She was with us for four years and never missed a close. ".repeat(8).trim();
+  vi.spyOn(api, "GET").mockResolvedValue(ok({ hiddenSensitive: 0, items: [
+    { ...note("note_1", "reference", `Strengths: - Calm at month end\n- Ask @Ben Tan about March\n\n${long}`, "2026-12-01T09:00:00Z"), mentions: [{ id: "usr_2", name: "Ben Tan" }] }] }));
+  renderWithClient(<CallNotesAside candidateId="cand_1" cvId="doc_1" />);
+  const card = await screen.findByRole("article");
+  expect(within(card).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Strengths", "Other notes"]);
+  expect(within(card).getAllByRole("listitem").map((p) => p.textContent)).toEqual(["Calm at month end", "Ask @Ben Tan about March", long]);
+  expect(within(card).getByText("@Ben Tan").tagName).toBe("MARK");
+});
+
 it("shows an internal interview among the call notes, and on its own if asked (1.145.0)", async () => {
   vi.spyOn(api, "GET").mockResolvedValue(ok({ hiddenSensitive: 0, items: [
     note("note_2", "internal_interview", "Motivation: Wants a regional role", "2026-12-02T09:00:00Z"),

@@ -35,6 +35,12 @@ it("shows the last screening call beside an update call, with the salary given o
   expect(within(box).queryByText(/Salary updated since/)).toBeNull();
 });
 
+it("highlights who is tagged in it (1.307.1)", async () => {
+  serve([{ ...note("note_2", "screening", "RFL: Ask @Ben Lee first", "2026-12-02T09:00:00Z"), mentions: [{ id: "usr_2", name: "Ben Lee" }] }]);
+  renderWithClient(<LastScreeningCall candidateId="cand_1" permissions={["notes:read"]} />);
+  expect((await screen.findByText("@Ben Lee")).tagName).toBe("MARK");
+});
+
 it("says when a later update call changed the salary, so its own is not taken for the one now (1.257.0)", async () => {
   const update = { id: "scl_3", kind: "update_call", calledOn: "2026-12-04", calledBy: "usr_2", calledByName: "Hafiz", noteId: "note_3", createdAt: "2026-12-04T09:00:00Z",
     salarySnapshot: { currentSalary: null, expectedSalary: { min: "11000", max: null, currency: "MYR", period: "month" } } };

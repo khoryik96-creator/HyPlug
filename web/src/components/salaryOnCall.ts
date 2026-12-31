@@ -24,10 +24,11 @@ export const blank = {
 /** The current salary's figure as it reads ("8,500" and "8500.00" are one); "" for none. */
 export const currentFigure = (f: SalaryFormState) => plainAmount(f.currentAmount)
   && [Number(plainAmount(f.currentAmount)), f.currentCurrency.trim().toUpperCase(), f.currentPeriod];
+export const expectedFigure = (f: SalaryFormState) => plainAmount(f.expectedMin)
+  && [Number(plainAmount(f.expectedMin)), Number(plainAmount(f.expectedMax)), f.expectedCurrency.trim().toUpperCase(), f.expectedPeriod];
 /** A salary as it reads, its figures as numbers and its wording as shown: typed again as it was is no change. */
 export const currentOf = (f: SalaryFormState) => plainAmount(f.currentAmount) && [currentFigure(f), currentWords(f).trim()];
-export const expectedOf = (f: SalaryFormState) => plainAmount(f.expectedMin)
-  && [Number(plainAmount(f.expectedMin)), Number(plainAmount(f.expectedMax)), f.expectedCurrency.trim().toUpperCase(), f.expectedPeriod, expectedWords(f).trim()];
+export const expectedOf = (f: SalaryFormState) => plainAmount(f.expectedMin) && [expectedFigure(f), expectedWords(f).trim()];
 
 const taken = (f: SalaryFormState, keys: (keyof SalaryFormState)[]): Part => Object.fromEntries(keys.map((k) => [k, f[k]]));
 /** A wording typed back as the profile has it: its figures again, a space just typed after it kept (`exact`: none was). */
@@ -42,6 +43,9 @@ export function toRead(f: SalaryFormState, was: SalaryFormState): { current: str
   return { current: current || (goes ? describeCurrent({ ...now, currentAmount: plainAmount(now.currentAmount) }) : ""), expected: expectedWords(f) };
 }
 
+/** Whether a salary's wording is still to be read (marked and not pending: it was read, and has no figure in it). */
+const stillToRead = (f: SalaryFormState, mark: "currentNeedsReview" | "expectedNeedsReview") => !!f.calculationPending && !!f[mark];
+
 /** One of the wordings typed over. */
 export function wordingTyped(f: SalaryFormState, was: SalaryFormState, typed: { currentDescription: string } | { expectedDescription: string }): Part {
   if ("currentDescription" in typed) {
@@ -51,7 +55,7 @@ export function wordingTyped(f: SalaryFormState, was: SalaryFormState, typed: { 
     return { ...typed, currentNeedsReview: true, calculationPending: true };
   }
   const words = typed.expectedDescription.trim();
-  const pending = !!f.currentNeedsReview;
+  const pending = stillToRead(f, "currentNeedsReview");
   if (!words) return { ...typed, expectedMin: "", expectedMax: "", expectedNeedsReview: false, calculationPending: pending };
   if (words === expectedWords(was).trim() && !(currentSaid(f, was) && dependsOnCurrent(words))) {
     return { ...back(was, EXPECTED, typed, typed.expectedDescription === expectedWords(was)), calculationPending: pending };
@@ -62,13 +66,16 @@ export function wordingTyped(f: SalaryFormState, was: SalaryFormState, typed: { 
 /** A figure, currency or period changed by hand. */
 export function byHand<K extends keyof SalaryFormState>(f: SalaryFormState, was: SalaryFormState, key: K, value: SalaryFormState[K]): Part {
   const part: Part = { [key]: value };
-  if (key === "expectedMin" || key === "expectedMax") return { ...part, expectedByHand: true, expectedNeedsReview: false, calculationPending: !!f.currentNeedsReview };
+  if (key === "expectedMin" || key === "expectedMax") {
+    return { ...part, expectedByHand: true, expectedNeedsReview: false, calculationPending: stillToRead(f, "currentNeedsReview") };
+  }
   if (key !== "currentAmount" && key !== "currentCurrency" && key !== "currentPeriod") return { ...part, expectedByHand: true };
   if (key === "currentAmount") part.currentNeedsReview = false; // its wording is not read over it
   const now = { ...f, ...part };
   if (now.currentNeedsReview) return part;
   if (blank.current(now) || sameBody(currentOf(now), currentOf(was))) return currentUnsaid(f, was, part);
-  return dependsOnCurrent(expectedWords(f)) ? { ...part, expectedNeedsReview: true, calculationPending: true } : { ...part, calculationPending: !!f.expectedNeedsReview };
+  return dependsOnCurrent(expectedWords(f)) ? { ...part, expectedNeedsReview: true, calculationPending: true }
+    : { ...part, calculationPending: stillToRead(f, "expectedNeedsReview") };
 }
 
 /** Whether a current salary other than the profile's is on the form (or being read). */
@@ -83,7 +90,7 @@ export function onlyWorkedOut(f: SalaryFormState, was: SalaryFormState): boolean
 /** No current salary said on the call any more: an expectation worked out from the one there was goes by the profile's again. */
 function currentUnsaid(f: SalaryFormState, was: SalaryFormState, part: Part): Part {
   const words = expectedWords(f);
-  if (!currentSaid(f, was) || !dependsOnCurrent(words)) return { ...part, calculationPending: !!f.expectedNeedsReview };
+  if (!currentSaid(f, was) || !dependsOnCurrent(words)) return { ...part, calculationPending: stillToRead(f, "expectedNeedsReview") };
   if (words.trim() === expectedWords(was).trim()) return { ...part, ...taken(was, EXPECTED), calculationPending: false };
   return { ...part, expectedNeedsReview: true, calculationPending: true };
 }

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { testCandidate } from "../test-utils";
 import type { Asked } from "./screeningDraft";
 import { baseOf, rebase } from "./screeningRebase";
-import { changedOnCall, leftEmpty, problemsOnCall, saidOver, typedOnCall, updatedLine } from "./updateCall";
+import { changedOnCall, leftEmpty, saidOver, toSaveOnCall, typedOnCall, updatedLine } from "./updateCall";
 
 const PAY = { version: 5, updatedAt: "2026-11-01T00:00:00Z", salaryNotes: "Bonus paid in March",
   currentSalary: { amount: "8500", currency: "MYR", period: "month" as const, description: "8,200 + 300 car allowance" },
@@ -38,12 +38,19 @@ describe("what an update call sends for the profile", () => {
 
   it("never has the salary for who does not see it, whatever the form holds", () => {
     expect(changedOnCall(salary({ currentAmount: "9000" }), false)).toEqual({});
-    expect(problemsOnCall(salary({ currentAmount: "nine" }), false)).toEqual({});
+    expect(toSaveOnCall(salary({ currentAmount: "nine" }), false)).toBe(false);
   });
 
-  it("asks for a wrong figure only when the salary was typed on", () => {
-    expect(Object.keys(problemsOnCall(salary({ currentAmount: "nine" }), true))).toEqual(["currentSalary.amount"]);
-    expect(problemsOnCall(asOpened(testCandidate({ compensation: { ...PAY, currentSalary: { ...PAY.currentSalary, currency: "RM" } } })), true)).toEqual({});
+  it("is something to save when a figure, or words with none in them, were typed, never when parts were emptied (1.307.1)", () => {
+    const words = { currentNeedsReview: true, calculationPending: true };
+    for (const typed of [{ currentAmount: "9000" }, { currentAmount: "nine" }, { currentDescription: "Confidential", ...words }, { salaryNotes: "Paid in June" }]) {
+      expect(toSaveOnCall(salary(typed), true), JSON.stringify(typed)).toBe(true);
+    }
+    expect(toSaveOnCall(notice("3"), true)).toBe(true);
+    const said = asOpened(testCandidate({ compensation: { ...PAY, salaryNotes: "CS: Confidential" } }));
+    for (const a of [asOpened(), salary({ currentDescription: "Confidential", ...words }, said), salary({ currentAmount: "8,500.00" }), salary({ currentAmount: "", currentDescription: "" }), salary({ salaryNotes: "" }), notice("")]) {
+      expect(toSaveOnCall(a, true), JSON.stringify(a.salary)).toBe(false);
+    }
   });
 });
 

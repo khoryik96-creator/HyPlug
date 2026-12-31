@@ -23,9 +23,9 @@ import { bySection, sortedInto, withOtherTalk, withPayTalk, withSorted } from ".
 import { useCallOutcome } from "./CallOutcome";
 import { type CandidateFormState, toUpdateBody } from "./candidateFormState";
 import { Field } from "./Field";
-import { fieldErrors, FormInvalid, sameBody } from "./forms";
+import { fieldErrors, sameBody } from "./forms";
 import { ScreeningSalary } from "./ScreeningSalary";
-import { SALARY_PATHS, salaryProblems, type SalaryFormState, toCompensationBody } from "./salaryFormState";
+import { SALARY_PATHS, type SalaryFormState, toCompensationBody } from "./salaryFormState";
 import type { Base } from "./screeningRebase";
 import { SaveError } from "./SaveError";
 import { NationalityPick, NoticeButtons, WorkAuthFields } from "./ProfileFields";
@@ -126,19 +126,15 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       return { ...asked, notes: noteText || (outcome ? ended.label : ""), sensitive, salaryShown,
         transcript: call?.keep ? call.text : "", lost: call?.lost, outcome, reminders: outcome ? ended.reminders : [] };
     },
-    send: async (draft: CallDraft) => {
-      const problems = draft.salaryShown ? salaryProblems(draft.salary) : {};
-      if (Object.keys(problems).length > 0) throw new FormInvalid(problems);
-      return sendAsked(candidate.id, draft, async (d) => {
-        const body = { saveKey, ...screeningBody(d.base, d.profile, d.salary, d.notes, d.sensitive, d.salaryShown, d.availability) };
-        if (d.transcript) body.transcript = d.transcript;
-        if (d.outcome) body.outcome = d.outcome;
-        if (d.reminders?.length) body.reminders = d.reminders;
-        return unwrap(await api.POST("/v1/candidates/{candidateId}/screening-calls", { params: { path: { candidateId: candidate.id } }, body }));
-      });
-    },
+    send: (typed: CallDraft) => sendAsked(candidate.id, typed, async (d) => {
+      const body = { saveKey, ...screeningBody(d.base, d.profile, d.salary, d.notes, d.sensitive, d.salaryShown, d.availability) };
+      if (d.transcript) body.transcript = d.transcript;
+      if (d.outcome) body.outcome = d.outcome;
+      if (d.reminders?.length) body.reminders = d.reminders;
+      return unwrap(await api.POST("/v1/candidates/{candidateId}/screening-calls", { params: { path: { candidateId: candidate.id } }, body }));
+    }, { on: typed.salaryShown ? "screening" : null, put: set.patch }),
     refresh: () => { refreshCalled(queryClient, candidate.id); },
-    saved: ({ res, draft }) => {
+    saved: ({ res, draft, noted }) => {
       forget(); // saved: not brought back
       // A read of them already on its way would bring their record from before the call, after this one, and
       // undo it (the salary notes shown old): stopped first.
@@ -150,7 +146,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       return {
         record: `#/candidates/${candidate.id}`, lost: draft.lost, query: keptSalary ? SALARY_KEPT : "",
         line: `Screening call saved${parts.length > 0 ? `, with ${parts.join(" and ")}` : ""}. It is under Activity.`
-          + (keptSalary ? " A later call already set the salary, so the profile keeps that salary." : ""),
+          + (keptSalary ? " A later call already set the salary, so the profile keeps that salary." : noted),
       };
     },
   });

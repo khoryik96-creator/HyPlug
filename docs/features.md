@@ -1087,7 +1087,8 @@ roles that write notes; a call with no AI provider set up is left out.
 **Call words not sorted, folded ✅ (1.175.0)**: a call note's other notes,
 where its words not sorted into its boxes by the AI are kept, show folded under
 "Other notes · N words" when over 280 characters, opened with a click; the
-boxes, each answer with all its lines, show as before. So does a whole call as
+boxes, each answer with all its lines, show as before, and so do other notes
+that are points, as the AI writes them, or that tag someone (1.307.1). So does a whole call as
 recorded ("The whole call, as recorded"). Searching Activity opens a fold that
 holds the words searched for. Everywhere a call note is read: the update call's
 last screening call, the call notes beside a CV, and a record's Activity.
@@ -4558,8 +4559,10 @@ edited (1.158.1: words taken out are not left on the task; audited as
 designs): *Notes and activity* lists everything newest first, each note one
 row (its kind's coloured icon and name, a short time, the first two lines of
 its words), and shows the chosen note in full beside the list (under it on a
-phone): kind, who, the whole date and every word, a call's questions and
-answers laid out. Its tabs are **Calls**, **Reference checks**, **Notes**, **Changes**
+phone): kind, who, the whole date and every word. A call's notes, and a
+reference check's, read as a full call's summary does (1.307.1; the owner: "if u
+look at the summary section, its so organized"): each heading on its own line,
+all said under it as bullets below, whoever is tagged highlighted. Its tabs are **Calls**, **Reference checks**, **Notes**, **Changes**
 and, last, **All** (those with something in them; 1.307.0, the owner: "move the
 All tab to last so default is always Calls tab"): it opens on Calls, with the
 latest call read, or on the next tab with something where there is no call.
@@ -4747,8 +4750,8 @@ asks first) brings the call back as that same call. One changed since it was
 kept is refused, saying so: its note is edited under Activity instead. Save waits while words said into the mic on the page are still being
 written in. The profile explains when a later call's salary was kept. The
 notes become a screening note (sensitive if ticked). It is all or nothing: if
-one part is refused (e.g. a salary range that runs backwards, or someone saved
-the profile meanwhile), nothing is saved, and the notes typed are kept. The
+one part is refused (e.g. someone saved the profile meanwhile), nothing is
+saved, and the notes typed are kept. The
 audit log records that a call was saved, never the salary. A candidate
 changed during the call (a CV uploaded then fills in where they work now) no
 longer stops the save (1.145.0): the call is saved again over the newer
@@ -4820,12 +4823,19 @@ basic pay is missing or invalid. A fixed bonus expressed as a percentage needs
 its basis clarified before applying the figures.
 An expected salary can be recorded without a current salary.
 Space-grouped amounts, em-dash ranges, `pct`/`per cent` and `plus` separators
-are accepted. Points to check are highlighted on the receipt: the figures go in,
-but the call saves only once they are changed or kept. Wording that cannot be
-read stays as typed, beside the figure it had. When the wording gives no figure,
-or the calculation fails, the figures are typed on the receipt and **keep these
-figures** confirms them, including unchanged prefilled figures;
-invalid/missing amounts, currencies and reversed ranges are still refused. The server always calculates with the company's
+are accepted. Points to check are highlighted on the receipt, and **nothing
+about the salary stops a call from being saved** (1.307.1; the owner: "can you
+just default to keep these figures and allow user to save the call"). The
+figures are saved as they stand, points to check or not. Wording with no figure
+in it ("Confidential", "2,000 per week"), and anything typed in a figure's box
+that is no figure, goes to Salary notes as typed ("CS: …", "ES: …"), and the
+profile keeps the figure it has, with the wording that one came from; the
+receipt says so while typing, the profile once saved. A figure may be typed as
+people write one ("8.5k", "RM 8,500"), and a range the wrong way round is turned
+round. Save pressed before the wording was read waits up to 5 seconds for it;
+when it cannot be read, the words go to Salary notes. *Edit salary* on the
+profile still refuses invalid/missing amounts, currencies and reversed ranges,
+as does the API. The server always calculates with the company's
 saved rules (the browser cannot choose a formula), so salary updaters need no
 access to Settings; money is counted exactly, never with floating point.
 
@@ -4857,7 +4867,8 @@ The notes are asked item by item, as the company sets them in **Settings >
 Screening call** (starting with RFL and LF, reason for leaving and what
 they look for; notice period and salaries have their own fields; add,
 rename, reorder or hide them): a box per item, then "Other notes"; the note reads "RFL: better
-prospects", one line per item answered.
+prospects", one line per item answered (a blank line typed inside an answer is
+left out, so all of it stays under its label: 1.307.1).
 
 ✅ **Dictation** (1.65.0, `dictations:create`: owners, admins, recruiters,
 sourcers, hiring managers): speak instead of typing.
@@ -5457,7 +5468,7 @@ form says when a later update call has changed the salary. A candidate changed
 meanwhile, and a draft brought back after a reload, are taken as on the
 screening call; the form also follows their newer notice period and salary
 until Save is pressed, and an expectation typed as a percentage of a current
-salary they changed asks to reload, then is worked out again from theirs.
+salary they changed is worked out again from theirs as it is saved (1.307.1).
 With nothing written, the note names what was updated
 ("Updated on the call: notice period, salary."), never a figure; nor is one in
 the audit log or sent to the AI. The section *Availability and notice* went

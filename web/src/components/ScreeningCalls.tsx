@@ -51,7 +51,7 @@ export function ScreeningCalls({ candidateId, permissions, onEdit }: { candidate
                   {note?.sensitive && <span className="muted small"> · 🔒 sensitive</span>}
                 </summary>
                 {note && <CallEditLine note={note} me={me} permissions={permissions} onEdit={onEdit} />}
-                {note ? <CallQA body={note.body} />
+                {note ? <CallQA body={note.body} mentions={note.mentions} />
                   : <p className="muted small">{c.noteId ? "The note is hidden for your role." : "No notes were written on this call."}</p>}
                 {seesSalary && c.salarySnapshot && <ScreeningSalarySnapshot value={c.salarySnapshot} />}
               </details>

@@ -16,6 +16,7 @@ describe("a call's note read back into its sections", () => {
     const bodies = [
       callNote(items, { interest: "Keen", next_steps: "Call back on Monday" }, "Asked about Penang"),
       callNote(items, { interviews: "Final round\n\nat a bank", next_steps: "Tuesday" }, ""),
+      "Interviews and offers elsewhere: Final round\n\nat a bank\nNext steps: Tuesday", // as kept before 1.307.1
       callNote(items, {}, "Only other notes: with a colon"),
       callNote(items, { next_steps: "Notice: 1 month\nOld section: kept" }, "More\n\nand more"),
       "Interest and motivation: Keen\nA section hidden since: still here\nNext steps: Monday",
@@ -25,6 +26,13 @@ describe("a call's note read back into its sections", () => {
       const p = callPartsOf(body, items);
       expect(callNote(items, p.answers, p.other), body).toBe(body);
     }
+  });
+
+  it("keeps an answer's lines together under its label, a blank line typed between them left out (1.307.1)", () => {
+    const answers = { interviews: "Final round\n\n- at a bank\n  \n\n- on Monday\n", next_steps: "Tuesday" };
+    const body = callNote(items, answers, "Asked about Penang\n\nLikes tea");
+    expect(body).toBe("Interviews and offers elsewhere: Final round\n- at a bank\n- on Monday\nNext steps: Tuesday\n\nAsked about Penang\n\nLikes tea");
+    expect(callPartsOf(body, items)).toEqual({ held: "", answers: { interviews: "Final round\n- at a bank\n- on Monday", next_steps: "Tuesday" }, other: "Asked about Penang\n\nLikes tea" });
   });
 
   it("finds each section's answer and the other notes", () => {

@@ -84,7 +84,7 @@ export function CallNotesAside({ candidateId, cvId }: { candidateId: string; cvI
                 <span className="muted small" title={when.title}>{when.text}</span>
               </header>
               {n.kind === "transcript" ? n.summary && <CallSummary noteId={n.id} summary={n.summary} permissions={permissions} inEditor />
-                : n.kind === "reference" ? <p className="pre">{n.body}</p> : <CallQA body={n.body} />}
+                : <CallQA body={n.body} mentions={n.mentions} fold={n.kind !== "reference"} />}
               {n.replies && n.replies.length > 0 && <ReplyLines replies={repliesUnder(n)} />}
               {salaries.get(n.id) && <ScreeningSalarySnapshot value={salaries.get(n.id) as Schemas["ScreeningSalarySnapshot"]} />}
             </article>

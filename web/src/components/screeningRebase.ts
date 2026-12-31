@@ -26,10 +26,21 @@ export const baseOf = (c: Candidate): Base => ({
 /** The profile fields a screening call asks (the rest are never sent from it), in the groups that go together:
  *  a work authorization's status, basis and note, a notice period's number and unit. */
 const ASKED = [["nationality"], ["waStatus", "waBasis", "waNote"], ["noticeValue", "noticeUnit"]] as const;
+type Keys = (keyof SalaryFormState)[];
+/** A salary's wording, and the mark of one to be read, or read with no figure in it. */
+const CURRENT_WORDS: Keys = ["currentDescription", "currentNeedsReview"];
+const EXPECTED_WORDS: Keys = ["expectedDescription", "expectedNeedsReview"];
 /** A salary figure goes with its currency, period and wording (1.146.1): never one side's amount in the other's currency. */
-export const CURRENT: (keyof SalaryFormState)[] = ["currentAmount", "currentCurrency", "currentPeriod", "currentDescription", "currentNeedsReview"];
-export const EXPECTED: (keyof SalaryFormState)[] = ["expectedMin", "expectedMax", "expectedCurrency", "expectedPeriod", "expectedDescription", "expectedNeedsReview"];
+export const CURRENT: Keys = ["currentAmount", "currentCurrency", "currentPeriod", ...CURRENT_WORDS];
+export const EXPECTED: Keys = ["expectedMin", "expectedMax", "expectedCurrency", "expectedPeriod", ...EXPECTED_WORDS];
 const FIGURES = [CURRENT, EXPECTED];
+
+/** What was typed of a salary when it was only words, with no figure read in them: the figure beside them is still the profile's. */
+function wordsOnly(f: SalaryFormState, was: SalaryFormState): Partial<SalaryFormState> {
+  const only = f.calculationPending ? [] : [CURRENT_WORDS, EXPECTED_WORDS].filter((words, i) =>
+    words.every((k) => f[k]) && FIGURES[i]?.every((k) => words.includes(k) || f[k] === was[k]));
+  return Object.fromEntries(only.flat().map((k) => [k, f[k]]));
+}
 
 export interface Draft {
   profile: CandidateFormState;
@@ -45,7 +56,8 @@ export type Rebased = Draft & { base: Base; clash: boolean };
  * every other field is theirs; fields that go together are taken together, all
  * from the call when one of them was changed on it. `clash` says such a field
  * was changed both here and there, to different values (what was typed is
- * kept, to be looked at).
+ * kept, to be looked at). Words of a salary with no figure in them stand
+ * beside theirs: they only go to Salary notes (salaryKept.ts).
  */
 export function rebase(old: Base, fresh: Candidate, draft: Draft): Rebased {
   const base = baseOf(fresh);
@@ -63,7 +75,10 @@ export function rebase(old: Base, fresh: Candidate, draft: Draft): Rebased {
   const salary = { ...base.salary };
   const grouped = FIGURES.flat();
   const single = (Object.keys({ ...old.salary, ...draft.salary }) as (keyof SalaryFormState)[]).filter((k) => !grouped.includes(k));
-  merge(salary, old.salary, draft.salary, base.salary, [...FIGURES, ...single.map((k) => [k])]);
+  const words = wordsOnly(draft.salary, old.salary);
+  const typed = { ...draft.salary, ...Object.fromEntries((Object.keys(words) as Keys).map((k) => [k, old.salary[k]])) };
+  merge(salary, old.salary, typed, base.salary, [...FIGURES, ...single.map((k) => [k])]);
+  Object.assign(salary, words);
   const status = { availability: base.availability };
   merge(status, { availability: old.availability }, { availability: draft.availability }, { availability: base.availability }, [["availability"]]);
   return { base, profile, availability: status.availability, salary, clash };

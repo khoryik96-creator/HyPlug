@@ -48,7 +48,7 @@ describe("a candidate changed while an update call goes on", () => {
     expect(bodyOf(post, 1)).toMatchObject({ version: 4, compensation: { expectedVersion: 6, currentSalary: null, expectedSalary: { min: "11000.00", description: "11k" } } });
   });
 
-  it("asks before a percentage worked out from the salary they changed is saved, and works it out from theirs", async () => {
+  it("works a percentage out again from the salary they changed, and saves it at once (1.307.1)", async () => {
     let tries = 0;
     const theirs = testCandidate({ ...dana, version: 4, compensation: { ...PAY, version: 6, currentSalary: { ...PAY.currentSalary, amount: "9000", description: "9k" } } });
     const post = serve(dana, () => { tries += 1; return tries === 1 ? failure("CONFLICT_STALE_VERSION", "Someone else saved first.", undefined, 409) : saved(); });
@@ -57,13 +57,21 @@ describe("a candidate changed while an update call goes on", () => {
     await workedOut(form, "Expected salary from", "9,350");
     changeThem(theirs);
     press(form);
-    fireEvent.click(await within(form).findByRole("button", { name: RELOAD }));
-    expect(sent(post)).toHaveLength(1);
-    await workedOut(form, "Expected salary from", "9,900");
-    expect(figure(form, "Current salary amount")).toBe("9,000");
+    await waitFor(() => { expect(sent(post)).toHaveLength(2); });
+    expect(bodyOf(post, 0)).toMatchObject({ version: 3, compensation: { currentSalary: null, expectedSalary: { min: "9350.00", description: "10%" } } });
+    expect(bodyOf(post, 1)).toMatchObject({ version: 4, compensation: { expectedVersion: 6, currentSalary: null, expectedSalary: { min: "9900.00", description: "10%" } } });
+  });
+
+  it("puts words with no figure in them beside the salary they set, in Salary notes, and asks nothing (1.307.1)", async () => {
+    let tries = 0;
+    const post = serve(dana, () => { tries += 1; return tries === 1 ? failure("CONFLICT_STALE_VERSION", "Someone else saved first.", undefined, 409) : saved(); });
+    const form = await openForm();
+    type(form, "Current salary breakdown", "Confidential");
+    expect(await within(form).findByText(/No figure could be read from the current salary/, {}, { timeout: 3000 })).toBeTruthy();
+    changeThem(testCandidate({ ...dana, version: 4, compensation: { ...PAY, version: 6, salaryNotes: "Paid in June", currentSalary: { ...PAY.currentSalary, amount: "9000", description: "9k" } } }));
     press(form);
     await waitFor(() => { expect(sent(post)).toHaveLength(2); });
-    expect(bodyOf(post, 1)).toMatchObject({ compensation: { currentSalary: null, expectedSalary: { min: "9900.00", description: "10%" } } });
+    expect(bodyOf(post, 1)).toMatchObject({ version: 4, compensation: { expectedVersion: 6, currentSalary: null, expectedSalary: null, salaryNotes: "Paid in June\nCS: Confidential" } });
   });
 
   it("keeps their new expected salary when only the current one was typed, though the profile's percentage was worked out again", async () => {

@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { callSummaryKey } from "../api/keys";
 import { AiError } from "./AiError";
+import { CallPoints } from "./CallPoints";
 import { ErrorMessage } from "./ErrorMessage";
 import "./call-summary.css";
 
@@ -55,10 +56,7 @@ export function CallSummary({ noteId, summary, permissions, inEditor = false }: 
       {shown.status === "done" && (shown.sections.length === 0
         ? <p className="muted">Nothing to summarise: the call says nothing about the person's situation, wants, notice, concerns or next steps.</p>
         : shown.sections.map((s) => (
-          <div key={s.heading} className="call-summary-part">
-            <h4>{SUMMARY_HEADING[s.heading]}</h4>
-            <ul>{s.points.map((p, i) => <li key={i}>{p}</li>)}</ul>
-          </div>
+          <CallPoints key={s.heading} heading={SUMMARY_HEADING[s.heading]} points={s.points} />
         )))}
       {shown.status === "writing" && <p className="muted" role="status">The AI is writing the summary…</p>}
       {shown.status === "failed" && (

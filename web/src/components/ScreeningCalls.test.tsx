@@ -15,6 +15,9 @@ const call = (id: string, calledOn: string, calledByName: string, noteId: string
 const note = (id: string, body: string) =>
   ({ id, subjectType: "candidate", subjectId: "cand_1", kind: "screening", body, sensitive: false, authorId: "usr_1", authorName: "Aina", createdAt: "2026-11-08T08:00:00Z" });
 
+/** The calls listed (not the points of their notes, lists of their own). */
+const listed = () => [...document.querySelectorAll<HTMLElement>(".call-list > li")];
+
 describe("a candidate's screening calls", () => {
   it("lists them latest first, the latest open, with who, when and whether it set the salary", async () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/notes"
@@ -22,7 +25,7 @@ describe("a candidate's screening calls", () => {
       : { items: [call("scl_2", "2026-11-08", "Aina", "note_2", true), call("scl_1", "2026-10-21", "Hafiz", "note_1", false), call("scl_0", "2026-10-01", "Hafiz", null, false)] }))) as never);
     renderWithClient(<ScreeningCalls candidateId="cand_1" permissions={["candidates:read", "notes:read"]} />);
     expect(await screen.findByText("wants regional scope")).toBeTruthy(); // as question and answer
-    const items = screen.getAllByRole("listitem");
+    const items = listed();
     expect(items).toHaveLength(3);
     expect(items[0]?.textContent).toContain("8 Nov 2026");
     expect(items[0]?.textContent).toContain("Latest");
@@ -33,6 +36,14 @@ describe("a candidate's screening calls", () => {
     expect(items[1]?.querySelector("details")?.open).toBe(false);
     expect(items[2]?.textContent).toContain("No notes were written on this call.");
   });
+});
+
+it("highlights who is tagged in a call (1.307.1)", async () => {
+  const tagged = { ...note("note_1", "RFL: Ask @Ben Lee first"), mentions: [{ id: "usr_2", name: "Ben Lee" }] };
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/notes" ? { items: [tagged], hiddenSensitive: 0 }
+    : { items: [call("scl_1", "2026-11-08", "Aina", "note_1", false)] }))) as never);
+  renderWithClient(<ScreeningCalls candidateId="cand_1" permissions={["candidates:read", "notes:read"]} />);
+  expect((await screen.findByText("@Ben Lee")).tagName).toBe("MARK");
 });
 
 it("keeps a call's salary wording and notes separate from the current profile and hides them without salary access", async () => {
@@ -59,7 +70,7 @@ describe("update calls a salary was given on, among them (1.257.0)", () => {
   it("reads as one salary history for who sees salaries, each by its own name", async () => {
     show([updated, plain, screening], SEES);
     expect(await screen.findByRole("heading", { name: "Screening calls and salary updates (2)" })).toBeTruthy();
-    const [latest, before] = screen.getAllByRole("listitem");
+    const [latest, before] = listed();
     expect(latest?.textContent).toMatch(/23 Dec 2026 · Update call · Aina.*RM 11,000 \/ month/);
     expect(before?.textContent).toMatch(/21 Oct 2026 · Screening call · Hafiz.*RM 9,500 \/ month/);
   });

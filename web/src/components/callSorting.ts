@@ -7,8 +7,8 @@
 import { addTo, type SortedCall } from "./dictation/sortedCall";
 import type { Option } from "./useFieldSettings";
 
-const CS = "current_salary";
-const ES = "expected_salary";
+export const CS = "current_salary";
+export const ES = "expected_salary";
 const NP = "notice_period";
 
 /** What a call is sorted into: its sections, the salaries (when shown on the form) and the notice period. */
