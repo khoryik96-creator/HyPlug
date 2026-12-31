@@ -152,6 +152,11 @@ def is_note(payload: DictationSortJob) -> bool:
     return payload.kind == DictationNotesKind.note
 
 
+def is_own(payload: DictationSortJob) -> bool:
+    """A person's own call notes: moved word for word, so all of them come back."""
+    return not (is_call(payload) or is_note(payload))
+
+
 def is_long(payload: DictationSortJob) -> bool:
     """A recorded call takes the AI longer: a call, or a note longer than notes are."""
     return is_call(payload) or (is_note(payload) and len(payload.text) > 20000)
@@ -181,6 +186,7 @@ def answer_of(text: str) -> dict[str, Any]:
 AI_OFF = "Sorting the notes needs the AI, which is off or has used its limit: your notes stay as spoken."
 # In the words Go has for a number lost or made up (sort_domain.go).
 LOST = "The AI did not keep every number in the notes: nothing was sorted, the notes stay as spoken."
+NOTHING = "The AI gave nothing back: nothing was sorted, the notes stay as spoken."
 
 
 @dataclass
@@ -213,7 +219,6 @@ def noted(ai: Provider, payload: DictationSortJob, deps: Deps, spent: Spent) -> 
     hidden = Hidden(payload.text)
     asked = payload.model_copy(update={"text": hidden.text})
     call = is_call(payload)
-    own = not (call or is_note(payload))  # a person's own notes: Go wants every number back
 
     def tell(sections: list[DictationSortedText], other: str | None) -> None:
         part = DictationSortPartJob(sortId=payload.sortId, sections=sections, other=other)
@@ -235,7 +240,9 @@ def noted(ai: Provider, payload: DictationSortJob, deps: Deps, spent: Spent) -> 
         spent.add(done)
         boxes, rest = placed(answer_of(done.text), payload.sections)
         texts = [hidden.back(text) for text in (*(box.text for box in boxes), rest or "")]
-        fit = hidden.fit("\n".join(texts), instead=not call, every=own)
+        fit = hidden.fit(
+            "\n".join(texts), instead=not call, every=is_own(payload)
+        )  # Go wants every number back
         if call:
             texts = [hidden.marked(text) for text in texts]
         sections = [DictationSortedText(key=b.key, text=text) for b, text in zip(boxes, texts, strict=False)]
@@ -273,6 +280,8 @@ def run(payload: DictationSortJob, deps: Deps) -> list[FollowUp]:
             fit = notes.fit
             if fit.refused:
                 error = LOST
+            elif is_own(payload) and not (notes.sections or notes.other):
+                error = NOTHING  # they are to come back whole; a call may have been small talk only
             else:
                 sections, other = notes.sections, notes.other
     except ProviderError as exc:

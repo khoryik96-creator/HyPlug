@@ -21,6 +21,20 @@ Intentional differences from Kano:
 - A figure typed right against its word ("1,500fixed allowance", "8kbasic",
   "2months fixed bonus") is read as two; against a word it does not know, it
   is asked about, never read by its first digits.
+- "&", "and" and "dan" between two kinds of pay ("RM 8,000 & RM 500 allowance",
+  "RM 8,000 and AWS", "AWS & performance bonus", "RM 8,000 & housing
+  provided") read as "+" where nothing else can be meant (`joined.go`);
+  "RM 8,000 & RM 9,000" and "travel & meal allowance" stay as typed.
+- Months of bonus are guaranteed wherever that is said ("guaranteed 14
+  months", "2 months bonus (contractual)").
+- A total typed beside its parts ("... + RM 500 allowance, total RM 8,500",
+  "= RM 8,500", a year's figure beside the monthly one) is not added to them,
+  only compared (`beside.go`). A second salary beside the first ("RM 8,000
+  nett, RM 9,000 gross", "expected RM 9,000") is not added either: which one
+  counts is asked. A typed "+" adds, whatever the size.
+- Allowances for a year or a quarter count for their month's part. One-off and
+  sign-on payments, and a notice period typed with the salary, are left out.
+  A raise ("RM 500 increment") is asked about.
 - Extra bonus months (2) differ from total guaranteed months (14).
 - Generic fixed bonus without a size and conflicting totals require review.
 - Unconfirmed bonuses are visibly excluded without blocking fixed figures.
@@ -36,7 +50,7 @@ reports a miss. Do not add real candidates or CVs to tests.
 
 Bug-review guarantees: percentages are separated from literal amounts before
 parsing; bonus clauses cannot change the pay period of expected base salary.
-Annual fixed allowances are divided by 12. Mixed-currency components and
+Annual fixed allowances are divided by 12, quarterly ones by 3. Mixed-currency components and
 relative expectations require a known matching base currency or a reviewed
 converted amount. Negative amounts, bonus or allowance ranges and malformed
 grouping cannot be applied automatically; a basic salary given as a range

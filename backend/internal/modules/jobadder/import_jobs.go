@@ -37,7 +37,7 @@ func (im *importer) writeJobs(ctx context.Context, tx pgx.Tx, batch []rec) error
 	var contactIDs, chosen []string // chosen: contacts in HyPlug someone put a waiting job on
 	for i, r := range batch {
 		read[i] = ReadJob(r.read)
-		read[i].CreatedAt = im.local(read[i].CreatedAt) // its intake day and year are the agency's
+		read[i].CreatedAt = im.s.local(read[i].CreatedAt) // its intake day and year are the agency's
 		if !r.again {
 			im.counts.year(read[i].CreatedAt).Jobs++
 		}
@@ -154,11 +154,11 @@ func (im *importer) writeJobs(ctx context.Context, tx pgx.Tx, batch []rec) error
 }
 
 // local is a moment in the agency's time zone (unchanged when none is set).
-func (im *importer) local(t *time.Time) *time.Time {
-	if t == nil || im.s.deps.Zone == nil {
+func (s *Service) local(t *time.Time) *time.Time {
+	if t == nil || s.deps.Zone == nil {
 		return t
 	}
-	l := t.In(im.s.deps.Zone)
+	l := t.In(s.deps.Zone)
 	return &l
 }
 

@@ -110,12 +110,21 @@ func (h *HTTP) CheckContactAddresses(ctx context.Context, req api.CheckContactAd
 	return out, nil
 }
 
+// today is the agency's day, as people read it: before 8 am in Malaysia UTC is still at the day before.
+func (s *Service) today() string {
+	now := time.Now().UTC()
+	if s.zone != nil {
+		now = now.In(s.zone)
+	}
+	return now.Format("2 Jan 2006")
+}
+
 // Bounced marks the mailbox of the contact at address as gone: a real email
 // to it bounced (in the caller's transaction, for the emails module).
 func (m *Module) Bounced(ctx context.Context, tx pgx.Tx, address string) error {
 	ids, err := store.New(tx).MarkMailboxBounced(ctx, store.MarkMailboxBouncedParams{
 		Email: strings.ToLower(strings.TrimSpace(address)), ControlID: mailcheck.NewControlID(),
-		Reason: ptr("A real email to this address bounced on " + time.Now().UTC().Format("2 Jan 2006") + ": the mailbox does not exist."),
+		Reason: ptr("A real email to this address bounced on " + m.service.today() + ": the mailbox does not exist."),
 	})
 	if err != nil {
 		return err

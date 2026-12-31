@@ -88,16 +88,18 @@ a.button:hover { background: var(--soft); }
 .topbar nav a.nav-icon { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding-inline: 0.6rem; }
 .topbar nav a.nav-icon svg { width: 20px; height: 20px; }
 .topbar nav a.nav-icon .nav-icon-label { display: none; }
-.topbar .who { display: flex; align-items: center; gap: 0.75rem; flex-shrink: 0; }
+/* The person's name gives way first where the bar is full, never the pages: a long company name cut "More" off. */
+.topbar .who { display: flex; align-items: center; gap: 0.75rem; flex: 0 1000 auto; min-width: 4.5rem; }
 .topbar .who a { display: flex; align-items: center; gap: 0.6rem; color: #fff; text-decoration: none; }
 .topbar .who button.link { color: #fff; }
 .topbar .who .avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.22); color: #fff; font-weight: 700; font-size: 0.85rem; }
-.topbar .who .name { display: flex; flex-direction: column; line-height: 1.2; }
+.topbar .who .name { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.topbar .who .name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar .who .name strong { font-size: 0.9rem; }
 .topbar .who .name small { color: rgba(255, 255, 255, 0.8); font-size: 0.78rem; text-transform: capitalize; }
 /* The person's menu: their name opens Your account, Settings, Help and Sign out. */
 .topbar .profile-menu { position: relative; }
-.topbar .profile-button { display: flex; align-items: center; gap: 0.6rem; color: #fff; cursor: pointer; list-style: none; padding: 0.25rem 0.45rem 0.25rem 0.3rem; border-radius: 14px; }
+.topbar .profile-button { display: flex; align-items: center; gap: 0.6rem; min-width: 0; color: #fff; cursor: pointer; list-style: none; padding: 0.25rem 0.45rem 0.25rem 0.3rem; border-radius: 14px; }
 .topbar .profile-button::-webkit-details-marker { display: none; }
 .topbar .profile-button:hover, .topbar .profile-menu[open] > .profile-button { background: rgba(255, 255, 255, 0.16); }
 .topbar .profile-chevron { opacity: 0.85; transition: transform 0.15s; }
@@ -182,4 +184,21 @@ dd { margin: 0; }
 @media (min-width: 701px) and (max-width: 1500px) {
   .topbar { gap: 1rem; }
   .topbar nav a, .topbar nav .menu > summary.more-pages { padding-inline: 0.6rem; }
+}
+/* Smaller ones: the person is their initials (the name stays for a screen reader). */
+@media (min-width: 701px) and (max-width: 1250px) {
+  .topbar { gap: 0.75rem; padding-inline: 1rem; }
+  .topbar :is(.app-version-group, .bola-ball) { margin-left: -0.35rem; }
+  .topbar nav a, .topbar nav .menu > summary.more-pages { padding-inline: 0.45rem; }
+  .topbar .who .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* The narrowest with one row: a page of "More" with a longer name (Reports), or a large ball of Bola's, still fits. */
+@media (min-width: 1051px) and (max-width: 1130px) {
+  .topbar { gap: 0.5rem; }
+  .topbar nav a, .topbar nav .menu > summary.more-pages { padding-inline: 0.3rem; }
+}
+/* Half a screen: the pages have a row of their own, each in sight, and the search its whole box again. */
+@media (min-width: 701px) and (max-width: 1050px) {
+  .topbar { flex-wrap: wrap; row-gap: 0.25rem; }
+  .topbar nav { order: 1; flex: 1 0 100%; }
 }

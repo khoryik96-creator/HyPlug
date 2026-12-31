@@ -61,17 +61,20 @@ var (
 	indianGroupRE  = regexp.MustCompile(`^\d{1,3}(?:,\d{2})*,\d{3}$`)
 	decimalGroupRE = regexp.MustCompile(`\b\d{1,3}(?:\.\d{3})+,\d+\b`)
 	multipleDotRE  = regexp.MustCompile(`\b\d{1,3}(?:\.\d{3}){2,}\b`)
-	variableRE     = regexp.MustCompile(`(?i)rsu|stock|option|incentive|commission|variable|performance|epf|socso|eis|claim|reimburse|discretionary|up\s+to|not\s+(?:guaranteed|fixed)|non[- ](?:guaranteed|fixed)|\b(?:no|not|without)\s+(?:\d+(?:\.\d+)?(?:th|st|nd|rd)?\s*(?:months?\s*)?)?(?:aws|thr|(?:fixed\s+|guaranteed\s+|contractual\s+)?bonus)\b`)
+	variableRE     = regexp.MustCompile(`(?i)rsu|esop|stock|option|incentive|commission|variable|performance|epf|socso|eis|claim|reimburse|discretionary|one[- ]?(?:off|time)\b|\bsign[- ]?on\b|up\s+to|not\s+(?:guaranteed|fixed)|non[- ](?:guaranteed|fixed)|\b(?:no|not|without)\s+(?:\d+(?:\.\d+)?(?:th|st|nd|rd)?\s*(?:months?\s*)?)?(?:aws|thr|(?:fixed\s+|guaranteed\s+|contractual\s+)?bonus)\b`)
 	conditionalRE  = regexp.MustCompile(`(?i)shift|overtime|attendance|conditional`)
 	allowanceRE    = regexp.MustCompile(`(?i)` + allowanceWords)
 	tenureRE       = regexp.MustCompile(`(?i)\b(experience|tenure|service)\b`)
-	guaranteedRE   = regexp.MustCompile(`(?i)\b(aws|(?:fixed|guaranteed|contractual)\s+(?:(?:annual|yearly)\s+)?bonus|thr|festive|hari\s*raya)\b`)
-	ordinalRE      = regexp.MustCompile(`(?i)\b(1[3-6](?:\.5)?)\s*(th|st|nd|rd)\s*(months?\s*)?(bonus|pay|salary|months?)\b`)
-	monthBonusRE   = regexp.MustCompile(`(?i)\b(1[3-6](?:\.5)?)\s*months?\s*(bonus|guaranteed|salary|pay|package)\b`)
-	bonusRE        = regexp.MustCompile(`(?i)bonus|^\s*\d+(?:\.\d+)?\s*months?\s*$`)
-	bonusNumberRE  = regexp.MustCompile(`\d+(?:\.\d+)?`)
-	sameRE         = regexp.MustCompile(`(?i)\b(same|similar|maintain|match|follow|lateral|horizontal)\b|no\s+(increment|increase|change)|as\s+current|current\s+(salary|package)`)
-	percentRE      = regexp.MustCompile(`(?i)(-?\d+(?:\.\d+)?)\s*(?:%|percent)?\s*(?:-|–|~|to)\s*(-?\d+(?:\.\d+)?)\s*(?:%|percent)|(-?\d+(?:\.\d+)?)\s*(?:%|percent)`)
+	// noticeRE is a notice period typed with the salary: no pay ("2 months notice").
+	noticeRE = regexp.MustCompile(`\(?[ \t]*(?:\b(?:with|on)\s+)?(?:\b\d+(?:\.\d+)?\s*(?:months?|weeks?|days?)['’]?s?\s+notice(?:\s+period)?|\bnotice(?:\s+period)?\s*(?:of|is|:)?\s*\d+(?:\.\d+)?\s*(?:months?|weeks?|days?))\b\s*\)?`)
+	// Months called fixed are a bonus: "guaranteed 14 months", "2 months fixed", "2 months bonus (guaranteed)".
+	guaranteedRE  = regexp.MustCompile(`(?i)\b(aws|(?:fixed|guaranteed|contractual)\s+(?:(?:annual|yearly)\s+)?bonus|thr|festive|hari\s*raya|(?:fixed|guaranteed|contractual)\s+\d+(?:\.\d+)?\s*months?|(?:\d+(?:\.\d+)?\s*months?|bonus(?:es)?)(?:\s+(?:is|are))?[\s(]+(?:fixed|guaranteed|contractual))\b`)
+	ordinalRE     = regexp.MustCompile(`(?i)\b(1[3-6](?:\.5)?)\s*(th|st|nd|rd)\s*(months?\s*)?(bonus|pay|salary|months?)\b`)
+	monthBonusRE  = regexp.MustCompile(`(?i)\b(1[3-6](?:\.5)?)\s*months?\s*(bonus|guaranteed|salary|pay|package)\b`)
+	bonusRE       = regexp.MustCompile(`(?i)bonus|^\s*\d+(?:\.\d+)?\s*months?\s*$`)
+	bonusNumberRE = regexp.MustCompile(`\d+(?:\.\d+)?`)
+	sameRE        = regexp.MustCompile(`(?i)\b(same|similar|maintain|match|follow|lateral|horizontal)\b|no\s+(increment|increase|change)|as\s+current|current\s+(salary|package)`)
+	percentRE     = regexp.MustCompile(`(?i)(-?\d+(?:\.\d+)?)\s*(?:%|percent)?\s*(?:-|–|~|to)\s*(-?\d+(?:\.\d+)?)\s*(?:%|percent)|(-?\d+(?:\.\d+)?)\s*(?:%|percent)`)
 	// A bonus as a range of months ("1-2 months", "1 - 2 months"; a k or other amount word is no month count), and
 	// any word that calls a bonus guaranteed, in whatever order it is said ("bonus guaranteed").
 	monthsRangeRE    = regexp.MustCompile(`(?i)(?:^|[^\d.])\d{1,2}(?:\.\d+)?\s*(?:-|–|~|to)\s*\d{1,2}(?:\.\d+)?\s*months?\b`)
@@ -131,7 +134,13 @@ func amount(s string) (*big.Rat, bool) {
 // what the expected one is: each also settles a word several countries use.
 func Calculate(current, expected string, rules Rules, currency ...string) (out Result) {
 	out = Result{AnnualMonths: 12, months: big.NewRat(12, 1), Excluded: []string{}, Warnings: []string{}, CurrentPeriod: "month", ExpectedPeriod: "month"}
-	defer func() { finish(&out) }()
+	notice := false
+	defer func() {
+		if notice {
+			out.Excluded = append(out.Excluded, "notice period")
+		}
+		finish(&out)
+	}()
 	fallback := ""
 	chosenExpected := make([]string, 0, len(currency))
 	for i, c := range currency {
@@ -144,10 +153,15 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 	current, expected = plainFigures(current), plainFigures(expected)
 	rawCurrency := Currency(current, fallback)
 	baseFound := false
-	parts := strings.FieldsFunc(clean(current), func(r rune) bool { return r == '+' || r == ';' || r == ',' || r == '\n' })
+	text := clean(current)
+	if notice = noticeRE.MatchString(text); notice {
+		text = joined(noticeRE.ReplaceAllString(text, " ")) // what stood on both sides of it
+	}
+	plus, basePart, others := plusChains(text), "", []*big.Rat{}
+	parts, totals := totalsApart(strings.FieldsFunc(text, partEnd))
 	parts = preferBase(preferGross(parts))
-	for _, part := range parts {
-		part = strings.TrimSpace(part)
+	for _, typed := range parts {
+		part := strings.TrimSpace(typed)
 		if part == "" {
 			continue
 		}
@@ -245,10 +259,9 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 				out.CurrentPeriod = period
 				inform(&out, map[string]string{"day": "A daily", "hour": "An hourly"}[period]+" rate: kept per "+period+", with no monthly equivalent.")
 			}
-			if yearly(part) {
-				n = quo(n, twelve)
-			}
+			n = aMonth(n, part)
 			out.Base, baseFound, out.HasCurrent = moneyOf(n), true, true
+			basePart = strings.TrimSpace(typed)
 			var ask string
 			out.CurrentCurrency, ask = currencyHint(part, false, fallback)
 			unclearCurrency(&out, ask)
@@ -266,13 +279,16 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 				review(&out, "Allowance rate needs working-time information before monthly conversion.")
 				continue
 			}
-			if yearly(part) {
-				n = quo(n, twelve)
+			n = aMonth(n, part)
+			if anotherSalary(part, n, out.Base.rat(), plus.join(basePart, part)) {
+				others = append(others, n)
+				continue
 			}
-			// An unfamiliar misspelled bonus must not silently become an allowance.
+			// An unfamiliar misspelled bonus, or a raise, must not silently become an allowance.
 			remaining := numberRE.ReplaceAllString(part, "")
 			knownAllowance := knownAllowanceRE.MatchString(part)
-			if letterRE.MatchString(remaining) && !knownAllowance && Currency(part) == "" {
+			if letterRE.MatchString(remaining) && (!knownAllowance || isCount(n, part)) && Currency(part) == "" ||
+				raiseRE.MatchString(part) && !allowanceRE.MatchString(part) {
 				review(&out, "A salary component could not be read. Mark fixed allowances or variable bonuses explicitly.")
 				continue
 			}
@@ -309,6 +325,7 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 	}
 	out.Monthly = moneyOf(rounded(add(add(out.Base.rat(), out.Allowances.rat()), bonus), rules.Cents))
 	out.Bonus = moneyOf(rounded(bonus, rules.Cents))
+	checkBeside(&out, totals, others, rules)
 	calculateExpected(&out, expected, rules, chosenExpected...)
 	return out
 }
@@ -412,8 +429,9 @@ func groupedNumbers(raw string) string {
 	return t
 }
 
+// componentPlus is raw with a + between its parts, however they were joined.
 func componentPlus(raw string) string {
-	return plusRE.ReplaceAllString(raw, "+")
+	return joined(plusRE.ReplaceAllString(raw, "+"))
 }
 
 // Preserve glued currency-code boundaries while accepting common percentage wording.

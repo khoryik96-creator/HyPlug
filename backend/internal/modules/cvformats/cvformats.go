@@ -160,3 +160,14 @@ func New(pool *pgxpool.Pool, deps Deps, files *blob.Store, maxUploadBytes int64)
 	svc := &Service{pool: pool, deps: deps, files: files}
 	return &Module{HTTP: &HTTP{svc: svc, maxUploadBytes: maxUploadBytes}, svc: svc}
 }
+
+// UseTimeZone sets the agency's time zone: the date a formatted CV carries is
+// the agency's day (before 8 am in Malaysia UTC is still at the day before).
+func (m *Module) UseTimeZone(loc *time.Location) { m.svc.zone = loc }
+
+func (s *Service) today() time.Time {
+	if s.zone == nil {
+		return time.Now()
+	}
+	return time.Now().In(s.zone)
+}

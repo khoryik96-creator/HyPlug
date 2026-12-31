@@ -1,6 +1,7 @@
 package salary
 
 import (
+	"math/big"
 	"regexp"
 	"slices"
 	"strings"
@@ -91,18 +92,15 @@ func preferGross(parts []string) []string {
 }
 
 // Named allowances cannot supply the basic-pay figure used for bonus accrual.
-// Prefer an explicitly named base; otherwise retain the first eligible amount.
+// Prefer an explicitly named base; otherwise retain the first eligible amount
+// (of "expected RM 9,000, current RM 8,000" the current one).
 func preferBase(parts []string) []string {
 	best := -1
 	for i, part := range parts {
-		if allowanceRE.MatchString(part) || bonusRE.MatchString(part) || guaranteedRE.MatchString(part) ||
-			variableRE.MatchString(part) || conditionalRE.MatchString(part) || tenureRE.MatchString(part) {
+		if !canBeBase(part) {
 			continue
 		}
-		if _, ok := amount(part); !ok {
-			continue
-		}
-		if best < 0 {
+		if best < 0 || otherTimeRE.MatchString(parts[best]) && !otherTimeRE.MatchString(part) && halfOfPart(part, parts[best]) {
 			best = i
 		}
 		if baseRE.MatchString(part) {
@@ -116,6 +114,29 @@ func preferBase(parts []string) []string {
 	out := []string{parts[best]}
 	out = append(out, parts[:best]...)
 	return append(out, parts[best+1:]...)
+}
+
+// halfOfPart: the figure of a is at least half of b's.
+func halfOfPart(a, b string) bool {
+	n, _ := amount(a)
+	of, _ := amount(b)
+	return halfOf(n, of)
+}
+
+// canBeBase: a figure that is no allowance, bonus or other pay beside the basic salary.
+func canBeBase(part string) bool {
+	if allowanceRE.MatchString(part) || bonusRE.MatchString(part) || guaranteedRE.MatchString(part) ||
+		variableRE.MatchString(part) || conditionalRE.MatchString(part) || tenureRE.MatchString(part) {
+		return false
+	}
+	n, ok := amount(part)
+	return ok && !isCount(n, part)
+}
+
+// isCount: a small figure without a currency counts something, it is no sum:
+// "2 travel allowances", "5 days travel allowance", "6 months contract".
+func isCount(n *big.Rat, part string) bool {
+	return n.Cmp(big.NewRat(20, 1)) <= 0 && Currency(part) == ""
 }
 
 var (

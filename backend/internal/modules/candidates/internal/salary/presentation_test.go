@@ -156,8 +156,8 @@ func TestOtherRemarksReadAsBefore(t *testing.T) {
 		"RM 96,000, 2 months notice, per annum":       "RM 96,000, 2 months notice, per annum",
 		"RM 8,000, OT RM 20 per hour, 1 month notice": "RM 8,000, OT RM 20 per hour, 1 month notice",
 		"RM 2,500 per month, OT, hourly":              "RM 2,500 per month, OT, hourly",
-		"RM 8,000, annual leave 14 days":              "RM 8,000, annual leave 14 days",
-		"RM 8,000, annual increment 5%":               "RM 8,000, annual increment 5%",
+		"RM 8,000, annual leave 14 days":              "RM 8,000 per month, annual leave 14 days",
+		"RM 8,000, annual increment 5%":               "RM 8,000 per month, annual increment 5%",
 		"RM 8,000, 2 months notice per month":         "RM 8,000, 2 months notice per month",
 		"RM 8,000, 2 months notice\nRM 400 allowance": "RM 8,000, 2 months notice + RM 400 fixed allowance per month",
 		"RM 8,000 - 9,000, negotiable":                "RM 8,000 - 9,000, negotiable per month",
@@ -198,7 +198,7 @@ func TestPerMonthOnlyWhereItWasAddedBefore(t *testing.T) {
 		"RM96k a year, 5 years experience":                    "RM 96,000 a year, 5 years experience",
 		"$25 per hr, 3 years experience":                      "USD 25 per hr, 3 years experience",
 		"S$96k p.a, EPF 13%, 2 months notice":                 "SGD 96,000 p.a, 13% EPF, 2 months notice",
-		"RM8k & AWS, 3 years experience\nper annum":           "RM 8,000 & AWS, 3 years experience + per annum",
+		"RM8k with AWS, 3 years experience\nper annum":        "RM 8,000 with AWS, 3 years experience + per annum",
 		"RM8k, 3 years experience":                            "RM 8,000 per month, 3 years experience",
 		"RM8k, 1 year experience":                             "RM 8,000 per month, 1 year experience",
 		"RM 9,000 (basic + fixed allowance), 2 months notice": "RM 9,000 per month (basic + fixed allowance), 2 months notice",
@@ -207,7 +207,7 @@ func TestPerMonthOnlyWhereItWasAddedBefore(t *testing.T) {
 	} {
 		assert.Equal(t, want, FormatBreakdown(raw, "MYR", "month"), raw)
 	}
-	for _, raw := range []string{"RM96k a year, 5 years experience", "$25 per hr, 3 years experience", "RM8k & AWS, 3 years experience\nper annum"} {
+	for _, raw := range []string{"RM96k a year, 5 years experience", "$25 per hr, 3 years experience", "RM8k with AWS, 3 years experience\nper annum"} {
 		assert.NotContains(t, breakdown(raw, "MYR", "month"), "per month", "as before: "+raw)
 	}
 }

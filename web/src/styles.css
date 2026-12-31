@@ -1,4 +1,9 @@
 .row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+/* A tick box and its words: the words wrap beside the box, never under it (a phone). */
+label.row:has(> input:is([type="checkbox"], [type="radio"]):only-child) { flex-wrap: nowrap; }
+label.row > input:is([type="checkbox"], [type="radio"]) { flex: none; }
+:is(.screening-side label.row, label.row.full):has(> input:is([type="checkbox"], [type="radio"]):only-child) { align-items: flex-start; }
+:is(.screening-side label.row, label.row.full) > input:is([type="checkbox"], [type="radio"]):only-child { margin-top: 0.25rem; }
 .spread { justify-content: space-between; }
 .warning { color: #92400e; margin: 0.25rem 0; }
 textarea { width: 100%; box-sizing: border-box; }
@@ -121,8 +126,6 @@ main.wide { max-width: none; padding: 0 1rem; }
 main.roomy { max-width: 1200px; }
 /* Lists and the job's pipeline use the width of the screen, like the candidate list. */
 main.list-page { max-width: 1600px; padding: 0 1.5rem; }
-.screening-side label.row { flex-wrap: nowrap; align-items: flex-start; }
-.screening-side label.row input[type="checkbox"] { margin-top: 0.25rem; }
 .screening:not(.badge) { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); gap: 1rem; align-items: start; }
 .screening-cv .cv-frame { height: 85vh; }
 .screening-side .form-grid { grid-template-columns: 1fr; }

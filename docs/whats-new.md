@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.308.1
+
+- Salary boxes on a call: pay joined with "&" is added up like with "+", a typed total is no longer counted twice, "guaranteed 14 months" counts as a bonus, and with two salaries in one box HyPlug asks which one counts. Salaries saved before stay as they are.
+- Every page in the top bar stays in sight on smaller screens, More included. The words of a tick box stand beside it on a phone, and a formatted CV made before 8 am carries that day's date, not the day before's. When the AI finds nothing in your call notes, they stay and HyPlug says so.
+
 ## 1.308.0
 
 - Press Job brief on a business development call, an update call or a client meeting that says what a job asks for, before or after you save it. The job's new Job brief tab lists those calls with the client: press Use for this job on the ones about it.
