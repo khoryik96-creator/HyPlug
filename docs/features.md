@@ -4831,7 +4831,7 @@ are accepted, and so are `&`, `and` and `dan` between two kinds of pay ("RM 8,00
 and a point to check when it differs. A second salary in the same box ("RM 8,000
 nett, RM 9,000 gross", "expected RM 9,000") is not added to the first: which one
 counts is a point to check. One-off and sign-on payments and a notice period are
-left out. Points to check are highlighted on the receipt, and **nothing
+left out; a raise ("RM 500 increment") is a point to check. Points to check are highlighted on the receipt, and **nothing
 about the salary stops a call from being saved** (1.307.1; the owner: "can you
 just default to keep these figures and allow user to save the call"). The
 figures are saved as they stand, points to check or not. Wording with no figure

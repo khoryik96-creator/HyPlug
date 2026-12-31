@@ -28,6 +28,8 @@ var (
 
 	// otherTimeRE says a figure is pay of another time or from someone else.
 	otherTimeRE = regexp.MustCompile(`\b(?:expect\w*|ask(?:s|ed|ing)?|want\w*|hop(?:es?|ing)|looking|aim\w*|target\w*|previous\w*|prior|former\w*|was|old|last|drawn|offer\w*|counter\w*)\b|\bbefore\s*$`)
+	// raiseRE is pay still to come, or already in the salary: "RM 500 increment in January".
+	raiseRE = regexp.MustCompile(`\b(?:increments?|increase[ds]?|raise)\b`)
 	// ownSalaryRE names a whole salary, not a part of one.
 	ownSalaryRE = regexp.MustCompile(`\b(?:gross|nett?|basic|base|salary|package|ctc|min(?:imum)?|max(?:imum)?)\b`)
 )

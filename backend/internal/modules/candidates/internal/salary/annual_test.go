@@ -79,12 +79,39 @@ func TestMonthsCalledFixedAreABonus(t *testing.T) {
 		"RM 8,000 + 2 months guaranteed":   9333,
 		"RM 8,000 & guaranteed 14 months":  9333,
 		"RM 8,000 + 2 months not fixed":    8000,
+		"RM 8,000 + 2 months (guaranteed)": 9333,
+		// Said after the bonus, it was left out as not guaranteed.
+		"RM 8,000 + 2 months bonus is guaranteed":    9333,
+		"RM 8,000 + 2 months bonus guaranteed":       9333,
+		"RM 8,000 + 2 months bonus (contractual)":    9333,
+		"RM 8,000 + 2 months bonus (not guaranteed)": 8000,
+		"RM 8,000 per month fixed":                   8000,
 	} {
 		r := Calculate(raw, "", DefaultRules(), "MYR")
 		assert.False(t, r.ReviewRequired, "%s: %v", raw, r.Warnings)
 		assert.Equal(t, monthly, r.Monthly.Float64(), raw)
 	}
 	assert.Equal(t, "RM 8,000 per month + 14th month fixed/contractual bonus", FormatBreakdown("RM 8,000 + guaranteed 14 months", "MYR", "month"))
+}
+
+// What happens once a year says nothing of the pay beside it: "RM 8,000 and
+// yearly increment" was read as RM 8,000 a year, RM 667 a month.
+func TestWhatHappensOnceAYearIsNoYearlyPay(t *testing.T) {
+	for _, raw := range []string{"RM 8,000 and yearly increment", "RM 8,000 with annual salary increment", "RM 8,000 since the last annual review", "RM 8,000 before yearly appraisal"} {
+		r := Calculate(raw, "", DefaultRules(), "MYR")
+		assert.False(t, r.ReviewRequired, "%s: %v", raw, r.Warnings)
+		assert.Equal(t, 8000.0, r.Monthly.Float64(), raw)
+	}
+	for _, raw := range []string{"RM 96,000 annual salary", "RM 96,000 yearly", "RM 96,000 annually, annual increment", "annual contract RM 96,000"} {
+		assert.Equal(t, 8000.0, Calculate(raw, "", DefaultRules(), "MYR").Monthly.Float64(), raw)
+	}
+	// A raise is pay still to come: it is asked about, not added.
+	for _, raise := range []string{"annual increment RM 500", "RM 500 increment in January", "RM 500 raise"} {
+		r := Calculate("RM 8,000 + "+raise, "", DefaultRules(), "MYR")
+		assert.Equal(t, 8000.0, r.Monthly.Float64(), raise)
+		assert.Equal(t, []string{"A salary component could not be read. Mark fixed allowances or variable bonuses explicitly."}, r.Warnings, raise)
+	}
+	assert.Equal(t, 8500.0, Calculate("RM 8,000 + RM 500 allowance since my increment", "", DefaultRules(), "MYR").Monthly.Float64())
 }
 
 // A figure that counts days, lines or months is no money: RM 5 of "5 days

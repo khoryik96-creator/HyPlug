@@ -4,8 +4,10 @@ package salary
 // and shown, as if a + stood there (1.308.1); it was asked about, and the
 // salary had no figure. Only where nothing else can be meant: one sum of
 // money before it, and after it an allowance with a smaller sum of its own,
-// or a bonus or other extra, in words that say no more than that. "RM 8,000 &
-// above", "RM 8,000 & RM 9,000" and "travel & meal allowance" stay as typed.
+// a bonus or other extra, or what is given without a sum ("& housing
+// provided"), in words that say no more than that; or two extras of which one
+// is guaranteed ("AWS & performance bonus"). "RM 8,000 & above", "RM 8,000 &
+// RM 9,000" and "travel & meal allowance" stay as typed.
 
 import (
 	"math/big"
@@ -28,7 +30,9 @@ var (
 	allowanceSaysRE = regexp.MustCompile(`^(?:a|an|another|extra|additional|also|fixed|guaranteed|monthly|per|months?|pm|p|m|once|every|each|year|yearly|annum|annual|for|of|in|cash|flat|card|subsidy|allowances?)$`)
 	extraSaysRE     = regexp.MustCompile(`^(?:a|an|no|without|up|to|of|on|per|th|st|nd|rd|months?|bonus|aws|thr|epf|socso|eis|commissions?|incentives?|rsus?|esop|stocks?|options?|one|off|time|sign|joining|` +
 		`kpi|sales|variable|performance|annual|yearly|quarterly|discretionary|contractual|guaranteed|fixed|average|avg|festive|hari|raya|employer|contribution|` +
-		`claims?|medical|dental|optical|mileage)$`)
+		`claims?|medical|dental|optical|mileage|company|individual|based|depend(?:s|ing))$`)
+	// salarySaysRE are the words of a salary with nothing else beside it.
+	salarySaysRE = regexp.MustCompile(`^(?:basic|base|gross|nett?|salary|pay|fixed|current\w*|now|at|is|monthly|per|a|months?|pm|p|m)$`)
 	// notAKindOfRE are words that are no kind of allowance ("5 days travel allowance").
 	notAKindOfRE = regexp.MustCompile(`^(?:is|was|are|it|its|the|this|that|which|then|now|new|old|previous|last|current\w*|expect\w*|ask\w*|basic|base|gross|nett?|salary|package|total|` +
 		`with\w*|incl\w*|excl\w*|no|not|non|or|to|from|at|after|before|until|times?|way|trips?|nights?|days?|weeks?|years?|hours?|percent|unpaid|half|double)$`)
@@ -79,15 +83,19 @@ func joinedPart(part string, most *big.Rat) string {
 }
 
 // piecesOf cuts a part at its joins. Words without a figure that name no extra
-// go on with what is before them: "RM 500 car & phone allowance" is one piece.
+// go on with what is before them ("RM 500 car & phone allowance" is one piece),
+// but for what comes with the salary ("RM 8,000 & housing provided").
 func piecesOf(part string) (pieces, between []string) {
 	joins := append(joinsIn(part), []int{len(part), len(part)}) // and its end
 	pieces = []string{part[:joins[0][0]]}
 	for i, at := range joins[:len(joins)-1] {
 		join, text := part[at[0]:at[1]], part[at[1]:joins[i+1][0]]
-		if !strings.ContainsAny(text, "0123456789") && !namesExtra(cleanPiece(text)) {
-			pieces[len(pieces)-1] += join + text
-			continue
+		if !strings.ContainsAny(text, "0123456789") {
+			words, last := cleanPiece(text), len(pieces)-1
+			if !namesExtra(words) && (!isAllowance(words) || !onlyASalary(cleanPiece(pieces[last]))) {
+				pieces[last] += join + text
+				continue
+			}
 		}
 		pieces, between = append(pieces, text), append(between, join)
 	}
@@ -102,7 +110,11 @@ func addsTo(before, next string, most *big.Rat) bool {
 	}
 	next, _ = cutTotal(next)
 	after := cleanPiece(next)
+	onlyExtras := namesExtra(after) && !slices.ContainsFunc(wordsIn(after), func(w string) bool { return !extraSaysRE.MatchString(w) })
 	if namesExtra(before) { // "RSU 20k & RM 200 parking", after the salary
+		if namesExtra(after) {
+			return onlyExtras && oneGuaranteed(before, after)
+		}
 		figure, name := numberRE.FindStringIndex(after), allowanceRE.FindStringIndex(after)
 		return figure != nil && name != nil && (figure[0] < name[0] || numberRE.MatchString(before)) && anAllowance(after, most, yearly(after))
 	}
@@ -114,9 +126,31 @@ func addsTo(before, next string, most *big.Rat) bool {
 		most.Set(sum)
 	}
 	if namesExtra(after) {
-		return !slices.ContainsFunc(wordsIn(after), func(w string) bool { return !extraSaysRE.MatchString(w) })
+		return onlyExtras
 	}
-	return anAllowance(after, most, yearly(before))
+	return !numberRE.MatchString(after) || anAllowance(after, most, yearly(before)) // without a sum: piecesOf kept it apart
+}
+
+// oneGuaranteed: two extras are not guaranteed for the same months, but at
+// least one is: left in one part, both were left out ("AWS & commission").
+func oneGuaranteed(a, b string) bool {
+	guaranteed := func(text string) *big.Rat {
+		if months, _, known := bonusMonths(text); known && len(bonusNumberRE.FindAllString(text, 2)) < 2 {
+			return months
+		}
+		return new(big.Rat)
+	}
+	return guaranteed(a).Cmp(guaranteed(b)) != 0
+}
+
+// isAllowance: words name an allowance, or pay that depends on something.
+func isAllowance(words string) bool {
+	return allowanceRE.MatchString(words) || conditionalRE.MatchString(words)
+}
+
+// onlyASalary: the words beside a figure say no more than what a salary is.
+func onlyASalary(text string) bool {
+	return !slices.ContainsFunc(wordsIn(text), func(w string) bool { return !salarySaysRE.MatchString(w) })
 }
 
 // anAllowance reports whether text is one allowance with a sum of its own,

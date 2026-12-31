@@ -67,8 +67,8 @@ var (
 	tenureRE       = regexp.MustCompile(`(?i)\b(experience|tenure|service)\b`)
 	// noticeRE is a notice period typed with the salary: no pay ("2 months notice").
 	noticeRE = regexp.MustCompile(`\(?\s*(?:\b(?:with|on)\s+)?(?:\b\d+(?:\.\d+)?\s*(?:months?|weeks?|days?)['’]?s?\s+notice(?:\s+period)?|\bnotice(?:\s+period)?\s*(?:of|is|:)?\s*\d+(?:\.\d+)?\s*(?:months?|weeks?|days?))\b\s*\)?`)
-	// Months called fixed are a bonus: "guaranteed 14 months", "2 months fixed".
-	guaranteedRE  = regexp.MustCompile(`(?i)\b(aws|(?:fixed|guaranteed|contractual)\s+(?:(?:annual|yearly)\s+)?bonus|thr|festive|hari\s*raya|(?:fixed|guaranteed|contractual)\s+\d+(?:\.\d+)?\s*months?|\d+(?:\.\d+)?\s*months?\s+(?:fixed|guaranteed|contractual))\b`)
+	// Months called fixed are a bonus: "guaranteed 14 months", "2 months fixed", "2 months bonus (guaranteed)".
+	guaranteedRE  = regexp.MustCompile(`(?i)\b(aws|(?:fixed|guaranteed|contractual)\s+(?:(?:annual|yearly)\s+)?bonus|thr|festive|hari\s*raya|(?:fixed|guaranteed|contractual)\s+\d+(?:\.\d+)?\s*months?|(?:\d+(?:\.\d+)?\s*months?|bonus(?:es)?)(?:\s+(?:is|are))?[\s(]+(?:fixed|guaranteed|contractual))\b`)
 	ordinalRE     = regexp.MustCompile(`(?i)\b(1[3-6](?:\.5)?)\s*(th|st|nd|rd)\s*(months?\s*)?(bonus|pay|salary|months?)\b`)
 	monthBonusRE  = regexp.MustCompile(`(?i)\b(1[3-6](?:\.5)?)\s*months?\s*(bonus|guaranteed|salary|pay|package)\b`)
 	bonusRE       = regexp.MustCompile(`(?i)bonus|^\s*\d+(?:\.\d+)?\s*months?\s*$`)
@@ -284,10 +284,11 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 				others = append(others, n)
 				continue
 			}
-			// An unfamiliar misspelled bonus must not silently become an allowance.
+			// An unfamiliar misspelled bonus, or a raise, must not silently become an allowance.
 			remaining := numberRE.ReplaceAllString(part, "")
 			knownAllowance := knownAllowanceRE.MatchString(part)
-			if letterRE.MatchString(remaining) && (!knownAllowance || isCount(n, part)) && Currency(part) == "" {
+			if letterRE.MatchString(remaining) && (!knownAllowance || isCount(n, part)) && Currency(part) == "" ||
+				raiseRE.MatchString(part) && !allowanceRE.MatchString(part) {
 				review(&out, "A salary component could not be read. Mark fixed allowances or variable bonuses explicitly.")
 				continue
 			}

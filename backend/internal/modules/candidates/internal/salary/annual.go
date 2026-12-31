@@ -17,6 +17,9 @@ var (
 	// otherYearRE goes on to say the year is not how it is paid: "8,000
 	// ringgit a year ago", "a year contract", "every year increment".
 	otherYearRE = regexp.MustCompile(`(?i)^\s+(?:ago|back|contracts?|increments?|increases?|raise|review|extension|renewal|renewable)\b`)
+	// eachYearRE is what happens once a year, and says nothing of the pay
+	// beside it: "8,000 and yearly increment".
+	eachYearRE = regexp.MustCompile(`(?i)\b(?:annual|yearly)\s+(?:salary\s+)?(?:increments?|increases?|raise|reviews?|appraisals?|adjustments?|leaves?)\b`)
 )
 
 // aMonth is n, written for a year or a quarter, as a month's.
@@ -37,7 +40,7 @@ func otherPeriod(text string) bool {
 
 // yearly says pay is written for a year.
 func yearly(text string) bool {
-	if annualRE.MatchString(text) {
+	if annualRE.MatchString(eachYearRE.ReplaceAllString(text, " ")) {
 		return true
 	}
 	for _, at := range aYearRE.FindAllStringIndex(text, -1) {

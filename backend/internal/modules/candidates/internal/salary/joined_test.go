@@ -105,6 +105,60 @@ func TestAnAllowanceJoinedToWhatIsLeftOutStillCounts(t *testing.T) {
 	}
 }
 
+// A guaranteed bonus joined to one that is not was left out with it: nothing
+// of the AWS in "RM 8,000 + AWS & performance bonus" was counted.
+func TestAGuaranteedBonusJoinedToAnotherStillCounts(t *testing.T) {
+	for raw, plus := range map[string]string{
+		"AWS & performance bonus":                    "AWS + performance bonus",
+		"2 months AWS and variable bonus":            "2 months AWS + variable bonus",
+		"13th month & variable bonus 1-2 months":     "13th month + variable bonus 1-2 months",
+		"1 month contractual & performance bonus":    "1 month contractual + performance bonus",
+		"2 months fixed bonus & 1 month variable":    "2 months fixed bonus + 1 month variable",
+		"commission & AWS":                           "commission + AWS",
+		"AWS & company bonus & medical claims":       "AWS + company bonus & medical claims",
+		"AWS & 2 months fixed bonus":                 "AWS + 2 months fixed bonus", // 13 or 15 months: asked
+		"AWS & RM 500 allowance & performance bonus": "AWS + RM 500 allowance + performance bonus",
+	} {
+		assert.Equal(t, "RM 8,000 + "+plus, joined("RM 8,000 & "+raw), raw)
+		assert.Equal(t, Calculate("RM 8,000 + "+plus, "", DefaultRules(), "MYR"), Calculate("RM 8,000 + "+raw, "", DefaultRules(), "MYR"), raw)
+	}
+	r := Calculate("RM 8,000 + AWS & performance bonus", "", DefaultRules(), "MYR")
+	assert.False(t, r.ReviewRequired, "%v", r.Warnings)
+	assert.Equal(t, 8667.0, r.Monthly.Float64())
+	assert.Equal(t, []string{"performance bonus"}, r.Excluded)
+	// None is guaranteed, both are the same months, or more is said of them: as typed.
+	for _, raw := range []string{
+		"RM 8,000 + EPF & SOCSO", "RM 8,000 + commission & performance bonus", "RM 8,000 + 13th month & AWS", "RM 8,000 + contractual & performance bonus",
+		"RM 8,000 + AWS & performance bonus both unconfirmed", "RM 8,000 + AWS & medical card",
+		"RM 8,000 basic (13th month & bonus)",
+	} {
+		assert.Equal(t, raw, joined(raw), raw)
+	}
+}
+
+// What comes with a salary without a sum took the salary with it: "RM 8,000 &
+// housing provided" had no figure at all.
+func TestWhatIsGivenWithoutASumLeavesTheSalary(t *testing.T) {
+	for raw, plus := range map[string]string{
+		"RM 8,000 & housing provided":          "RM 8,000 + housing provided",
+		"8k and free parking":                  "8k + free parking",
+		"RM 8,000 basic & petrol & parking":    "RM 8,000 basic + petrol & parking",
+		"RM 8,000 per month & allowance":       "RM 8,000 per month + allowance",
+		"RM 8,000 & travel claims":             "RM 8,000 + travel claims",
+		"RM 8,000 & shift allowance":           "RM 8,000 + shift allowance",
+		"RM 8,000 and overtime":                "RM 8,000 + overtime",
+		"RM 8,000 & transport, RM 300 phone":   "RM 8,000 + transport, RM 300 phone",
+		"RM 8,000 basic, RM 500 & petrol card": "RM 8,000 basic, RM 500 & petrol card", // the RM 500 is for it
+		"RM 500 car & phone allowance":         "RM 500 car & phone allowance",
+	} {
+		assert.Equal(t, plus, joined(raw), raw)
+	}
+	r := Calculate("RM 8,000 & housing provided", "", DefaultRules(), "MYR")
+	assert.Equal(t, 8000.0, r.Monthly.Float64())
+	assert.Equal(t, []string{"A salary component could not be read."}, r.Warnings, "what it is worth is asked")
+	assert.Equal(t, []string{"travel claims"}, Calculate("RM 8,000 & travel claims", "", DefaultRules(), "MYR").Excluded)
+}
+
 // Two salaries, words that say no pay, and an allowance that may be in the
 // salary already stay as typed, and are asked about as before.
 func TestAJoinThatMayMeanSomethingElseStaysAsTyped(t *testing.T) {
@@ -115,7 +169,7 @@ func TestAJoinThatMayMeanSomethingElseStaysAsTyped(t *testing.T) {
 		"RM 8,000 incl transport & bonus", "RM 8,000 incl RM 300 phone & RM 500 allowance", "RM 8,000 without phone & RM 500 allowance",
 		"RM 96,000 per annum & RM 500 allowance", "RM 8,000 & RM 500 allowance a week", "RM 8,000 & RM 9,000 allowance", "RM 500 transport & RM 8,000 basic",
 		"RM 8,500, RM 8,000 & RM 500 allowance", "Total RM 8,500 & RM 500 allowance", "RM 8,000 & RM 500 allowance not included", "RM 8,000 & RM 500 allowance until June",
-		"RM 8,000 & RM 500 allowance combined", "RM 8,000 & 30% allowance", "RM 8,000 & bonus not confirmed by the client", "2 months AWS & performance bonus", "13th month & RM 500 allowance", "RSU & RM 500 allowance",
+		"RM 8,000 & RM 500 allowance combined", "RM 8,000 & 30% allowance", "RM 8,000 & bonus not confirmed by the client", "13th month & RM 500 allowance", "RSU & RM 500 allowance",
 		"RM 8,000 & RM 500 per working day phone allowance", "3 years experience & RM 500 allowance", "-RM 8,000 & RM 500 allowance", "13% EPF & RM 500 allowance",
 	} {
 		assert.Equal(t, raw, joined(raw), raw)
