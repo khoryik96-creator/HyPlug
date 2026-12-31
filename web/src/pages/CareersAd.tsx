@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { type Schemas, unwrap } from "../api/client";
 import { adSections, type AdSection, countryWords } from "../careersAd";
-import { Inline } from "../components/AdText";
+import { AdBlocks } from "../components/AdBlocks";
 import { CV_TYPES } from "../components/DropZone";
 import { SaveError } from "../components/SaveError";
 import { formatDay, timeAgo, WORK_ARRANGEMENT, WORK_TYPE } from "../labels";
@@ -75,11 +75,7 @@ function AdBox({ section }: { section: AdSection }) {
   return (
     <section className="careers-card" aria-label={heading}>
       <h3>{heading}{points > 1 && <>{" "}<small>{points} points</small></>}</h3>
-      {section.blocks.map((b, i) => b.kind === "bullets" ? (
-        <ul key={i} className="careers-ticks">{b.items.map((item, j) => <li key={j}><Inline text={item} /></li>)}</ul>
-      ) : (
-        <p key={i}>{b.lines.map((l, j) => <span key={j}>{j > 0 && <br />}<Inline text={l} /></span>)}</p>
-      ))}
+      <AdBlocks blocks={section.blocks} list="careers-ticks" />
     </section>
   );
 }

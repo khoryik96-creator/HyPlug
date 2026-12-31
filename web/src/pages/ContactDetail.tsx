@@ -9,11 +9,11 @@ import { contactKey, contactsKey } from "../api/keys";
 import { ContactBanner } from "../components/ContactBanner";
 import { ContactEmails } from "../components/ContactEmails";
 import { ContactForm } from "../components/ContactForm";
+import { ContactOnLinkedin } from "../components/ContactOnLinkedin";
 import { EmailCheckBadge } from "../components/EmailCheckBadge";
 import { EmailSuggestion } from "../components/EmailSuggestion";
 import { EmploymentCheck } from "../components/EmploymentCheck";
 import { JobsNeedingContact } from "../components/FollowLeaver";
-import { LinkedinCheckResult, LinkedinChecks } from "../components/LinkedinChecks";
 import { MailboxBadge } from "../components/MailboxBadge";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { useTabName } from "../components/openRecords";
@@ -101,14 +101,8 @@ export function ContactDetail({ id, permissions }: { id: string; permissions: Pe
     ) },
     { id: "employment", label: "Employment check", content: (
       <>
-        {canEdit && !editing && c.linkedinUrl && (
-          <section className="panel" aria-label="LinkedIn check">
-            <h3>On LinkedIn</h3>
-            {c.linkedinCheck && <LinkedinCheckResult check={c.linkedinCheck} />}
-            <LinkedinChecks contactId={c.id} label="Check on LinkedIn now" />
-          </section>
-        )}
-        <EmploymentCheck contact={c} canCheck={canEdit && !editing} />
+        <ContactOnLinkedin contact={c} canEdit={canEdit && !editing} />
+        <EmploymentCheck contact={c} canFollow={canEdit && !editing} />
       </>
     ) },
     ...(permissions.includes("emails:read") ? [{ id: "email" as const, label: "Email", content:

@@ -1,7 +1,7 @@
 // The jobs list as a heat map: each job's candidates per stage, how long it
 // has been open, when something last happened, what is next, and its owner.
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { api, type JobOrderSummary, type Schemas, unwrap } from "../api/client";
 import { jobsKey } from "../api/keys";
@@ -68,7 +68,7 @@ function Next({ why, p }: { why: { text: string; level: AttentionLevel } | null;
  * last happened, what needs doing next, and the owner.
  */
 export function JobProgressTable({ jobs, progress, empty }: {
-  jobs: JobOrderSummary[]; progress?: Map<string, Progress>; empty: string;
+  jobs: JobOrderSummary[]; progress?: Map<string, Progress>; empty: ReactNode;
 }) {
   const [now] = useState(() => Date.now());
   const sum = (s: (typeof OPEN_STAGES)[number]) => jobs.reduce((n, j) => n + (progress?.get(j.id)?.stageCounts[s] ?? 0), 0);

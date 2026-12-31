@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
+import * as files from "../api/files";
 import { handJd } from "../components/jdHandover";
 import { attention, attentionOf, goodNews } from "../components/JobProgressTable";
 import { ok, RECRUITER, renderWithClient, testFieldSettings, testMe } from "../test-utils";
@@ -72,8 +73,85 @@ describe("the jobs list", () => {
     expect(screen.queryByRole("link", { name: "Senior Accountant" })).toBeNull();
     expect(kpi("Open jobs"), "the numbers follow the jobs shown").toBe("1");
     expect(kpi("Candidates in play")).toBe("6");
-    fireEvent.click(screen.getByRole("button", { name: "Mine" }));
-    expect((get.mock.calls as unknown[][]).some((c) => c[0] === "/v1/jobs" && (c[1] as { params: { query: { mine?: boolean } } }).params.query.mine === true)).toBe(true);
+  });
+});
+
+describe("whose jobs", () => {
+  afterEach(() => { window.location.hash = ""; });
+  const answers = (mine: object[], all: object[]) => vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: { mine?: boolean; jobId?: string[] } } }) => Promise.resolve(
+    path === "/v1/me" ? ok(testMe(RECRUITER))
+      : path === "/v1/jobs" ? ok({ items: init?.params?.query?.mine ? mine : all, nextCursor: null })
+        : ok({ items: (init?.params?.query?.jobId ?? []).map((jobId) => ({ jobId, stageCounts: counts({}), lastMovedAt: null, waiting: 0, waitingCounts: counts({}) })) }),
+  )) as never);
+  const asked = (get: ReturnType<typeof answers>) => (get.mock.calls as unknown[][]).filter((c) => c[0] === "/v1/jobs").map((c) => (c[1] as { params: { query: unknown } }).params.query);
+  const titles = () => screen.getAllByRole("row").flatMap((r) => within(r).queryAllByRole("link").map((l) => l.textContent)).filter((t) => /^(Mine|Theirs)/.test(t));
+  const MINE = [job("jo_1", "Mine, new", 2), job("jo_2", "Mine, empty for weeks", 30)];
+  const ALL = [...MINE, job("jo_3", "Theirs, empty for weeks", 30, "Mei Kee"), job("jo_4", "Theirs, empty too", 40, "Mei Kee")];
+
+  it("opens on the person's own, every time, with everyone's a click away", async () => {
+    const get = answers(MINE, ALL);
+    renderWithClient(<JobList canCreate={false} />);
+    await screen.findByRole("link", { name: "Mine, new" });
+    expect(screen.getByRole("button", { name: "Mine" }).getAttribute("aria-pressed")).toBe("true");
+    expect(asked(get)).toEqual([{ limit: 100, status: "open", mine: true }]);
+    fireEvent.click(screen.getByRole("button", { name: "All open" }));
+    await screen.findByRole("link", { name: "Theirs, empty too" });
+    expect(asked(get)[1]).toEqual({ limit: 100, status: "open" });
+    cleanup(); // away, and back to Jobs
+    renderWithClient(<JobList canCreate={false} />);
+    await screen.findByRole("link", { name: "Mine, new" });
+    expect(screen.queryByRole("link", { name: "Theirs, empty too" })).toBeNull();
+  });
+
+  it("counts and shows those needing attention among the jobs picked: the number is what a click shows", async () => {
+    answers(MINE, ALL);
+    renderWithClient(<JobList canCreate={false} />);
+    const needy = await screen.findByRole("button", { name: "Needs attention 1" });
+    fireEvent.click(needy);
+    expect(titles()).toEqual(["Mine, empty for weeks"]);
+    expect(needy.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "All open" }));
+    await screen.findByRole("button", { name: "Needs attention 3" });
+    expect(titles()).toEqual(["Mine, empty for weeks", "Theirs, empty for weeks", "Theirs, empty too"]);
+    fireEvent.click(needy);
+    expect(titles()).toHaveLength(4);
+  });
+
+  it("exports what it shows: one's own, and with the switch on only those needing attention", async () => {
+    answers(MINE, ALL);
+    const exported = vi.spyOn(files, "downloadExport").mockResolvedValue(undefined);
+    renderWithClient(<JobList canCreate={false} canExport />);
+    const needy = await screen.findByRole("button", { name: "Needs attention 1" });
+    const csv = async () => {
+      exported.mockClear();
+      fireEvent.click(screen.getByRole("menuitem", { name: "CSV", hidden: true }));
+      await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("menuitem", { name: "CSV", hidden: true }).disabled).toBe(false); });
+      return exported.mock.calls.map(([path]) => path);
+    };
+    expect(await csv()).toEqual(["/v1/jobs/export?format=csv&status=open&mine=true"]);
+    fireEvent.click(needy);
+    expect(await csv()).toEqual(["/v1/jobs/export?format=csv&status=open&mine=true&ids=jo_2"]);
+    fireEvent.click(screen.getByRole("button", { name: "All open" }));
+    await screen.findByRole("button", { name: "Needs attention 3" });
+    expect(await csv()).toEqual(["/v1/jobs/export?format=csv&status=open&ids=jo_2&ids=jo_3&ids=jo_4"]);
+  });
+
+  it("says when none is theirs, and leads to everyone's", async () => {
+    answers([], ALL);
+    renderWithClient(<JobList canCreate={false} />);
+    expect((await screen.findByText(/You have no open jobs\./)).textContent).toBe("You have no open jobs. See all open jobs");
+    fireEvent.change(screen.getByLabelText("Search jobs"), { target: { value: "tax" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Look in all jobs" }));
+    expect(await screen.findByRole("link", { name: "Theirs, empty too" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "All open" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("looks at every job for a search handed over by the search box", async () => {
+    window.location.hash = "#/jobs?q=audit";
+    const get = answers(MINE, ALL);
+    renderWithClient(<JobList canCreate={false} />);
+    await screen.findByRole("link", { name: "Theirs, empty too" });
+    expect(asked(get)).toEqual([{ limit: 100, q: "audit" }]);
   });
 });
 
@@ -84,7 +162,7 @@ it("has a button beside the job views for the company's whole careers page", asy
   const link = await screen.findByRole("link", { name: "Careers page" });
   expect(link.getAttribute("href")).toBe(`${window.location.origin}/careers/demo-company`);
   expect(link.getAttribute("target")).toBe("_blank");
-  expect(link.parentElement?.querySelector('[aria-label="Which jobs"]'), "beside All open / Mine / Needs attention").toBeTruthy();
+  expect(link.parentElement?.querySelector('[aria-label="Which jobs"]'), "beside Mine / All open").toBeTruthy();
 });
 
 it("opens Add job with a JD handed over while Jobs is already open (Create job from Outlook or WhatsApp)", async () => {

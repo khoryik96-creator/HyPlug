@@ -16930,6 +16930,8 @@ export interface components {
             whyJoinUs?: string | null;
             /** @description Anything the AI should know (team, reporting line...). */
             context?: string | null;
+            /** @description Put a draft ad on the careers page by itself once it is written (the default, for an ad the careers page shows blind). false: it stays a draft. A published ad shows the new text at once either way, and a closed one stays closed. */
+            publish?: boolean;
         };
         BlindRewrite: {
             id: components["schemas"]["BlindRewriteId"];
@@ -16941,6 +16943,10 @@ export interface components {
             status: "queued" | "done" | "failed";
             tone: components["schemas"]["BlindRewriteTone"];
             strength: components["schemas"]["BlindRewriteStrength"];
+            /** @description queued: the ad goes on the careers page by itself once this is done. done: it did. */
+            publish: boolean;
+            /** @description done: why the ad did not go on the careers page by itself, though it was to; null when it did, was not to, the person changed their mind meanwhile, or that no longer keeps it off. */
+            publishProblem: string | null;
             /** @description Why there is no rewrite. */
             error: string | null;
             /** @description What to check before using it (tech stack terms missing, wording still close to the ad). */
@@ -17168,6 +17174,8 @@ export interface components {
             closesOn?: string | null;
             clientDescription?: string | null;
             publishBlind?: boolean;
+            /** @description Put the ad on the careers page by itself once the AI has written its blind version (the default, for an ad the careers page shows blind). false: it stays a draft until someone publishes it. */
+            publishWhenBlind?: boolean;
         };
         JobAdUpdate: {
             /** @description The version you loaded. */

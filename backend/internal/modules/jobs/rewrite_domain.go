@@ -5,6 +5,7 @@ package jobs
 
 import (
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
@@ -27,6 +28,28 @@ func RewriteSource(d AdDetails) string {
 		text += "\n\n" + strings.TrimSpace(*d.Description)
 	}
 	return text
+}
+
+// What kept a finished blind ad off the careers page, besides the rules of the
+// Publish button (PublishProblem).
+const (
+	changedMeanwhile = "The ad was changed while the AI was writing: read the blind ad, then publish it."
+	tookTooLong      = "The AI took too long: read the blind ad, then publish it."
+)
+
+// KeptOff is why an ad is still a draft though its blind version, finished at
+// that time, was to put it on the careers page: what stood in the way then, if
+// it still does ("" when not, so nobody is told to change a date they changed).
+func KeptOff(problem *string, finished time.Time, d AdDetails, changed time.Time, jobStatus string, today time.Time) string {
+	switch {
+	case problem == nil || d.Status != "draft":
+		return ""
+	case *problem != changedMeanwhile && *problem != tookTooLong:
+		return PublishProblem(d, jobStatus, today, true)
+	case changed.After(finished): // they have been at the ad since
+		return ""
+	}
+	return *problem
 }
 
 var workModes = map[string]string{"onsite": "On-site", "hybrid": "Hybrid", "remote": "Remote"}

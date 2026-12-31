@@ -25296,15 +25296,22 @@ components:
         removeAlso: {type: string, nullable: true, maxLength: 1000, description: "Anything else to take out (names of products, projects, people), besides the client's name, website and hiring contact."}
         whyJoinUs: {type: string, nullable: true, maxLength: 2000, description: 'Points for "Why join us".'}
         context: {type: string, nullable: true, maxLength: 2000, description: "Anything the AI should know (team, reporting line...)."}
+        publish:
+          type: boolean
+          description: >
+            Put a draft ad on the careers page by itself once it is written (the default, for an ad the careers page shows blind). false: it stays a draft. A published ad shows the new text at once either way, and a closed one stays closed.
+
     BlindRewrite:
       type: object
-      required: [id, adId, status, tone, strength, error, warnings, retried, model, tokens, createdAt, finishedAt]
+      required: [id, adId, status, tone, strength, publish, publishProblem, error, warnings, retried, model, tokens, createdAt, finishedAt]
       properties:
         id: {$ref: '#/components/schemas/BlindRewriteId'}
         adId: {$ref: '#/components/schemas/JobAdId'}
         status: {type: string, enum: [queued, done, failed], description: "done: it is now the ad's blind version."}
         tone: {$ref: '#/components/schemas/BlindRewriteTone'}
         strength: {$ref: '#/components/schemas/BlindRewriteStrength'}
+        publish: {type: boolean, description: "queued: the ad goes on the careers page by itself once this is done. done: it did."}
+        publishProblem: {type: string, nullable: true, description: "done: why the ad did not go on the careers page by itself, though it was to; null when it did, was not to, the person changed their mind meanwhile, or that no longer keeps it off."}
         error: {type: string, nullable: true, description: "Why there is no rewrite."}
         warnings: {type: array, items: {type: string}, description: "What to check before using it (tech stack terms missing, wording still close to the ad)."}
         retried: {type: boolean, description: "The AI was asked once more because its wording was still too close to the ad."}
@@ -25595,6 +25602,11 @@ components:
         closesOn: {type: string, format: date, nullable: true}
         clientDescription: {type: string, maxLength: 200, nullable: true}
         publishBlind: {type: boolean}
+        publishWhenBlind:
+          type: boolean
+          description: >
+            Put the ad on the careers page by itself once the AI has written its blind version (the default, for an ad the careers page shows blind). false: it stays a draft until someone publishes it.
+
     JobAdUpdate:
       type: object
       additionalProperties: false

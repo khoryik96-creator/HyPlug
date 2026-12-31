@@ -443,7 +443,9 @@ func (q *Queries) ContactNamesWithWords(ctx context.Context, arg ContactNamesWit
 const contactsForLinkedin = `-- name: ContactsForLinkedin :many
 SELECT c.id, c.company_id, c.first_name, c.last_name, c.linkedin_url, l.checked_at AS last_checked
 FROM contact c LEFT JOIN LATERAL (
-  SELECT lc.checked_at FROM contact_linkedin_check lc WHERE lc.contact_id = c.id AND lc.status = 'observed' ORDER BY lc.checked_at DESC LIMIT 1
+  SELECT lc.checked_at FROM contact_linkedin_check lc
+  WHERE lc.contact_id = c.id AND lc.profile_url = c.linkedin_url AND lc.company_id = c.company_id
+    AND lc.status = 'observed' ORDER BY lc.checked_at DESC LIMIT 1
 ) l ON true
 WHERE ($1::text IS NULL OR c.company_id = $1::text)
   AND ($2::text IS NULL OR c.id = $2::text)
@@ -465,7 +467,10 @@ type ContactsForLinkedinRow struct {
 }
 
 // LinkedIn checks (by the recruiter's LinkedIn companion): one per contact
-// and request, answered only by whoever asked, within 15 minutes.
+// and request, answered only by whoever asked, within 15 minutes. One counts
+// for the profile and the company it was made with: of a profile since
+// replaced (it was someone else's), or a company they are no longer at in
+// HyPlug, it says nothing of them now.
 func (q *Queries) ContactsForLinkedin(ctx context.Context, arg ContactsForLinkedinParams) ([]ContactsForLinkedinRow, error) {
 	rows, err := q.db.Query(ctx, contactsForLinkedin, arg.CompanyID, arg.ContactID)
 	if err != nil {
@@ -1225,8 +1230,9 @@ func (q *Queries) LatestEmploymentCheck(ctx context.Context, contactID string) (
 }
 
 const latestLinkedinCheck = `-- name: LatestLinkedinCheck :one
-SELECT id, tenant_id, contact_id, company_id, profile_url, company_url, linkedin_company_id, status, joined, left_on, current_job, marked_left, error, requested_by, created_at, checked_at, moved_to, matched_by_name FROM contact_linkedin_check WHERE contact_id = $1 AND status IN ('observed', 'failed')
-ORDER BY checked_at DESC, id DESC LIMIT 1
+SELECT lc.id, lc.tenant_id, lc.contact_id, lc.company_id, lc.profile_url, lc.company_url, lc.linkedin_company_id, lc.status, lc.joined, lc.left_on, lc.current_job, lc.marked_left, lc.error, lc.requested_by, lc.created_at, lc.checked_at, lc.moved_to, lc.matched_by_name FROM contact_linkedin_check lc JOIN contact c ON c.id = lc.contact_id
+WHERE lc.contact_id = $1 AND lc.profile_url = c.linkedin_url AND lc.company_id = c.company_id AND lc.status IN ('observed', 'failed')
+ORDER BY lc.checked_at DESC, lc.id DESC LIMIT 1
 `
 
 func (q *Queries) LatestLinkedinCheck(ctx context.Context, contactID string) (ContactLinkedinCheck, error) {
@@ -1263,7 +1269,8 @@ SELECT contact.id, contact.company_id, contact.first_name, contact.last_name, co
 FROM contact LEFT JOIN contact_mailbox_check m ON m.contact_id = contact.id AND m.email = contact.email
   LEFT JOIN LATERAL (
     SELECT lc.current_job, lc.joined, lc.left_on, lc.checked_at, lc.matched_by_name FROM contact_linkedin_check lc
-    WHERE lc.contact_id = contact.id AND lc.status = 'observed' ORDER BY lc.checked_at DESC LIMIT 1
+    WHERE lc.contact_id = contact.id AND lc.profile_url = contact.linkedin_url AND lc.company_id = contact.company_id
+      AND lc.status = 'observed' ORDER BY lc.checked_at DESC LIMIT 1
   ) l ON true
 WHERE ($1::text IS NULL OR contact.id < $1::text)
   AND ($2::text IS NULL OR contact.company_id = $2::text)

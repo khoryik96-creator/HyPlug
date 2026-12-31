@@ -7,6 +7,7 @@ import { companionCall, operationId, useCompanion } from "../companion";
 import { formatWhen, linkedinDates } from "../labels";
 import { companyNumber } from "./companyNumber";
 import { ErrorMessage } from "./ErrorMessage";
+import { fieldErrors } from "./forms";
 import { JobsNeedingContact, LeaverMoves } from "./FollowLeaver";
 
 type Row = { name: string; contactId: string; text: string; tone: "left" | "there" | "unclear" | "failed" | "waiting"; check?: Schemas["ContactLinkedinCheck"] };
@@ -40,9 +41,12 @@ export function LinkedinChecks(props: { companyId?: string; contactId?: string; 
   return <div className="linkedin-checks">{button}{panel}</div>;
 }
 
-/** The same, as its button and its results, to place apart (the button in a header). */
-export function useLinkedinChecks({ companyId, contactId, label = "Check employment on LinkedIn" }: {
-  companyId?: string; contactId?: string; label?: string;
+/**
+ * The same, as its button and its results, to place apart (the button in a header). at: the company of the one contact checked.
+ * run: as the button does. said: the results say something.
+ */
+export function useLinkedinChecks({ companyId, contactId, at, label = "Check employment on LinkedIn" }: {
+  companyId?: string; contactId?: string; at?: { id: string; name: string }; label?: string;
 }) {
   const queryClient = useQueryClient();
   const companion = useCompanion();
@@ -133,7 +137,11 @@ export function useLinkedinChecks({ companyId, contactId, label = "Check employm
           </ol>
         </div>
       )}
-      <ErrorMessage error={error} />
+      {at && fieldErrors(error).companyId ? ( // refused for the company's LinkedIn page alone, which HyPlug does not have
+        <p className="muted small" role="status">
+          To see whether they still work there, HyPlug needs {at.name}’s LinkedIn page: <a href={`#/companies/${at.id}`}>add it on the company</a>.
+        </p>
+      ) : <ErrorMessage error={error} />}
       {recent > 0 && !running && (
         <p className="muted small" role="status">
           {recent === 1 ? "1 contact was" : `${String(recent)} contacts were`} checked on LinkedIn in the last 90 days, so not again.{" "}
@@ -153,7 +161,7 @@ export function useLinkedinChecks({ companyId, contactId, label = "Check employm
       )}
     </>
   );
-  return { button, panel };
+  return { button, panel, run: () => run(), said: rows.length > 0 };
 }
 
 /** A contact's latest LinkedIn check, in words. */

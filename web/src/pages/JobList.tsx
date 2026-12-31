@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { GlobeIcon, IconButton, PlusIcon } from "../components/ActionIcons";
 import { careersUrl } from "../careersRoute";
 
@@ -18,7 +18,7 @@ import { JOB_STATUS, keysOf, OPEN_STAGES } from "../labels";
 import { hashParam } from "../hashQuery";
 
 type StatusFilter = "" | Schemas["JobStatus"];
-type View = "all" | "mine" | "attention";
+type Whose = "mine" | "all";
 
 type Progress = Schemas["JobProgress"];
 const DAY = 86_400_000;
@@ -48,7 +48,7 @@ function JobNumbers({ jobs, progress }: { jobs: Schemas["JobOrderSummary"][]; pr
   );
 }
 
-/** Search, filter and add jobs. Shows open jobs first by default, with their numbers on top. */
+/** Search, filter and add jobs. Opens on the person's own open jobs, always (1.307.0), with their numbers on top. */
 export function JobList({ canCreate, canExport = false }: { canCreate: boolean; canExport?: boolean }) {
   const [q, setQ] = useState(() => hashParam("q")); // a search from the dashboard
   const [status, setStatus] = useState<StatusFilter>(() => (hashParam("q") ? "" : "open")); // a search looks at every job
@@ -68,10 +68,11 @@ export function JobList({ canCreate, canExport = false }: { canCreate: boolean; 
     take();
     return onJdHanded(take);
   }, []);
-  const [view, setView] = useState<View>("all");
+  const [whose, setWhose] = useState<Whose>(() => (hashParam("q") ? "all" : "mine")); // a search looks at everyone's
+  const [needy, setNeedy] = useState(false); // of those, only the ones that need attention
   // A job description dropped anywhere on Jobs (from the computer, or the WhatsApp app): Add job, filled in from it.
   const drop = usePageDrop(JD_TYPES, (files) => { if (files[0]) handJd(files[0]); }, canCreate, "Drop the JD to add a job from it");
-  const mine = view === "mine";
+  const mine = whose === "mine";
   const list = useQuery({
     queryKey: [...jobsKey, q, status, mine],
     queryFn: async () => {
@@ -86,8 +87,12 @@ export function JobList({ canCreate, canExport = false }: { canCreate: boolean; 
   const jobs = list.data?.items ?? [];
   const progress = useJobProgress(jobs.map((j) => j.id));
   const needing = jobs.filter((j) => attention(j, progress.data?.get(j.id)) !== null);
-  const shown = view === "attention" ? needing : jobs;
-  const views: [View, string][] = [["all", status === "open" ? "All open" : "All"], ["mine", "Mine"], ["attention", `Needs attention ${String(needing.length)}`]];
+  const shown = needy ? needing : jobs;
+  const all = status === "open" ? "All open" : "All";
+  const none: ReactNode = needy ? "Nothing needs attention."
+    : mine ? <>{q || (status && status !== "open") ? "None of your jobs match." : status ? "You have no open jobs." : "You have no jobs yet."}{" "}
+      <button type="button" className="link" onClick={() => { setWhose("all"); }}>{q ? "Look in all jobs" : status === "open" ? "See all open jobs" : "See all jobs"}</button></>
+      : q || status ? "No jobs match." : "No jobs yet.";
 
   return (
     <main className="list-page" {...drop.props}>
@@ -106,7 +111,7 @@ export function JobList({ canCreate, canExport = false }: { canCreate: boolean; 
             if (q.trim()) query.set("q", q.trim());
             if (status) query.set("status", status);
             if (mine) query.set("mine", "true");
-            if (view === "attention") for (const j of shown) query.append("ids", j.id); // only those needing attention
+            if (needy) for (const j of shown) query.append("ids", j.id); // only those needing attention
             return downloadExport(`/v1/jobs/export?${query.toString()}`);
           }} />}
           {canCreate && !adding && <IconButton label="Add job" icon={<PlusIcon />} className="icon-primary" onClick={() => { setAdding(true); }} />}
@@ -122,10 +127,11 @@ export function JobList({ canCreate, canExport = false }: { canCreate: boolean; 
       )}
       <div className="row job-views">
         <div className="segmented" role="group" aria-label="Which jobs">
-          {views.map(([v, label]) => (
-            <button key={v} type="button" className={view === v ? "on" : undefined} aria-pressed={view === v} onClick={() => { setView(v); }}>{label}</button>
+          {([["mine", "Mine"], ["all", all]] as const).map(([v, label]) => (
+            <button key={v} type="button" className={whose === v ? "on" : undefined} aria-pressed={whose === v} onClick={() => { setWhose(v); }}>{label}</button>
           ))}
         </div>
+        <button type="button" className="needs-toggle" aria-pressed={needy} onClick={() => { setNeedy(!needy); }}>Needs attention {needing.length}</button>
         {/* The company's whole careers page, every ad on it (1.152.0); a job's own ad is on the job's Job ads. */}
         {me.data && <a className="button small-button careers-link" href={careersUrl(window.location.origin, me.data.tenant.careersSlug)} target="_blank" rel="noreferrer">
           <GlobeIcon /> Careers page</a>}
@@ -133,8 +139,7 @@ export function JobList({ canCreate, canExport = false }: { canCreate: boolean; 
       <ErrorMessage error={list.error} />
       {list.data && progress.data && <JobNumbers jobs={shown} progress={progress.data} />}
       {list.data && (
-        <JobProgressTable jobs={shown} progress={progress.data}
-          empty={view === "attention" ? "Nothing needs attention." : q || status || mine ? "No jobs match." : "No jobs yet."} />
+        <JobProgressTable jobs={shown} progress={progress.data} empty={none} />
       )}
     </main>
   );

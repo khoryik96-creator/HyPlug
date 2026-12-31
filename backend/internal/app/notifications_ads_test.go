@@ -34,7 +34,8 @@ func TestTheBellSaysWhenAnAdsBlindVersionIsWrittenOrNot(t *testing.T) {
 	token, other := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleOwner].Token
 	company := a.createCompany(token, map[string]any{"name": "Maju Logistik Sdn Bhd"})
 	job := a.createJob(token, map[string]any{"companyId": company.Id, "title": "Hub Manager"})
-	ad := a.adRequest(http.MethodPost, "/v1/jobs/"+job.Id+"/ads", token, map[string]any{"title": "Hub Manager", "description": longAd}, http.StatusCreated)
+	ad := a.adRequest(http.MethodPost, "/v1/jobs/"+job.Id+"/ads", token,
+		map[string]any{"title": "Hub Manager", "description": longAd, "publishWhenBlind": false}, http.StatusCreated)
 
 	// The AI's rewrite of a new ad starts on its own, asked for by whoever wrote the ad.
 	var runs api.BlindRewriteList

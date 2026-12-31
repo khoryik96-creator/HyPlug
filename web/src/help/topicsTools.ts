@@ -14,7 +14,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
     id: "companies-contacts",
     title: "Companies and contacts",
     summary: "Your clients and the people there: add them, fill them in from the website, verify emails.",
-    words: "client clients company companies contact contacts hiring manager hr email verifier verify website autofill terms of business find hr business development bd call update call client meeting details beside the list meeting record who joined attendees colleagues joined edit call edit meeting owner owners whose mine filter former left",
+    words: "client clients company companies contact contacts hiring manager hr linkedin employment check email verifier verify website autofill terms of business find hr business development bd call update call client meeting details beside the list meeting record who joined attendees colleagues joined edit call edit meeting owner owners whose mine filter former left",
     needs: ["companies:read", "contacts:read"],
     links: [{ label: "Companies", href: "#/companies" }, { label: "Contacts", href: "#/contacts" }],
     sections: [
@@ -47,6 +47,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
         points: [
           "Contacts › Add contact, or add one from the company's page. Choose the company, type their name in Search LinkedIn for the contact and press Search: the people LinkedIn finds there are listed in the form, and the one you pick fills in the name, title and link (this needs the LinkedIn companion; without it the search opens in a new tab). Another firm of that name? Not this company? lets you choose. Not in the list? Search all of LinkedIn is under it. You can also paste their LinkedIn link. When LinkedIn cannot show them, Fill it in by hand: nothing you typed is lost.",
           "Verify email checks whether an address would receive mail; a contact who left the company is flagged.",
+          "Employment check, a tab on a contact's page, checks if they still work there. Without their LinkedIn page it has the same search: press Search and pick them, or paste their profile's link, and it is kept on the contact. Not them? Search again changes it. The LinkedIn companion lists the people there and does the check.",
           "Each contact has an owner too, whoever added them, changeable on their page; Owner in the Contacts search bar filters by one or more owners.",
           "A contact's page has Emails: write to them with your templates and see what was sent.",
           "The briefcase, phone and meeting icons on a contact's page open a Business development call, an Update call and a Client meeting: speak or record it (Record call): its words go into Call notes, the other boxes stay yours to type in, and Sort into the boxes puts them in its sections when you ask. Each is saved on the contact; the calls count as Client calls in the activity report and a meeting as a Client meeting. The sections are in Settings › Dropdowns & categories.",

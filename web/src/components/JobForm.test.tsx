@@ -5,6 +5,7 @@ import { api, type JobOrder } from "../api/client";
 import { JobDetail } from "../pages/JobDetail";
 import { ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { JobForm } from "./JobForm";
+import { formFromJob, jobFields, todayLocal } from "./jobFormState";
 
 afterEach(() => {
   cleanup();
@@ -24,6 +25,13 @@ const change = (label: string, value: string) => {
 };
 
 describe("job form", () => {
+  it("dates a new job's intake today, and sends its country", () => {
+    const form = { ...formFromJob(null), title: "Clerk", country: "SG" };
+    expect(form.intakeDate).toBe(todayLocal());
+    expect(jobFields(form)).toMatchObject({ country: "SG", intakeDate: todayLocal() });
+    expect(todayLocal(new Date(2026, 0, 5))).toBe("2026-01-05");
+  });
+
   it("adds a job at the company it was opened from", async () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ items: [], nextCursor: null }))) as never);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(job));

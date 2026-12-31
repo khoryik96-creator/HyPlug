@@ -68,7 +68,8 @@ func (a notificationSources) BlindAds(ctx context.Context, tx pgx.Tx, userID str
 	}
 	out := make([]notifications.BlindAd, len(done))
 	for i, d := range done {
-		out[i] = notifications.BlindAd{ID: d.ID, AdID: d.AdID, JobID: d.JobID, Title: d.Title, Error: d.Error, Failed: d.Failed, At: d.At}
+		out[i] = notifications.BlindAd{ID: d.ID, AdID: d.AdID, JobID: d.JobID, Title: d.Title, Error: d.Error,
+			Failed: d.Failed, Published: d.Published, PublishProblem: d.PublishProblem, At: d.At}
 	}
 	return out, nil
 }

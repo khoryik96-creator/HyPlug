@@ -50,8 +50,9 @@ func (s *Service) ListAds(ctx context.Context, p authz.Principal, jobID string) 
 	return ads, err
 }
 
-// CreateAd adds a draft ad for a job, and starts its AI blind rewrite.
-func (s *Service) CreateAd(ctx context.Context, p authz.Principal, jobID string, d AdDetails) (Ad, error) {
+// CreateAd adds a draft ad for a job, and starts its AI blind rewrite; with
+// publish the ad goes on the careers page once that is written.
+func (s *Service) CreateAd(ctx context.Context, p authz.Principal, jobID string, d AdDetails, publish bool) (Ad, error) {
 	d.Status = "draft"
 	d, errs := NormalizeAd(d)
 	if err := errs.Err(); err != nil {
@@ -90,7 +91,7 @@ func (s *Service) CreateAd(ctx context.Context, p authz.Principal, jobID string,
 		}
 		// Blinded by the AI on its own, as CV Studio does on upload (when the
 		// company has the AI); until then, and without it, by the rules.
-		if _, err := s.startRewrite(ctx, tx, p, ad, AutoRewrite, true); err != nil {
+		if _, err := s.startRewrite(ctx, tx, p, ad, AutoRewrite(publish), true); err != nil {
 			return err
 		}
 		return withClient(client, &ad)

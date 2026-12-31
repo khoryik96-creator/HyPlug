@@ -35,7 +35,7 @@ func (h *HTTP) CreateJobAd(ctx context.Context, req api.CreateJobAdRequestObject
 		Description: c.ValueOrNil(b.Description), ClosesOn: dateOrNil(c.ValueOrNil(b.ClosesOn)),
 		Country: c.ValueOrNil(b.Country), ClientDescription: c.ValueOrNil(b.ClientDescription),
 		PublishBlind: b.PublishBlind == nil || *b.PublishBlind,
-	})
+	}, b.PublishWhenBlind == nil || *b.PublishWhenBlind)
 	if err != nil {
 		return nil, err
 	}
