@@ -2,15 +2,18 @@
 // salary, and on a screening call the nationality, work authorization and
 // work status), for the screening call's form and the update call's: as the
 // profile had it and as changed on the call, saved over a version changed
-// meanwhile, and the profile's copies on screen refreshed after.
+// meanwhile (whatever its salary reads: salaryKept.ts), and the profile's
+// copies on screen refreshed after.
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, ApiError, type Candidate, unwrap } from "../api/client";
 import { activityKey, candidateKey, candidatesKey, notesKey, screeningCallsKey } from "../api/keys";
 import { withPayTalk } from "./callSorting";
+import { type KeptSalary, notedLine, settledSalary } from "./salaryKept";
 import type { CandidateFormState } from "./candidateFormState";
 import type { SalaryFormState } from "./salaryFormState";
+import { isUnclear } from "./saveKey";
 import { type Asked, typedOver } from "./screeningDraft";
 import { type Base, baseOf } from "./screeningRebase";
 
@@ -67,21 +70,34 @@ export function useCallProfile(candidate: Candidate, start: Asked | null, over =
   };
 }
 
+/** Which call its salary is given on (null: none, their role does not have it). */
+type SalaryOn = "screening" | "update" | null;
+
 /**
- * Sends what was asked on a call. Changed meanwhile (a CV uploaded during the call fills in their current job):
- * sent again over the newer version, all that was typed kept, unless the same field was changed there too (1.145.0),
- * or a salary is to be worked out again over theirs.
+ * Sends what was asked on a call, its salary first settled as it stands. Changed meanwhile (a CV uploaded during the
+ * call fills in their current job): sent again over the newer version, all that was typed kept, unless the same field
+ * was changed there too (1.145.0). `noted`: what is then said of words kept in Salary notes. `put`: the salary as it
+ * was sent, for the form, when no answer came: tried again, it is the same call only with the same salary.
  */
-export async function sendAsked<D extends Asked, R>(candidateId: string, draft: D, send: (d: D) => Promise<R>, over = typedOver): Promise<{ res: R; draft: D }> {
+export async function sendAsked<D extends Asked, R>(candidateId: string, typed: D, send: (d: D) => Promise<R>,
+  { on, put, over = typedOver }: { on: SalaryOn; put: (salary: SalaryFormState) => void; over?: typeof typedOver }): Promise<{ res: R; draft: D; noted: string }> {
+  const sent = async (d: D) => {
+    const kept: KeptSalary = on ? await settledSalary(d.salary, d.base.salary, on === "update") : { salary: d.salary, noted: [], cut: false };
+    const draft = { ...d, salary: kept.salary };
+    try {
+      return { res: await send(draft), draft, noted: notedLine(kept) };
+    } catch (e) {
+      if (on && isUnclear(e)) put(kept.salary);
+      throw e;
+    }
+  };
   try {
-    return { res: await send(draft), draft };
+    return await sent(typed);
   } catch (e) {
     if (!(e instanceof ApiError) || e.code !== "CONFLICT_STALE_VERSION") throw e;
-    const fresh = unwrap(await api.GET("/v1/candidates/{candidateId}", { params: { path: { candidateId } } }));
-    const next = over(draft, fresh);
-    if (next.clash || next.salary.calculationPending) throw e;
-    const again = { ...draft, ...next };
-    return { res: await send(again), draft: again };
+    const { clash, ...next } = over(typed, unwrap(await api.GET("/v1/candidates/{candidateId}", { params: { path: { candidateId } } })));
+    if (clash) throw e;
+    return sent({ ...typed, ...next });
   }
 }
 

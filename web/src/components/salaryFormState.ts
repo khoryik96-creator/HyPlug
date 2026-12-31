@@ -5,10 +5,13 @@ export interface SalaryFormState {
   salaryNotes?: string;
   currentDescription?: string;
   expectedDescription?: string;
+  /** On a call: wording typed, or a figure it goes by changed, and not read by the server yet. */
   calculationPending?: boolean;
+  /** On a call: its wording is to be read, or was read and has no figure in it (salaryKept.ts). */
   currentNeedsReview?: boolean;
   expectedNeedsReview?: boolean;
-  /** On an update call: a figure, the currency or the period of the expected salary was typed over by hand (not worked out). */
+  /** On a call: its figure, currency or period was typed over by hand (not worked out). */
+  currentByHand?: boolean;
   expectedByHand?: boolean;
   currentAmount: string;
   currentCurrency: string;
@@ -27,6 +30,7 @@ export const SALARY_PATHS: Record<keyof SalaryFormState, string> = {
   calculationPending: "currentSalary.description",
   currentNeedsReview: "currentSalary.description",
   expectedNeedsReview: "expectedSalary.description",
+  currentByHand: "currentSalary.amount",
   expectedByHand: "expectedSalary.min",
   currentAmount: "currentSalary.amount",
   currentCurrency: "currentSalary.currency",
@@ -81,20 +85,25 @@ export function plainAmount(value: string): string {
 }
 
 const AMOUNT = /^(0|[1-9]\d*)(\.\d{1,2})?$/;
+const MOST = 999999999999.99;
 const CURRENCY = /^[A-Z]{3}$/;
+
+/** Whether an amount, plainly written, can be saved. */
+export const isFigure = (amount: string) => AMOUNT.test(amount) && Number(amount) <= MOST;
 
 /**
  * Mistakes worth catching before sending, keyed like the API's field errors.
+ * On the profile's own salary form only: a call is saved whatever its salary
+ * reads (salaryKept.ts).
  * The API checks everything again; this only gives clearer messages.
  */
 export function salaryProblems(f: SalaryFormState): Record<string, string> {
   const problems: Record<string, string> = {};
-  if (f.calculationPending) problems[f.expectedNeedsReview && !f.currentNeedsReview ? "expectedSalary.description" : "currentSalary.description"] = "Check the salary figures before saving.";
   for (const key of ["currentAmount", "expectedMin", "expectedMax"] as const) {
     const amount = plainAmount(f[key]);
     if (amount !== "" && !AMOUNT.test(amount)) {
       problems[SALARY_PATHS[key]] = "Enter an amount like 8500 or 8,500.50 (a point before cents).";
-    } else if (amount !== "" && Number(amount) > 999999999999.99) {
+    } else if (amount !== "" && Number(amount) > MOST) {
       problems[SALARY_PATHS[key]] = "The amount is outside the supported range.";
     }
   }

@@ -7,7 +7,8 @@ import type { Candidate, Schemas } from "../api/client";
 import { toUpdateBody } from "./candidateFormState";
 import { rangeText, salaryText } from "./candidateLook";
 import { sameBody } from "./forms";
-import { salaryProblems, type SalaryFormState, toCompensationBody } from "./salaryFormState";
+import { type SalaryFormState, toCompensationBody } from "./salaryFormState";
+import { keptSalary } from "./salaryKept";
 import { blank, currentFigure, currentOf, dependsOnCurrent, expectedOf, expectedWords, onlyWorkedOut } from "./salaryOnCall";
 import type { SalaryLeft } from "./ScreeningSalary";
 import type { Asked } from "./screeningDraft";
@@ -86,8 +87,9 @@ export function changedOnCall(a: Asked, salaryShown: boolean): Pick<Input, "noti
   return out;
 }
 
-/** What stops the salary being saved (figures still to check): asked only when something of it was typed. */
-export const problemsOnCall = (a: Asked, salaryShown: boolean) => (salaryShown && salaryTyped(a) ? salaryProblems(a.salary) : {});
+/** Whether there is something of it to save, though nothing was written: words of the salary with no figure in them too. */
+export const toSaveOnCall = (a: Asked, salaryShown: boolean) =>
+  Object.keys(changedOnCall({ ...a, salary: keptSalary(a.salary, a.base.salary).salary }, salaryShown)).length > 0;
 
 /** Under each part emptied on the call, that the profile keeps what it has (`notice`: the notice period it has, in words). */
 export function leftEmpty({ base, profile, salary }: Asked, notice: string): SalaryLeft & { notice?: string } {

@@ -1,27 +1,27 @@
 // The screening call's salary: the recruiter types the breakdown as said on
 // the call, and beside it the server works out the figures with the company's
 // saved rules as they type, and puts them in (1.144.0: no Calculate or Use
-// button). Any figure, currency or period can then be changed on the receipt.
-// An update call's (1.257.0) is the same part, each salary on its own (was,
-// salaryOnCall.ts): only what is typed on it is worked out, and a line under
-// one emptied says the profile keeps what it had.
+// button). They stand as read, points to check or not, and any figure,
+// currency or period can be changed on the receipt: nothing here holds the
+// call back (1.307.1, salaryKept.ts). An update call's (1.257.0) is the same
+// part, each salary on its own (was, salaryOnCall.ts): only what is typed on
+// it is worked out, and a line under one emptied says the profile keeps what
+// it had.
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
-import { api, type Schemas, unwrap } from "../api/client";
+import type { Schemas } from "../api/client";
 import { CallBox } from "./CallBox";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { SalaryReceipt } from "./SalaryReceipt";
-import { salaryProblems, type SalaryFormState } from "./salaryFormState";
-import { byHand, currentWords, dependsOnCurrent, expectedWords, toRead, wordingTyped } from "./salaryOnCall";
+import type { SalaryFormState } from "./salaryFormState";
+import { byHand, currentWords, dependsOnCurrent, expectedWords, wordingTyped } from "./salaryOnCall";
+import { salaryAsk, type SalaryRead, unreadLines, withReading, wordsToRead, workOut } from "./salaryReading";
 
-type Ask = Schemas["SalaryCalculationInput"];
-type Calculation = Schemas["SalaryCalculation"];
 /** What the server was asked, and the wording as it then stood on the form. */
-interface Reading { body: Ask; current: string; expected: string }
-const workOut = async (body: Ask) => unwrap(await api.POST("/v1/salary-calculations", { body }));
+interface Reading { body: Schemas["SalaryCalculationInput"]; current: string; expected: string }
 
 /** How long after the last key press the salary is worked out. */
 export const AUTO_CALCULATE_MS = 600;
@@ -40,68 +40,34 @@ export function ScreeningSalary({ form, patch, set, errors, was, left, coming }:
   /** What the AI has written for Salary notes so far, while it sorts the call (the talk about pay lands there, 1.212.2). */
   coming?: string | undefined;
 }) {
-  const [checkErrors, setCheckErrors] = useState<Record<string, string>>({});
-  const [unusedWording, setUnusedWording] = useState<string[]>([]);
   const [filled, setFilled] = useState(false);
-  const [ofCurrent, setOfCurrent] = useState<{ words: string; parts: Calculation } | null>(null); // the current salary read last
+  const [ofCurrent, setOfCurrent] = useState<{ words: string; parts: SalaryRead } | null>(null); // the current salary read last
   const current = currentWords(form);
   const expected = expectedWords(form);
-  const { current: readCurrent, expected: readExpected } = was ? toRead(form, was) : { current, expected }; // the wording to be read
-  const hint = form.currentCurrency.trim().toUpperCase();
-  const expectedHint = form.expectedCurrency.trim().toUpperCase();
+  const { current: readCurrent, expected: readExpected } = wordsToRead(form, was);
+  const { currentCurrency, expectedCurrency } = form;
 
   const calculate = useMutation({ mutationFn: ({ body }: Reading) => workOut(body) });
   const asked = calculate.variables;
-  // A result (or a failure) counts only for the wording it was worked out from
-  // (on an update call also once the figures are settled, and nothing is left to be read).
+  // Wording typed (or a figure it goes by changed) and not read yet.
+  const pending = !!form.calculationPending;
+  // A result (or a failure) counts only for the wording it was worked out from.
   const sameWords = (v: Reading) => v.current === current && v.expected === expected;
   const asRead = (v: Reading) => v.body.current === readCurrent && v.body.expected === readExpected;
   const toBeRead = !!readCurrent.trim() || !!readExpected.trim();
-  const forNow = !!asked && sameWords(asked) && (asRead(asked) || (!!was && !toBeRead));
+  const forNow = !!asked && sameWords(asked) && (!pending || asRead(asked));
   const result = forNow ? calculate.data : undefined;
   const failed = forNow ? calculate.error : null;
-  const fresh = !!result;
-  const nothingToUse = fresh && !result.hasCurrent && !result.expectedMin;
-  const unreadIn = (r: Calculation, { body }: Reading) => (!!body.current.trim() && !r.hasCurrent) || (!!body.expected.trim() && !r.expectedMin);
-  const needsReview = !!result && !!asked && (result.reviewRequired || unreadIn(result, asked));
-  // Wording changed since the figures were settled: the call opened with them
-  // saved, or they were kept, so nothing is put over them until it changes.
-  const pending = !!form.calculationPending;
-  // Opened with figures still being checked (brought back after a reload): the first reading of
-  // that same wording puts in only the figures still to check, never over one changed by hand.
-  const resumed = useRef(pending);
+  const unread = unreadLines(form);
+  const toCheck = !!result?.reviewRequired || unread.length > 0;
 
-  /** The worked-out figures into the form, as "Use these figures" did before 1.144.0, while the wording still reads so. */
-  const fill = (r: Calculation, v: Reading) => {
+  /** The worked-out figures into the form, while the wording still reads so. */
+  const fill = (r: SalaryRead, v: Reading) => {
     if (!pending || !sameWords(v) || !asRead(v)) return;
-    // On an update call, never over one that was not to be read.
-    const keepCurrent = (!!was || resumed.current) && !form.currentNeedsReview;
-    const keepExpected = was ? !readExpected : resumed.current && !form.expectedNeedsReview;
-    resumed.current = false;
-    const currentRead = r.hasCurrent && !keepCurrent;
-    const expectedRead = !!r.expectedMin && !keepExpected;
-    if (!currentRead && !expectedRead) return; // nothing read: the figures stay to be typed
-    // Wording that could not be read stays as typed beside the figure it had,
-    // to be checked; an emptied wording clears its salary.
-    const unread = [!r.hasCurrent && current.trim() && !(was && keepCurrent) ? "current" : "",
-      !r.expectedMin && expected.trim() && !(was && keepExpected) ? "expected" : ""].filter(Boolean);
-    // Points to check: the figures go in, but are settled only when the recruiter keeps them, as before.
-    const settled = !r.reviewRequired && !unread.length;
-    patch({
-      ...(currentRead
-        // a daily or hourly rate stays one (1.129.0)
-        ? { currentAmount: r.monthly, currentPeriod: r.currentPeriod, currentCurrency: r.currentCurrency ?? form.currentCurrency, currentDescription: current }
-        : current.trim() || keepCurrent ? {} : { currentAmount: "", currentDescription: "" }),
-      ...(expectedRead
-        ? { expectedMin: r.expectedMin ?? "", expectedMax: r.expectedMax ?? "", expectedPeriod: r.expectedPeriod,
-            expectedCurrency: r.expectedCurrency ?? form.expectedCurrency, expectedDescription: expected, ...(was ? { expectedByHand: false } : {}) }
-        : expected.trim() || keepExpected ? {} : { expectedMin: "", expectedMax: "", expectedDescription: "" }),
-      ...(settled ? { calculationPending: false, currentNeedsReview: false, expectedNeedsReview: false }
-        : unread.length && !was ? { currentNeedsReview: unread.includes("current"), expectedNeedsReview: unread.includes("expected") } : {}),
-    });
-    setFilled(true);
-    setUnusedWording(unread);
-    if (currentRead) setOfCurrent({ words: current, parts: r });
+    const { patch: figures, read } = withReading(form, r, was);
+    patch(figures);
+    setFilled(read.length > 0);
+    if (read.includes("current")) setOfCurrent({ words: current, parts: r });
   };
   // The answer arrives after later renders: it is put in by the newest fill, which knows the wording as it now reads.
   const latestFill = useRef(fill);
@@ -112,99 +78,55 @@ export function ScreeningSalary({ form, patch, set, errors, was, left, coming }:
   useEffect(() => {
     if (!toBeRead || forNow) return;
     const t = window.setTimeout(() => {
-      const body = ask(readCurrent, readExpected, hint, expectedHint);
+      const body = salaryAsk({ current: readCurrent, expected: readExpected }, { currentCurrency, expectedCurrency });
       mutate({ body, current, expected }, { onSuccess: (r, v) => { latestFill.current(r, v); } });
     }, AUTO_CALCULATE_MS);
     return () => { window.clearTimeout(t); };
-  }, [toBeRead, forNow, readCurrent, readExpected, current, expected, hint, expectedHint, mutate]);
+  }, [toBeRead, forNow, readCurrent, readExpected, current, expected, currentCurrency, expectedCurrency, mutate]);
   // An update call opens with the parts of the salary the profile has (basic, allowances): shown until another is
   // typed, with nothing of them asked to be checked.
   const had = was?.currentDescription ?? "";
-  const profileParts = useQuery({ queryKey: ["salary parts", had, was?.currentCurrency], staleTime: Infinity, enabled: !!had.trim(),
-    queryFn: () => workOut(ask(had, "", was?.currentCurrency ?? "", "")) });
+  const profileParts = useQuery({ queryKey: ["salary parts", had, was?.currentCurrency], staleTime: Infinity, enabled: !!was && !!had.trim(),
+    queryFn: () => workOut(salaryAsk({ current: had, expected: "" }, { currentCurrency: was?.currentCurrency ?? "", expectedCurrency: "" })) });
   const ofProfile = was && current === had ? profileParts.data : undefined;
   const parts = !was ? result : ofCurrent?.words === current ? ofCurrent.parts : ofProfile;
   const said = result ?? ofProfile;
-  /** An update call's: what it changes, anything to be read read afresh (also when typed back as it was read last). */
+  /** What a change makes of the salary, anything to be read read afresh (also when typed back as it was read last). */
   const say = (value: Partial<SalaryFormState>) => {
     if (value.calculationPending) calculate.reset();
     patch(value);
   };
 
   const edit = (value: { currentDescription: string } | { expectedDescription: string }) => {
-    resumed.current = false; // new wording: read afresh
     setFilled(false);
-    setCheckErrors({});
     if (was) { say(wordingTyped(form, was, value)); return; }
     const next = { ...form, ...value };
-    if (!currentWords(next).trim() && !expectedWords(next).trim()) {
-      // All the wording removed: no salary, as an emptied wording clears its own.
-      patch({ ...value, currentAmount: "", expectedMin: "", expectedMax: "", calculationPending: false, currentNeedsReview: false, expectedNeedsReview: false });
-      return;
-    }
-    patch({
-      ...value,
-      ...("currentDescription" in value ? { currentNeedsReview: true } : { expectedNeedsReview: true }),
-      calculationPending: true,
-    });
+    // All the wording removed: no salary, as an emptied wording clears its own.
+    const none = !currentWords(next).trim() && !expectedWords(next).trim();
+    say(none ? { ...value, currentAmount: "", expectedMin: "", expectedMax: "", calculationPending: false, currentNeedsReview: false, expectedNeedsReview: false }
+      : { ...value, ...("currentDescription" in value ? { currentNeedsReview: true, currentByHand: false } : { expectedNeedsReview: true, expectedByHand: false }), calculationPending: true });
   };
 
-  // The figures as they stand, confirmed when the wording could not give them all.
-  const keepFigures = () => {
-    const problems = salaryProblems({ ...form, calculationPending: false });
-    if (current.trim() && !form.currentAmount.trim() && (!was || form.currentNeedsReview)) {
-      problems["currentSalary.amount"] = "Enter a reviewed current amount, or clear its description.";
-    }
-    if (expected.trim() && !form.expectedMin.trim() && (!was || form.expectedNeedsReview)) {
-      problems["expectedSalary.min"] = "Enter a reviewed expected amount, or clear its description.";
-    }
-    setCheckErrors(problems);
-    if (Object.keys(problems).length) return;
-    patch({ calculationPending: false, currentNeedsReview: false, expectedNeedsReview: false });
-  };
-
-  // A currency chosen answers "which kroner?": the same wording is read again with it, and when nothing is
-  // left to check the figures are settled. The figures stay as they are; the other salary takes the currency
-  // too when its own word was the open one.
+  // A currency chosen answers "which kroner?": the same wording is read again with it. The figures stay as they are;
+  // the other salary takes the currency too when its own word was the open one.
   const chooseCurrency = (key: "currentCurrency" | "expectedCurrency", code: string) => {
-    if (!pending || !result?.reviewRequired || !CODE.test(code)) return;
-    const open = key === "currentCurrency" && (!result.expectedCurrency || (!!was && dependsOnCurrent(expected)));
-    const body = ask(readCurrent, readExpected, key === "currentCurrency" ? code : hint, key === "expectedCurrency" ? code : expectedHint);
+    if (!asked || !result?.reviewRequired || !/^[A-Z]{3}$/.test(code)) return;
+    const open = key === "currentCurrency" && !result.expectedCurrency;
+    const body = salaryAsk(asked.body, { currentCurrency, expectedCurrency, [key]: code });
     mutate({ body, current, expected }, { onSuccess: (r, v) => { latestAnswer.current(r, v, open); } });
   };
-  const answer = (r: Calculation, v: Reading, open: boolean) => {
-    if (!pending || !sameWords(v) || !asRead(v)) return;
-    patch({
-      ...(open && r.expectedCurrency ? { expectedCurrency: r.expectedCurrency } : {}),
-      ...(r.reviewRequired || unreadIn(r, v) ? {} : { calculationPending: false, currentNeedsReview: false, expectedNeedsReview: false }),
-    });
+  const answer = (r: SalaryRead, v: Reading, open: boolean) => {
+    if (open && r.expectedCurrency && sameWords(v)) patch({ expectedCurrency: r.expectedCurrency });
   };
   const latestAnswer = useRef(answer);
   useEffect(() => { latestAnswer.current = answer; });
 
   // A figure changed by hand: an expectation that depends on the current salary
-  // ("10% increment") has to be checked again.
+  // ("10% increment") is worked out again from it.
   const manual = <K extends keyof SalaryFormState>(key: K, value: SalaryFormState[K]) => {
-    setCheckErrors({});
-    if (was) {
-      say(byHand(form, was, key, value));
-      if (key === "currentCurrency" || key === "expectedCurrency") chooseCurrency(key, String(value).trim().toUpperCase());
-      return;
-    }
-    set(key, value);
-    const relative = dependsOnCurrent(expected);
-    if (key === "currentAmount") {
-      const recheck = !!form.expectedNeedsReview || relative;
-      patch({ currentNeedsReview: false, expectedNeedsReview: recheck, calculationPending: recheck });
-    }
-    if ((key === "currentCurrency" || key === "currentPeriod") && relative) {
-      patch({ expectedNeedsReview: true, calculationPending: true });
-    } else if (key === "currentCurrency" || key === "expectedCurrency") {
-      chooseCurrency(key, String(value).trim().toUpperCase());
-    }
-    if (key === "expectedMin" || key === "expectedMax") {
-      patch({ expectedNeedsReview: false, calculationPending: !!form.currentNeedsReview });
-    }
+    const next = was ? byHand(form, was, key, value) : byHandOnScreening(form, key, value);
+    say(next);
+    if (!next.calculationPending && (key === "currentCurrency" || key === "expectedCurrency")) chooseCurrency(key, String(value).trim().toUpperCase());
   };
 
   const waiting = isPending || (pending && !forNow && toBeRead);
@@ -224,21 +146,13 @@ export function ScreeningSalary({ form, patch, set, errors, was, left, coming }:
           </Field>
         </div>
         <aside className={waiting ? "salary-receipt working" : "salary-receipt"} aria-label="Salary figures" aria-busy={waiting}>
-          <SalaryReceipt form={form} set={manual} parts={parts} errors={{ ...errors, ...checkErrors }}>
+          <SalaryReceipt form={form} set={manual} parts={parts} errors={errors}>
             {!!said?.excluded.length && <p className="muted small">Excluded: {said.excluded.join(" · ")}</p>}
-            {said?.warnings.map((w) => <p className={needsReview ? "warning small" : "small"} key={w}>{w}</p>)}
-            {pending && needsReview && !nothingToUse && <p className="warning small" role="alert">Check the points above, and change any figure that is wrong.</p>}
-            {pending && nothingToUse && <p className="warning small" role="alert">No figure could be read from the wording: type the figures here.</p>}
-            {filled && !needsReview && (!was || fresh) && <p className="small muted" role="status">Filled in from the wording. Change any figure here.</p>}
-            {filled && pending && unusedWording.length > 0 && (
-              <p className="warning small">The {unusedWording.join(" and ")} salary could not be read, so its figure stays as it was.</p>
-            )}
+            {said?.warnings.map((w) => <p className={toCheck ? "warning small" : "small"} key={w}>{w}</p>)}
+            {unread.map((line) => <p className="warning small" role="status" key={line}>{line}</p>)}
+            {filled && <p className="small muted" role="status">{toCheck ? "These figures are kept: change any that is wrong." : "Filled in from the wording. Change any figure here."}</p>}
             <ErrorMessage error={failed} />
-            {pending && !waiting && (
-              <p className="small">
-                Check the figures, then <button type="button" className="link" onClick={keepFigures}>keep these figures</button>.
-              </p>
-            )}
+            {failed && <p className="small">You can still save the call: what you typed is kept.</p>}
           </SalaryReceipt>
         </aside>
       </div>
@@ -246,13 +160,17 @@ export function ScreeningSalary({ form, patch, set, errors, was, left, coming }:
   );
 }
 
-const CODE = /^[A-Z]{3}$/;
-
-/** What the server is asked: the wording, and the currencies chosen for it. */
-function ask(current: string, expected: string, currentCurrency: string, expectedCurrency: string): Ask {
-  return {
-    current, expected,
-    ...(CODE.test(currentCurrency) ? { currentCurrency } : {}),
-    ...(CODE.test(expectedCurrency) ? { expectedCurrency } : {}),
-  };
+/** A figure, currency or period changed by hand on a screening call (an update call's: salaryOnCall.ts). */
+function byHandOnScreening<K extends keyof SalaryFormState>(f: SalaryFormState, key: K, value: SalaryFormState[K]): Partial<SalaryFormState> {
+  const part: Partial<SalaryFormState> = { [key]: value };
+  if (key.startsWith("expected")) {
+    part.expectedByHand = true;
+    if (key === "expectedMin" || key === "expectedMax") part.expectedNeedsReview = false; // its wording is not read over it
+  } else {
+    part.currentByHand = true;
+    if (key === "currentAmount") part.currentNeedsReview = false;
+    if (dependsOnCurrent(expectedWords(f))) return { ...part, expectedNeedsReview: true, calculationPending: true };
+  }
+  const next = { ...f, ...part };
+  return { ...part, calculationPending: !!f.calculationPending && (!!next.currentNeedsReview || !!next.expectedNeedsReview) };
 }

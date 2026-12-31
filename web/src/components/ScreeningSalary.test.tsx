@@ -4,20 +4,24 @@ import { afterEach, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import { failure, ok, renderWithClient, sentBody } from "../test-utils";
 import { ScreeningSalary } from "./ScreeningSalary";
-import { formFromCompensation, salaryProblems, type SalaryFormState, toCompensationBody } from "./salaryFormState";
+import { formFromCompensation, type SalaryFormState, toCompensationBody } from "./salaryFormState";
+import { keptSalary } from "./salaryKept";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
+/** The part on its own, with what Save would send of it as it stands, and which wording has no figure (yet). */
 function Harness({ initial, sorted }: { initial?: SalaryFormState; sorted?: Partial<SalaryFormState> } = {}) {
-  const [form, set] = useState<SalaryFormState>(() => initial ?? formFromCompensation(null));
+  const [had] = useState<SalaryFormState>(() => initial ?? formFromCompensation(null));
+  const [form, set] = useState(had);
   return <>{sorted && <button type="button" onClick={() => { set((f) => ({ ...f, ...sorted, calculationPending: true })); }}>Sort the notes</button>}<ScreeningSalary form={form} patch={(v) => { set((f) => ({ ...f, ...v })); }} set={(k,v) => { set((f) => ({ ...f, [k]:v })); }} errors={{}} />
-    <output data-testid="body">{JSON.stringify(toCompensationBody(form,0))}</output><output data-testid="problems">{JSON.stringify(salaryProblems(form))}</output></>;
+    <output data-testid="body">{JSON.stringify(toCompensationBody(keptSalary(form,had).salary,0))}</output>
+    <output data-testid="unread">{[form.currentNeedsReview && "current", form.expectedNeedsReview && "expected", form.calculationPending && "to be read"].filter(Boolean).join(" ")}</output></>;
 }
 
 const calc = (r: Record<string, unknown>) => ok({ base:"0", allowances:"0", bonus:"0", monthly:"0", annualMonths:12, hasCurrent:true, reviewRequired:false,
   warnings:[], excluded:[], currentPeriod:"month", expectedPeriod:"month", ...r });
 const body = () => screen.getByTestId("body").textContent;
-const problems = () => screen.getByTestId("problems").textContent;
+const unread = () => screen.getByTestId("unread").textContent;
 const type = (label: string, value: string) => { fireEvent.change(screen.getByLabelText(label, { selector: "input, textarea" }), { target: { value } }); };
 /** Waits until the figures were worked out (and put in) for the wording as typed. */
 const worked = (post: ReturnType<typeof vi.spyOn>, times = 1) => waitFor(() => { expect(post).toHaveBeenCalledTimes(times); expect(screen.getByRole("complementary", { name: "Salary figures" }).getAttribute("aria-busy")).toBe("false"); }, { timeout: 3000 });
@@ -29,7 +33,7 @@ it("works the figures out as the wording is typed and puts them in, keeping the 
   const description="16k monthly + 400 allowance + 13.5th bonus + 3 months performance + 16% epf";
   type("Current salary breakdown", description);
   type("Expected salary", "10% lateral");
-  expect(problems()).toContain("Check the salary figures");
+  expect(unread()).toBe("current expected to be read");
   expect(screen.queryByRole("button",{name:"Calculate"}), "no Calculate button").toBeNull();
   await worked(post);
   expect(sentBody(post)).toMatchObject({current:description,expected:"10% lateral"});
@@ -39,7 +43,8 @@ it("works the figures out as the wording is typed and puts them in, keeping the 
   expect(body()).toContain(description);
   expect(body()).toContain('"min":"20240.00"');
   expect(body()).toContain("Original pay notes: confirm next review date.");
-  expect(problems()).toBe("{}");
+  expect(unread()).toBe("");
+  expect(screen.getByText("Filled in from the wording. Change any figure here.")).toBeTruthy();
   expect(screen.getByText("Basic salary")).toBeTruthy();
   expect(screen.getByText("Excluded: 3 months performance · 16% epf")).toBeTruthy();
   expect(screen.getByRole<HTMLInputElement>("textbox",{name:"Current salary amount"}).value, "shown as the profile shows it").toBe("18,400");
@@ -54,13 +59,24 @@ it("keeps a figure changed by hand until the wording changes, then works it out 
   expect(body()).toContain('"amount":"16000"');
   type("Current salary amount", "16500");
   expect(body()).toContain('"amount":"16500"');
-  expect(problems()).toBe("{}");
+  expect(unread()).toBe("");
   await new Promise((r) => setTimeout(r, 800));
   expect(post, "a figure changed by hand is not worked out again").toHaveBeenCalledTimes(1);
   expect(body()).toContain('"amount":"16500"');
   type("Current salary breakdown", "18k");
   await worked(post, 2);
   expect(body()).toContain('"amount":"18000"');
+});
+
+it("reads a wording again that was typed over and put back (1.307.1)", async () => {
+  const post = vi.spyOn(api,"POST").mockResolvedValue(calc({ base:"16000", monthly:"16000", currentCurrency:"MYR" }));
+  renderWithClient(<Harness />);
+  type("Current salary breakdown", "16k");
+  await worked(post);
+  type("Current salary breakdown", "16k or");
+  type("Current salary breakdown", "16k");
+  await worked(post, 2);
+  expect(unread()).toBe("");
 });
 
 it("does not put worked-out figures over those saved when a call opens", async () => {
@@ -76,7 +92,7 @@ it.each([{current:"",expected:"22k",hasCurrent:false,expectedMin:"22000.00"},{cu
   if(current) type("Current salary breakdown", current);
   if(expected) type("Expected salary", expected);
   await worked(post);
-  expect(problems()).toBe("{}");
+  expect(unread()).toBe("");
   expect(body()).toContain(hasCurrent?'"amount":"0.00"':'"currentSalary":null');
   if(expectedMin) expect(body()).toContain(expectedMin);
 });
@@ -113,17 +129,16 @@ it("choosing the currency the receipt asks for answers it, for both salaries at 
   type("Current salary breakdown", "25,000 kroner");
   type("Expected salary", "30,000 kroner");
   await worked(post);
-  expect(screen.getByText(KRONER)).toBeTruthy();
-  expect(problems()).toContain("Check the salary figures");
+  expect(screen.getByText(KRONER).className).toContain("warning");
+  expect(unread(), "the figures stand meanwhile").toBe("");
   choose("Current salary currency", "DKK");
   await worked(post, 2);
   expect(sentBody(post, 1)).toMatchObject({ current:"25,000 kroner", expected:"30,000 kroner", currentCurrency:"DKK" });
-  await waitFor(() => { expect(problems()).toBe("{}"); });
-  expect(screen.queryByText(KRONER)).toBeNull();
+  await waitFor(() => { expect(screen.queryByText(KRONER)).toBeNull(); });
   expect(JSON.parse(body()) as unknown).toMatchObject({ currentSalary: { amount:"25000", currency:"DKK" }, expectedSalary: { min:"30000", currency:"DKK" } });
 });
 
-it("a currency chosen while something else is to be checked settles nothing and keeps the figures and the choice", async () => {
+it("a currency chosen while something else is to be checked keeps the figures and the choice", async () => {
   const other = { base:"8000", monthly:"8000", expectedMin:"30000", currentCurrency:"MYR", reviewRequired:true };
   const post = vi.spyOn(api,"POST").mockResolvedValueOnce(calc({ ...other, warnings:["Choose one fixed salary.", KRONER] }))
     .mockResolvedValueOnce(calc({ ...other, expectedCurrency:"NOK", warnings:["Choose one fixed salary."] }));
@@ -135,12 +150,12 @@ it("a currency chosen while something else is to be checked settles nothing and 
   choose("Expected salary currency", "NOK");
   await worked(post, 2);
   expect(sentBody(post, 1)).toMatchObject({ currentCurrency:"MYR", expectedCurrency:"NOK" });
-  expect(problems()).toContain("Check the salary figures");
-  expect(screen.queryByText(KRONER)).toBeNull();
+  await waitFor(() => { expect(screen.queryByText(KRONER)).toBeNull(); });
+  expect(screen.getByText("Choose one fixed salary.").className, "still said").toContain("warning");
   expect(JSON.parse(body()) as unknown).toMatchObject({ expectedSalary: { min:"30000", max:"35000", currency:"NOK" } });
 });
 
-it("highlights what needs review, with the figures in to change", async () => {
+it("highlights what needs review, the figures kept as read, with nothing to press first (1.307.1)", async () => {
   const post = vi.spyOn(api,"POST").mockResolvedValue(calc({ base:"15000",allowances:"500",bonus:"1875",monthly:"17375",annualMonths:13.5,reviewRequired:true,
     expectedMin:"19113",expectedMax:"20850",warnings:["Choose one fixed salary or guaranteed bonus figure, not a range."],excluded:["rsu"] }));
   renderWithClient(<Harness />);
@@ -148,28 +163,27 @@ it("highlights what needs review, with the figures in to change", async () => {
   type("Expected salary", "10-20%");
   await worked(post);
   expect(screen.getByText("Choose one fixed salary or guaranteed bonus figure, not a range.").className).toContain("warning");
-  expect(screen.getByRole("alert").textContent).toContain("change any figure that is wrong");
+  expect(screen.getByText("These figures are kept: change any that is wrong.")).toBeTruthy();
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
   expect(body()).toContain('"amount":"17375"');
   expect(body()).toContain('"min":"19113"');
-  // Put in, but kept only by choice, as "Use these figures" was before (review of 1.144.0).
-  expect(problems()).toContain("Check the salary figures");
-  fireEvent.click(screen.getByRole("button",{name:"keep these figures"}));
-  expect(problems()).toBe("{}");
+  expect(body(), "nothing left for Salary notes").not.toContain("salaryNotes");
+  expect(unread()).toBe("");
 });
 
-it("keeps the saved figure for a salary the calculation could not read, and the wording as typed, to be checked", async () => {
+it("keeps the saved figure, with the wording it came from, for a salary the calculation could not read, and the words typed in Salary notes", async () => {
   const post = vi.spyOn(api, "POST").mockResolvedValue(calc({ base:"15000",monthly:"15000",reviewRequired:true,warnings:["Enter one expected salary or percentage range."] }));
   renderWithClient(<Harness initial={{ ...formFromCompensation(null), expectedMin: "11000", expectedDescription: "11k flexible" }} />);
   type("Current salary breakdown", "rm15k");
   type("Expected salary", "12k or 20% whichever higher");
   await worked(post);
-  const sent = JSON.parse(body()) as { currentSalary: { amount: string; description?: string }; expectedSalary: { min: string } };
-  expect(sent.currentSalary).toMatchObject({ amount: "15000", description: "rm15k" });
-  expect(sent.expectedSalary.min).toBe("11000"); // the figure it had
+  expect(JSON.parse(body()) as unknown).toMatchObject({ currentSalary: { amount: "15000", description: "rm15k" },
+    expectedSalary: { min: "11000", description: "11k flexible" }, salaryNotes: "ES: 12k or 20% whichever higher" });
   // What is being typed is never put back to the old wording (review of 1.144.0).
   expect(screen.getByRole<HTMLInputElement>("textbox",{name:"Expected salary"}).value).toBe("12k or 20% whichever higher");
-  expect(screen.getByText(/expected salary could not be read, so its figure stays as it was/)).toBeTruthy();
-  expect(problems(), "the old figure beside new wording is kept only by choice").toContain("Check the salary figures");
+  expect(screen.getByText("The expected salary could not be read, so its figure stays as it was. Your words go to Salary notes.")).toBeTruthy();
+  expect(unread(), "read, and no figure in it").toBe("expected");
 });
 
 it("works out wording put in for the recruiter, as when the call notes are sorted (review of 1.144.0)", async () => {
@@ -178,7 +192,7 @@ it("works out wording put in for the recruiter, as when the call notes are sorte
   fireEvent.click(screen.getByRole("button",{name:"Sort the notes"}));
   await worked(post);
   expect(body()).toContain('"amount":"15000"');
-  expect(problems()).toBe("{}");
+  expect(unread()).toBe("");
 });
 
 it("clears the salary when all its wording is removed, without working anything out (review of 1.144.0)", async () => {
@@ -187,7 +201,7 @@ it("clears the salary when all its wording is removed, without working anything 
   type("Current salary breakdown", "");
   type("Expected salary", "");
   expect(JSON.parse(body()) as unknown).toMatchObject({ currentSalary: null, expectedSalary: null });
-  expect(problems()).toBe("{}");
+  expect(unread()).toBe("");
   await new Promise((r) => setTimeout(r, 800));
   expect(post).not.toHaveBeenCalled();
 });
@@ -196,8 +210,9 @@ it("does not ask for figures already kept when a call opens with wording that ca
   const post = vi.spyOn(api,"POST").mockResolvedValue(calc({ hasCurrent:false,reviewRequired:true,warnings:["Enter a basic salary."] }));
   renderWithClient(<Harness initial={{ ...formFromCompensation(null), currentAmount:"9000", currentDescription:"depends on the offer" }} />);
   await worked(post);
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText(/No figure could be read|could not be read/)).toBeNull();
   expect(body()).toContain('"amount":"9000"');
+  expect(body()).not.toContain("salaryNotes");
 });
 
 it("clears a salary whose wording was emptied", async () => {
@@ -209,52 +224,47 @@ it("clears a salary whose wording was emptied", async () => {
   expect(JSON.parse(body()) as { expectedSalary: unknown }).toMatchObject({ expectedSalary: null });
 });
 
-it("puts nothing in when no figure could be read, and the figures can be typed and kept", async () => {
+it("says so when no figure could be read: the words go to Salary notes, unless a figure is typed", async () => {
   const post = vi.spyOn(api,"POST").mockResolvedValue(calc({ hasCurrent:false,reviewRequired:true,warnings:["Enter a basic salary."] }));
   renderWithClient(<Harness />);
   type("Current salary breakdown", "salary unknown");
   await worked(post);
-  expect(screen.getByRole("alert").textContent).toContain("No figure could be read");
-  expect(problems()).toContain("Check the salary figures");
-  fireEvent.click(screen.getByRole("button",{name:"keep these figures"}));
-  expect(screen.getByText("Enter a reviewed current amount, or clear its description.")).toBeTruthy();
+  expect(screen.getByText("No figure could be read from the current salary. Type it here, or save the call: your words go to Salary notes.")).toBeTruthy();
+  expect(JSON.parse(body()) as unknown).toMatchObject({ currentSalary: null, salaryNotes: "CS: salary unknown" });
   type("Current salary amount", "9000");
-  expect(problems()).toBe("{}");
-  expect(body()).toContain('"amount":"9000"');
+  expect(unread()).toBe("");
+  expect(screen.queryByText(/No figure could be read/)).toBeNull();
+  expect(JSON.parse(body()) as unknown).toMatchObject({ currentSalary: { amount: "9000", description: "salary unknown" } });
+  expect(body()).not.toContain("salaryNotes");
 });
 
-it("keeps figures typed by hand when the calculation fails", async () => {
+it("keeps the figures as they stand when the calculation fails, and says the call can be saved", async () => {
   vi.spyOn(api,"POST").mockResolvedValue(failure("SERVICE_UNAVAILABLE","Could not calculate.",undefined,503));
   renderWithClient(<Harness initial={{...formFromCompensation(null),currentAmount:"9000",expectedMin:"11000",calculationPending:true}} />);
   expect(await screen.findByText("Could not calculate.", {}, { timeout: 3000 })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button",{name:"keep these figures"}));
-  expect(problems()).toBe("{}");
+  expect(screen.getByText("You can still save the call: what you typed is kept.")).toBeTruthy();
+  expect(JSON.parse(body()) as unknown).toMatchObject({ currentSalary: { amount: "9000" }, expectedSalary: { min: "11000" } });
   type("Current salary breakdown", "9.5k");
   expect(screen.queryByText("Could not calculate."), "a failure for other wording is not shown").toBeNull();
 });
 
-it("does not keep backwards figures", async () => {
-  const post = vi.spyOn(api,"POST").mockResolvedValue(calc({ hasCurrent:false,reviewRequired:true }));
-  renderWithClient(<Harness />);
-  type("Current salary breakdown", "9k + fixed bonus");
-  await worked(post);
-  type("Current salary amount", "9000");
-  type("Expected salary from", "13000");
-  type("Expected salary to", "12000");
-  expect(problems()).toContain("The upper figure must be at least the lower figure.");
-});
-
-it.each(["+10%", "10pct", "10 per cent", "10% plus bonus"])("rechecks expected pay after a current figure is changed by hand for %s", async (expected) => {
-  const post = vi.spyOn(api,"POST").mockResolvedValue(calc({base:"10000",monthly:"10000",expectedMin:"11000"}));
+it.each(["+10%", "10pct", "10 per cent", "10% plus bonus"])("works expected pay out again from a current figure changed by hand for %s", async (expected) => {
+  const post = vi.spyOn(api,"POST").mockResolvedValueOnce(calc({base:"10000",monthly:"10000",expectedMin:"11000"}))
+    .mockResolvedValue(calc({base:"12000",monthly:"12000",expectedMin:"13200"}));
   renderWithClient(<Harness />);
   type("Current salary breakdown", "10k");
   type("Expected salary", expected);
   await worked(post);
-  expect(problems()).toBe("{}");
-  type("Current salary amount", "12000");
-  expect(problems()).toContain("Check the salary figures");
-  type("Expected salary from", "13200");
-  expect(problems()).toBe("{}");
+  expect(unread()).toBe("");
+  type("Current salary amount", "12,000");
+  expect(unread()).toBe("expected to be read");
+  await worked(post, 2);
+  expect(sentBody(post, 1), "from the figure, not from the wording it was read from").toMatchObject({ current: "MYR 12000 per month", expected });
+  expect(JSON.parse(body()) as unknown).toMatchObject({ currentSalary: { amount: "12000" }, expectedSalary: { min: "13200", description: expected } });
+  type("Expected salary from", "13500"); // typed over by hand: it stays, also when the current wording is typed again
+  type("Current salary breakdown", "10.5k");
+  await worked(post, 3);
+  expect(JSON.parse(body()) as unknown).toMatchObject({ currentSalary: { amount: "12000", description: "10.5k" }, expectedSalary: { min: "13500" } });
 });
 
 it("shows a rate with cents as the profile and CV do: 12.50, not 12.5 (final review of 1.136.1)", async () => {

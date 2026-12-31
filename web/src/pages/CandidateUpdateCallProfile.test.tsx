@@ -110,13 +110,16 @@ describe("the notice period and salary on an update call", () => {
     expect(bodyOf(post)).toMatchObject({ compensation: { expectedVersion: 0, currentSalary: { amount: "7200.00" }, expectedSalary: null } });
   });
 
-  it("stops at a wrong figure, with the problem beside it, and nothing is sent", async () => {
+  it("saves words of the salary with no figure in them alone, in Salary notes, with nothing written (1.307.1)", async () => {
     const post = serve(dana);
     const form = await openForm();
     fireEvent.change(within(form).getByRole("textbox", { name: "Current salary amount" }), { target: { value: "nine" } });
+    expect(saveButton(form).disabled).toBe(false);
     press(form);
-    expect(await within(form).findByText("Enter an amount like 8500 or 8,500.50 (a point before cents).")).toBeTruthy();
-    expect(sent(post)).toHaveLength(0);
+    await waitFor(() => { expect(sent(post)).toHaveLength(1); });
+    expect(bodyOf(post)).toEqual({ kind: "update_call", saveKey: A_SAVE_KEY, version: 3, notes: "", sensitive: false,
+      compensation: { expectedVersion: 5, currentSalary: null, expectedSalary: null, salaryNotes: "Bonus paid in March\nCS: MYR nine per month" } });
+    await waitFor(() => { expect(savedLine()).toContain("The profile's salary is updated. No figure could be read from the current salary: it is in Salary notes, as typed."); });
   });
 
   it("says on the profile that a later call had already set the salary, as after a screening call", async () => {
