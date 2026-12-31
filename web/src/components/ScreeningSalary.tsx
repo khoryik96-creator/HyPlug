@@ -18,7 +18,7 @@ import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { SalaryReceipt } from "./SalaryReceipt";
 import type { SalaryFormState } from "./salaryFormState";
 import { byHand, currentWords, dependsOnCurrent, expectedWords, wordingTyped } from "./salaryOnCall";
-import { salaryAsk, type SalaryRead, unreadLines, withReading, wordsToRead, workOut } from "./salaryReading";
+import { pointsToCheck, salaryAsk, type SalaryRead, unreadLines, withReading, wordsToRead, workOut } from "./salaryReading";
 
 /** What the server was asked, and the wording as it then stood on the form. */
 interface Reading { body: Schemas["SalaryCalculationInput"]; current: string; expected: string }
@@ -148,7 +148,7 @@ export function ScreeningSalary({ form, patch, set, errors, was, left, coming }:
         <aside className={waiting ? "salary-receipt working" : "salary-receipt"} aria-label="Salary figures" aria-busy={waiting}>
           <SalaryReceipt form={form} set={manual} parts={parts} errors={errors}>
             {!!said?.excluded.length && <p className="muted small">Excluded: {said.excluded.join(" · ")}</p>}
-            {said?.warnings.map((w) => <p className={toCheck ? "warning small" : "small"} key={w}>{w}</p>)}
+            {said && pointsToCheck(form, said).map((w) => <p className={toCheck ? "warning small" : "small"} key={w}>{w}</p>)}
             {unread.map((line) => <p className="warning small" role="status" key={line}>{line}</p>)}
             {filled && <p className="small muted" role="status">{toCheck ? "These figures are kept: change any that is wrong." : "Filled in from the wording. Change any figure here."}</p>}
             <ErrorMessage error={failed} />

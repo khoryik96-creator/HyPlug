@@ -54,6 +54,9 @@ export function When({ at }: { at: string }) {
   return <time dateTime={at} title={fullWhen(at)}>{shortWhen(at)}</time>;
 }
 
+/** The start of a note's words on one line, its points without the marks they were written with. */
+const preview = (body: string) => body.replace(/(^|\n|: )\s*[-–—*•]\s+/g, "$1").replace(/\s*\n+\s*/g, " · ");
+
 /** A note in the list: its kind, who wrote it (first name) and when, the start of its words, and how many replies it has. */
 export function NoteRow({ note, chosen, linked, onChoose, full, unsent = false }: { note: Note; chosen: boolean; linked: boolean; onChoose: () => void;
   /** Its full call, kept under it (a tab in the reader), not as a row of its own. */
@@ -77,7 +80,7 @@ export function NoteRow({ note, chosen, linked, onChoose, full, unsent = false }
                 </>}</span></span>
             <span>{note.editedAt && <span className="activity-edited muted" title={editedLine(note) ?? undefined}>edited · </span>}<When at={note.createdAt} /></span>
           </span>
-          <span className="activity-preview">{note.body.replace(/\s*\n+\s*/g, " · ")}</span>
+          <span className="activity-preview">{preview(note.body)}</span>
           {last && <span className="activity-replies"><ReplyIcon />{replyCount(replies.length)}<span className="muted"> · {last.authorName.split(" ")[0]}, <When at={last.createdAt} /></span></span>}
           {unsent && <span className="activity-unsent">Reply not sent yet</span>}
         </span>
@@ -157,8 +160,8 @@ export function NoteReader({ note, actions, joined, editor, filesOpen = false, f
   replying?: { draft: string; onDraft: (text: string) => void; linked?: string } }) {
   const replyBox = useRef<HTMLTextAreaElement>(null);
   if (!note) return <article className="activity-reader" aria-label="Note"><p className="muted">Choose a note to read it here.</p></article>;
-  // A call's questions and answers laid out; one that tags someone as written, so the tags show.
-  const qa = isCall(note) && note.mentions.length === 0;
+  // Written up in sections, laid out as a call's summary is: every call, and a reference check.
+  const qa = isCall(note) || note.kind === "reference";
   // A call made by someone else, or logged on a later day: its caller and day, from the first line left out below.
   const held = qa ? callHeld(note.body) : null;
   const canReply = !!replying && !editor && permissions.includes("notes:create");
@@ -196,10 +199,10 @@ export function NoteReader({ note, actions, joined, editor, filesOpen = false, f
   );
 }
 
-/** A note's own words as read: a call's questions and answers laid out, a long full call folded with its summary below. */
+/** A note's own words as read: a call's headings with their points, a long full call folded with its summary below. */
 function NoteBody({ note, qa, found, permissions }: { note: Note; qa: boolean; found: string; permissions: readonly Permission[] }) {
   return <>
-    {qa ? <CallQA body={note.body} found={found} />
+    {qa ? <CallQA body={note.body} mentions={note.mentions} found={found} fold={isCall(note)} boxed />
       : note.kind === "transcript" && note.body.length > FOLD_AT ? <div className="activity-reader-body"><Folded label="The whole call, as recorded" text={note.body} open={has(note.body, found)} /></div>
         : <p className="pre activity-reader-body"><NoteText body={note.body} mentions={note.mentions} /></p>}
     {/* A full call's summary (1.203.0), below the call, shown without opening it. */}

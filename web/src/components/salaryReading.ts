@@ -68,16 +68,34 @@ export function withReading(f: SalaryFormState, r: SalaryRead, was?: SalaryFormS
   };
 }
 
+/** The salaries whose wording was read and has no figure in it. */
+function unreadParts(f: SalaryFormState): { part: SalaryPart; has: boolean }[] {
+  if (f.calculationPending) return [];
+  return [
+    ...(f.currentNeedsReview && currentWords(f).trim() ? [{ part: "current" as const, has: !!f.currentAmount.trim() }] : []),
+    ...(f.expectedNeedsReview && expectedWords(f).trim() ? [{ part: "expected" as const, has: !!(f.expectedMin + f.expectedMax).trim() }] : []),
+  ];
+}
+
 /** What the receipt says of wording that was read and has no figure in it. */
 export function unreadLines(f: SalaryFormState): string[] {
-  if (f.calculationPending) return [];
-  const unread = [
-    ...(f.currentNeedsReview && currentWords(f).trim() ? [{ part: "current", has: !!f.currentAmount.trim() }] : []),
-    ...(f.expectedNeedsReview && expectedWords(f).trim() ? [{ part: "expected", has: !!(f.expectedMin + f.expectedMax).trim() }] : []),
-  ];
+  const unread = unreadParts(f);
   const said = (has: boolean) => unread.filter((u) => u.has === has).map((u) => u.part).join(" and ");
+  const stays = said(true).includes(" and ") ? "the figures above stay" : "the figure above stays";
   return [
     said(false) && `No figure could be read from the ${said(false)} salary. Type it here, or save the call: your words go to Salary notes.`,
-    said(true) && `The ${said(true)} salary could not be read, so its figure stays as it was. Your words go to Salary notes.`,
+    said(true) && `No figure could be read from the ${said(true)} salary, so ${stays}. Your words go to Salary notes.`,
   ].filter(Boolean);
+}
+
+/** What the server says of wording with no figure in it: "Enter a basic salary." asks for what nobody has to give. */
+const NO_FIGURE: Record<SalaryPart, string[]> = {
+  current: ["A salary component could not be read.", "Enter a basic salary."],
+  expected: ["Expected salary needs review."],
+};
+
+/** The points to look at in a reading, but for those unreadLines says better. */
+export function pointsToCheck(f: SalaryFormState, { warnings }: Pick<SalaryRead, "warnings">): string[] {
+  const said = unreadParts(f).flatMap((u) => NO_FIGURE[u.part]);
+  return warnings.filter((w) => !said.includes(w));
 }

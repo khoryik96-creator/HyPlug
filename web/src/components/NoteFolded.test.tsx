@@ -28,10 +28,29 @@ describe("long other notes, where call words not sorted by the AI are kept, are 
     expect(fold.open, "opened on a click").toBe(true);
   });
 
-  it("leaves a short line as it is", () => {
+  it("leaves a short line open, a point under Other notes", () => {
     renderWithClient(<NoteReader note={note("update_call", "RFL: wants a regional role\n\nCall back on Friday.")} />);
-    expect(screen.getByText("Call back on Friday.")).toBeTruthy();
-    expect(screen.queryByText("Other notes")).toBeNull();
+    expect(screen.getByText("Call back on Friday.").tagName).toBe("LI");
+    expect(screen.getByRole("heading", { name: "Other notes" })).toBeTruthy();
+    expect(document.querySelector("details")).toBeNull();
+  });
+
+  it("leaves long words open where they tag someone, who came to read just that (1.307.1)", () => {
+    const tagged = { ...note("update_call", `RFL: wants a regional role\n\nAsk @Mei Tan about it. ${spoken}`), mentions: [{ id: "usr_2", name: "Mei Tan" }] };
+    renderWithClient(<NoteReader note={tagged} />);
+    expect(document.querySelector("details")).toBeNull();
+    expect(screen.getByText("@Mei Tan").tagName).toBe("MARK");
+    cleanup();
+    renderWithClient(<NoteReader note={{ ...tagged, body: `RFL: ask @Mei Tan first\n\n${spoken}` }} />);
+    expect(document.querySelector("details"), "tagged above, not in them").toBeTruthy();
+  });
+
+  it("leaves the points the AI sorted open, however many they are (1.307.1)", () => {
+    const points = spoken.split(". ").map((s) => `- ${s}`).join("\n");
+    renderWithClient(<NoteReader note={note("screening", `RFL: wants a regional role\n\nMet at a fair\n${points}`)} />);
+    expect(points.length).toBeGreaterThan(FOLD_AT);
+    expect(document.querySelector("details")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Other notes" }).nextElementSibling?.children).toHaveLength(4);
   });
 
   it("folds a whole call as recorded", () => {

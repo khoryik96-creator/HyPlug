@@ -48,11 +48,11 @@ describe.each([["a screening call", screening], ["an update call", openForm]] as
     const post = reader({});
     const form = await open();
     type(form, "Expected salary", "Negotiable");
-    expect(await within(form).findByText("The expected salary could not be read, so its figure stays as it was. Your words go to Salary notes.", {}, { timeout: 3000 })).toBeTruthy();
+    expect(await within(form).findByText("No figure could be read from the expected salary, so the figure above stays. Your words go to Salary notes.", {}, { timeout: 3000 })).toBeTruthy();
     const salary = await salarySent(form, post);
     expect(salary).toMatchObject({ salaryNotes: "Bonus paid in March\nES: Negotiable" });
     expect(JSON.stringify(salary), "never as the wording of a figure").not.toContain('"description":"Negotiable"');
-    expect(savedLine()).toContain("No figure could be read from the expected salary: it is in Salary notes, as typed.");
+    expect(savedLine()).toContain("No figure could be read from the expected salary: what you typed is in Salary notes.");
   });
 
   it("with something else than a figure in its box, or a range the wrong way round", async () => {

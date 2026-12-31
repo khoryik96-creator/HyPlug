@@ -67,7 +67,7 @@ describe("a candidate changed while an update call goes on", () => {
     const post = serve(dana, () => { tries += 1; return tries === 1 ? failure("CONFLICT_STALE_VERSION", "Someone else saved first.", undefined, 409) : saved(); });
     const form = await openForm();
     type(form, "Current salary breakdown", "Confidential");
-    expect(await within(form).findByText(/The current salary could not be read/, {}, { timeout: 3000 })).toBeTruthy();
+    expect(await within(form).findByText(/No figure could be read from the current salary/, {}, { timeout: 3000 })).toBeTruthy();
     changeThem(testCandidate({ ...dana, version: 4, compensation: { ...PAY, version: 6, salaryNotes: "Paid in June", currentSalary: { ...PAY.currentSalary, amount: "9000", description: "9k" } } }));
     press(form);
     await waitFor(() => { expect(sent(post)).toHaveLength(2); });

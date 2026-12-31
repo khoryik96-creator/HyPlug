@@ -161,7 +161,7 @@ describe("a current salary emptied", () => {
       expect([figure("Current salary amount"), figure("Expected salary from"), unread(), noted()]).toEqual(["", "10,800", "", ""]);
       await new Promise((r) => setTimeout(r, 800));
       expect(post, "nothing to work out").toHaveBeenCalledTimes(asks);
-      expect(screen.queryByText(/Filled in from the wording|These figures are kept|No figure could be read|could not be read/)).toBeNull();
+      expect(screen.queryByText(/Filled in from the wording|These figures are kept|could be read|could not be read/)).toBeNull();
       cleanup(); post.mockClear();
     }
   });
@@ -234,7 +234,7 @@ it("has words with no figure in them for Salary notes, beside the figure the pro
   works();
   renderWithClient(<Harness initial={profile({ currentAmount: "", currentDescription: "" })} />);
   type("Expected salary", "negotiable");
-  expect(await screen.findByText("The expected salary could not be read, so its figure stays as it was. Your words go to Salary notes.", {}, { timeout: 3000 })).toBeTruthy();
+  expect(await screen.findByText("No figure could be read from the expected salary, so the figure above stays. Your words go to Salary notes.", {}, { timeout: 3000 })).toBeTruthy();
   expect([figure("Expected salary from"), noted()]).toEqual(["10,000", "ES: negotiable"]);
   type("Current salary breakdown", "confidential");
   expect(await screen.findByText("No figure could be read from the current salary. Type it here, or save the call: your words go to Salary notes.", {}, { timeout: 3000 })).toBeTruthy();

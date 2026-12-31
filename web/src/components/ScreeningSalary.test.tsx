@@ -182,7 +182,7 @@ it("keeps the saved figure, with the wording it came from, for a salary the calc
     expectedSalary: { min: "11000", description: "11k flexible" }, salaryNotes: "ES: 12k or 20% whichever higher" });
   // What is being typed is never put back to the old wording (review of 1.144.0).
   expect(screen.getByRole<HTMLInputElement>("textbox",{name:"Expected salary"}).value).toBe("12k or 20% whichever higher");
-  expect(screen.getByText("The expected salary could not be read, so its figure stays as it was. Your words go to Salary notes.")).toBeTruthy();
+  expect(screen.getByText("No figure could be read from the expected salary, so the figure above stays. Your words go to Salary notes.")).toBeTruthy();
   expect(unread(), "read, and no figure in it").toBe("expected");
 });
 
@@ -210,7 +210,7 @@ it("does not ask for figures already kept when a call opens with wording that ca
   const post = vi.spyOn(api,"POST").mockResolvedValue(calc({ hasCurrent:false,reviewRequired:true,warnings:["Enter a basic salary."] }));
   renderWithClient(<Harness initial={{ ...formFromCompensation(null), currentAmount:"9000", currentDescription:"depends on the offer" }} />);
   await worked(post);
-  expect(screen.queryByText(/No figure could be read|could not be read/)).toBeNull();
+  expect(screen.queryByText(/could be read|could not be read/)).toBeNull();
   expect(body()).toContain('"amount":"9000"');
   expect(body()).not.toContain("salaryNotes");
 });
@@ -230,6 +230,7 @@ it("says so when no figure could be read: the words go to Salary notes, unless a
   type("Current salary breakdown", "salary unknown");
   await worked(post);
   expect(screen.getByText("No figure could be read from the current salary. Type it here, or save the call: your words go to Salary notes.")).toBeTruthy();
+  expect(screen.queryByText("Enter a basic salary."), "nobody has to").toBeNull();
   expect(JSON.parse(body()) as unknown).toMatchObject({ currentSalary: null, salaryNotes: "CS: salary unknown" });
   type("Current salary amount", "9000");
   expect(unread()).toBe("");

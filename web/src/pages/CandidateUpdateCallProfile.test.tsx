@@ -119,7 +119,7 @@ describe("the notice period and salary on an update call", () => {
     await waitFor(() => { expect(sent(post)).toHaveLength(1); });
     expect(bodyOf(post)).toEqual({ kind: "update_call", saveKey: A_SAVE_KEY, version: 3, notes: "", sensitive: false,
       compensation: { expectedVersion: 5, currentSalary: null, expectedSalary: null, salaryNotes: "Bonus paid in March\nCS: MYR nine per month" } });
-    await waitFor(() => { expect(savedLine()).toContain("The profile's salary is updated. No figure could be read from the current salary: it is in Salary notes, as typed."); });
+    await waitFor(() => { expect(savedLine()).toContain("The profile's salary is updated. No figure could be read from the current salary: what you typed is in Salary notes."); });
   });
 
   it("says on the profile that a later call had already set the salary, as after a screening call", async () => {

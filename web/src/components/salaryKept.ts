@@ -126,5 +126,5 @@ export async function settledSalary(f: SalaryFormState, had: SalaryFormState, up
 
 /** What is said of it once saved ("": all of it was a figure). */
 export const notedLine = ({ noted, cut }: Pick<KeptSalary, "noted" | "cut">) =>
-  (noted.length > 0 ? ` No figure could be read from the ${noted.join(" and ")} salary: it is in Salary notes, as typed.` : "")
+  (noted.length > 0 ? ` No figure could be read from the ${noted.join(" and ")} salary: what you typed is in Salary notes.` : "")
   + (cut ? " Salary notes were full, so their oldest words were left out." : "");

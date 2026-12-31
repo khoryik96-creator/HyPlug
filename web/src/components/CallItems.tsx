@@ -10,10 +10,13 @@ export type CallList = "screening_call" | "reference_check" | "contact_bd_call" 
   | "candidate_internal_interview" | "contact_client_meeting";
 export type CallAnswers = Record<string, string>;
 
-/** The call's note: "RFL: ..." for each item answered, in the list's order, then the other notes. */
+/**
+ * The call's note: "RFL: ..." for each item answered, in the list's order, then the other notes. A blank line ends the
+ * answers, so one typed between the lines of an answer is left out: what stands below it stays under its label (1.307.1).
+ */
 export function callNote(items: { key: string; label: string }[], answers: CallAnswers, other: string): string {
   const lines = items.flatMap((i) => {
-    const answer = (answers[i.key] ?? "").trim();
+    const answer = (answers[i.key] ?? "").trim().replace(/\n\s*\n/g, "\n");
     return answer ? [`${i.label}: ${answer}`] : [];
   });
   return [lines.join("\n"), other.trim()].filter(Boolean).join("\n\n");

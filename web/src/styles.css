@@ -172,7 +172,7 @@ main.list-page { max-width: 1600px; padding: 0 1.5rem; }
 /* The last screening call above an update call's form (1.133.6). */
 .last-screening { margin-bottom: 0.75rem; padding: 0.7rem 0.9rem; }
 .last-screening > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem; }
-.last-screening .call-qa { margin: 0.5rem 0 0; }
+.last-screening .call-notes, .screening-calls .call-notes { margin-top: 0.5rem; }
 /* One under the other (minmax: a wide row inside never widens the page; :not(.badge) as above, or that rule wins). */
 @media (max-width: 900px) { .screening:not(.badge) { grid-template-columns: minmax(0, 1fr); } .screening-cv { position: static; } }
 /* Timeline of stage moves. */
@@ -1005,20 +1005,11 @@ td .category-chip { margin-left: 0.5rem; vertical-align: middle; }
 /* Notes and activity: the latest call pinned, then filters and search. */
 .pinned-call { border: 1.5px solid #0e7490; background: #ecfeff; border-radius: 12px; padding: 0.75rem 0.9rem; display: grid; gap: 0.45rem; margin: 0.75rem 0; }
 .pinned-label { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #0e7490; }
-.call-qa { margin: 0; display: grid; grid-template-columns: 1fr; gap: 0.2rem; }
-.call-qa > div { display: grid; grid-template-columns: max-content 1fr; gap: 0.7rem; }
-.call-qa > div.plain { grid-template-columns: 1fr; }
-.call-qa .call-line { display: block; } /* an answer of several lines: each under the one before, beside its label */
 /* A call's words not sorted by the AI, and a whole call as recorded: folded under one line (1.175.0). */
 .note-folded > summary { cursor: pointer; color: var(--accent-dark); font-weight: 600; width: fit-content; }
 .note-folded > summary:hover { text-decoration: underline; }
 .note-folded[open] > summary { margin-bottom: 0.35rem; }
 .note-folded > p { margin: 0; }
-.call-qa dt { font-weight: 700; color: #0e7490; }
-.call-qa dd { margin: 0; white-space: pre-wrap; }
-.call-qa dt, .call-qa dd { min-width: 0; overflow-wrap: anywhere; }
-/* A phone: the question above its answer, so a long one never pushes the answer out of the note (1.156.0). */
-@media (max-width: 600px) { .call-qa > div { grid-template-columns: 1fr; gap: 0.1rem; } }
 .pinned-call .link { justify-self: start; }
 .timeline-tools { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; margin: 0.5rem 0; }
 .timeline-tools .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
@@ -1629,7 +1620,7 @@ dialog.quick-add-dialog { box-sizing: border-box; width: min(46rem, calc(100% - 
 .icon-action.icon-outline { border: 1px solid var(--line); }
 .icon-action.icon-primary { color: white; background: var(--accent); border: 1px solid var(--accent); }
 .icon-action.icon-primary:hover { filter: brightness(1.08); }
-.row.spread > .icon-action:last-child::after, .list-top > .icon-action:last-child::after,
+.row.spread > .icon-action:last-child::after, .list-top > .icon-action:last-child::after, .note-call-full-actions > .icon-action[data-tip]::after,
 .row.spread > .row:last-child > .icon-action:last-child::after {
   left: auto; right: 0; transform: none;
 }

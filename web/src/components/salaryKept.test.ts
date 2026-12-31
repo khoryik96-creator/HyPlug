@@ -124,6 +124,6 @@ describe("Save pressed before the wording typed was read", () => {
 
 it("says once saved whose words went to Salary notes", () => {
   expect(notedLine({ noted: [], cut: false })).toBe("");
-  expect(notedLine({ noted: ["current", "expected"], cut: false })).toBe(" No figure could be read from the current and expected salary: it is in Salary notes, as typed.");
-  expect(notedLine({ noted: ["expected"], cut: true })).toBe(" No figure could be read from the expected salary: it is in Salary notes, as typed. Salary notes were full, so their oldest words were left out.");
+  expect(notedLine({ noted: ["current", "expected"], cut: false })).toBe(" No figure could be read from the current and expected salary: what you typed is in Salary notes.");
+  expect(notedLine({ noted: ["expected"], cut: true })).toBe(" No figure could be read from the expected salary: what you typed is in Salary notes. Salary notes were full, so their oldest words were left out.");
 });
