@@ -172,3 +172,47 @@ func TestALinkedInRoleMatchedByNameIsShownNeverActedOn(t *testing.T) {
 	require.Len(t, list.Items, 1)
 	assert.True(t, list.Items[0].LinkedinEmployment.MustGet().MatchedByName)
 }
+
+// A LinkedIn check is of one profile at one company: once the contact has another (the first was someone else's), or
+// works at another company, it says nothing of them, and they are due for a check of their own.
+func TestALinkedInCheckIsOfTheProfileAndCompanyItWasMadeWith(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
+	maju := a.createCompany(token, map[string]any{"name": "Maju Logistik Sdn Bhd", "linkedinUrl": "linkedin.com/company/maju-logistik"})
+	bintang := a.createCompany(token, map[string]any{"name": "Bintang Audit PLT", "linkedinUrl": "linkedin.com/company/bintang-audit"})
+	dana := a.createContact(token, map[string]any{"companyId": maju.Id, "firstName": "Dana", "lastName": "Lim", "linkedinUrl": "linkedin.com/in/dana-lim-example"})
+	change := func(field, to string) {
+		t.Helper()
+		res := a.request(http.MethodPatch, "/v1/contacts/"+dana.Id, token, map[string]any{"version": a.contact(token, dana.Id).Version, field: to})
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	}
+	// What HyPlug shows of the check (on their page, in the lists), and whether they are due for one with their company's.
+	shown := func(companyID string) (onPage, inList, due bool) {
+		t.Helper()
+		started := a.startLinkedinChecks(token, map[string]any{"companyId": companyID, "dueOnly": true})
+		return !a.contact(token, dana.Id).LinkedinCheck.IsNull(), !a.companyContacts(token, companyID)["Dana Lim"].LinkedinEmployment.IsNull(),
+			len(started.Checks) == 1
+	}
+	expect := func(what, companyID string, says bool) {
+		t.Helper()
+		onPage, inList, due := shown(companyID)
+		assert.Equal(t, []bool{says, says, !says}, []bool{onPage, inList, due}, "%s: on their page, in the list, due", what)
+	}
+
+	expect("before the first check", maju.Id, false)
+	started := a.startLinkedinChecks(token, map[string]any{"contactId": dana.Id})
+	require.Len(t, started.Checks, 1)
+	res := a.request(http.MethodPost, "/v1/contacts/linkedin-checks/"+started.Checks[0].Id+"/answer", token, map[string]any{
+		"profileUrl": started.Checks[0].ProfileUrl, "companyUrl": started.CompanyUrl, "linkedinCompanyId": "123456",
+		"joined": "2019-04", "left": "2025-08", "current": false})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	expect("checked", maju.Id, true)
+
+	change("linkedinUrl", "https://my.linkedin.com/in/dana-lim-mei-ling/")
+	expect("another profile", maju.Id, false)
+	change("linkedinUrl", "https://www.linkedin.com/in/dana-lim-example")
+	expect("the first profile again", maju.Id, true)
+	change("companyId", bintang.Id)
+	expect("at another company", bintang.Id, false)
+}

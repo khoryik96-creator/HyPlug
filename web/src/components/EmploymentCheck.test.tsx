@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
@@ -27,17 +27,18 @@ const moved: Schemas["ContactEmployment"] = {
 };
 
 describe("employment check", () => {
-  it("uploads the dropped LinkedIn PDF", async () => {
-    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ ...moved, status: "reading" }), { status: 202 }));
-    renderWithClient(<EmploymentCheck contact={contact} canCheck />);
-    const input = screen.getByLabelText(/Drop their LinkedIn profile PDF/);
-    fireEvent.change(input, { target: { files: [new File(["%PDF"], "Profile.pdf", { type: "application/pdf" })] } });
-    await waitFor(() => { expect(fetch).toHaveBeenCalled(); });
-    expect(fetch.mock.calls[0]?.[0]).toBe("/v1/contacts/cont_1/linkedin-profile");
+  it("shows nothing without a profile read, or of one that could not be", () => {
+    renderWithClient(<EmploymentCheck contact={contact} canFollow />);
+    expect(document.body.textContent).toBe("");
+    cleanup();
+    const failed = { ...moved, status: "failed" as const, error: "No name or jobs were found in it." };
+    renderWithClient(<EmploymentCheck contact={{ ...contact, employment: failed }} canFollow />);
+    expect(document.body.textContent).toBe("");
   });
 
   it("says when the contact has moved", () => {
-    renderWithClient(<EmploymentCheck contact={{ ...contact, employment: moved }} canCheck={false} />);
+    renderWithClient(<EmploymentCheck contact={{ ...contact, employment: moved }} canFollow={false} />);
+    expect(screen.getByRole("heading", { name: "From their LinkedIn PDF" })).toBeTruthy();
     expect(screen.getByText("No longer at Maju Sdn Bhd")).toBeTruthy();
     expect(screen.getByText(/now Talent Lead at Contoh Bank Berhad, since Apr 2026/)).toBeTruthy();
     expect(screen.getByText("Mar 2021 – Mar 2026")).toBeTruthy();
@@ -46,7 +47,7 @@ describe("employment check", () => {
   it("offers to add them where they are now, matched by its name here (the PDF has no company page)", async () => {
     const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/companies"
       ? { items: [{ id: "comp_contoh", name: "Contoh Bank", city: null, linkedinUrl: null }], nextCursor: null } : { items: [], nextCursor: null }))) as never);
-    renderWithClient(<EmploymentCheck contact={{ ...contact, employment: moved }} canCheck />);
+    renderWithClient(<EmploymentCheck contact={{ ...contact, employment: moved }} canFollow />);
     fireEvent.click(screen.getByRole("button", { name: "Add at Contoh Bank Berhad" }));
     expect(await screen.findByRole("button", { name: "Add at Contoh Bank" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "None of these: create Contoh Bank Berhad" })).toBeTruthy();
@@ -55,7 +56,7 @@ describe("employment check", () => {
   });
 
   it("warns when the profile may be someone else's", () => {
-    renderWithClient(<EmploymentCheck contact={{ ...contact, employment: { ...moved, nameMatches: false, profileName: "Lim Wei" } }} canCheck={false} />);
+    renderWithClient(<EmploymentCheck contact={{ ...contact, employment: { ...moved, nameMatches: false, profileName: "Lim Wei" } }} canFollow={false} />);
     expect(screen.getByText(/the name on it is Lim Wei/)).toBeTruthy();
   });
 

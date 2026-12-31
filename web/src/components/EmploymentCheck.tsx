@@ -1,26 +1,13 @@
-// A contact's employment check: drop their LinkedIn profile saved as PDF, and
-// see whether they still work at the company they are recorded at.
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-
-import { type Schemas, throwFor } from "../api/client";
-import { getToken } from "../auth";
-import { contactKey } from "../api/keys";
+// What a contact's LinkedIn profile said, dropped as a PDF up to 1.306.1:
+// whether they still worked at the company they are recorded at, and their jobs.
+// (Since 1.307.0 their profile is searched for on LinkedIn: ContactOnLinkedin.tsx.)
+import type { Schemas } from "../api/client";
 import { formatWhen } from "../labels";
-import { DropZone } from "./DropZone";
-import { ErrorMessage } from "./ErrorMessage";
 import { FollowLeaver } from "./FollowLeaver";
 
 type Contact = Schemas["Contact"];
 type Employment = Schemas["ContactEmployment"];
 type Position = Schemas["ContactPosition"];
-
-async function sendProfile(contactId: string, file: File): Promise<Employment> {
-  const body = new FormData();
-  body.append("file", file);
-  const res = await fetch(`/v1/contacts/${contactId}/linkedin-profile`, { method: "POST", body, headers: { Authorization: `Bearer ${getToken() ?? ""}` } });
-  if (!res.ok) await throwFor(res);
-  return (await res.json()) as Employment;
-}
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "2026-04" → "Apr 2026"; "2026" stays. */
@@ -33,35 +20,22 @@ export function monthYear(d: string | null): string {
 const role = (p: Position) => [p.title, p.company].filter(Boolean).join(" at ");
 const span = (p: Position) => `${monthYear(p.startDate)}${p.startDate ? " – " : ""}${p.current ? "now" : monthYear(p.endDate)}`;
 
-export function EmploymentCheck({ contact, canCheck }: { contact: Contact; canCheck: boolean }) {
-  const queryClient = useQueryClient();
-  const upload = useMutation({
-    mutationFn: (file: File) => sendProfile(contact.id, file),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: contactKey(contact.id) }); },
-  });
+export function EmploymentCheck({ contact, canFollow }: { contact: Contact; canFollow: boolean }) {
   const e = contact.employment;
-  if (!e && !canCheck) return null;
+  if (!e || e.status === "failed") return null; // one that could not be read says nothing of them
   return (
     <section className="panel employment" aria-label="Employment check">
       <div className="row spread">
-        <h3>Employment check</h3>
-        {e && <span className="muted small">LinkedIn, {formatWhen(e.checkedAt)}</span>}
+        <h3>From their LinkedIn PDF</h3>
+        <span className="muted small">{formatWhen(e.checkedAt)}</span>
       </div>
-      {e && <Result e={e} contact={contact} canFollow={canCheck} />}
-      {canCheck && (
-        <DropZone accept=".pdf" disabled={upload.isPending || e?.status === "reading"}
-          label={e ? "Drop a newer LinkedIn PDF" : "Drop their LinkedIn profile PDF"}
-          hint="On their LinkedIn profile: More › Save to PDF"
-          onFiles={([f]) => { if (f) upload.mutate(f); }} />
-      )}
-      <ErrorMessage error={upload.error} />
+      <Result e={e} contact={contact} canFollow={canFollow} />
     </section>
   );
 }
 
 function Result({ e, contact, canFollow }: { e: Employment; contact: Contact; canFollow: boolean }) {
   if (e.status === "reading") return <p className="muted" role="status">Reading {e.fileName}…</p>;
-  if (e.status === "failed") return <p className="warning">{e.error ?? "It could not be read."}</p>;
   const cur = e.current;
   return (
     <>

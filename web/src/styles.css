@@ -1288,7 +1288,7 @@ tr.bounces td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
 .job-views { margin: 0.25rem 0 0.75rem; align-items: center; flex-wrap: wrap; }
 .job-views .segmented { margin-top: 0; }
 /* Of the jobs picked beside it (mine, or all), only those that need attention. */
-.job-views .needs-toggle { min-height: 36px; padding: 0.35rem 0.95rem; }
+.job-views .needs-toggle { min-height: 36px; padding: 0.35rem 0.95rem; font-size: 0.85rem; }
 .job-views .needs-toggle[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .careers-link { display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none; }
 a.button.careers-link { min-height: 36px; } /* as tall as the job views beside it (a.button is 40px) */
@@ -1496,6 +1496,12 @@ table.hr-people tbody tr.have td { color: var(--muted); }
 .form-grid > .company-linkedin-edit { grid-column: 1 / -1; box-sizing: border-box; max-width: 44rem; min-height: 4.25rem; margin: 0; }
 p.company-linkedin-edit { display: flex; align-items: center; }
 .company-linkedin-results { display: grid; gap: 0.35rem; max-width: 44rem; }
+/* A contact's Employment check: the search as wide as what it finds, on a panel that is no form. */
+.on-linkedin, .on-linkedin > .linkedin-checks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+.on-linkedin > *, .on-linkedin > .linkedin-checks > * { margin: 0; }
+.on-linkedin > .linkedin-checks > button { justify-self: start; }
+.on-linkedin > .company-linkedin-find { max-width: 44rem; }
+.on-linkedin-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; }
 .company-linkedin-results p { margin: 0; }
 .company-linkedin-results > button.link { justify-self: start; }
 .linkedin-found { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }

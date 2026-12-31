@@ -78,7 +78,8 @@ SELECT contact.id, contact.company_id, contact.first_name, contact.last_name, co
 FROM contact LEFT JOIN contact_mailbox_check m ON m.contact_id = contact.id AND m.email = contact.email
   LEFT JOIN LATERAL (
     SELECT lc.current_job, lc.joined, lc.left_on, lc.checked_at, lc.matched_by_name FROM contact_linkedin_check lc
-    WHERE lc.contact_id = contact.id AND lc.status = 'observed' ORDER BY lc.checked_at DESC LIMIT 1
+    WHERE lc.contact_id = contact.id AND lc.profile_url = contact.linkedin_url AND lc.company_id = contact.company_id
+      AND lc.status = 'observed' ORDER BY lc.checked_at DESC LIMIT 1
   ) l ON true
 WHERE (sqlc.narg(cursor)::text IS NULL OR contact.id < sqlc.narg(cursor)::text)
   AND (sqlc.narg(company_id)::text IS NULL OR contact.company_id = sqlc.narg(company_id)::text)
@@ -184,11 +185,16 @@ WHERE c.company_id = @company_id AND c.email IS NOT NULL
 ORDER BY c.id;
 
 -- LinkedIn checks (by the recruiter's LinkedIn companion): one per contact
--- and request, answered only by whoever asked, within 15 minutes.
+-- and request, answered only by whoever asked, within 15 minutes. One counts
+-- for the profile and the company it was made with: of a profile since
+-- replaced (it was someone else's), or a company they are no longer at in
+-- HyPlug, it says nothing of them now.
 -- name: ContactsForLinkedin :many
 SELECT c.id, c.company_id, c.first_name, c.last_name, c.linkedin_url, l.checked_at AS last_checked
 FROM contact c LEFT JOIN LATERAL (
-  SELECT lc.checked_at FROM contact_linkedin_check lc WHERE lc.contact_id = c.id AND lc.status = 'observed' ORDER BY lc.checked_at DESC LIMIT 1
+  SELECT lc.checked_at FROM contact_linkedin_check lc
+  WHERE lc.contact_id = c.id AND lc.profile_url = c.linkedin_url AND lc.company_id = c.company_id
+    AND lc.status = 'observed' ORDER BY lc.checked_at DESC LIMIT 1
 ) l ON true
 WHERE (sqlc.narg(company_id)::text IS NULL OR c.company_id = sqlc.narg(company_id)::text)
   AND (sqlc.narg(contact_id)::text IS NULL OR c.id = sqlc.narg(contact_id)::text)
@@ -214,8 +220,9 @@ RETURNING *;
 UPDATE contact_linkedin_check SET status = 'expired' WHERE id = @id AND status = 'pending';
 
 -- name: LatestLinkedinCheck :one
-SELECT * FROM contact_linkedin_check WHERE contact_id = @contact_id AND status IN ('observed', 'failed')
-ORDER BY checked_at DESC, id DESC LIMIT 1;
+SELECT lc.* FROM contact_linkedin_check lc JOIN contact c ON c.id = lc.contact_id
+WHERE lc.contact_id = @contact_id AND lc.profile_url = c.linkedin_url AND lc.company_id = c.company_id AND lc.status IN ('observed', 'failed')
+ORDER BY lc.checked_at DESC, lc.id DESC LIMIT 1;
 
 -- A contact found to have left (an edit: the version changes).
 -- name: MarkContactLeft :one

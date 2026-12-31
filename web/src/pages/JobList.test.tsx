@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
+import * as files from "../api/files";
 import { handJd } from "../components/jdHandover";
 import { attention, attentionOf, goodNews } from "../components/JobProgressTable";
 import { ok, RECRUITER, renderWithClient, testFieldSettings, testMe } from "../test-utils";
@@ -114,6 +115,25 @@ describe("whose jobs", () => {
     expect(titles()).toEqual(["Mine, empty for weeks", "Theirs, empty for weeks", "Theirs, empty too"]);
     fireEvent.click(needy);
     expect(titles()).toHaveLength(4);
+  });
+
+  it("exports what it shows: one's own, and with the switch on only those needing attention", async () => {
+    answers(MINE, ALL);
+    const exported = vi.spyOn(files, "downloadExport").mockResolvedValue(undefined);
+    renderWithClient(<JobList canCreate={false} canExport />);
+    const needy = await screen.findByRole("button", { name: "Needs attention 1" });
+    const csv = async () => {
+      exported.mockClear();
+      fireEvent.click(screen.getByRole("menuitem", { name: "CSV", hidden: true }));
+      await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("menuitem", { name: "CSV", hidden: true }).disabled).toBe(false); });
+      return exported.mock.calls.map(([path]) => path);
+    };
+    expect(await csv()).toEqual(["/v1/jobs/export?format=csv&status=open&mine=true"]);
+    fireEvent.click(needy);
+    expect(await csv()).toEqual(["/v1/jobs/export?format=csv&status=open&mine=true&ids=jo_2"]);
+    fireEvent.click(screen.getByRole("button", { name: "All open" }));
+    await screen.findByRole("button", { name: "Needs attention 3" });
+    expect(await csv()).toEqual(["/v1/jobs/export?format=csv&status=open&ids=jo_2&ids=jo_3&ids=jo_4"]);
   });
 
   it("says when none is theirs, and leads to everyone's", async () => {

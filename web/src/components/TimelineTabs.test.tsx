@@ -1,9 +1,9 @@
 // The tabs over a record's notes and activity (1.307.0): calls first and opened on, everything together last.
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type ActivityEntry, api, type Note } from "../api/client";
-import { notesKey } from "../api/keys";
+import { activityKey, notesKey } from "../api/keys";
 import { ok, renderWithClient, testFieldSettings } from "../test-utils";
 import { Timeline } from "./Timeline";
 
@@ -64,9 +64,9 @@ describe("the tab it opens on", () => {
     let answer: (v: unknown) => void = () => undefined;
     vi.spyOn(api, "GET").mockImplementation(((path: string) => path === "/v1/notes" ? new Promise((r) => { answer = r; })
       : Promise.resolve(ok({ items: path === "/v1/activity" ? [change] : [] }))) as never);
-    show();
-    await waitFor(() => { expect(api.GET).toHaveBeenCalledWith("/v1/activity", expect.anything()); });
-    await Promise.resolve();
+    const { client } = show();
+    await waitFor(() => { expect(client.getQueryData(activityKey("contact", subjectId))).toBeTruthy(); });
+    await act(async () => { await new Promise((r) => { setTimeout(r, 20); }); }); // the change is in, and drawn if it were to be
     expect(screen.queryByRole("group", { name: "Show" })).toBeNull();
     expect(screen.queryByText("Nothing yet."), "not known yet").toBeNull();
     answer(ok({ items: [CALL], hiddenSensitive: 0 }));
@@ -168,6 +168,8 @@ describe("while it is open", () => {
     await waitFor(() => { expect(rows()).toHaveLength(2); });
     expect(box.isConnected).toBe(true);
     expect(box.value).toBe("Prefers WhatsApp.");
+    fireEvent.click(within(screen.getByRole("article", { name: "Note" })).getByRole("button", { name: "Cancel" }));
+    expect(within(await screen.findByRole("article", { name: "Note" })).getByText("Prefers email."), "still the note they were at").toBeTruthy();
   });
 
   it("keeps an edit in the reader whatever the list shows, and asks before another note takes its place", async () => {
