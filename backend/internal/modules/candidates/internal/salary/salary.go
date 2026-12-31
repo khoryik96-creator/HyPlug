@@ -134,7 +134,13 @@ func amount(s string) (*big.Rat, bool) {
 // what the expected one is: each also settles a word several countries use.
 func Calculate(current, expected string, rules Rules, currency ...string) (out Result) {
 	out = Result{AnnualMonths: 12, months: big.NewRat(12, 1), Excluded: []string{}, Warnings: []string{}, CurrentPeriod: "month", ExpectedPeriod: "month"}
-	defer func() { finish(&out) }()
+	notice := false
+	defer func() {
+		if notice {
+			out.Excluded = append(out.Excluded, "notice period")
+		}
+		finish(&out)
+	}()
 	fallback := ""
 	chosenExpected := make([]string, 0, len(currency))
 	for i, c := range currency {
@@ -148,9 +154,8 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 	rawCurrency := Currency(current, fallback)
 	baseFound := false
 	text := clean(current)
-	if noticeRE.MatchString(text) {
+	if notice = noticeRE.MatchString(text); notice {
 		text = noticeRE.ReplaceAllString(text, " ")
-		out.Excluded = append(out.Excluded, "notice period")
 	}
 	plus, basePart, others := plusChains(text), "", []*big.Rat{}
 	parts, totals := totalsApart(strings.FieldsFunc(text, partEnd))

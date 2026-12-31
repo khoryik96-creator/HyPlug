@@ -159,7 +159,7 @@ func oneSum(text string) (*big.Rat, bool) {
 	return amount(text)
 }
 
-// joinsIn is where "&" and "and" stand in text, but in a short name ("R&D", "AT&T").
+// joinsIn is where "&" and "and" stand in text, but in a short name ("R&D", "A&B").
 func joinsIn(text string) [][]int {
 	names := nameRE.FindAllStringIndex(text, -1)
 	return slices.DeleteFunc(joinRE.FindAllStringIndex(text, -1), func(at []int) bool {

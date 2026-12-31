@@ -27,7 +27,7 @@ var (
 	maybeTotalRE = regexp.MustCompile(`(?i)total|=|ye?a?r|ann|p\.?a\b`)
 
 	// otherTimeRE says a figure is pay of another time or from someone else.
-	otherTimeRE = regexp.MustCompile(`\b(?:expect\w*|ask(?:s|ed|ing)?|want\w*|hop(?:es?|ing)|looking|aim\w*|target\w*|previous\w*|prior|former\w*|before|was|old|last|drawn|offer\w*|counter\w*)\b`)
+	otherTimeRE = regexp.MustCompile(`\b(?:expect\w*|ask(?:s|ed|ing)?|want\w*|hop(?:es?|ing)|looking|aim\w*|target\w*|previous\w*|prior|former\w*|was|old|last|drawn|offer\w*|counter\w*)\b|\bbefore\s*$`)
 	// ownSalaryRE names a whole salary, not a part of one.
 	ownSalaryRE = regexp.MustCompile(`\b(?:gross|nett?|basic|base|salary|package|ctc|min(?:imum)?|max(?:imum)?)\b`)
 )

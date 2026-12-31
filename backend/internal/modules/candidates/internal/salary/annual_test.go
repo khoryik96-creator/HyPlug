@@ -95,6 +95,7 @@ func TestACountIsNoMoney(t *testing.T) {
 		"RM 8,000 + 2 phone allowance":       "RM 8,000 per month + 2 phone allowance",
 		"RM 8,000 + fixed 20 days leave":     "RM 8,000 per month + fixed 20 days leave",
 		"6 months contract, RM 8,000":        "6 months contract + RM 8,000 per month",
+		"contract 12 months, RM 8,000":       "contract 12 months + RM 8,000 per month",
 	} {
 		r := Calculate(raw, "", DefaultRules(), "MYR")
 		assert.Equal(t, []string{"A salary component could not be read. Mark fixed allowances or variable bonuses explicitly."}, r.Warnings, raw)

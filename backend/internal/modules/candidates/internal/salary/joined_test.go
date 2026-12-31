@@ -110,7 +110,7 @@ func TestAnAllowanceJoinedToWhatIsLeftOutStillCounts(t *testing.T) {
 func TestAJoinThatMayMeanSomethingElseStaysAsTyped(t *testing.T) {
 	for _, raw := range []string{
 		"RM 8,000 & above", "8k and above, negotiable", "between RM 8,000 & RM 9,000", "RM 8,000 & RM 9,000", "RM 8,000 and RM 7,000 with allowance",
-		"RM 500 travel & meal allowance", "R&D manager, RM 8,000", "RM 8,000, AT&T bonus", "RM 8,000 T&Cs bonus", "RM 8,000 & 2 months notice", "RM 8,000 & RM 500", "RM 8,000 & RM 500 fixed",
+		"RM 500 travel & meal allowance", "R&D manager, RM 8,000", "RM 8,000, A&B bonus", "RM 8,000 T&Cs bonus", "RM 8,000 & 2 months notice", "RM 8,000 & RM 500", "RM 8,000 & RM 500 fixed",
 		"RM 8,500 and RM 500 of it is travel", "RM 8,000 & 5 days travel allowance", "RM 8,000 & 2 travel allowances", "RM 8,000 & 2 phone allowance",
 		"RM 8,000 incl transport & bonus", "RM 8,000 incl RM 300 phone & RM 500 allowance", "RM 8,000 without phone & RM 500 allowance",
 		"RM 96,000 per annum & RM 500 allowance", "RM 8,000 & RM 500 allowance a week", "RM 8,000 & RM 9,000 allowance", "RM 500 transport & RM 8,000 basic",

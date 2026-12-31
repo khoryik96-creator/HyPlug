@@ -52,10 +52,11 @@ func TestATotalIsNotAddedToItsParts(t *testing.T) {
 
 func TestATotalThatDoesNotAddUpIsAsked(t *testing.T) {
 	for raw, monthly := range map[string]float64{
-		"RM 8,000 + RM 500 allowance, total RM 9,000": 8500,
-		"RM 8,000 basic, total RM 8,500":              8000,
-		"RM 8,000 = RM 100,000 per annum":             8000,
-		"RM 8,000 a month, RM 120,000 a year":         8000,
+		"RM 8,000 + RM 500 allowance, total RM 9,000":     8500,
+		"RM 8,000 basic, total RM 8,500":                  8000,
+		"RM 8,000 basic, total RM 8,500, 2 months notice": 8000,
+		"RM 8,000 = RM 100,000 per annum":                 8000,
+		"RM 8,000 a month, RM 120,000 a year":             8000,
 	} {
 		r := Calculate(raw, "", DefaultRules(), "MYR")
 		assert.True(t, r.ReviewRequired, raw)
@@ -93,6 +94,7 @@ func TestASecondSalaryIsAsked(t *testing.T) {
 		"current RM 8,000, expected RM 9,000":           8000,
 		"expected RM 9,000, current RM 8,000":           8000,
 		"RM 7,000 before, RM 8,000 now":                 8000,
+		"RM 8,000 before tax, RM 7,000 after tax":       8000,
 		"previous RM 8,000, expected RM 9,000":          8000,
 		"RM 8,000, expecting RM 9,000":                  8000,
 		"RM 8,000 + expecting RM 9,000":                 8000,

@@ -4812,7 +4812,7 @@ and do not block applying the fixed figures. Missing or conflicting explicitly
 guaranteed bonus terms need review.
 Daily/hourly/weekly rates need working-time information and cannot be assumed monthly.
 Salary is calculated in Go and is never sent to AI. Annual fixed allowances are
-spread over 12 months. Mixed currencies, negative amounts and ambiguous current
+spread over 12 months, quarterly ones over 3. Mixed currencies, negative amounts and ambiguous current
 ranges require review; percentage expectations cannot silently change currency.
 Yearly figures (`/yr`, `per annum`, `p.a`, `per yr`, `yearly`, and `a year`,
 `in a year`, `every year`, `each year` said right after the figure: "120k a
@@ -4825,7 +4825,13 @@ basic pay is missing or invalid. A fixed bonus expressed as a percentage needs
 its basis clarified before applying the figures.
 An expected salary can be recorded without a current salary.
 Space-grouped amounts, em-dash ranges, `pct`/`per cent` and `plus` separators
-are accepted. Points to check are highlighted on the receipt, and **nothing
+are accepted, and so are `&`, `and` and `dan` between two kinds of pay ("RM 8,000
+& RM 500 allowance", 1.308.1). A total typed beside its parts ("total RM 8,500",
+"= RM 8,500", the year's figure beside the month's) is only compared with them,
+and a point to check when it differs. A second salary in the same box ("RM 8,000
+nett, RM 9,000 gross", "expected RM 9,000") is not added to the first: which one
+counts is a point to check. One-off and sign-on payments and a notice period are
+left out. Points to check are highlighted on the receipt, and **nothing
 about the salary stops a call from being saved** (1.307.1; the owner: "can you
 just default to keep these figures and allow user to save the call"). The
 figures are saved as they stand, points to check or not. Wording with no figure
@@ -6232,7 +6238,10 @@ every form in the app (`web/src/requiredFields.ts`, `web/src/numericInput.ts`).
 
 The top bar lists Dashboard, Jobs, Candidates, Companies, Contacts and
 Placements and Leads (on the bar since 1.197.3, beside a shorter search box);
-**More** holds Reports and Import (it shows the name of the one open). On a phone the pages wrap onto two lines. The lists (candidates,
+**More** holds Reports, Import and Claims (it shows the name of the one open).
+Where the bar is full the person's name gives way, never a page (1.308.1): up to
+1250 px wide only their initials show, up to 1050 px the pages have a row of their
+own, and on a phone they are under **Menu**. The lists (candidates,
 jobs, companies, contacts, placements, leads) and the job's pipeline use the
 width of the screen; a record's page stays centred.
 
