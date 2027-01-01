@@ -20,3 +20,10 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Code review of 1.307.0 to 1.308.1 and its fixes (1.308.2)
+- Who: Claude (account A), session "HyPlug pipeline"
+- Branch: claude/review-fixes
+- Touches: candidates/internal/salary (a year or a quarter that is not the pay's), web/src/components/jobads/AdForms.tsx, docs, What's new, VERSION
+- Started: 1 Jan 2027    Last update: 1 Jan 2027
+- State: in progress (both findings fixed and tested; screenshots and CI next)
+- Next: open the pull request, merge once its checks pass, then ask the owner for the server update to 1.308.2.
