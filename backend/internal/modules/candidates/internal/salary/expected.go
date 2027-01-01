@@ -74,6 +74,9 @@ func calculateExpected(out *Result, text string, rules Rules, chosen ...string) 
 			review(out, "Expected salary needs review.")
 			return
 		}
+		if unclearTime(s) {
+			review(out, askTime)
+		}
 		if negativeMoney(literal) {
 			review(out, "Expected salary cannot be negative.")
 			return

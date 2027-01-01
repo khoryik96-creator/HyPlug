@@ -259,6 +259,9 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 				out.CurrentPeriod = period
 				inform(&out, map[string]string{"day": "A daily", "hour": "An hourly"}[period]+" rate: kept per "+period+", with no monthly equivalent.")
 			}
+			if unclearTime(part) {
+				review(&out, askTime)
+			}
 			n = aMonth(n, part)
 			out.Base, baseFound, out.HasCurrent = moneyOf(n), true, true
 			basePart = strings.TrimSpace(typed)

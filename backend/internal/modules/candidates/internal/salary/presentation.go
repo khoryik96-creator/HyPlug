@@ -96,7 +96,7 @@ func breakdown(raw, currency, period string) string {
 		// After the last monthly amount, never after a bonus (1.228.2): "RM 37,500 per month
 		// + 2 months of performance bonus", not "... performance bonus per month".
 		at := monthlyAnchor(parts)
-		parts[at] += " per month"
+		parts[at] = perMonth(parts[at])
 		result = strings.Join(parts, " + ")
 	}
 	return result + shownTotals(totals, currency)
@@ -191,7 +191,7 @@ func withRemark(raw, currency, period string) (string, bool) {
 		// After the last monthly amount below, never after a bonus (1.228.2).
 		for i := len(later) - 1; i >= 0; i-- {
 			if paidMonthly(later[i]) {
-				later[i] += " per month"
+				later[i] = perMonth(later[i])
 				return strings.Join(append([]string{shown}, later...), " + "), true
 			}
 		}
@@ -205,7 +205,10 @@ func withRemark(raw, currency, period string) (string, bool) {
 		return "", false
 	}
 	own, remark := ownWords(after)
-	first[0] = amount + beforeBracket(own, " per month") + remark
+	if first[0] = perMonth(amount + own); !tellsOtherTime(own) {
+		first[0] = amount + beforeBracket(own, " per month")
+	}
+	first[0] += remark
 	return strings.Join(append([]string{strings.Join(first, " + ")}, later...), " + "), true
 }
 
@@ -452,10 +455,17 @@ func displayComponent(raw, currency string, base bool) string {
 	if code == "MYR" {
 		code = "RM"
 	}
+	if full := inFull(tail); !base && full != tail { // "RM 500 pm allowance"
+		tail = strings.Join(strings.Fields(displayPeriod.ReplaceAllString(full, "")), " ")
+	}
 	if allowanceRE.MatchString(normalized) && !variableRE.MatchString(normalized) && !conditionalRE.MatchString(normalized) && !strings.Contains(normalized, "fixed") && !strings.Contains(normalized, "guaranteed") {
 		tail = "fixed " + tail
 	}
 	if base && !otherPeriod(normalized) {
+		tail = inFull(tail)
+		if displayPeriod.MatchString(tail) && tellsOtherTime(tail) { // "RM 8,000 per month, annual dental"
+			return perMonth(code + " " + groupDisplayAmount(n) + " " + strings.TrimSpace(displayPeriod.ReplaceAllString(tail, "")))
+		}
 		tail = strings.TrimSpace(displayPeriod.ReplaceAllString(tail, ""))
 		if strings.EqualFold(tail, "month") { // "RM 8,000 month"
 			tail = ""
