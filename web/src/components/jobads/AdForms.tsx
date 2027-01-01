@@ -90,7 +90,8 @@ export function RewriteForm({ ad, onDone }: { ad: Ad; onDone: (sent: boolean) =>
       params: { path: { adId: ad.id } },
       body: {
         tone: form.tone, strength: form.strength, removeAlso: form.removeAlso.trim() || null, whyJoinUs: form.whyJoinUs.trim() || null,
-        ...(goesUp ? { publish: form.whenWritten === "publish" } : {}),
+        // Always said: left out, it means yes, and an ad taken down while this was open would go up again unasked.
+        publish: goesUp && form.whenWritten === "publish",
       },
     })),
     onSuccess: async () => { await client.invalidateQueries({ queryKey: blindRewritesKey(ad.id) }); onDone(true); },

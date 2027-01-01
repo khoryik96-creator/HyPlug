@@ -70,6 +70,12 @@ export function SalaryReceipt({ form, set, parts, errors, children }: {
   );
 }
 
+/** As wide as what it holds: every digit here is a little wider than the font's own 0 (1ch), a comma or a dot about half of one. */
+const widthOf = (text: string) => {
+  const signs = text.replace(/[^.,]/g, "").length;
+  return `calc(${(Math.max(2, text.length - signs) * 1.12 + signs * 0.6).toFixed(2)}ch + 0.6rem)`;
+};
+
 /** A figure typed over in place, sized to what it holds: 9,667 to read, 9667.00 while typed in. */
 function Amount({ label, value, onValue, placeholder = "—" }: { label: string; value: string; onValue: (v: string) => void; placeholder?: string }) {
   const [typing, setTyping] = useState(false);
@@ -80,7 +86,7 @@ function Amount({ label, value, onValue, placeholder = "—" }: { label: string;
   const shown = typing || !/^\d+(\.\d+)?$/.test(value) ? value : figure(value);
   return (
     <input ref={box} aria-label={label} inputMode="decimal" value={shown} placeholder={placeholder} size={1}
-      style={{ width: `${String(Math.max(2, (shown || placeholder).length) + 0.6)}ch` }}
+      style={{ width: widthOf(shown || placeholder) }}
       onPointerDown={() => { pressed.current = true; }} onFocus={() => { setTyping(true); }} onBlur={() => { pressed.current = false; setTyping(false); }} onChange={(e) => { onValue(e.target.value); }} />
   );
 }

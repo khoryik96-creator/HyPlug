@@ -50,7 +50,10 @@ reports a miss. Do not add real candidates or CVs to tests.
 
 Bug-review guarantees: percentages are separated from literal amounts before
 parsing; bonus clauses cannot change the pay period of expected base salary.
-Annual fixed allowances are divided by 12, quarterly ones by 3. Mixed-currency components and
+Annual fixed allowances are divided by 12, half-yearly ones by 6, quarterly ones by 3
+(`annual.go`): but only where the year is said of the pay. In "RM 8,000 (reviewed
+annually)" or "RM 8,000 with annual medical" it is not; where either may be
+meant ("RM 8,000 annual dues") HyPlug asks. Mixed-currency components and
 relative expectations require a known matching base currency or a reviewed
 converted amount. Negative amounts, bonus or allowance ranges and malformed
 grouping cannot be applied automatically; a basic salary given as a range

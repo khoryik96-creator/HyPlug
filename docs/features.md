@@ -3603,7 +3603,9 @@ the ad you are viewing, and AI-suggested titles.
   AI has written the blind ad*: **Put it on your careers page** (chosen) or
   **Keep it as a draft**; so does *Write the blind ad again with AI* on a draft
   (`publishWhenBlind` on `POST /v1/jobs/{jobId}/ads`, `publish` on
-  `POST /v1/job-ads/{adId}/blind-rewrites`, kept with the rewrite). Only a
+  `POST /v1/job-ads/{adId}/blind-rewrites`, kept with the rewrite; for an ad
+  that is up, closed or shown as written the form says no, so one a colleague
+  takes down meanwhile stays down, 1.308.2). Only a
   draft whose careers page version is the blind one goes up so: never an ad set
   to show the original, never one closed, taken down or published by a person
   meanwhile, and never one whose rewrite failed or still names the client. It
@@ -4812,12 +4814,18 @@ and do not block applying the fixed figures. Missing or conflicting explicitly
 guaranteed bonus terms need review.
 Daily/hourly/weekly rates need working-time information and cannot be assumed monthly.
 Salary is calculated in Go and is never sent to AI. Annual fixed allowances are
-spread over 12 months, quarterly ones over 3. Mixed currencies, negative amounts and ambiguous current
+spread over 12 months, half-yearly ones over 6, quarterly ones over 3. Mixed currencies, negative amounts and ambiguous current
 ranges require review; percentage expectations cannot silently change currency.
 Yearly figures (`/yr`, `per annum`, `p.a`, `per yr`, `yearly`, and `a year`,
 `in a year`, `every year`, `each year` said right after the figure: "120k a
 year", not "raise a year ago") are converted to monthly; hourly, daily,
-weekly and fortnightly rates require review. Negated bonuses such as `no AWS`
+weekly and fortnightly rates require review. A half-year's and a quarter's pay
+are converted too. All of this only where the year or the quarter is said of the
+pay (1.308.2): "RM 8,000 (reviewed annually)", "RM 8,000 with annual medical" and
+"RM 8,000 with quarterly targets" are a month's pay, and where the words may mean
+either ("RM 120,000 annual OTE", "RM 96,000 annual contract") it is a point to
+check, answered by writing "per month" or "per year" right after the figure.
+Salaries saved before keep their figure. Negated bonuses such as `no AWS`
 are excluded. Multiple expected figures or clauses must be clarified rather
 than silently dropping amounts; decreases use a negative percentage.
 Named allowances cannot become basic pay, even when entered first or when the

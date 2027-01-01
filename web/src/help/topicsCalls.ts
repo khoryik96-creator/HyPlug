@@ -35,6 +35,7 @@ export const CALL_HELP: HelpSection[] = [
       "The salary never stops a call: Save works without one, and with one that shows a warning or an error. HyPlug keeps the figures as they stand; change any that is wrong beside the wording, or later on the profile.",
       "Words with no figure in them, such as confidential or negotiable, go to Salary notes as you typed them, and the profile keeps the figure it has. A line on the profile says so once the call is saved.",
       "Join the parts of the pay with + or &: basic, fixed allowance and AWS are added up. A total typed beside them is only compared. With two salaries in one box, such as nett and gross, HyPlug asks which one counts.",
+      "A figure is taken for a month's pay unless you say it is for a year, half a year or a quarter. Reviewed annually, with annual medical or with quarterly targets is not said of the pay, so the figure stays a month's. Where the words can mean either, HyPlug asks: write per month or per year right after the figure.",
     ],
   },
 ];

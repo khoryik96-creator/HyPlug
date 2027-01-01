@@ -19,6 +19,11 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.308.2
+
+- Salary boxes on a call: a month's pay "reviewed annually" or "with quarterly targets" stays a month's. It was taken for a year's or a quarter's and divided. Where the words can mean either, HyPlug asks. Salaries saved before keep their figure: correct those on the profile.
+- An ad that someone takes off the careers page while a colleague has its blind version written again now stays off. A salary of three digits beside a call's salary boxes is seen whole: its last digit was cut.
+
 ## 1.308.1
 
 - Salary boxes on a call: pay joined with "&" is added up like with "+", a typed total is no longer counted twice, "guaranteed 14 months" counts as a bonus, and with two salaries in one box HyPlug asks which one counts. Salaries saved before stay as they are.
