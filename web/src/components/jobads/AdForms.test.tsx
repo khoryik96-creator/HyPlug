@@ -72,13 +72,13 @@ describe("having the AI write the blind ad again", () => {
   });
 
   it.each<[string, Ad]>([["up already", LIVE], ["closed", { ...AD, status: "closed" }], ["a draft that shows as written", { ...AD, publishBlind: false }]])(
-    "asks nothing about putting up an ad that is %s", async (_, ad) => {
+    "asks nothing about putting up an ad that is %s, and never puts it up should it be taken down meanwhile", async (_, ad) => {
       const post = vi.spyOn(api, "POST").mockResolvedValue(ok(rewrite({ status: "queued" })));
       form(ad);
       expect(screen.queryByLabelText(/^Put it on your careers page/)).toBeNull();
       press("Write it again");
       await waitFor(() => { expect(post).toHaveBeenCalled(); });
-      expect(sentBody(post)).toEqual({ tone: "professional", strength: "medium", removeAlso: null, whyJoinUs: null });
+      expect(sentBody(post)).toEqual({ tone: "professional", strength: "medium", removeAlso: null, whyJoinUs: null, publish: false });
     });
 
   it("says when the AI is off, and what it writes over", async () => {
